@@ -16,6 +16,7 @@ import {
   findPathAStar,
   findAutoExploreTarget,
   findNearestSeenFeature,
+  getRestAbortReason,
   hasNearbyLiveHostile,
   isCellWalkable,
   isDoorCell,
@@ -1335,6 +1336,26 @@ assert.equal(
   pickStruggleDirectionKey(pitGrid, { x: 10, y: 5 }, fakeMeta, []),
   "h",
   "Struggle Free must fall back to an open orthogonal direction when all diagonals are walled"
+);
+
+// 50. Rest 15 Turns must allow resting at low HP (e.g. 11/56) and only abort with a message on fresh damage, hostiles, or hunger
+assert.equal(
+  getRestAbortReason({ hp: 11, peakHp: 11, uhs: 1, hostileNearby: false }),
+  null,
+  "Low starting HP must not block Rest 15 Turns"
+);
+assert.equal(
+  getRestAbortReason({ hp: 14, peakHp: 18, uhs: 1, hostileNearby: false }),
+  "Took damage — rest paused.",
+  "Fresh HP drop during rest must abort with a clear message"
+);
+assert.equal(
+  getRestAbortReason({ hp: 11, peakHp: 11, uhs: 1, hostileNearby: true }),
+  "Hostile monster nearby — rest paused."
+);
+assert.equal(
+  getRestAbortReason({ hp: 11, peakHp: 11, uhs: 3, hostileNearby: false }),
+  "Too hungry to rest."
 );
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

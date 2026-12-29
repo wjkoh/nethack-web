@@ -560,3 +560,21 @@ export function pickStruggleDirectionKey(
   }
   return "y";
 }
+
+/**
+ * Determine whether a queued Rest turn should abort and return a user-facing reason,
+ * or null if safe to keep resting. Low starting HP must NOT abort rest (healing low HP
+ * is the primary reason players rest); only fresh HP loss, hunger (uhs >= 3), or a
+ * nearby live hostile should stop resting.
+ */
+export function getRestAbortReason(opts: {
+  hp: number;
+  peakHp: number;
+  uhs: number;
+  hostileNearby: boolean;
+}): string | null {
+  if (opts.hp < opts.peakHp) return "Took damage — rest paused.";
+  if (opts.hostileNearby) return "Hostile monster nearby — rest paused.";
+  if (opts.uhs >= 3) return "Too hungry to rest.";
+  return null;
+}

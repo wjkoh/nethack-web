@@ -58,9 +58,12 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 13. **Struggle Free in pits/traps hardcoded NW (`y`) and banged into north walls forever** (Turns 2874 to 2877 on Gnomish Mines 1, screenshot `m1_r2_out_pit.png`, commit `1d332d7`):
    - **Symptom**: Pressing `Space` on `Stuck in a pit | Struggle Free` sent hardcoded `keys: "y"` (NW), which slammed repeatedly into a solid Mines wall north-west of the pit without ever climbing out.
    - **Fix**: Added `pickStruggleDirectionKey` in `web/src/engine/pathfinding.ts` to choose a legal, walkable, monster-free diagonal first (or safe orthogonal fallback), wired `struggle_free` in `web/src/main.ts` to use it, and added regression tests in `web/test/ux.test.ts`.
-14. **Hard-blocking diagonal stone squeezes severed legitimate 1-tile diagonal corridors on Dlvl 4** (Turn 2950 on Main Dungeon Dlvl 4, screenshots `dlvl04_walk_down.png` and `dlvl04_diag_test.png`):
+14. **Hard-blocking diagonal stone squeezes severed legitimate 1-tile diagonal corridors on Dlvl 4** (Turn 2950 on Main Dungeon Dlvl 4, screenshots `dlvl04_walk_down.png` and `dlvl04_diag_test.png`, commit `3ec310e`):
    - **Symptom**: After Bug 12 hard-blocked all diagonal corner squeezes, `Go to Stairs Down` on Dlvl 4 failed with `"Cannot reach that tile from here."` because NetHack's dungeon generator had created a legal 1-tile diagonal stone corridor (`cant_squeeze_thru() == 0` when unencumbered outside Sokoban).
    - **Fix**: Changed `findPathAStar` in `web/src/engine/pathfinding.ts` to apply a strong avoidance penalty (`+24` cost) to tight corner squeezes instead of hard-blocking them (with an optional `forbidDiagonalSqueeze` strict mode for Sokoban), so A* still rounds corners cleanly whenever an open detour exists while crossing legal diagonal corridors; kept unseen-rock corner filtering in `findAutoExploreTarget`; updated regression tests in `web/test/ux.test.ts`.
+15. **Rest 15 Turns silently refused to run whenever HP was low (`<= 35%`)** (Turn 3103 on Dlvl 5, screenshot `dlvl05_healed2.png`):
+   - **Symptom**: At `11/56 HP` in a completely safe cleared room after defeating a wererat, clicking `Rest 15 Turns` did zero turns with no feedback because `pumpActionQueue` checked `hp / hpMax <= 0.35` on `stopOnDanger` rest turns, blocking the exact low-HP recovery use case.
+   - **Fix**: Added `getRestAbortReason` in `web/src/engine/pathfinding.ts` and updated `pumpActionQueue` in `web/src/main.ts` to track peak HP during rest and abort with an explicit hero bubble only on fresh HP loss, a nearby live hostile, or hunger (`uhs >= 3`), never on low starting HP; added regression tests in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 

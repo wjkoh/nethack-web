@@ -24,6 +24,7 @@ import {
   findAutoExploreTarget,
   findNearestSeenFeature,
   findPathAStar,
+  getRestAbortReason,
   hasNearbyLiveHostile,
   isCellHostile,
   isExploreInterestingCell,
@@ -1058,16 +1059,19 @@ function pumpActionQueue(): void {
 
   if (head.type === "key") {
     if (head.stopOnDanger) {
-      const [hp, hpMax] = session.getHP();
-      if (
-        hp < hpAtQueueStart ||
-        (hpMax > 0 && hp / hpMax <= 0.35) ||
-        (session.heroTelem?.uhs ?? 0) >= 3 ||
-        hasNearbyHostile(7)
-      ) {
+      const [hp] = session.getHP();
+      const abortReason = getRestAbortReason({
+        hp,
+        peakHp: hpAtQueueStart,
+        uhs: session.heroTelem?.uhs ?? 0,
+        hostileNearby: hasNearbyHostile(7),
+      });
+      if (abortReason) {
         clearActionQueue();
+        pushSyntheticHeroBubble(abortReason, "alert");
         return;
       }
+      if (hp > hpAtQueueStart) hpAtQueueStart = hp;
     }
     actionQueue.shift();
     if (/^[hjklyubn]$/.test(head.key)) markMoveAttempt();
