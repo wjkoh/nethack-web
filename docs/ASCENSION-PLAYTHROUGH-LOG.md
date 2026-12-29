@@ -11,7 +11,7 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 | --- | --- | --- | --- |
 | 1. Early Dungeon (Dlvl 1 to 5) | Done | Dlvl 5 reached, XP Lv 3, AC 2, HP 34/34 | `dlvl05_entry.nhsav` |
 | 2. Gnomish Mines and Minetown | In progress | Cleared Minetown (bought Brass Lantern from Izchak, verified Temple & shops), descended to **Dlvl 8** toward Mine's End, claimed **Magic Marker** on Mines 3, hit **XP Level 5** (Excalibur-eligible!) on Mines 1, returning for Mine's End Luckstone after Excalibur + Sokoban | `main_dlvl03_xp5_return.nhsav` |
-| 3. Oracle, Excalibur, and Sokoban | In progress | Reached **Oracle of Delphi on Main Dungeon Dlvl 7** (`oracle_reached.nhsav`), solved **Sokoban Level 1** with zero luck penalty (`sokoban_l1_entry.nhsav`), currently solving **Sokoban Level 2** (`Dlvl:6`, Turn 4405, HP 56/56, 4× Food Rations, 2× Scrolls of Earth) | `sokoban_l2_mid.nhsav` |
+| 3. Oracle, Excalibur, and Sokoban | In progress | Reached **Oracle of Delphi on Main Dungeon Dlvl 7** (`oracle_reached.nhsav`); solved **Sokoban Levels 1, 2, and 3** with zero luck penalty; reached **XP Level 7** (81 Max HP, intrinsic Speed + Sleep/Cold Resistance); currently clearing the final 6 holes of **Sokoban Level 4 (`soko4-1.des`, Dlvl:4)** | `sokoban_l4_9m5done.nhsav` |
 | 4. Mid-Game, Valkyrie Quest, and Medusa | Pending | — | — |
 | 5. Castle and Valley of the Dead | Pending | — | — |
 | 6. Gehennom, Vlad, Wizard, and Ritual | Pending | — | — |
@@ -79,9 +79,12 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 20. **Full Morgue modal pushed action buttons off-screen (`y=837`), dumped raw `St:12 Dx:13...` attributes, and showed stale pre-death HP** (Turn 4420 on Sokoban Level 2, screenshot `bug20_morgue_clipped_footer.png`, commit `56e9eac`):
    - **Symptom**: On tall scrollable modals like `You Have Perished`, `.modal-actions` (`Copy Morgue Report`, `New Descent`) overflowed below the 820px viewport so players had to scroll past the entire morgue to click `New Descent`. In addition, the memorial stat block dumped raw `Attributes: St:12 Dx:13 Co:20 In:8 Wi:10 Ch:9` monospace text and displayed pre-fatal HP (`5 / 56`) instead of `0 / 56` on permadeath.
    - **Fix**: Made `.modal-actions` sticky at the bottom of scrollable `#modal-card` modals in `web/src/ui/styles.css` (exempting `.frameless` prologues), added `parseMorgueAttributes` in `web/src/ui/textParser.ts` to render structured `STR`/`DEX`/`CON`/`INT`/`WIS`/`CHA` stat pills in `web/src/main.ts`, normalized permadeath HP display to `0 / hpMax`, and added regression tests in `web/test/ux.test.ts`.
-21. **Rapid Wait (`.`) or Search (`r`) presses beside a hostile monster triggered `"Double m prefix, canceled."`** (Turn 4821 on Sokoban Level 2):
+21. **Rapid Wait (`.`) or Search (`r`) presses beside a hostile monster triggered `"Double m prefix, canceled."`** (Turn 4821 on Sokoban Level 2, commit `899db3d`):
    - **Symptom**: Pressing `.` rapidly while resting on Elbereth next to a hostile monster caused `triggerWaitTurn` to call `executeContextAction({ keys: "m." })` before the prior queued `.` had been sent, clearing the queue and sending a second `m` (`"mm"` -> `"Double m prefix, canceled."`).
    - **Fix**: Added `shouldDeferPrefixedKey` in `web/src/engine/pathfinding.ts` and guarded `triggerWaitTurn` and `triggerSearchTurn` in `web/src/main.ts` so overlapping presses never clobber an in-flight `m.`/`ms` prefix; added regression tests in `web/test/ux.test.ts`.
+22. **HUD HP bar displayed stale positive HP (`5/81` or `6/81`) while `You Have Perished` modal was open** (Turns 5916 and 5931 on Sokoban Level 4, screenshot `bug22_before.png`):
+   - **Symptom**: When a fatal blow triggered NetHack's end-of-game disclosure prompt (`"Do you want your possessions identified?"`) before C emitted a final 0-HP status-line update, the bottom-left HUD panel kept showing pre-fatal HP (such as `6/81`) and an active low-HP vignette behind the `You Have Perished` modal.
+   - **Fix**: Added `resolveEffectiveHudHP` in `web/src/ui/textParser.ts` and wired it into `updateHud` in `web/src/main.ts` so permadeath disclosure and `"You die..."` states normalize the HUD HP bar to `0/hpMax` while preserving real HP on ascension, escape, life-saving, or voluntary quit; added regression tests in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 

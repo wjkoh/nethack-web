@@ -94,6 +94,7 @@ import {
   parseSpellMenuRow,
   parseTextWindowContent,
   parseYnPromptMeta,
+  resolveEffectiveHudHP,
   shouldHideTerminalHint,
   stripKeyPrefix,
   translateModernTutorialText,
@@ -2571,7 +2572,10 @@ function renderHud(): void {
       : "main"
   );
 
-  const [hp, hpMax] = session.getHP();
+  const [rawHp, hpMax] = session.getHP();
+  const pendingPromptTitle =
+    session.currentReq?.reqType === WEB_REQ.YN ? session.currentReq.str0 : null;
+  const [hp] = resolveEffectiveHudHP(rawHp, hpMax, session.messages, pendingPromptTitle, session.exitBanner);
   hpTextEl.textContent = `${hp}/${hpMax}`;
   hpFillEl.style.width = `${Math.max(0, Math.min(100, (hp / Math.max(1, hpMax)) * 100))}%`;
   const isCriticalHp = session.running && hpMax > 0 && hp > 0 && hp / hpMax <= 0.3;

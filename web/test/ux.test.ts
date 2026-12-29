@@ -76,6 +76,7 @@ import {
   parseSpellMenuRow,
   parseTextWindowContent,
   parseYnPromptMeta,
+  resolveEffectiveHudHP,
   shouldHideTerminalHint,
   stripKeyPrefix,
   translateModernTutorialText,
@@ -1460,5 +1461,22 @@ assert.deepEqual(
 assert.equal(shouldDeferPrefixedKey(1, "m."), true, "Must defer overlapping m. while previous m. is still pending");
 assert.equal(shouldDeferPrefixedKey(0, "m."), false, "Must allow m. when action queue is empty");
 assert.equal(shouldDeferPrefixedKey(1, "."), false, "Single-key wait does not use m prefix");
+
+// 57. HUD HP normalizes to 0/hpMax during death disclosure prompt before C emits final bot()
+assert.deepEqual(
+  resolveEffectiveHudHP(6, 81, ["The Grey-elf hits!", "You die..."], "Do you want your possessions identified?"),
+  [0, 81],
+  "Death disclosure prompt must show 0/hpMax on HUD instead of stale pre-death HP"
+);
+assert.deepEqual(
+  resolveEffectiveHudHP(45, 81, ["You ascend to the status of Demigod..."], "Do you want your possessions identified?"),
+  [45, 81],
+  "Ascension disclosure prompt must preserve live HP"
+);
+assert.deepEqual(
+  resolveEffectiveHudHP(42, 81, ["You feel much better!"], "Do you want to quit?"),
+  [42, 81],
+  "Life-saved or quit prompt must preserve live HP"
+);
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

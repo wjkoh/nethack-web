@@ -1121,6 +1121,36 @@ export function parseMorgueAttributes(rawAttrs: string): Array<{ label: string; 
 }
 
 /**
+ * Normalize displayed HUD HP when the hero has already died (e.g., during NetHack's
+ * end-of-game disclosure prompt "Do you want your possessions identified?", which
+ * fires before C emits a final 0-HP status-line update). Preserves real HP on
+ * life-saving, ascension, escape, or voluntary quit.
+ */
+export function resolveEffectiveHudHP(
+  hp: number,
+  hpMax: number,
+  recentMessages: ReadonlyArray<string>,
+  pendingPromptTitle: string | null | undefined,
+  exitBanner?: string
+): [number, number] {
+  const tail = recentMessages.slice(-8);
+  const lifeSaved = tail.some((m) => /amulet glows|feels? much better|still alive/i.test(m));
+  if (lifeSaved) return [hp, hpMax];
+  const prompt = (pendingPromptTitle || "").trim();
+  const isDisclosure = prompt.length > 0 && isEndgameDisclosurePrompt(prompt);
+  const quitOrWin =
+    /when you quit/i.test(prompt) ||
+    /ascend to the status|demigod|immortality|went to your reward|escaped the dungeon|permits you to live|gains dominion|\bquit\b/i.test(
+      `${exitBanner || ""} ${tail.join(" ")}`
+    );
+  const diedInTail = tail.some((m) => /\byou die\b|\byou turn to stone\b|\byou are dead\b/i.test(m));
+  if (!quitOrWin && (diedInTail || isDisclosure)) {
+    return [0, hpMax];
+  }
+  return [hp, hpMax];
+}
+
+/**
  * Classify a log message into a semantic visual category for the styled web message feed.
  */
 export function classifyLogCategory(rawMsg: string): "combat" | "loot" | "warn" | "system" {
