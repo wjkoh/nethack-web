@@ -13,6 +13,7 @@ import {
 } from "../src/engine/session.ts";
 import {
   buildWaitOrSearchKeys,
+  classifyTravelBlockMessage,
   findPathAStar,
   findAutoExploreTarget,
   findNearestSeenFeature,
@@ -59,6 +60,7 @@ import {
 import {
   classifyMessageToWorldBubble,
   describeMovementRestriction,
+  isWorldBubbleOutOfView,
   describeSilentZapOutcome,
   resolveBubbleCollisions,
 } from "../src/ui/worldBubbles.ts";
@@ -1617,5 +1619,25 @@ const throwOpt = classifyDoWhatOption("throw one of these elven daggers", "t", "
 assert.equal(fireOpt.label, "Fire Quivered");
 assert.equal(throwOpt.label, "Throw");
 assert.notEqual(fireOpt.label, throwOpt.label, "Do what menu must not show duplicate Throw rows");
+
+// 66. Off-screen tile-anchored bubbles dismiss cleanly instead of squishing on viewport edges, and "carrying too much to get through" aborts A* travel
+assert.equal(
+  isWorldBubbleOutOfView({ followHero: false, wx: 50, wy: 10 }, 15, 10, 1275, 200, 1280, 820),
+  true,
+  "Distant off-screen tile bubble must dismiss instead of clamping to edge"
+);
+assert.equal(
+  isWorldBubbleOutOfView({ followHero: false, wx: 18, wy: 10 }, 15, 10, 740, 410, 1280, 820),
+  false,
+  "Nearby visible tile bubble remains displayed"
+);
+assert.equal(
+  isWorldBubbleOutOfView({ followHero: true, wx: 50, wy: 10 }, 15, 10, 1275, 200, 1280, 820),
+  false,
+  "Hero-following bubbles are never dismissed as off-screen"
+);
+assert.equal(classifyTravelBlockMessage("You cannot pass that way."), "strict_diag");
+assert.equal(classifyTravelBlockMessage("You are carrying too much to get through."), "abort");
+assert.equal(classifyTravelBlockMessage("You see here a gold piece."), null);
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

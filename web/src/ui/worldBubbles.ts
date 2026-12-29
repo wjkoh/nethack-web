@@ -591,3 +591,24 @@ export function describeSilentZapOutcome(
     tone: "lore",
   };
 }
+
+/**
+ * Return true when a fixed-tile world bubble has scrolled off-screen or far away
+ * from the hero so it should be dismissed instead of clamped and squished along
+ * a viewport edge.
+ */
+export function isWorldBubbleOutOfView(
+  bubble: Pick<WorldOverlayBubble, "followHero" | "wx" | "wy">,
+  heroX: number,
+  heroY: number,
+  screenX: number,
+  screenY: number,
+  viewW: number,
+  viewH: number
+): boolean {
+  if (bubble.followHero) return false;
+  const tileDist = Math.max(Math.abs(bubble.wx - heroX), Math.abs(bubble.wy - heroY));
+  if (tileDist > 12) return true;
+  if (screenX < 28 || screenX > viewW - 28 || screenY < 48 || screenY > viewH - 64) return true;
+  return false;
+}

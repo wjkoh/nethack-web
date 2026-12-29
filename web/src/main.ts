@@ -20,6 +20,7 @@ import {
 import {
   DIRS_8,
   buildWaitOrSearchKeys,
+  classifyTravelBlockMessage,
   deltaToDirKey,
   findAutoExploreTarget,
   findNearestSeenFeature,
@@ -70,6 +71,7 @@ import {
   classifyMessageToWorldBubble,
   describeMovementRestriction,
   describeSilentZapOutcome,
+  isWorldBubbleOutOfView,
   resolveBubbleCollisions,
   type BubbleBox,
   type WorldOverlayBubble,
@@ -730,8 +732,11 @@ const session = new NetHackBrowserSession({
     } else if (/\bmove the boulder, but in vain\b/.test(lowSfx)) {
       recordStuckBoulderNearHero();
       renderFloorContextBar();
-    } else if (lowSfx.includes("you cannot pass that way")) {
-      strictDiagonalEpochs.add(session.levelEpoch);
+    } else if (classifyTravelBlockMessage(lowSfx)) {
+      const blockKind = classifyTravelBlockMessage(lowSfx);
+      if (blockKind === "strict_diag") {
+        strictDiagonalEpochs.add(session.levelEpoch);
+      }
       clearActionQueue();
     } else if (/\bboulder (shatters|breaks|crumbles|disintegrates)\b/.test(lowSfx)) {
       stuckBoulder = null;
@@ -1520,6 +1525,12 @@ function syncWorldBubbles(nowMs: number): void {
     const screen = directlySouthOfHero
       ? renderer.tileToScreen(session.heroX, session.heroY)
       : renderer.tileToScreen(anchorX, anchorY);
+    if (isWorldBubbleOutOfView(b, session.heroX, session.heroY, screen.x, screen.y, window.innerWidth, window.innerHeight)) {
+      bubbleDomMap.get(b.id)?.remove();
+      bubbleDomMap.delete(b.id);
+      worldBubbles.splice(i, 1);
+      continue;
+    }
     const w = el.offsetWidth || 180;
     const h = el.offsetHeight || 30;
     const clampedX = Math.max(w / 2 + 12, Math.min(window.innerWidth - w / 2 - 12, screen.x));

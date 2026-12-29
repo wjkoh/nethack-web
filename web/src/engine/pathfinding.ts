@@ -643,3 +643,16 @@ export function getRestAbortReason(opts: {
   if (opts.uhs >= 3) return "Too hungry to rest.";
   return null;
 }
+
+/**
+ * Classify movement-blocking messages that must immediately abort queued A* auto-travel.
+ * "strict_diag" permanently disables diagonal corner squeezes on the current level
+ * (e.g., Sokoban), while "abort" halts travel without locking out the squeeze once
+ * the hero drops weight or stashes gear in a Bag of Holding.
+ */
+export function classifyTravelBlockMessage(msg: string): "strict_diag" | "abort" | null {
+  const low = msg.toLowerCase();
+  if (low.includes("you cannot pass that way")) return "strict_diag";
+  if (low.includes("carrying too much to get through")) return "abort";
+  return null;
+}
