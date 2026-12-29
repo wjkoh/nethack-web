@@ -884,7 +884,7 @@ function pumpActionQueue(): void {
 
 function openCenteredInventory(): void {
   hideContextBubble();
-  actionsDeckEl.classList.add("hidden");
+  closeActionsDeck();
   invDrawerEl.classList.add("hidden");
   clearActionQueue();
   clearPersistentBubbles();
@@ -893,7 +893,7 @@ function openCenteredInventory(): void {
 
 function executeContextAction(act: ContextAction): void {
   hideContextBubble();
-  actionsDeckEl.classList.add("hidden");
+  closeActionsDeck();
   clearActionQueue();
   clearPersistentBubbles();
   hpAtQueueStart = session.getHP()[0];
@@ -1402,6 +1402,30 @@ function renderInventoryDrawer(): void {
   }
 }
 
+function openActionsDeck(): void {
+  hideContextBubble();
+  invDrawerEl.classList.add("hidden");
+  actionsDeckEl.classList.remove("hidden");
+  actionsFilterEl.value = "";
+  buildActionsDeck();
+  actionsFilterEl.focus();
+}
+
+function closeActionsDeck(): void {
+  if (document.activeElement === actionsFilterEl) {
+    actionsFilterEl.blur();
+  }
+  actionsDeckEl.classList.add("hidden");
+}
+
+function toggleActionsDeck(): void {
+  if (actionsDeckEl.classList.contains("hidden")) {
+    openActionsDeck();
+  } else {
+    closeActionsDeck();
+  }
+}
+
 function buildActionsDeck(): void {
   const categories: DeckCategory[] = ["Combat", "Items", "Dungeon", "Hero"];
   const filter = actionsFilterEl.value.trim().toLowerCase();
@@ -1415,6 +1439,7 @@ function buildActionsDeck(): void {
       selectedDeckCategory = cat;
       actionsFilterEl.value = "";
       buildActionsDeck();
+      actionsFilterEl.focus();
     };
     actionsTabsEl.appendChild(t);
   }
@@ -1426,16 +1451,52 @@ function buildActionsDeck(): void {
       )
     : DECK_ACTIONS.filter((e) => e.category === selectedDeckCategory);
 
+  if (rows.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "actions-empty";
+    empty.textContent = "No matching actions";
+    actionsGridEl.appendChild(empty);
+    return;
+  }
+
+  let firstBtn: HTMLButtonElement | null = null;
   for (const entry of rows) {
     const b = document.createElement("button");
     b.className = "action-deck-btn";
     b.textContent = entry.label;
     b.onclick = () => executeContextAction(entry.action);
     actionsGridEl.appendChild(b);
+    if (!firstBtn) firstBtn = b;
+  }
+  if (firstBtn) {
+    setContainerFocusedButton(actionsGridEl, firstBtn, "Enter");
   }
 }
 
 actionsFilterEl.addEventListener("input", () => buildActionsDeck());
+actionsFilterEl.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    e.preventDefault();
+    e.stopPropagation();
+    closeActionsDeck();
+    return;
+  }
+  if (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    e.stopPropagation();
+    const delta = e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
+    cycleContainerFocus(actionsGridEl, delta, "Enter");
+    return;
+  }
+  if (e.key === "Enter") {
+    e.preventDefault();
+    e.stopPropagation();
+    const target =
+      actionsGridEl.querySelector<HTMLButtonElement>("button.kbd-focus") ||
+      actionsGridEl.querySelector<HTMLButtonElement>("button.action-deck-btn");
+    target?.click();
+  }
+});
 
 // =========================================================================
 // Core HUD, Minimap, and Modals
@@ -3046,11 +3107,8 @@ document.getElementById("btn-mute")!.onclick = (e) => {
   audio.muted = !audio.muted;
   (e.currentTarget as HTMLButtonElement).textContent = audio.muted ? "Muted" : "SFX";
 };
-document.getElementById("btn-actions")!.onclick = () => {
-  hideContextBubble();
-  actionsDeckEl.classList.toggle("hidden");
-};
-document.getElementById("btn-actions-close")!.onclick = () => actionsDeckEl.classList.add("hidden");
+document.getElementById("btn-actions")!.onclick = () => toggleActionsDeck();
+document.getElementById("btn-actions-close")!.onclick = () => closeActionsDeck();
 document.getElementById("btn-explore")!.onclick = () =>
   executeContextAction({ id: "exp", label: "Explore", icon: "*", kind: "auto_explore" });
 document.getElementById("btn-inv")!.onclick = () => openCenteredInventory();
@@ -3361,7 +3419,7 @@ window.addEventListener("keydown", (e) => {
       return;
     }
     if (!actionsDeckEl.classList.contains("hidden")) {
-      actionsDeckEl.classList.add("hidden");
+      closeActionsDeck();
       return;
     }
     if (!msgPanelEl.classList.contains("hidden")) {
@@ -3408,8 +3466,7 @@ window.addEventListener("keydown", (e) => {
     }
     if (low === "q") {
       e.preventDefault();
-      invDrawerEl.classList.add("hidden");
-      actionsDeckEl.classList.toggle("hidden");
+      toggleActionsDeck();
       return;
     }
     if (low === "f") {

@@ -914,6 +914,20 @@ button.kbd-focus {
   font-size: 12px;
 }
 
+.actions-filter:focus {
+  outline: none;
+  border-color: var(--accent-gold);
+  box-shadow: 0 0 0 2px rgba(255, 190, 85, 0.22);
+}
+
+.actions-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 12px;
+  padding: 12px 4px;
+}
+
 .actions-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
