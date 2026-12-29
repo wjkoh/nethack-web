@@ -40,7 +40,7 @@ import {
   hasNearbyShopkeeper,
   summarizeUnpaidItems,
 } from "../src/ui/contextBubble.ts";
-import { buildVerbsForItem, classifyItemCategory, isEdibleItemName, parseInventoryItems } from "../src/ui/inventory.ts";
+import { buildVerbsForItem, classifyItemCategory, isEdibleItemName, parseInventoryItems, selectQuickBeltItems } from "../src/ui/inventory.ts";
 import {
   classifyMessageToWorldBubble,
   describeMovementRestriction,
@@ -1365,5 +1365,24 @@ assert.equal(brokenBoxInfo.hasLockedRigidContainer, false);
 assert.equal(brokenBoxInfo.hasUnlockedRigidContainer, true, "Broken box must clear cached locked-container state");
 const unlockedChest2 = classifyFloorContainers([{ name: "an unlocked chest" }]);
 assert.equal(unlockedChest2.hasUnlockedRigidContainer, true);
+
+// 52. Quick-Belt skips blank/unlabeled scrolls, promotes throwables/quivered ammo, and formats "just misses" cleanly
+const beltItems = parseInventoryItems([
+  { id: 0, accel: 0, groupAccel: 0, tileId: WEB_TILE_NONE, text: "Weapons", selected: false },
+  { id: 1, accel: "d".charCodeAt(0), groupAccel: 0, tileId: 100, text: "2 shuriken", selected: false },
+  { id: 0, accel: 0, groupAccel: 0, tileId: WEB_TILE_NONE, text: "Comestibles", selected: false },
+  { id: 2, accel: "m".charCodeAt(0), groupAccel: 0, tileId: 101, text: "2 food rations", selected: false },
+  { id: 0, accel: 0, groupAccel: 0, tileId: WEB_TILE_NONE, text: "Scrolls", selected: false },
+  { id: 3, accel: "p".charCodeAt(0), groupAccel: 0, tileId: 102, text: "an unlabeled scroll", selected: false },
+  { id: 0, accel: 0, groupAccel: 0, tileId: WEB_TILE_NONE, text: "Potions", selected: false },
+  { id: 4, accel: "f".charCodeAt(0), groupAccel: 0, tileId: 103, text: "a yellow potion", selected: false },
+  { id: 0, accel: 0, groupAccel: 0, tileId: WEB_TILE_NONE, text: "Wands", selected: false },
+  { id: 5, accel: "g".charCodeAt(0), groupAccel: 0, tileId: 104, text: "a wand of cold", selected: false },
+]);
+const beltPicks = selectQuickBeltItems(beltItems);
+assert.equal(beltPicks.length, 4);
+assert.equal(beltPicks.some((p) => /unlabeled/i.test(p.item.text)), false, "Blank/unlabeled scroll must not waste a Quick-Belt Read slot");
+assert.equal(beltPicks[3].tag, "Throw", "Shuriken should fill the 4th Quick-Belt slot when no readable scroll is carried");
+assert.equal(formatBubbleText("The dog just misses!"), "Dog just missed", "Adverb 'just' must stay lowercase in miss bubbles");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

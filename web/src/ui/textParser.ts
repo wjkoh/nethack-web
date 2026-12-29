@@ -629,9 +629,10 @@ export function formatBubbleText(rawMsg: string): string {
     return "Pile of items here";
   }
 
-  const missMatch = t.match(/^The (.+?) misses(?: you)?[.!]?$/i);
+  const missMatch = t.match(/^The (.+?)\s+(?:(just|barely)\s+)?misses(?: you)?[.!]?$/i);
   if (missMatch) {
-    return `${titleCase(missMatch[1])} missed`;
+    const adv = missMatch[2] ? `${missMatch[2].toLowerCase()} ` : "";
+    return `${titleCase(missMatch[1])} ${adv}missed`;
   }
   const hitMatch = t.match(/^You hit the (.+?)[.!]?$/i);
   if (hitMatch) {

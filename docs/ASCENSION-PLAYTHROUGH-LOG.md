@@ -10,8 +10,8 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 | Milestone | Status | Deepest Floor / Event | Verified `.nhsav` Checkpoint |
 | --- | --- | --- | --- |
 | 1. Early Dungeon (Dlvl 1 to 5) | Done | Dlvl 5 reached, XP Lv 3, AC 2, HP 34/34 | `dlvl05_entry.nhsav` |
-| 2. Gnomish Mines and Minetown | In progress | Cleared Minetown (bought Brass Lantern from Izchak, verified Temple & shops), descended to **Dlvl 8** toward Mine's End, claimed **Magic Marker** on Mines 3, climbing back to Main Dungeon for Excalibur + Sokoban before returning for Mine's End Luckstone | `mines01_climbing_out.nhsav` |
-| 3. Oracle, Excalibur, and Sokoban | Pending | — | — |
+| 2. Gnomish Mines and Minetown | In progress | Cleared Minetown (bought Brass Lantern from Izchak, verified Temple & shops), descended to **Dlvl 8** toward Mine's End, claimed **Magic Marker** on Mines 3, hit **XP Level 5** (Excalibur-eligible!) on Mines 1, returning for Mine's End Luckstone after Excalibur + Sokoban | `main_dlvl03_xp5_return.nhsav` |
+| 3. Oracle, Excalibur, and Sokoban | In progress | Reached **Oracle of Delphi on Main Dungeon Dlvl 7** (Turn 3880, HP 56/56, XP Lv 5, Skilled Spear, Wand of Cold, Magic Marker + Unlabeled Scroll); heading to Dlvl 8 for Sokoban + Long Sword -> Excalibur | `oracle_reached.nhsav` |
 | 4. Mid-Game, Valkyrie Quest, and Medusa | Pending | — | — |
 | 5. Castle and Valley of the Dead | Pending | — | — |
 | 6. Gehennom, Vlad, Wizard, and Ritual | Pending | — | — |
@@ -64,9 +64,12 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 15. **Rest 15 Turns silently refused to run whenever HP was low (`<= 35%`)** (Turn 3103 on Dlvl 5, screenshot `dlvl05_healed2.png`, commit `47ba937`):
    - **Symptom**: At `11/56 HP` in a completely safe cleared room after defeating a wererat, clicking `Rest 15 Turns` did zero turns with no feedback because `pumpActionQueue` checked `hp / hpMax <= 0.35` on `stopOnDanger` rest turns, blocking the exact low-HP recovery use case.
    - **Fix**: Added `getRestAbortReason` in `web/src/engine/pathfinding.ts` and updated `pumpActionQueue` in `web/src/main.ts` to track peak HP during rest and abort with an explicit hero bubble only on fresh HP loss, a nearby live hostile, or hunger (`uhs >= 3`), never on low starting HP; added regression tests in `web/test/ux.test.ts`.
-16. **Forcing a locked box left the floor bar stuck on `Force Lock` instead of switching back to `Open / Loot`** (Turns 3525 to 3526 on Dlvl 6, screenshots `dlvl06_box_force.png` and `dlvl06_box_loot.png`):
+16. **Forcing a locked box left the floor bar stuck on `Force Lock` instead of switching back to `Open / Loot`** (Turns 3525 to 3526 on Dlvl 6, screenshots `dlvl06_box_force.png` and `dlvl06_box_loot.png`, commit `c07223a`):
    - **Symptom**: After `"You succeed in forcing the lock."`, the floor chip updated to `Broken Large Box` while the primary button remained `Force Lock`, causing the next `Space` press to print `"its lock is already broken"` instead of looting the box.
    - **Fix**: Expanded the locked-container clear regex in `web/src/main.ts` to match `"succeed in forcing/unlocking/picking"`, `"lock is already broken"`, and `"already unlocked"`, and added `hasUnlockedRigidContainer` to `classifyFloorContainers` in `web/src/ui/contextBubble.ts` so `broken`/`unlocked` containers never inherit stale locked-container state; added regression tests in `web/test/ux.test.ts`.
+17. **Blank/unlabeled scrolls hogged Quick-Belt Slot 4 as `Read` (hiding Shuriken `Throw`) and `"just misses"` rendered `"Dog Just missed"`** (Turns 3696 to 3880 on Dlvl 7, screenshots `dlvl07_resume.png` and `latest.png`):
+   - **Symptom**: Carrying an `unlabeled scroll` (saved for our Magic Marker) occupied Quick-Belt Slot 4 with a useless `Read` button, pushing `Shuriken` (`Throw`) off the 4-slot belt and forcing multi-click Bag opens during Ghoul and Giant Beetle kiting. Meanwhile, `"The dog just misses!"` rendered with a capitalized adverb (`"Dog Just missed"`).
+   - **Fix**: Extracted `selectQuickBeltItems` in `web/src/ui/inventory.ts` (wired into `renderQuickBelt` in `web/src/main.ts`) to skip blank/unlabeled scrolls, promote explicitly quivered ammo (`Fire`) and throwable weapons (`Throw`) ahead of utility tools, and fixed the `missMatch` regex in `web/src/ui/textParser.ts` to keep `just`/`barely` lowercase; added regression tests in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 

@@ -158,6 +158,84 @@ export function parseInventoryItems(rawItems: ReadonlyArray<MenuItemEvent>): Inv
   return out;
 }
 
+export interface QuickBeltPick {
+  item: InventoryItemModel;
+  tag: string;
+  id: string;
+  icon: string;
+  keys: string;
+  isZap?: boolean;
+}
+
+const BLANK_SCROLL_RE = /\b(unlabeled|blank paper)\b/i;
+const THROWABLE_ITEM_RE = /\b(shuriken|darts?|daggers?|knife|knives|spears?|boomerangs?|athame|scalpel)\b/i;
+const PRIORITY_TOOL_RE = /\b(unicorn horn|stethoscope|camera)\b/i;
+const UTILITY_TOOL_RE =
+  /\b(pick-axe|dwarvish mattock|brass lantern|oil lamp|magic lamp|skeleton key|lock pick|tin whistle|magic whistle)\b/i;
+
+/**
+ * Pick up to 4 high-utility Quick-Belt slots. Skips blank/unlabeled scrolls (which do
+ * nothing when read and are meant for Magic Markers) and promotes explicitly quivered
+ * ammo and throwables so ranged combat stays one key away.
+ */
+export function selectQuickBeltItems(items: ReadonlyArray<InventoryItemModel>): QuickBeltPick[] {
+  const picks: QuickBeltPick[] = [];
+  const hasSlot = (slot: string) => picks.some((p) => p.item.slot === slot);
+
+  const food = items.find((it) => it.category === "Food");
+  if (food) {
+    picks.push({ item: food, tag: "Eat", id: "belt_eat", icon: "e", keys: `e${food.slot}` });
+  }
+
+  const quivered = items.find((it) => /\(in quiver\)/i.test(it.text));
+  if (quivered && picks.length < 4 && !hasSlot(quivered.slot)) {
+    picks.push({ item: quivered, tag: "Fire", id: "belt_fire", icon: "f", keys: "f" });
+  }
+
+  const potion =
+    items.find((it) => it.category === "Potions" && /\b(full healing|extra healing|healing)\b/i.test(it.text)) ||
+    items.find((it) => it.category === "Potions");
+  if (potion && picks.length < 4 && !hasSlot(potion.slot)) {
+    picks.push({ item: potion, tag: "Drink", id: "belt_drink", icon: "q", keys: `q${potion.slot}` });
+  }
+
+  const wand = items.find((it) => it.category === "Wands" && !/:\s*0\)/.test(it.text));
+  if (wand && picks.length < 4 && !hasSlot(wand.slot)) {
+    picks.push({ item: wand, tag: "Zap", id: "belt_zap", icon: "z", keys: `z${wand.slot}`, isZap: true });
+  }
+
+  const scroll = items.find((it) => it.category === "Scrolls" && !BLANK_SCROLL_RE.test(it.text));
+  if (scroll && picks.length < 4 && !hasSlot(scroll.slot)) {
+    picks.push({ item: scroll, tag: "Read", id: "belt_read", icon: "r", keys: `r${scroll.slot}` });
+  }
+
+  const priorityTool = items.find((it) => it.category === "Tools" && PRIORITY_TOOL_RE.test(it.text));
+  if (priorityTool && picks.length < 4 && !hasSlot(priorityTool.slot)) {
+    picks.push({ item: priorityTool, tag: "Use", id: "belt_tool", icon: "a", keys: `a${priorityTool.slot}` });
+  }
+
+  const throwable = items.find(
+    (it) => !it.equipped && !/\bcursed\b/i.test(it.text) && THROWABLE_ITEM_RE.test(it.text)
+  );
+  if (throwable && picks.length < 4 && !hasSlot(throwable.slot)) {
+    picks.push({ item: throwable, tag: "Throw", id: "belt_throw", icon: "t", keys: `t${throwable.slot}` });
+  }
+
+  const utilTool = items.find((it) => it.category === "Tools" && UTILITY_TOOL_RE.test(it.text));
+  if (utilTool && picks.length < 4 && !hasSlot(utilTool.slot)) {
+    picks.push({ item: utilTool, tag: "Use", id: "belt_tool", icon: "a", keys: `a${utilTool.slot}` });
+  }
+
+  const altWeapon = items.find(
+    (it) => it.category === "Weapons" && !it.equipped && /alternate weapon/i.test(it.text)
+  );
+  if (altWeapon && picks.length < 4 && !hasSlot(altWeapon.slot)) {
+    picks.push({ item: altWeapon, tag: "Swap", id: "belt_swap", icon: "x", keys: "x" });
+  }
+
+  return picks;
+}
+
 /**
  * Render a 24x24 item sprite icon from the atlas PNG using CSS background-position.
  */
