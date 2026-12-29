@@ -53,6 +53,7 @@ import {
   findUnlockToolSlot,
   hasNearbyShopkeeper,
   summarizeUnpaidItems,
+  updateFaceDirtyFromMessage,
   type ContextAction,
   type TileContextMenuModel,
 } from "./ui/contextBubble";
@@ -722,11 +723,8 @@ const session = new NetHackBrowserSession({
         knownFloorShopPrices.set(`${session.levelEpoch}:${session.heroX},${session.heroY}`, parseInt(m[1], 10));
         renderFloorContextBar();
       }
-    } else if (/\b(cream pie|venom|grease)\b/.test(lowSfx) && /\b(face|eyes|blind|splash)\b/.test(lowSfx)) {
-      faceDirty = true;
-      renderFloorContextBar();
-    } else if (/\b(wipe|can see again|no longer blind|vision clears)\b/.test(lowSfx)) {
-      faceDirty = false;
+    } else if (updateFaceDirtyFromMessage(faceDirty, lowSfx) !== faceDirty) {
+      faceDirty = updateFaceDirtyFromMessage(faceDirty, lowSfx);
       renderFloorContextBar();
     } else if (/\bmove the boulder, but in vain\b/.test(lowSfx)) {
       recordStuckBoulderNearHero();

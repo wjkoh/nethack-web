@@ -248,6 +248,27 @@ export function findLightSourceSlot(
 }
 
 /**
+ * Track whether the hero's face is genuinely coated in sticky cream/venom/grease.
+ * Misses/blocks never dirty the face, and "already clean" / "can see again" always clears it.
+ */
+export function updateFaceDirtyFromMessage(current: boolean, rawMsg: string): boolean {
+  const low = rawMsg.toLowerCase();
+  if (/\b(wipe|already clean|face is clean|can see again|no longer blind|vision clears)\b/.test(low)) {
+    return false;
+  }
+  if (/\b(miss|misses|missed|dodge|dodges|blocks|blocked|reflects|reflected|almost hit)\b/.test(low)) {
+    return current;
+  }
+  if (
+    /\b(cream pie|venom|grease)\b/.test(low) &&
+    /\b(face|eyes|blind|blinds|blinding|squirt|splashes? (?:you|your|into))\b/.test(low)
+  ) {
+    return true;
+  }
+  return current;
+}
+
+/**
  * 5. Find a one-press status cure (Wipe Face when blinded by cream/venom, or Apply Unicorn Horn).
  */
 export function findStatusCureAction(

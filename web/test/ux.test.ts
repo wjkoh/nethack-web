@@ -44,6 +44,7 @@ import {
   findUnlockToolSlot,
   hasNearbyShopkeeper,
   summarizeUnpaidItems,
+  updateFaceDirtyFromMessage,
 } from "../src/ui/contextBubble.ts";
 import {
   buildVerbsForItem,
@@ -1560,6 +1561,28 @@ const webTrapSession = {
 assert.ok(
   describeMovementRestriction(webTrapSession, fakeMeta, false)?.includes("Stuck in a spider web"),
   "Caught by a spider web after failed untrap must surface Stuck in a spider web"
+);
+
+// 63. Missed venom splashes must not trigger Blinded Face / Wipe Face, and "already clean" must clear it
+assert.equal(
+  updateFaceDirtyFromMessage(false, "A splash of venom misses you."),
+  false,
+  "Missed venom splash must not set faceDirty"
+);
+assert.equal(
+  updateFaceDirtyFromMessage(false, "The spitting cobra spits venom into your eyes!"),
+  true,
+  "Venom hitting eyes must set faceDirty"
+);
+assert.equal(
+  updateFaceDirtyFromMessage(false, "The cream pie hits you in the face!"),
+  true,
+  "Cream pie hitting face must set faceDirty"
+);
+assert.equal(
+  updateFaceDirtyFromMessage(true, "Your face is already clean."),
+  false,
+  "Already clean message must clear stuck faceDirty"
 );
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
