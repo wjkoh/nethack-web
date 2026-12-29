@@ -23,6 +23,7 @@ Style 4A and 4B share a single 24 by 24 top-down pixel-art WebGL2 renderer with 
 * **04. Asset Generation Pipeline Plan:** [docs/plans/04-ASSET-GENERATION-PIPELINE.md](docs/plans/04-ASSET-GENERATION-PIPELINE.md)
 * **05. Unit, Integration, E2E, and Live Test Plan:** [docs/plans/05-TESTING-STRATEGY.md](docs/plans/05-TESTING-STRATEGY.md)
 * **06. Deployment and Operations Plan:** [docs/plans/06-DEPLOY-AND-OPS.md](docs/plans/06-DEPLOY-AND-OPS.md)
+* **07. AI Agent Protocol and MCP Server Plan:** [docs/plans/07-AI-AGENT-MCP-SERVER.md](docs/plans/07-AI-AGENT-MCP-SERVER.md)
 * **NetHack 5.0.1 Line-by-Line Codebase Audit:** [docs/CODEBASE-AUDIT.md](docs/CODEBASE-AUDIT.md)
 * **Complete Visual and Audio Asset Catalog:** [docs/ASSET-CATALOG.md](docs/ASSET-CATALOG.md)
 * **Machine-Readable Tile Manifest:** [assets/manifest/nethack-5.0.1-catalog.json](assets/manifest/nethack-5.0.1-catalog.json)

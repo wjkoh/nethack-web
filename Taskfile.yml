@@ -31,12 +31,18 @@ tasks:
     cmds:
       - pnpm build
 
+  mcp:serve:
+    desc: Run the NetHack 5.0.1 MCP stdio server for AI agent apps
+    cmds:
+      - node agent/mcp-server.mjs
+
   test:
-    desc: Run catalog verification, protocol unit tests, and WASM integration suite
+    desc: Run catalog verification, protocol unit tests, WASM integration, and MCP stdio E2E tests
     cmds:
       - python3 scripts/audit_upstream.py --check
       - node engine/test/protocol.test.mjs
       - node engine/test/integration.mjs
+      - node agent/test/mcp.test.mjs
 
   fmt:
     desc: Format project scripts, configuration, and TypeScript sources

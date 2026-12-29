@@ -186,9 +186,10 @@ web_init_nhwindows(int *argcp UNUSED, char **argv UNUSED)
     memset(web_win_types, 0, sizeof(web_win_types));
     web_next_winid = 1;
     iflags.window_inited = TRUE;
-    /* Enable rich graphical flags by default for WebGL2 renderer */
+    /* Enable rich graphical flags by default for WebGL2 renderer & agent HUD */
     iflags.hilite_pet = TRUE;
     iflags.hilite_pile = TRUE;
+    iflags.perm_invent = TRUE;
     flags.time = TRUE;
     (void) web_emit_begin(WEB_OP_INIT, 0, 0);
     web_flush();
@@ -463,8 +464,7 @@ web_select_menu(winid w, int how, MENU_ITEM_P **selected)
 
     *selected = NULL;
     /* Persistent inventory updates are non-blocking HUD refreshes */
-    if (how == PICK_NONE && w > 0 && w < WEB_MAX_WINS
-        && web_win_types[w] == NHW_PERMINVENT) {
+    if (how == PICK_NONE && w == WIN_INVEN) {
         web_flush();
         return 0;
     }

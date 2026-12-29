@@ -22,6 +22,7 @@ Every engineering workstream has its own standalone specification under `docs/pl
 | **Asset Generation** | [04-ASSET-GENERATION-PIPELINE.md](plans/04-ASSET-GENERATION-PIPELINE.md) | Locked 32-color master palette, Day-1 bootstrap atlas for all 1,522 slots, P0 to P3 bespoke pipeline for 1,047 unique tiles, contact-sheet QA, atlas packing, 61 decoded upstream WAVs + 18 SFX |
 | **Unit, Integration, E2E, and Live Tests** | [05-TESTING-STRATEGY.md](plans/05-TESTING-STRATEGY.md) | Codec/pathfinding/UI unit tests, all 9 upstream NetHack Lua suites, headless WASM worker and IDBFS round-trips, Playwright multi-browser/mobile E2E, golden visual diffs, 5,000-turn live soak test |
 | **Deployment and Ops** | [06-DEPLOY-AND-OPS.md](plans/06-DEPLOY-AND-OPS.md) | Cloudflare Pages static hosting, `COOP`/`COEP` headers, Brotli size budgets, GitHub Actions PR preview, staging on `main`, tagged `vX.Y.Z` production promotion, rollback runbook |
+| **AI Agent MCP Server** | [07-AI-AGENT-MCP-SERVER.md](plans/07-AI-AGENT-MCP-SERVER.md) | Zero-dependency `stdio` MCP server (`agent/mcp-server.mjs`) with 7 tools, catalog-labeled entity observations, cropped ASCII viewports, and base64 save checkpointing for Claude, ChatGPT, and Antigravity |
 
 Supporting audits:
 * **Line-by-Line Upstream Codebase Review:** [CODEBASE-AUDIT.md](CODEBASE-AUDIT.md)
