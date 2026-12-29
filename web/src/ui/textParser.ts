@@ -658,6 +658,184 @@ export function isEngineNoiseMessage(rawMsg: string): boolean {
   );
 }
 
+export interface OrganizedActionEntry<T> {
+  item: T;
+  label: string;
+  tier: "primary" | "secondary" | "more" | "hide";
+  rank: number;
+}
+
+export function isDoWhatMenuPrompt(prompt: string): boolean {
+  const low = (prompt || "").trim().toLowerCase();
+  return low.startsWith("do what with ") || low.includes("is empty.  do what with it?");
+}
+
+/**
+ * Prioritize and clean NetHack 5.0.1's verbose alphabetical "Do what with ...?" menus
+ * (both iactions.c item actions and pickup.c container actions) into 2-4 crisp primary
+ * web actions plus a collapsible "More actions" group, hiding TTY-only letter rebinding.
+ */
+export function classifyDoWhatOption(
+  rawText: string,
+  accelChar: string,
+  prompt: string
+): { label: string; tier: "primary" | "secondary" | "more" | "hide"; rank: number } {
+  const stripped = stripKeyPrefix(rawText);
+  const low = stripped.toLowerCase();
+  const pLow = prompt.toLowerCase();
+
+  // Container loot menu (pickup.c in_or_out_menu)
+  const isContainerMenu =
+    low.includes("take something out") ||
+    low.includes("put something in") ||
+    low.includes("both; take out") ||
+    low.includes("reverse; put in") ||
+    low.includes("stash items") ||
+    low.includes("look inside") ||
+    low === "do nothing" ||
+    low === "next container";
+
+  if (isContainerMenu) {
+    if (low.includes("take something out")) return { label: "Take Out", tier: "primary", rank: 1 };
+    if (low.includes("put something in")) return { label: "Put In", tier: "primary", rank: 2 };
+    if (low.includes("look inside")) return { label: "Look Inside", tier: "secondary", rank: 3 };
+    if (low === "do nothing" || low === "help") return { label: stripped, tier: "hide", rank: 99 };
+    if (low.includes("both; take out")) return { label: "Take Out, Then Put In", tier: "more", rank: 20 };
+    if (low.includes("reverse; put in")) return { label: "Put In, Then Take Out", tier: "more", rank: 21 };
+    if (low.includes("stash")) return { label: "Quick Stash Matching Items", tier: "more", rank: 22 };
+    if (low.includes("next container")) return { label: "Next Container", tier: "more", rank: 23 };
+    return { label: stripped, tier: "more", rank: 30 };
+  }
+
+  // Hide pure 1980s TTY inventory slot letter rebinding ("Adjust inventory by assigning new letter")
+  if (low.includes("assigning new letter")) {
+    return { label: stripped, tier: "hide", rank: 99 };
+  }
+
+  // Hide disabled/unavailable placeholder entries ("[already wearing ...]") into More
+  if (stripped.startsWith("[") && stripped.endsWith("]")) {
+    return { label: stripped.slice(1, -1), tier: "more", rank: 80 };
+  }
+
+  // Primary item-specific verbs (always top of list!)
+  if (low.startsWith("quaff (drink)")) {
+    return { label: "Drink Potion", tier: "primary", rank: 1 };
+  }
+  if (low.startsWith("read ") || low.startsWith("study ")) {
+    const isBook = pLow.includes("spellbook") || low.includes("spellbook") || low.includes("learn");
+    return { label: isBook ? "Study Spellbook" : "Read Scroll", tier: "primary", rank: 1 };
+  }
+  if (low.startsWith("eat ") || low.includes("open") && low.includes("eat the contents")) {
+    return { label: "Eat", tier: "primary", rank: 1 };
+  }
+  if (low.startsWith("zap this wand")) {
+    return { label: "Zap Wand", tier: "primary", rank: 1 };
+  }
+  if (low.startsWith("open this container") || low.startsWith("reach into this bag")) {
+    return { label: "Open / Loot", tier: "primary", rank: 1 };
+  }
+  if (low.startsWith("wear this armor")) {
+    return { label: "Wear Armor", tier: "primary", rank: 1 };
+  }
+  if (low.startsWith("take off this armor")) {
+    return { label: "Take Off Armor", tier: "primary", rank: 1 };
+  }
+  if (low.startsWith("put this ") || low.startsWith("put these ")) {
+    return { label: stripped.replace(/\s+on$/, "").replace(/^Put /, "Put On "), tier: "primary", rank: 1 };
+  }
+  if (low.startsWith("remove this ")) {
+    return { label: stripped, tier: "primary", rank: 1 };
+  }
+  if (low.startsWith("wield this ") && low.includes("as your weapon")) {
+    return { label: "Wield Weapon", tier: "primary", rank: 1 };
+  }
+  if (low.includes("un-wield")) {
+    return { label: "Unwield", tier: "primary", rank: 2 };
+  }
+  if (low.startsWith("offer this ") || low.includes("sacrifice")) {
+    return { label: "Offer Sacrifice", tier: "primary", rank: 1 };
+  }
+  if (low.startsWith("buy this unpaid")) {
+    return { label: "Buy Item", tier: "primary", rank: 1 };
+  }
+  if (low.startsWith("try to invoke")) {
+    return { label: "Invoke Power", tier: "primary", rank: 2 };
+  }
+  if (
+    low.startsWith("light this ") ||
+    low.startsWith("extinguish this ") ||
+    low.startsWith("play this musical") ||
+    low.startsWith("use this ") ||
+    low.startsWith("use the can") ||
+    low.startsWith("blow ") ||
+    low.startsWith("ring the bell") ||
+    low.startsWith("dig with ") ||
+    low.startsWith("peer into ") ||
+    low.startsWith("take a photograph") ||
+    low.startsWith("clean yourself") ||
+    low.startsWith("write on something") ||
+    low.startsWith("attach this leash") ||
+    low.startsWith("detach this leash") ||
+    low.startsWith("place this saddle") ||
+    low.startsWith("listen through") ||
+    low.startsWith("show something its reflection") ||
+    low.startsWith("make this figurine") ||
+    low.startsWith("lash out") ||
+    low.startsWith("grapple ") ||
+    low.startsWith("arm this trap") ||
+    low.startsWith("flip a coin")
+  ) {
+    return { label: stripped.replace(/\s+this\s+(?:light source|musical instrument|digging tool)$/, ""), tier: "primary", rank: 2 };
+  }
+  if (low.startsWith("rub this ") || low.startsWith("rub something ")) {
+    return { label: stripped.replace(/\s+this\s+/, " "), tier: "secondary", rank: 4 };
+  }
+  if (low.startsWith("dip something into")) {
+    return { label: "Dip Item in Potion", tier: "secondary", rank: 5 };
+  }
+  if (low.startsWith("tip all the contents")) {
+    return { label: "Empty Container", tier: "secondary", rank: 6 };
+  }
+  if (low.startsWith("shoot ")) {
+    return { label: "Fire / Shoot", tier: "primary", rank: 2 };
+  }
+  if (low.startsWith("throw ")) {
+    const isThrowable =
+      pLow.includes("potion") ||
+      pLow.includes("dagger") ||
+      pLow.includes("dart") ||
+      pLow.includes("spear") ||
+      pLow.includes("shuriken") ||
+      pLow.includes("knife") ||
+      pLow.includes("rock") ||
+      pLow.includes("gem") ||
+      pLow.includes("pie");
+    return { label: "Throw", tier: isThrowable ? "secondary" : "more", rank: isThrowable ? 7 : 32 };
+  }
+  if (low.startsWith("drop this ")) {
+    return { label: "Drop", tier: "secondary", rank: 10 };
+  }
+
+  // Everything else (wield scroll in hands, name/call, engrave, quiver, swap, break wand, encyclopedia, split stack) -> More actions
+  if (low.startsWith("wield this ") && low.includes("in your")) {
+    return { label: "Hold in Hands", tier: "more", rank: 40 };
+  }
+  if (low.startsWith("look up information")) {
+    return { label: "Encyclopedia Info", tier: "more", rank: 45 };
+  }
+  if (low.includes("splitting this stack")) {
+    return { label: "Split Stack", tier: "more", rank: 46 };
+  }
+  if (low.startsWith("break this wand")) {
+    return { label: "Break Wand", tier: "more", rank: 47 };
+  }
+  if (accelChar === "c" || accelChar === "C" || low.includes("name ") || low.includes("call ")) {
+    return { label: stripped, tier: "more", rank: 42 };
+  }
+
+  return { label: stripped, tier: "more", rank: 50 };
+}
+
 /**
  * Classify a log message into a semantic visual category for the styled web message feed.
  */

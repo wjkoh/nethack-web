@@ -44,11 +44,13 @@ import {
   type WorldOverlayBubble,
 } from "./ui/worldBubbles";
 import {
+  classifyDoWhatOption,
   classifyLogCategory,
   cleanMenuOption,
   extractDeathCause,
   formatLogLine,
   isAutoFloorListWindow,
+  isDoWhatMenuPrompt,
   isEndgameDisclosurePrompt,
   isEngineNoiseMessage,
   isItemListWindowTitle,
@@ -1826,6 +1828,74 @@ function renderPromptModal(req: InputRequest): void {
         confirmBtn.textContent = n > 0 ? `Confirm (${n})` : "Confirm";
         confirmBtn.disabled = n === 0;
       };
+
+      // Clean, prioritized rendering for verbose NetHack "Do what with ...?" item & container action menus
+      if (how === 1 && isDoWhatMenuPrompt(h.textContent || "")) {
+        const ranked = (menu?.items || [])
+          .filter((it) => it.id !== 0)
+          .map((it) => {
+            const acc = it.accel ? String.fromCharCode(it.accel) : "";
+            const cls = classifyDoWhatOption(it.text, acc, h.textContent || "");
+            return { it, ...cls };
+          })
+          .filter((x) => x.tier !== "hide")
+          .sort((a, b) => a.rank - b.rank);
+
+        const mainRows = ranked.filter((x) => x.tier === "primary" || x.tier === "secondary");
+        const moreRows = ranked.filter((x) => x.tier === "more");
+
+        // Fallback: if nothing classified as primary/secondary, show all rows directly
+        const visibleRows = mainRows.length > 0 ? mainRows : moreRows;
+        const hiddenRows = mainRows.length > 0 ? moreRows : [];
+
+        const makeActionRow = (entry: (typeof ranked)[number], highlight: boolean) => {
+          const btn = document.createElement("button");
+          btn.className = highlight ? "menu-item-btn action-primary-row" : "menu-item-btn";
+          const body = document.createElement("div");
+          body.className = "menu-opt-body";
+          const title = document.createElement("strong");
+          title.textContent = entry.label;
+          body.appendChild(title);
+          btn.appendChild(body);
+          btn.onclick = () => session.sendMenuSelection([{ id: entry.it.id, qty: -1 }]);
+          return btn;
+        };
+
+        visibleRows.forEach((entry, idx) => {
+          list.appendChild(makeActionRow(entry, idx === 0 && entry.tier === "primary"));
+        });
+
+        if (hiddenRows.length > 0) {
+          const moreWrap = document.createElement("div");
+          moreWrap.className = "more-actions-list hidden";
+          for (const entry of hiddenRows) {
+            moreWrap.appendChild(makeActionRow(entry, false));
+          }
+
+          const toggle = document.createElement("button");
+          toggle.className = "more-actions-toggle";
+          toggle.textContent = `More actions (${hiddenRows.length}) ▸`;
+          toggle.onclick = () => {
+            const opening = moreWrap.classList.contains("hidden");
+            moreWrap.classList.toggle("hidden", !opening);
+            toggle.textContent = opening
+              ? `Hide extra actions ▾`
+              : `More actions (${hiddenRows.length}) ▸`;
+          };
+          list.appendChild(toggle);
+          list.appendChild(moreWrap);
+        }
+
+        el.appendChild(list);
+        const actions = document.createElement("div");
+        actions.className = "modal-actions";
+        const closeBtn = document.createElement("button");
+        closeBtn.textContent = "Cancel";
+        closeBtn.onclick = () => session.sendMenuCancel();
+        actions.appendChild(closeBtn);
+        el.appendChild(actions);
+        return;
+      }
 
       for (const it of menu?.items || []) {
         if (it.id === 0 || how === 0) {

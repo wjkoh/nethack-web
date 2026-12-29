@@ -8,11 +8,13 @@ import { buildTileContextActions, describeAltar } from "../src/ui/contextBubble.
 import { classifyItemCategory, parseInventoryItems } from "../src/ui/inventory.ts";
 import { classifyMessageToWorldBubble, resolveBubbleCollisions } from "../src/ui/worldBubbles.ts";
 import {
+  classifyDoWhatOption,
   cleanMenuOption,
   extractDeathCause,
   formatBubbleText,
   formatLogLine,
   isAutoFloorListWindow,
+  isDoWhatMenuPrompt,
   isEndgameDisclosurePrompt,
   isEngineNoiseMessage,
   isItemListWindowTitle,
@@ -462,6 +464,17 @@ assert.ok(
 );
 const petAmbient = classifyMessageToWorldBubble("Your kitten mews.", fakeSession, 1000, fakeMeta, null);
 assert.ok(petAmbient && petAmbient.persistent === false, "Ambient pet barks remain non-persistent");
+
+// 25. Simplified "Do what with ...?" item & container action menus (primary verbs first, TTY noise hidden, rare actions collapsed)
+assert.equal(isDoWhatMenuPrompt("Do what with the scroll labeled KIRJE?"), true);
+assert.equal(isDoWhatMenuPrompt("The large box is empty.  Do what with it?"), true);
+assert.equal(classifyDoWhatOption("Read this scroll", "r", "Do what with the scroll?").tier, "primary");
+assert.equal(classifyDoWhatOption("Quaff (drink) this potion", "q", "Do what with the potion?").label, "Drink Potion");
+assert.equal(classifyDoWhatOption("Adjust inventory by assigning new letter", "i", "Do what with the scroll?").tier, "hide");
+assert.equal(classifyDoWhatOption("Wield this item in your hands", "w", "Do what with the scroll?").tier, "more");
+assert.equal(classifyDoWhatOption("Take something out", "o", "Do what with the large box?").tier, "primary");
+assert.equal(classifyDoWhatOption("Both; take out, then put in", "b", "Do what with the large box?").tier, "more");
+assert.equal(classifyDoWhatOption("Do nothing", "q", "Do what with the large box?").tier, "hide");
 
 for (const q of [
   "For what do you wish?",
