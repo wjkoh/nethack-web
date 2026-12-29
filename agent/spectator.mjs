@@ -126,7 +126,8 @@ const SPECTATOR_HTML = `<!doctype html>
         const py = oy + y * sz;
         if (px < -sz || py < -sz || px > w || py > h) continue;
         if (fg < 1272) {
-          drawTile(bg !== 65535 ? bg : floorTid, px, py, sz);
+          const validBg = bg !== 65535 && bg !== 1272 + 197 && bg !== 1272 + 198 && bg !== 1272 + 0;
+          drawTile(validBg ? bg : floorTid, px, py, sz);
         }
         drawTile(fg, px, py, sz);
       }

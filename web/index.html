@@ -109,6 +109,19 @@
         <div id="quick-belt" class="quick-belt hidden"></div>
       </section>
 
+      <!-- Optional One-Handed 8-Way Touch D-Pad for Mobile / Tablet -->
+      <div id="touch-dpad" class="hud-card hidden" aria-label="Touch Movement Pad">
+        <button data-dir="y" title="Move NW">↖</button>
+        <button data-dir="k" title="Move N">↑</button>
+        <button data-dir="u" title="Move NE">↗</button>
+        <button data-dir="h" title="Move W">←</button>
+        <button data-dir="." class="dpad-center" title="Interact / Wait">•</button>
+        <button data-dir="l" title="Move E">→</button>
+        <button data-dir="b" title="Move SW">↙</button>
+        <button data-dir="j" title="Move S">↓</button>
+        <button data-dir="n" title="Move SE">↘</button>
+      </div>
+
       <!-- Bottom-right zero-keyboard action & display dock -->
       <section id="dock-panel" class="hud-card">
         <button id="btn-actions" class="primary-btn" title="All Dungeon Actions">Actions <kbd class="keycap" id="kbd-actions">Q</kbd></button>
@@ -116,6 +129,7 @@
         <button id="btn-inv" title="Visual Inventory">Bag <kbd class="keycap" id="kbd-inv">E</kbd></button>
         <button id="btn-search" title="Search Nearby">Search <kbd class="keycap" id="kbd-search">R</kbd></button>
         <button id="btn-wait" title="Wait One Turn">Wait <kbd class="keycap" id="kbd-wait">.</kbd></button>
+        <button id="btn-dpad" class="dpad-toggle-btn" title="Toggle 8-Way Touch D-Pad">Pad</button>
         <button id="btn-save" title="Save & Export">Save</button>
         <span class="dock-sep"></span>
         <button id="btn-keys-mode" title="Toggle Modern (WASD + Space/Tab) vs Classic NetHack keyboard">Keys: Modern</button>

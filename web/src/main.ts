@@ -3479,6 +3479,40 @@ document.getElementById("btn-wait")!.onclick = () => {
   clearPersistentBubbles();
   session.sendKey(".");
 };
+const touchDpadEl = document.getElementById("touch-dpad");
+const btnDpadEl = document.getElementById("btn-dpad");
+btnDpadEl?.addEventListener("click", () => {
+  if (!touchDpadEl) return;
+  const opening = touchDpadEl.classList.contains("hidden");
+  touchDpadEl.classList.toggle("hidden", !opening);
+  btnDpadEl.classList.toggle("active", opening);
+});
+touchDpadEl?.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>("button[data-dir]");
+  if (!btn || !session.currentReq) return;
+  const dir = btn.dataset.dir || ".";
+  if (directionPromptActive) {
+    armZapDirection(dir);
+    session.sendKey(dir);
+    return;
+  }
+  if (dir === "." && session.currentReq.reqType === WEB_REQ.POSKEY && floorActionsList.length > 0) {
+    const chosen = floorActionsList[floorActionIndex] || floorActionsList[0];
+    executeContextAction(chosen.act);
+    return;
+  }
+  clearPersistentBubbles();
+  if (dir !== ".") {
+    markMoveAttempt();
+    const d = DIR_KEY_TO_DELTA[dir];
+    if (d) {
+      lastInteractedTile = { x: session.heroX + d[0], y: session.heroY + d[1] };
+      const tgt = session.getCell(lastInteractedTile.x, lastInteractedTile.y);
+      if (tgt && isCellHostile(tgt)) renderer.triggerHeroLunge(d[0], d[1]);
+    }
+  }
+  session.sendKey(dir);
+});
 document.getElementById("btn-save")!.onclick = () => {
   clearPersistentBubbles();
   session.sendKey("S");
