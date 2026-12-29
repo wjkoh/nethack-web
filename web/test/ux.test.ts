@@ -23,6 +23,7 @@ import {
   ynChoiceLabel,
 } from "../src/ui/textParser.ts";
 import { buildGetlinAssist, resolveItemTileId, searchAllMonsters } from "../src/ui/getlinAssist.ts";
+import { isPrologueWindow, isTombstoneWindow, parseTombstoneData } from "../src/ui/cinematics.ts";
 import type { AtlasMeta } from "../src/render/webgl2.ts";
 
 function makeGrid(): MapCell[] {
@@ -333,5 +334,24 @@ assert.equal(looksLikeItemLine("an uncursed potion of healing"), true);
 assert.equal(resolveItemTileId(fakeMeta, "an uncursed potion of healing"), POTION_ID);
 assert.equal(resolveItemTileId(fakeMeta, "3 blessed food rations"), FOOD_ID);
 assert.equal(resolveItemTileId(fakeMeta, "a large box"), CHEST_ID);
+
+// 19. Frameless Cinematic Prologue & Carved Tombstone RIP parser
+assert.equal(isPrologueWindow("It is written in the Book of Tyr"), true);
+const ripLines = [
+  "          ----------",
+  "         /          \\",
+  "        /    REST    \\",
+  "       /   IN PEACE   \\",
+  "      |     Astrid     |",
+  "      |      42 Au     |",
+  "      |   killed by a  |",
+  "      |     kobold     |",
+  "      |      2026      |",
+];
+assert.equal(isTombstoneWindow(ripLines), true);
+const parsedStone = parseTombstoneData(ripLines, "Astrid", 0, "died", "Dlvl:3");
+assert.equal(parsedStone.name, "Astrid");
+assert.equal(parsedStone.gold, "42 Au");
+assert.ok(parsedStone.causeLines.join(" ").includes("killed by a kobold"));
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

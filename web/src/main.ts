@@ -68,6 +68,13 @@ import {
   searchAllMonsters,
   type AssistOption,
 } from "./ui/getlinAssist";
+import {
+  buildCarvedTombstoneSvg,
+  isPrologueWindow,
+  isTombstoneWindow,
+  parseTombstoneData,
+  renderCinematicPrologue,
+} from "./ui/cinematics";
 
 const glCanvas = document.getElementById("gl-canvas") as HTMLCanvasElement;
 const hudCanvas = document.getElementById("hud-canvas") as HTMLCanvasElement;
@@ -1372,14 +1379,20 @@ function renderMinimap(): void {
   }
 }
 
-function showModal(contentFn: (el: HTMLElement) => void): void {
+function showModal(contentFn: (el: HTMLElement) => void, frameless = false): void {
   modalCardEl.innerHTML = "";
+  modalBackdropEl.classList.toggle("cinematic", frameless);
+  modalCardEl.classList.toggle("frameless", frameless);
+  modalBackdropEl.onclick = null;
   contentFn(modalCardEl);
   modalBackdropEl.classList.remove("hidden");
 }
 
 function hideModal(): void {
   modalBackdropEl.classList.add("hidden");
+  modalBackdropEl.classList.remove("cinematic");
+  modalCardEl.classList.remove("frameless");
+  modalBackdropEl.onclick = null;
   modalCardEl.innerHTML = "";
 }
 
@@ -1816,6 +1829,49 @@ function renderPromptModal(req: InputRequest): void {
     const parsed = parseTextWindowContent(rawLines);
     const meta = renderer.getAtlasMeta();
 
+    // 1. Frameless full-viewport Cinematic Tombstone Memorial (replaces 1985 ASCII RIP box!)
+    if (isTombstoneWindow(rawLines)) {
+      const heroTitle = session.getStatusStr(BL_FIELD.TITLE, activeHeroName);
+      const dlvl = session.getStatusStr(BL_FIELD.LEVELDESC, "Dlvl:1");
+      const gold = session.heroTelem?.gold ?? session.getStatusNum(BL_FIELD.GOLD, 0);
+      const cause = extractDeathCause(session.messages, session.exitBanner);
+      const info = parseTombstoneData(rawLines, heroTitle, gold, cause, dlvl);
+      showModal((el) => {
+        const stage = document.createElement("div");
+        stage.className = "prologue-stage memorial-stage";
+        stage.appendChild(buildCarvedTombstoneSvg(info));
+        const btn = document.createElement("button");
+        btn.className = "prologue-cta";
+        btn.textContent = "View Run Summary";
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          session.sendKey(" ");
+        };
+        stage.appendChild(btn);
+        el.appendChild(stage);
+      }, true);
+      modalBackdropEl.onclick = () => session.sendKey(" ");
+      return;
+    }
+
+    // 2. Frameless full-viewport Mythic Prologue ("It is written in the Book of Tyr")
+    if (isPrologueWindow(parsed.title) && parsed.paragraphs.length > 0) {
+      const heroCell = session.getCell(session.heroX, session.heroY);
+      const roleWord = activeHeroRaceRole.split(" ").pop() || "Valkyrie";
+      const heroTid =
+        heroCell && heroCell.fgTile !== WEB_TILE_NONE
+          ? heroCell.fgTile
+          : findTileIdByName(meta, roleWord);
+      const heroSprite = heroTid !== null ? makeTileSpriteEl(heroTid, meta) : null;
+      showModal((el) => {
+        renderCinematicPrologue(el, parsed.title, parsed.paragraphs, heroSprite, () => {
+          session.sendKey(" ");
+        });
+      }, true);
+      modalBackdropEl.onclick = () => session.sendKey(" ");
+      return;
+    }
+
     showModal((el) => {
       const h = document.createElement("h3");
       h.className = "modal-title";
@@ -1991,24 +2047,31 @@ function showDeathSummaryModal(_exitCode: number): void {
       box.innerHTML = `<div class="morgue-stat-lbl">${lbl}</div><div class="morgue-stat-val">${val}</div>`;
       statGrid.appendChild(box);
     }
-    el.appendChild(statGrid);
 
     const attrLine = document.createElement("div");
     attrLine.className = "modal-subtitle";
     attrLine.style.marginBottom = "10px";
     attrLine.textContent = `Attributes: ${attrs}`;
-    el.appendChild(attrLine);
-
-    if (ripBlock) {
-      const ripHdr = document.createElement("div");
-      ripHdr.className = "morgue-section-hdr";
-      ripHdr.textContent = "Tombstone";
-      el.appendChild(ripHdr);
-      const pre = document.createElement("pre");
-      pre.className = "text-win-pre";
-      pre.style.maxHeight = "180px";
-      pre.textContent = ripBlock;
-      el.appendChild(pre);
+    if (ripBlock || !ascended) {
+      const stoneInfo = parseTombstoneData(
+        ripBlock ? ripBlock.split("\n") : [],
+        title,
+        gold,
+        deathMsg,
+        dlvl
+      );
+      const heroSplit = document.createElement("div");
+      heroSplit.className = "morgue-memorial-row";
+      heroSplit.appendChild(buildCarvedTombstoneSvg(stoneInfo));
+      const rightCol = document.createElement("div");
+      rightCol.className = "morgue-memorial-stats";
+      rightCol.appendChild(statGrid);
+      rightCol.appendChild(attrLine);
+      heroSplit.appendChild(rightCol);
+      el.appendChild(heroSplit);
+    } else {
+      el.appendChild(statGrid);
+      el.appendChild(attrLine);
     }
 
     if (finalItems.length > 0) {

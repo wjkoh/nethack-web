@@ -851,12 +851,169 @@ button kbd {
   padding: 16px;
 }
 
+#modal-backdrop.cinematic {
+  background: radial-gradient(ellipse at 50% 42%, rgba(12, 16, 28, 0.84) 0%, rgba(4, 6, 12, 0.96) 76%);
+  backdrop-filter: blur(4px);
+  cursor: pointer;
+}
+
 #modal-card {
-  width: min(560px, 100%);
-  max-height: 82vh;
+  width: min(640px, 100%);
+  max-height: 86vh;
   overflow-y: auto;
   padding: 18px 20px;
   border-color: var(--panel-border-hi);
+}
+
+#modal-card.frameless {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  width: min(680px, 100%);
+  max-height: 92vh;
+  padding: 12px;
+  cursor: default;
+}
+
+@keyframes cinematicFadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.prologue-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  animation: cinematicFadeUp 420ms ease-out both;
+}
+
+.prologue-emblem-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  width: min(380px, 85%);
+  margin-bottom: 4px;
+}
+
+.prologue-rule {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 190, 85, 0.72), transparent);
+}
+
+.prologue-hero-sprite {
+  transform: scale(1.9);
+  margin: 10px 8px;
+  filter: drop-shadow(0 0 12px rgba(255, 190, 85, 0.55));
+}
+
+.prologue-kicker {
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-style: italic;
+  font-size: 14px;
+  letter-spacing: 0.14em;
+  color: rgba(255, 214, 138, 0.78);
+}
+
+.prologue-title {
+  margin: 0 0 12px;
+  font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  font-size: clamp(24px, 3.6vw, 34px);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-gold);
+  text-shadow: 0 2px 24px rgba(255, 190, 85, 0.35);
+}
+
+.prologue-body {
+  max-width: 560px;
+  font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  font-size: 17px;
+  line-height: 1.75;
+  color: #f3ece0;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
+  margin-bottom: 14px;
+}
+
+.prologue-body p {
+  margin: 0 0 14px;
+  animation: cinematicFadeUp 460ms ease-out both;
+}
+
+.prologue-body p:last-child {
+  margin-bottom: 0;
+}
+
+.prologue-lead {
+  color: #fff6e6;
+}
+
+.prologue-cta {
+  padding: 10px 28px;
+  font-family: Georgia, serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-gold);
+  background: rgba(255, 190, 85, 0.12);
+  border: 1px solid rgba(255, 190, 85, 0.78);
+  border-radius: 999px;
+  box-shadow: 0 0 24px rgba(255, 190, 85, 0.22);
+  transition: transform 140ms ease, background 140ms ease;
+}
+
+.prologue-cta:hover {
+  background: rgba(255, 190, 85, 0.24);
+  transform: translateY(-1px);
+}
+
+.prologue-hint {
+  font-size: 11px;
+  color: var(--text-dim);
+  letter-spacing: 0.06em;
+  margin-top: 2px;
+}
+
+.tombstone-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.tombstone-svg {
+  max-width: 100%;
+  height: auto;
+  filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.85));
+}
+
+.morgue-memorial-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 10px;
+}
+
+.morgue-memorial-row .tombstone-svg {
+  width: 200px;
+  height: auto;
+}
+
+.morgue-memorial-stats {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .morgue-memorial-row {
+    flex-direction: column;
+  }
 }
 
 .modal-title { margin: 0 0 10px 0; color: var(--accent-gold); font-size: 16px; }
