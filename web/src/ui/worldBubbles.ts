@@ -9,6 +9,8 @@ export interface WorldOverlayBubble {
   id: number;
   wx: number;
   wy: number;
+  anchorKey: string;
+  priority: number; // 3 = combat/critical, 2 = notable/loot/lore, 1 = ambient
   text: string;
   tone: BubbleTone;
   bornAt: number;
@@ -17,6 +19,16 @@ export interface WorldOverlayBubble {
     label: string;
     keys: string;
   };
+}
+
+export interface BubbleBox {
+  id: number;
+  x: number; // center X
+  y: number; // bottom Y (bubble transforms -50%, -100%)
+  w: number;
+  h: number;
+  priority: number;
+  bornAt: number;
 }
 
 let nextBubbleId = 1;
@@ -59,8 +71,62 @@ function findTileByName(
 }
 
 /**
- * Route gameplay messages into world-anchored bubbles pinned directly over the
- * relevant game object (boulder, door, monster, pet, fountain, loot, or hero).
+ * Pure 2D AABB collision resolver for floating world bubbles.
+ * Highest-priority / newest bubbles claim their exact tile anchor first;
+ * older or lower-priority bubbles shift cleanly upward with a 6px margin
+ * so two bubbles can never overlap visually.
+ */
+export function resolveBubbleCollisions(
+  boxes: ReadonlyArray<BubbleBox>,
+  minTopY = 56,
+  gapPx = 6
+): Map<number, { x: number; y: number }> {
+  // Sort highest priority first, then newest first
+  const sorted = [...boxes].sort((a, b) => {
+    if (b.priority !== a.priority) return b.priority - a.priority;
+    return b.bornAt - a.bornAt;
+  });
+
+  const placed: Array<{ left: number; right: number; top: number; bottom: number }> = [];
+  const result = new Map<number, { x: number; y: number }>();
+
+  for (const box of sorted) {
+    let bottom = box.y;
+    const left = box.x - box.w / 2;
+    const right = box.x + box.w / 2;
+
+    // Iteratively nudge upward until completely free of all placed rects
+    let changed = true;
+    let guard = 0;
+    while (changed && guard++ < 12) {
+      changed = false;
+      const top = bottom - box.h;
+      for (const p of placed) {
+        const overlapX = left < p.right + gapPx && right > p.left - gapPx;
+        const overlapY = top < p.bottom + gapPx && bottom > p.top - gapPx;
+        if (overlapX && overlapY) {
+          bottom = p.top - gapPx;
+          changed = true;
+          break;
+        }
+      }
+    }
+
+    if (bottom - box.h < minTopY) {
+      bottom = minTopY + box.h;
+    }
+
+    placed.push({ left, right, top: bottom - box.h, bottom });
+    result.set(box.id, { x: box.x, y: bottom });
+  }
+
+  return result;
+}
+
+/**
+ * Route gameplay messages into prioritized, object-anchored world bubbles.
+ * Routine movement churn (pet swaps, door opens) stays quietly in the message log
+ * so combat and obstacle bubbles stay razor clean.
  */
 export function classifyMessageToWorldBubble(
   msg: string,
@@ -73,81 +139,87 @@ export function classifyMessageToWorldBubble(
   if (!trimmed || trimmed.length < 3) return null;
   const low = trimmed.toLowerCase();
 
-  // Suppress pure input prompts / menu noise (already handled by modals / direction pad)
+  // Suppress prompt noise AND routine low-value movement churn (stays in message log)
   if (
     low.startsWith("in what direction") ||
     low.startsWith("which direction") ||
     low.startsWith("what do you want to") ||
     low.startsWith("which ") ||
     low === "never mind." ||
-    low === "okay."
+    low === "okay." ||
+    low.includes("you displaced ") ||
+    low.includes("swapped") ||
+    low.includes("swap places") ||
+    low === "the door opens." ||
+    low === "the door closes." ||
+    low.startsWith("velkommen ") ||
+    low.startsWith("welcome to nethack")
   ) {
     return null;
   }
 
-  // 1. Loot right under hero -> anchor over hero with 1-click Pick Up chip
+  const make = (
+    wx: number,
+    wy: number,
+    text: string,
+    tone: BubbleTone,
+    priority: number,
+    durationMs: number,
+    quickAction?: { label: string; keys: string }
+  ): WorldOverlayBubble => ({
+    id: nextBubbleId++,
+    wx,
+    wy,
+    anchorKey: `${wx},${wy}`,
+    priority,
+    text,
+    tone,
+    bornAt: nowMs,
+    durationMs,
+    quickAction,
+  });
+
+  // 1. Combat hit / miss / kill -> Priority 3, anchored directly over monster or hero
+  if (
+    low.includes("misses") ||
+    low.includes("you hit") ||
+    low.includes("you kill") ||
+    low.includes("hits!") ||
+    low.includes("bites!") ||
+    low.includes("claws!") ||
+    low.includes("stings!")
+  ) {
+    const monPos = findNearestCell(
+      session,
+      (x, y) => {
+        const c = session.getCell(x, y);
+        return Boolean(c && isCellHostile(c));
+      },
+      3
+    );
+    const targetHero = low.includes("hits!") || low.includes("bites!") || low.includes("claws!");
+    const pos = targetHero || !monPos ? { x: session.heroX, y: session.heroY } : monPos;
+    return make(pos.x, pos.y, trimmed, "combat", 3, 2100);
+  }
+
+  // 2. Loot right under hero -> Priority 2 with 1-click Pick Up chip
   if (
     low.startsWith("you see here ") ||
     low.startsWith("there are several objects") ||
     low.startsWith("there are many objects")
   ) {
-    return {
-      id: nextBubbleId++,
-      wx: session.heroX,
-      wy: session.heroY,
-      text: trimmed.replace(/^You see here\s+/i, ""),
-      tone: "loot",
-      bornAt: nowMs,
-      durationMs: 4200,
-      quickAction: { label: "Pick Up", keys: "," },
-    };
-  }
-
-  // 2. Floor engraving / lore sign
-  if (low.startsWith("you read:") || low.includes("is engraved here")) {
-    return {
-      id: nextBubbleId++,
-      wx: session.heroX,
-      wy: session.heroY,
-      text: trimmed,
-      tone: "lore",
-      bornAt: nowMs,
-      durationMs: 4800,
-    };
-  }
-
-  // 3. Pet speech / interaction -> anchor over nearest pet
-  if (
-    low.includes("your little dog") ||
-    low.includes("your kitten") ||
-    low.includes("your dog") ||
-    low.includes("your cat") ||
-    low.includes("your pony") ||
-    low.includes("barks") ||
-    low.includes("mews") ||
-    low.includes("whines") ||
-    low.includes("wags")
-  ) {
-    const petPos = findNearestCell(
-      session,
-      (x, y) => {
-        const c = session.getCell(x, y);
-        return Boolean(c && isCellMonster(c) && (c.mgFlags & MG_FLAGS.PET) !== 0);
-      },
-      7
+    return make(
+      session.heroX,
+      session.heroY,
+      trimmed.replace(/^You see here\s+/i, ""),
+      "loot",
+      2,
+      3600,
+      { label: "Pick Up", keys: "," }
     );
-    return {
-      id: nextBubbleId++,
-      wx: petPos ? petPos.x : session.heroX,
-      wy: petPos ? petPos.y : session.heroY,
-      text: trimmed,
-      tone: "pet",
-      bornAt: nowMs,
-      durationMs: 3200,
-    };
   }
 
-  // 4. Boulder / Door / Fountain / Altar / Chest / Statue interaction -> anchor over that exact object!
+  // 3. Boulder / Door / Fountain / Altar / Chest / Statue / Trap interaction -> Priority 3 over exact object
   const objectKeywords: ReadonlyArray<[string, BubbleTone]> = [
     ["boulder", "alert"],
     ["door", "alert"],
@@ -167,51 +239,48 @@ export function classifyMessageToWorldBubble(
         Math.max(Math.abs(lastTarget.x - session.heroX), Math.abs(lastTarget.y - session.heroY)) <= 2
           ? lastTarget
           : null);
-      return {
-        id: nextBubbleId++,
-        wx: objPos ? objPos.x : session.heroX,
-        wy: objPos ? objPos.y : session.heroY,
-        text: trimmed,
-        tone: low.includes("vain") || low.includes("locked") || low.includes("resists") || low.includes("fail") || low.includes("can't") || low.includes("ouch")
-          ? "alert"
-          : tone,
-        bornAt: nowMs,
-        durationMs: 3400,
-      };
+      const pos = objPos || { x: session.heroX, y: session.heroY };
+      const isErr =
+        low.includes("vain") ||
+        low.includes("locked") ||
+        low.includes("resists") ||
+        low.includes("fail") ||
+        low.includes("can't") ||
+        low.includes("ouch");
+      return make(pos.x, pos.y, trimmed, isErr ? "alert" : tone, 3, 2900);
     }
   }
 
-  // 5. Combat hit / miss / kill -> anchor over nearest hostile monster or hero
+  // 4. Floor engraving / lore sign -> Priority 2
+  if (low.startsWith("you read:") || low.includes("is engraved here")) {
+    return make(session.heroX, session.heroY, trimmed, "lore", 2, 4200);
+  }
+
+  // 5. Pet speech -> Priority 1 over pet tile (won't crowd combat!)
   if (
-    low.includes("misses") ||
-    low.includes("you hit") ||
-    low.includes("you kill") ||
-    low.includes("hits!") ||
-    low.includes("bites!") ||
-    low.includes("claws!") ||
-    low.includes("stings!")
+    low.includes("your little dog") ||
+    low.includes("your kitten") ||
+    low.includes("your dog") ||
+    low.includes("your cat") ||
+    low.includes("your pony") ||
+    low.includes("barks") ||
+    low.includes("mews") ||
+    low.includes("whines") ||
+    low.includes("wags")
   ) {
-    const monPos = findNearestCell(
+    const petPos = findNearestCell(
       session,
       (x, y) => {
         const c = session.getCell(x, y);
-        return Boolean(c && isCellHostile(c));
+        return Boolean(c && isCellMonster(c) && (c.mgFlags & MG_FLAGS.PET) !== 0);
       },
-      3
+      7
     );
-    const targetHero = low.includes("hits!") || low.includes("bites!") || low.includes("claws!");
-    return {
-      id: nextBubbleId++,
-      wx: targetHero || !monPos ? session.heroX : monPos.x,
-      wy: targetHero || !monPos ? session.heroY : monPos.y,
-      text: trimmed,
-      tone: "combat",
-      bornAt: nowMs,
-      durationMs: 2600,
-    };
+    const pos = petPos || { x: session.heroX, y: session.heroY };
+    return make(pos.x, pos.y, trimmed, "pet", 1, 2400);
   }
 
-  // 6. Quoted NPC / shopkeeper speech
+  // 6. Quoted NPC / shopkeeper speech -> Priority 2
   if (trimmed.includes('"')) {
     const npcPos = findNearestCell(
       session,
@@ -221,18 +290,11 @@ export function classifyMessageToWorldBubble(
       },
       6
     );
-    return {
-      id: nextBubbleId++,
-      wx: npcPos ? npcPos.x : session.heroX,
-      wy: npcPos ? npcPos.y : session.heroY,
-      text: trimmed,
-      tone: "speech",
-      bornAt: nowMs,
-      durationMs: 4200,
-    };
+    const pos = npcPos || { x: session.heroX, y: session.heroY };
+    return make(pos.x, pos.y, trimmed, "speech", 2, 3600);
   }
 
-  // 7. Failure / Warning / Status feedback -> anchor over last interacted tile or hero
+  // 7. Failure / Warning / Status feedback -> Priority 3
   const isFailureOrAlert =
     low.includes("in vain") ||
     low.includes("can't") ||
@@ -255,25 +317,9 @@ export function classifyMessageToWorldBubble(
       Math.max(Math.abs(lastTarget.x - session.heroX), Math.abs(lastTarget.y - session.heroY)) <= 1
         ? lastTarget
         : { x: session.heroX, y: session.heroY };
-    return {
-      id: nextBubbleId++,
-      wx: anchor.x,
-      wy: anchor.y,
-      text: trimmed,
-      tone: "alert",
-      bornAt: nowMs,
-      durationMs: 3400,
-    };
+    return make(anchor.x, anchor.y, trimmed, "alert", 3, 2900);
   }
 
-  // 8. General gameplay feedback (pickups, level messages, discoveries) -> crisp hero bubble
-  return {
-    id: nextBubbleId++,
-    wx: session.heroX,
-    wy: session.heroY,
-    text: trimmed,
-    tone: "lore",
-    bornAt: nowMs,
-    durationMs: 3000,
-  };
+  // 8. General discovery / status feedback -> Priority 1
+  return make(session.heroX, session.heroY, trimmed, "lore", 1, 2400);
 }

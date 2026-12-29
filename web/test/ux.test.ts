@@ -4,7 +4,7 @@ import { MAP_COLS, MAP_ROWS, type MapCell } from "../src/engine/session.ts";
 import { findPathAStar, findAutoExploreTarget } from "../src/engine/pathfinding.ts";
 import { buildTileContextActions } from "../src/ui/contextBubble.ts";
 import { parseInventoryItems } from "../src/ui/inventory.ts";
-import { classifyMessageToWorldBubble } from "../src/ui/worldBubbles.ts";
+import { classifyMessageToWorldBubble, resolveBubbleCollisions } from "../src/ui/worldBubbles.ts";
 import type { AtlasMeta } from "../src/render/webgl2.ts";
 
 function makeGrid(): MapCell[] {
@@ -148,5 +148,19 @@ assert.ok(boulderBubble, "Expected world bubble for failed boulder push");
 assert.equal(boulderBubble.wx, 10);
 assert.equal(boulderBubble.wy, 6, "Bubble should anchor directly over the boulder tile (10,6)");
 assert.equal(boulderBubble.tone, "alert");
+
+// 6. Routine pet-swap message stays in log (no bubble clutter during combat)
+const swapBubble = classifyMessageToWorldBubble("You displaced your little dog.", fakeSession, 1000, fakeMeta, null);
+assert.equal(swapBubble, null, "Routine pet displacement should stay in log instead of overlapping combat");
+
+// 7. 2D AABB collision resolver separates overlapping bubbles cleanly
+const resolved = resolveBubbleCollisions([
+  { id: 1, x: 400, y: 300, w: 200, h: 36, priority: 3, bornAt: 1000 },
+  { id: 2, x: 420, y: 295, w: 200, h: 36, priority: 1, bornAt: 900 },
+]);
+const p1 = resolved.get(1)!;
+const p2 = resolved.get(2)!;
+assert.equal(p1.y, 300, "Highest-priority combat bubble keeps exact tile anchor");
+assert.ok(p2.y <= p1.y - 36 - 6, `Lower-priority bubble must shift cleanly above (p1.y=${p1.y}, p2.y=${p2.y})`);
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, and inventory unit tests passed.");

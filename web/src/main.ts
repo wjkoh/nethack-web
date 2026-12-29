@@ -32,6 +32,8 @@ import {
 } from "./ui/inventory";
 import {
   classifyMessageToWorldBubble,
+  resolveBubbleCollisions,
+  type BubbleBox,
   type WorldOverlayBubble,
 } from "./ui/worldBubbles";
 
@@ -154,25 +156,32 @@ const session = new NetHackBrowserSession({
     renderMinimap();
   },
   onMessage(text) {
+    const now = performance.now();
     const bubble = classifyMessageToWorldBubble(
       text,
       session,
-      performance.now(),
+      now,
       renderer.getAtlasMeta(),
       lastInteractedTile
     );
     if (bubble) {
-      // Avoid stacking duplicate text right over the same tile
-      const dup = worldBubbles.find(
-        (b) => b.text === bubble.text && performance.now() - b.bornAt < 800
-      );
-      if (!dup) {
-        worldBubbles.push(bubble);
-        while (worldBubbles.length > 5) {
-          const old = worldBubbles.shift()!;
-          bubbleDomMap.get(old.id)?.remove();
-          bubbleDomMap.delete(old.id);
+      // Per-anchor coalescing: keep at most 1 live bubble per tile (higher priority or newer wins)
+      const existingIdx = worldBubbles.findIndex((b) => b.anchorKey === bubble.anchorKey);
+      if (existingIdx !== -1) {
+        const prev = worldBubbles[existingIdx];
+        if (bubble.priority >= prev.priority || now - prev.bornAt > 700) {
+          bubbleDomMap.get(prev.id)?.remove();
+          bubbleDomMap.delete(prev.id);
+          worldBubbles.splice(existingIdx, 1);
+        } else {
+          return;
         }
+      }
+      worldBubbles.push(bubble);
+      while (worldBubbles.length > 4) {
+        const old = worldBubbles.shift()!;
+        bubbleDomMap.get(old.id)?.remove();
+        bubbleDomMap.delete(old.id);
       }
     }
   },
@@ -387,6 +396,8 @@ function executeContextAction(act: ContextAction): void {
         id: Date.now(),
         wx: session.heroX,
         wy: session.heroY,
+        anchorKey: `${session.heroX},${session.heroY}`,
+        priority: 2,
         text: "No unexplored floor visible — search walls or take stairs!",
         tone: "lore",
         bornAt: performance.now(),
@@ -488,6 +499,8 @@ function executeContextAction(act: ContextAction): void {
 // =========================================================================
 
 function syncWorldBubbles(nowMs: number): void {
+  const boxes: BubbleBox[] = [];
+
   for (let i = worldBubbles.length - 1; i >= 0; i--) {
     const b = worldBubbles[i];
     const age = nowMs - b.bornAt;
@@ -519,7 +532,7 @@ function syncWorldBubbles(nowMs: number): void {
             kind: "keys",
             keys: qa.keys,
           });
-          b.bornAt = 0; // dismiss immediately
+          b.bornAt = 0;
         };
         el.appendChild(btn);
       }
@@ -528,14 +541,32 @@ function syncWorldBubbles(nowMs: number): void {
     }
 
     const screen = renderer.tileToScreen(b.wx, b.wy);
-    const stackOffset = (worldBubbles.length - 1 - i) * 34;
-    const clampedX = Math.max(135, Math.min(window.innerWidth - 135, screen.x));
-    const clampedY = Math.max(76, Math.min(window.innerHeight - 90, screen.y - screen.tilePx * 0.55 - stackOffset));
-    el.style.left = `${clampedX}px`;
-    el.style.top = `${clampedY}px`;
-    const fadeWindow = 500;
-    const remaining = b.durationMs - age;
-    el.style.opacity = remaining < fadeWindow ? String(Math.max(0, remaining / fadeWindow)) : "1";
+    const w = el.offsetWidth || 180;
+    const h = el.offsetHeight || 30;
+    const clampedX = Math.max(w / 2 + 12, Math.min(window.innerWidth - w / 2 - 12, screen.x));
+    const desiredY = Math.max(h + 56, Math.min(window.innerHeight - 96, screen.y - screen.tilePx * 0.58));
+
+    boxes.push({
+      id: b.id,
+      x: clampedX,
+      y: desiredY,
+      w,
+      h,
+      priority: b.priority,
+      bornAt: b.bornAt,
+    });
+  }
+
+  // Resolve real 2D AABB collisions so bubbles never overlap each other
+  const resolved = resolveBubbleCollisions(boxes, 56, 8);
+  for (const b of worldBubbles) {
+    const el = bubbleDomMap.get(b.id);
+    const pos = resolved.get(b.id);
+    if (!el || !pos) continue;
+    el.style.left = `${pos.x}px`;
+    el.style.top = `${pos.y}px`;
+    const remaining = b.durationMs - (nowMs - b.bornAt);
+    el.style.opacity = remaining < 450 ? String(Math.max(0, remaining / 450)) : "1";
   }
 
   // Keep open Context Action Bubble anchored cleanly near its tile
