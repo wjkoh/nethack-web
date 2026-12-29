@@ -237,6 +237,22 @@ export function classifyMessageToWorldBubble(
     return make(session.heroX, session.heroY, trimmed, "loot", 2, 1800, undefined, true);
   }
 
+  // 2b. Floor engravings, headstones, and tutorial signs -> Priority 3 lore on Hero tile
+  // Checked BEFORE magic/object keyword routing so engravings mentioning "door", "trap",
+  // "magic", "burn", "boulder", or "chest" never get misrouted as object alerts!
+  if (
+    low.startsWith("you read:") ||
+    low.startsWith("you feel the words:") ||
+    low.includes("is engraved here") ||
+    low.includes("is written here") ||
+    low.includes("been burned into the") ||
+    low.includes("been melted into the") ||
+    low.includes("graffiti on the") ||
+    low.includes("scrawled in blood here")
+  ) {
+    return make(session.heroX, session.heroY, trimmed, "lore", 3, 4200, undefined, false, true);
+  }
+
   // 3. Prayer, divine boons/wrath, sacrifices, spells, potions, item erosion/damage, and magical effects -> Priority 3
   const isDivineOrMagic =
     low.includes("pray") ||
@@ -352,11 +368,6 @@ export function classifyMessageToWorldBubble(
         low.includes("ouch");
       return make(pos.x, pos.y, trimmed, isErr ? "alert" : tone, 3, 2900);
     }
-  }
-
-  // 4. Floor engraving / lore sign -> Priority 2
-  if (low.startsWith("you read:") || low.includes("is engraved here")) {
-    return make(session.heroX, session.heroY, trimmed, "lore", 2, 4200);
   }
 
   // 5. Pet speech -> Priority 1 over pet tile (won't crowd combat!)

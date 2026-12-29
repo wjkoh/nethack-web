@@ -56,7 +56,7 @@ const MODERN_TUTORIAL_RULES: ReadonlyArray<[RegExp, string]> = [
   [/Move diagonally with [^\"]+/i, "Move diagonally by clicking any corner tile or Home/PgUp/End/PgDn"],
   [/Knights can jump with '[^']+'/i, "Knights can jump via Actions (Q) → Jump"],
   [/Close the door with '[^']+'/i, "Close doors by right-clicking the door → Close Door"],
-  [/This door is locked\.\s*Kick it with '[^']+'/i, "This door is locked — right-click it → Kick Door"],
+  [/This door is locked\.\s*Kick it with '[^']+'/i, "This door is locked. Right-click it → Kick Door"],
   [/Note:\s*Outside the tutorial,\s*Ctrl-key combinations[^"]+/i, "Tip: Press Space to run the highlighted floor action, and Tab to switch actions"],
   [/Look around the map with '[^']+',\s*press ESC when you're done/i, "Hover over any tile or monster to inspect it, or use Actions (Q) → Inspect Tile"],
   [/Use '[^']+' to search for secret doors/i, "Press R (or click Search) to search for secret doors"],
@@ -562,6 +562,11 @@ export function formatBubbleText(rawMsg: string): string {
   if (prinvMatch) {
     const item = parseItemDescription(prinvMatch[1]);
     return item.qty > 1 ? `Picked up ${item.qty}× ${item.name}` : `Picked up ${item.name}`;
+  }
+
+  // Never truncate or rewrite floor engravings, headstones, or tutorial signs!
+  if (low.startsWith("you read:") || low.startsWith("you feel the words:")) {
+    return t;
   }
 
   if (low.includes("try to move the boulder") && low.includes("in vain")) {

@@ -633,4 +633,29 @@ assert.match(
   /teleport/i
 );
 
+// 30. Tutorial Kick Door & all floor engravings must NEVER truncate or misroute as object alerts
+const classicKickEngr = 'You read: "This door is locked. Kick it with \'Ctrl-D\'".';
+const classicKickBubble = classifyMessageToWorldBubble(classicKickEngr, fakeSession, 1000, fakeMeta);
+assert.ok(classicKickBubble, "Classic kick-door engraving must produce a bubble");
+assert.equal(classicKickBubble.tone, "lore", "Kick-door engraving must stay lore tone, not door alert");
+assert.equal(
+  classicKickBubble.text,
+  classicKickEngr,
+  "formatBubbleText must not truncate kick-door engraving to 'Door is locked'"
+);
+
+const modernKickEngr = translateModernTutorialText(classicKickEngr);
+const modernKickBubble = classifyMessageToWorldBubble(modernKickEngr, fakeSession, 1000, fakeMeta);
+assert.ok(modernKickBubble, "Modern kick-door engraving must produce a bubble");
+assert.equal(modernKickBubble.tone, "lore");
+assert.match(modernKickBubble.text, /This door is locked\. Right-click it → Kick Door/);
+
+const burnedEngrBubble = classifyMessageToWorldBubble(
+  "Some text has been burned into the floor here.",
+  fakeSession,
+  1000,
+  fakeMeta
+);
+assert.equal(burnedEngrBubble?.tone, "lore", "Burned floor engraving preamble must be lore, not fire alert");
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

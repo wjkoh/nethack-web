@@ -117,6 +117,7 @@ html, body, #app {
 }
 
 .world-bubble.tone-lore {
+  max-width: 340px;
   border-color: rgba(44, 232, 245, 0.85);
   color: #cef9fc;
 }

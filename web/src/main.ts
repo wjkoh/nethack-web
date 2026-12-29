@@ -549,6 +549,25 @@ const session = new NetHackBrowserSession({
       if (existingIdx !== -1) {
         const prev = worldBubbles[existingIdx];
         if (now - prev.bornAt < 250 && !prev.text.includes(bubble.text)) {
+          // When NetHack prints "Something is engraved here on the floor." immediately before
+          // 'You read: "..."', replace the boilerplate preamble with the actual engraving text.
+          const isEngrPreamble =
+            /\b(is engraved here|is written here|been burned into the|been melted into the|graffiti on the|scrawled in blood here)\b/i.test(
+              prev.text
+            ) && /^you (read|feel the words):/i.test(bubble.text);
+          if (isEngrPreamble) {
+            prev.text = bubble.text;
+            prev.tone = bubble.tone;
+            prev.priority = Math.max(prev.priority, bubble.priority);
+            prev.durationMs = Math.max(prev.durationMs, bubble.durationMs);
+            const prevEl = bubbleDomMap.get(prev.id);
+            if (prevEl) {
+              const span = prevEl.querySelector("span");
+              if (span) span.textContent = prev.text;
+              prevEl.className = `world-bubble tone-${prev.tone}${prev.persistent ? " persistent" : ""}`;
+            }
+            return;
+          }
           const lines = prev.text.split("\n");
           if (lines.length < 3) {
             prev.text = `${prev.text}\n${bubble.text}`;
