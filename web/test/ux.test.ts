@@ -10,6 +10,7 @@ import {
   extractDeathCause,
   formatBubbleText,
   formatLogLine,
+  isAutoFloorListWindow,
   isEndgameDisclosurePrompt,
   isEngineNoiseMessage,
   parseItemDescription,
@@ -302,5 +303,8 @@ const pickB = classifyMessageToWorldBubble("f - a large box.", fakeSession, 1000
 assert.ok(pickB && pickB.text === "Picked up Large Box", "Pickup bubble must strip slot prefix cleanly");
 const rustB = classifyMessageToWorldBubble("Your dwarvish spear rusts!", fakeSession, 1000, fakeMeta, null);
 assert.ok(rustB && rustB.priority === 3 && rustB.tone === "alert", "Weapon rusting must show Priority 3 alert bubble");
+assert.equal(isAutoFloorListWindow(["Things that are here:", "a food ration", "a dagger"]), true);
+assert.equal(isAutoFloorListWindow(["Other things that are here:", "a key"]), true);
+assert.equal(isAutoFloorListWindow(["It is written in the Book of Tyr:"]), false);
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

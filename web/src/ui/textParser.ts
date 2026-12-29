@@ -602,6 +602,12 @@ export function parseTextWindowContent(rawLines: ReadonlyArray<string>): {
   return { title, mode: "prose", paragraphs, rawText: bodyLines.join("\n").trim() };
 }
 
+export function isAutoFloorListWindow(lines: ReadonlyArray<string>): boolean {
+  return lines.some((l) =>
+    /^(other\s+)?things that (are|you feel) here:/i.test(l.trim())
+  );
+}
+
 export function isEngineNoiseMessage(rawMsg: string): boolean {
   const low = rawMsg.trim().toLowerCase();
   if (!low) return true;

@@ -47,6 +47,7 @@ import {
   cleanMenuOption,
   extractDeathCause,
   formatLogLine,
+  isAutoFloorListWindow,
   isEndgameDisclosurePrompt,
   isEngineNoiseMessage,
   parseItemDescription,
@@ -357,6 +358,16 @@ function handlePromptState(req: InputRequest | null): void {
   if (!req) {
     hideModal();
     return;
+  }
+
+  // Auto-dismiss NetHack's redundant "Things that are here:" blocking popup when stepping on loot piles
+  // because our Hero-anchored Floor Context Pill already shows all floor items with 24x24 sprites & Pick Up!
+  if (req.reqType === WEB_REQ.WAIT_DISPLAY) {
+    const tw = session.textWindows.get(req.arg0);
+    if (tw && isAutoFloorListWindow(tw.lines)) {
+      session.sendKey(" ");
+      return;
+    }
   }
 
   // Native getpos() Map-Tile Targeting Mode (Teleport Control, Jump, Polearm, Name Monster, Far-Look ';', Pay!)
