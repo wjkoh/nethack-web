@@ -919,6 +919,28 @@ button:disabled {
   margin: 0 0 12px 0;
 }
 
+.lore-prose {
+  font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #f0e8d8;
+  background: linear-gradient(180deg, rgba(28, 24, 18, 0.72), rgba(14, 16, 24, 0.85));
+  border: 1px solid rgba(255, 206, 108, 0.28);
+  border-radius: 6px;
+  padding: 14px 18px;
+  margin: 0 0 14px 0;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.lore-prose p {
+  margin: 0 0 10px 0;
+}
+
+.lore-prose p:last-child {
+  margin-bottom: 0;
+}
+
 /* Death Morgue & Hall of Fame Modal */
 .morgue-banner {
   border-left: 3px solid var(--accent-red);

@@ -204,7 +204,7 @@ export function cleanMenuOption(rawText: string, hasItemTile: boolean): CleanMen
 
 export interface ParsedYnPrompt {
   title: string;
-  kind: "choices" | "item" | "number";
+  kind: "choices" | "item" | "number" | "direction";
   choices: string[];
   allowedSlots: Set<string> | null;
   allowAll: boolean;
@@ -257,7 +257,22 @@ export function parseYnPromptMeta(rawQuery: string, rawResp: string): ParsedYnPr
     };
   }
 
-  // Empty resp (yn_function(query, NULL, 0)): check for numeric count vs item slot prompt
+  // Empty resp (yn_function(query, NULL, 0)): check for direction, numeric count, or item slot prompt
+  if (
+    low.includes("in what direction") ||
+    low.includes("which direction") ||
+    low.endsWith("direction?")
+  ) {
+    return {
+      title,
+      kind: "direction",
+      choices: [],
+      allowedSlots: null,
+      allowAll: false,
+      allowHands: false,
+    };
+  }
+
   if (low.includes("how many") || low.includes("what count") || low.includes("how much")) {
     return {
       title,
@@ -376,6 +391,76 @@ export function formatBubbleText(rawMsg: string): string {
   }
 
   return t;
+}
+
+/**
+ * Reflow hard-wrapped NetHack narrative prose (e.g. Book of Tyr intro, quest text)
+ * into clean web paragraphs while preserving ASCII art / tables as preformatted.
+ */
+export function parseTextWindowContent(rawLines: ReadonlyArray<string>): {
+  title: string;
+  mode: "prose" | "pre";
+  paragraphs: string[];
+  rawText: string;
+} {
+  const cleaned = rawLines.map((l) => l.trimEnd());
+  const nonEmpty = cleaned.filter((l) => l.trim().length > 0);
+  if (nonEmpty.length === 0) {
+    return { title: "Dungeon Chronicle", mode: "pre", paragraphs: [], rawText: "" };
+  }
+
+  const joined = cleaned.join("\n");
+  // Keep ASCII art, tombstones, and multi-column key tables preformatted (ignore leading prose indent)
+  const looksTabular =
+    /REST\s+IN\s+PEACE|--------|\|\s+\||\S[ ]{3,}\S/.test(joined) ||
+    nonEmpty.some((l) => /^\s*[A-Za-z^#?][ ]{2,}/.test(l));
+
+  const first = nonEmpty[0].trim();
+  const hasHeader = first.length <= 52 && (first.endsWith(":") || !first.includes("  "));
+  const title = hasHeader ? first.replace(/:$/, "") : "Dungeon Chronicle";
+  const bodyLines = hasHeader ? cleaned.slice(cleaned.indexOf(nonEmpty[0]) + 1) : cleaned;
+
+  if (looksTabular) {
+    return { title, mode: "pre", paragraphs: [], rawText: bodyLines.join("\n").trim() };
+  }
+
+  // Group indented/wrapped lines into natural paragraphs
+  const paragraphs: string[] = [];
+  let cur: string[] = [];
+  let prevIndent = -1;
+  for (const line of bodyLines) {
+    const t = line.trim();
+    if (!t) {
+      if (cur.length) {
+        paragraphs.push(cur.join(" ").replace(/\s{2,}/g, " "));
+        cur = [];
+      }
+      prevIndent = -1;
+      continue;
+    }
+    const indent = line.length - line.trimStart().length;
+    // Detect paragraph break when indentation drops sharply (e.g. quote block -> body text)
+    if (cur.length > 0 && prevIndent >= 4 && indent === 0) {
+      paragraphs.push(cur.join(" ").replace(/\s{2,}/g, " "));
+      cur = [];
+    }
+    cur.push(t);
+    prevIndent = indent;
+  }
+  if (cur.length) paragraphs.push(cur.join(" ").replace(/\s{2,}/g, " "));
+
+  return { title, mode: "prose", paragraphs, rawText: bodyLines.join("\n").trim() };
+}
+
+export function isEngineNoiseMessage(rawMsg: string): boolean {
+  const low = rawMsg.trim().toLowerCase();
+  if (!low) return true;
+  return (
+    low.includes("maxplayers") ||
+    low.includes("sysconf") ||
+    low.includes(".nethackrc") ||
+    low.startsWith("options=")
+  );
 }
 
 /**

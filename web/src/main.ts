@@ -45,7 +45,9 @@ import {
 import {
   classifyLogCategory,
   cleanMenuOption,
+  isEngineNoiseMessage,
   parseItemDescription,
+  parseTextWindowContent,
   parseYnPromptMeta,
   shouldHideTerminalHint,
   ynChoiceLabel,
@@ -182,6 +184,7 @@ const session = new NetHackBrowserSession({
     renderMinimap();
   },
   onMessage(text) {
+    if (isEngineNoiseMessage(text)) return;
     if (msgPanelEl.classList.contains("hidden")) {
       unreadLogCount = Math.min(99, unreadLogCount + 1);
       logUnreadEl.textContent = String(unreadLogCount);
@@ -230,7 +233,7 @@ const session = new NetHackBrowserSession({
         }
       }
       worldBubbles.push(bubble);
-      while (worldBubbles.length > 4) {
+      while (worldBubbles.length > 2) {
         const old = worldBubbles.shift()!;
         bubbleDomMap.get(old.id)?.remove();
         bubbleDomMap.delete(old.id);
@@ -317,8 +320,11 @@ function handlePromptState(req: InputRequest | null): void {
     }
   }
 
-  // If NetHack is waiting for a single direction key ("In what direction?")
-  if (req.reqType === WEB_REQ.GETCH && isDirectionQuery()) {
+  // NetHack 5.0.1 asks for directions via EITHER WEB_REQ.YN (with empty str1) OR WEB_REQ.GETCH!
+  const ynDirPrompt =
+    req.reqType === WEB_REQ.YN && parseYnPromptMeta(req.str0 || "", req.str1 || "").kind === "direction";
+  if (ynDirPrompt || (req.reqType === WEB_REQ.GETCH && isDirectionQuery())) {
+    hideModal();
     // If our queued action already knows the direction key, send it automatically!
     const next = actionQueue[0];
     if (next && next.type === "key") {
@@ -327,7 +333,7 @@ function handlePromptState(req: InputRequest | null): void {
       return;
     }
     directionPromptActive = true;
-    showDirectionPad();
+    showDirectionPad(req.str0 || "Choose a direction");
     return;
   }
 
@@ -721,11 +727,14 @@ const DIR_ARROWS: ReadonlyArray<{ dx: number; dy: number; key: string; glyph: st
   { dx: 0, dy: 0, key: ".", glyph: "•" },
 ];
 
-function showDirectionPad(): void {
+function showDirectionPad(promptText = "Tap a direction or any target tile"): void {
   dirPadEl.innerHTML = "";
   const banner = document.createElement("div");
   banner.className = "dir-banner";
-  banner.innerHTML = `<span>Tap a direction or any target tile</span>`;
+  const cleanPrompt = promptText.replace(/\s*\[[^\]]+\]\s*$/, "").trim();
+  const labelSpan = document.createElement("span");
+  labelSpan.textContent = `${cleanPrompt} — tap an arrow or tile`;
+  banner.appendChild(labelSpan);
   const cancel = document.createElement("button");
   cancel.textContent = "Cancel";
   cancel.onclick = () => session.sendKey("\x1b");
@@ -1089,7 +1098,7 @@ function renderQuickBelt(): void {
 }
 
 function renderHud(): void {
-  const recent = session.messages.slice(-24);
+  const recent = session.messages.filter((l) => !isEngineNoiseMessage(l)).slice(-24);
   msgLogEl.innerHTML = "";
   recent.forEach((line, idx) => {
     const div = document.createElement("div");
@@ -1463,21 +1472,29 @@ function renderPromptModal(req: InputRequest): void {
   if (req.reqType === WEB_REQ.WAIT_DISPLAY) {
     const tw = session.textWindows.get(req.arg0);
     const rawLines = tw ? tw.lines : session.messages.slice(-8);
-    const nonEmpty = rawLines.map((l) => l.trimEnd()).filter((l) => l.trim().length > 0);
-    const firstLine = nonEmpty[0] || "Dungeon Chronicle";
-    const inferredTitle = firstLine.length <= 48 && !firstLine.includes("  ") ? firstLine : "Dungeon Chronicle";
-    const bodyLines = inferredTitle === firstLine ? nonEmpty.slice(1) : nonEmpty;
+    const parsed = parseTextWindowContent(rawLines);
 
     showModal((el) => {
       const h = document.createElement("h3");
       h.className = "modal-title";
-      h.textContent = inferredTitle;
+      h.textContent = parsed.title;
       el.appendChild(h);
 
-      const pre = document.createElement("pre");
-      pre.className = "text-win-pre";
-      pre.textContent = bodyLines.length > 0 ? bodyLines.join("\n") : rawLines.join("\n");
-      el.appendChild(pre);
+      if (parsed.mode === "prose" && parsed.paragraphs.length > 0) {
+        const prose = document.createElement("div");
+        prose.className = "lore-prose";
+        for (const para of parsed.paragraphs) {
+          const p = document.createElement("p");
+          p.textContent = para;
+          prose.appendChild(p);
+        }
+        el.appendChild(prose);
+      } else {
+        const pre = document.createElement("pre");
+        pre.className = "text-win-pre";
+        pre.textContent = parsed.rawText || rawLines.join("\n");
+        el.appendChild(pre);
+      }
 
       const actions = document.createElement("div");
       actions.className = "modal-actions";
@@ -2045,7 +2062,16 @@ function handleSmartTileClick(tx: number, ty: number): void {
 
   // Clicking on Hero tile opens Hero Context Action Bubble (zero keyboard!)
   if (dist === 0) {
-    showContextBubble(buildTileContextActions(cell, session.heroX, session.heroY, meta));
+    showContextBubble(
+      buildTileContextActions(
+        cell,
+        session.heroX,
+        session.heroY,
+        meta,
+        session.heroTelem?.terrainTyp,
+        session.heroTelem?.terrainFlags ?? 0
+      )
+    );
     return;
   }
 
@@ -2097,7 +2123,16 @@ function handleContextTileRequest(clientX: number, clientY: number): void {
   const cell = session.getCell(t.x, t.y);
   if (!cell || !cell.seen) return;
   actionsDeckEl.classList.add("hidden");
-  showContextBubble(buildTileContextActions(cell, session.heroX, session.heroY, renderer.getAtlasMeta()));
+  showContextBubble(
+    buildTileContextActions(
+      cell,
+      session.heroX,
+      session.heroY,
+      renderer.getAtlasMeta(),
+      session.heroTelem?.terrainTyp,
+      session.heroTelem?.terrainFlags ?? 0
+    )
+  );
 }
 
 glCanvas.addEventListener("mousemove", (e) => {

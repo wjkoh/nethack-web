@@ -1,7 +1,28 @@
-import { MG_FLAGS, WEB_TILE_NONE } from "../engine/protocol";
+import { LADDER_FLAG, MG_FLAGS, TERRAIN_TYP, WEB_TILE_NONE } from "../engine/protocol";
 import type { MapCell } from "../engine/session";
 import { deltaToDirKey, isCellHostile, isCellMonster } from "../engine/pathfinding";
 import type { AtlasMeta } from "../render/webgl2";
+
+function describeHeroTerrain(terrainTyp?: number, terrainFlags = 0, fallbackBg?: string): string {
+  if (terrainTyp === TERRAIN_TYP.STAIRS) {
+    return (terrainFlags & LADDER_FLAG.UP) !== 0 ? "Stairs Up" : "Stairs Down";
+  }
+  if (terrainTyp === TERRAIN_TYP.LADDER) {
+    return (terrainFlags & LADDER_FLAG.UP) !== 0 ? "Ladder Up" : "Ladder Down";
+  }
+  if (terrainTyp === TERRAIN_TYP.FOUNTAIN) return "Fountain";
+  if (terrainTyp === TERRAIN_TYP.ALTAR) return "Altar";
+  if (terrainTyp === TERRAIN_TYP.SINK) return "Sink";
+  if (terrainTyp === TERRAIN_TYP.THRONE) return "Opulent Throne";
+  if (terrainTyp === TERRAIN_TYP.GRAVE) return "Headstone";
+  if (terrainTyp === 25) return "Dungeon Floor";
+  if (terrainTyp === 24) return "Corridor";
+  if (terrainTyp === 23) return "Doorway";
+  if (fallbackBg && !/unexplored|stone|nothing/i.test(fallbackBg)) {
+    return fallbackBg.replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+  return "Dungeon Floor";
+}
 
 export interface ContextAction {
   id: string;
@@ -30,7 +51,9 @@ export function buildTileContextActions(
   cell: MapCell,
   heroX: number,
   heroY: number,
-  meta: AtlasMeta | null
+  meta: AtlasMeta | null,
+  heroTerrainTyp?: number,
+  heroTerrainFlags = 0
 ): TileContextMenuModel {
   const dx = cell.x - heroX;
   const dy = cell.y - heroY;
@@ -48,7 +71,7 @@ export function buildTileContextActions(
   // 1. Clicking directly on Hero (@)
   if (dist === 0) {
     const title = "Hero Actions";
-    let subtitle = bgMeta ? `Standing on ${bgMeta.name}` : `Position (${cell.x}, ${cell.y})`;
+    const subtitle = `Standing on ${describeHeroTerrain(heroTerrainTyp, heroTerrainFlags, bgMeta?.name)}`;
 
     if (bgLow.includes("staircase down") || bgLow.includes("ladder down")) {
       actions.push({ id: "down", label: "Descend", icon: "v", hint: ">", primary: true, kind: "keys", keys: ">" });

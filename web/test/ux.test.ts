@@ -8,7 +8,9 @@ import { classifyMessageToWorldBubble, resolveBubbleCollisions } from "../src/ui
 import {
   cleanMenuOption,
   formatBubbleText,
+  isEngineNoiseMessage,
   parseItemDescription,
+  parseTextWindowContent,
   parseYnPromptMeta,
   shouldHideTerminalHint,
   stripKeyPrefix,
@@ -221,5 +223,19 @@ const qtyPrompt = parseYnPromptMeta("Split off how many?", "");
 assert.equal(qtyPrompt.kind, "number");
 const listAllOpt = cleanMenuOption("(list everything)", false);
 assert.equal(listAllOpt.label, "Show All Items in Pack");
+
+// 12. Direction prompts via WEB_REQ_YN, engine sysconf noise filtering, and RPG lore reflow
+assert.equal(parseYnPromptMeta("In what direction?", "").kind, "direction");
+assert.equal(parseYnPromptMeta("Loot in what direction?", "").kind, "direction");
+assert.equal(isEngineNoiseMessage("MAXPLAYERS are set in sysconf file."), true);
+const lore = parseTextWindowContent([
+  "It is written in the Book of Tyr:",
+  "    After the Creation, the cruel god Moloch rebelled",
+  "    against the authority of Marduk the Creator.",
+  "Your god Tyr seeks to possess the Amulet.",
+]);
+assert.equal(lore.title, "It is written in the Book of Tyr");
+assert.equal(lore.mode, "prose");
+assert.equal(lore.paragraphs.length, 2);
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, and inventory unit tests passed.");

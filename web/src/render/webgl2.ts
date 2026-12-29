@@ -719,7 +719,7 @@ export class WebGL2DungeonRenderer {
       gl.bindVertexArray(null);
     }
 
-    this.renderOverlay(session, w, h, tilePx, camLeft, camTop, nowMs);
+    this.renderOverlay(session, w, h, tilePx, camLeft, camTop, nowMs, true, interpHeroX, interpHeroY);
   }
 
   private renderAscii(
@@ -751,7 +751,7 @@ export class WebGL2DungeonRenderer {
       }
       ctx.fillText(ch, sx, sy);
     }
-    this.renderOverlay(session, w, h, tilePx, camLeft, camTop, nowMs, false);
+    this.renderOverlay(session, w, h, tilePx, camLeft, camTop, nowMs, false, session.heroX, session.heroY);
   }
 
   private renderOverlay(
@@ -762,10 +762,70 @@ export class WebGL2DungeonRenderer {
     camLeft: number,
     camTop: number,
     nowMs: number,
-    clear = true
+    clear = true,
+    heroDrawX = session.heroX,
+    heroDrawY = session.heroY
   ): void {
     const ctx = this.hudCtx;
     if (clear) ctx.clearRect(0, 0, w, h);
+
+    // Live floating HP + Pw (Energy) + Hunger/Condition bars directly above the Hero!
+    if (session.running && session.heroTelem) {
+      const [hp, hpMax] = session.getHP();
+      const [pw, pwMax] = session.getPw();
+      const hsx = (heroDrawX - camLeft) * tilePx;
+      const hsy = (heroDrawY - camTop) * tilePx;
+      const barW = Math.max(26, Math.floor(tilePx * 0.92));
+      const hpH = Math.max(5, Math.floor(tilePx * 0.14));
+      const pwH = pwMax > 0 ? Math.max(3, Math.floor(tilePx * 0.08)) : 0;
+      const totalH = hpH + (pwH > 0 ? pwH + 1 : 0);
+      const bx = Math.floor(hsx + (tilePx - barW) / 2);
+      const by = Math.floor(hsy - totalH - 4);
+      const hpRatio = Math.max(0, Math.min(1, hp / Math.max(1, hpMax)));
+
+      // Crisp dark frame around Hero HP + Pw bars
+      ctx.fillStyle = "rgba(6, 8, 14, 0.94)";
+      ctx.fillRect(bx - 1, by - 1, barW + 2, totalH + 2);
+
+      // HP Track + Fill (pulses bright red when critically low)
+      ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+      ctx.fillRect(bx, by, barW, hpH);
+      const lowPulse = hpRatio <= 0.35 ? 0.72 + 0.28 * Math.sin(nowMs * 0.012) : 1.0;
+      ctx.globalAlpha = lowPulse;
+      ctx.fillStyle = hpRatio <= 0.35 ? "#ff2e4c" : hpRatio <= 0.65 ? "#ff9c42" : "#f24b62";
+      ctx.fillRect(bx, by, Math.max(1, Math.round(barW * hpRatio)), hpH);
+      ctx.globalAlpha = 1;
+
+      // Slim cyan Pw / Energy bar directly underneath HP
+      if (pwH > 0) {
+        const pwRatio = Math.max(0, Math.min(1, pw / Math.max(1, pwMax)));
+        const py = by + hpH + 1;
+        ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+        ctx.fillRect(bx, py, barW, pwH);
+        ctx.fillStyle = "#2ce8f5";
+        ctx.fillRect(bx, py, Math.max(1, Math.round(barW * pwRatio)), pwH);
+      }
+
+      // Hero hunger / critical status micro-tag right above the HP bar
+      const heroTags: string[] = [];
+      if (session.heroTelem.uhs >= 4) heroTags.push("STARVING!");
+      else if (session.heroTelem.uhs === 3) heroTags.push("WEAK");
+      else if (session.heroTelem.uhs === 2) heroTags.push("HUNGRY");
+      if ((session.condMask & 0x00000002) !== 0) heroTags.push("BLIND");
+      if ((session.condMask & 0x00000008) !== 0) heroTags.push("CONF");
+      if ((session.condMask & 0x00400000) !== 0) heroTags.push("STUN");
+      if ((session.condMask & 0x00000080) !== 0) heroTags.push("POIS");
+      if (heroTags.length > 0) {
+        const txt = heroTags.slice(0, 2).join(" ");
+        ctx.font = `800 ${Math.max(9, Math.floor(tilePx * 0.24))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        ctx.fillStyle = "#080a0f";
+        ctx.fillText(txt, hsx + tilePx / 2 + 1, by - 2);
+        ctx.fillStyle = session.heroTelem.uhs >= 3 ? "#ff6b7e" : "#ffbe55";
+        ctx.fillText(txt, hsx + tilePx / 2, by - 3);
+      }
+    }
 
     // Live floating monster & pet HP bars + status tags directly from C struct telemetry
     for (const mon of session.monsters.values()) {

@@ -2,7 +2,7 @@ import { MG_FLAGS, WEB_TILE_NONE } from "../engine/protocol";
 import type { NetHackBrowserSession } from "../engine/session";
 import { isCellHostile, isCellMonster } from "../engine/pathfinding";
 import type { AtlasMeta } from "../render/webgl2";
-import { formatBubbleText } from "./textParser";
+import { formatBubbleText, isEngineNoiseMessage } from "./textParser";
 
 export type BubbleTone = "combat" | "loot" | "pet" | "alert" | "lore" | "speech";
 
@@ -140,12 +140,20 @@ export function classifyMessageToWorldBubble(
   if (!trimmed || trimmed.length < 3) return null;
   const low = trimmed.toLowerCase();
 
-  // Suppress prompt noise AND routine low-value movement churn (stays in message log)
+  // Suppress prompt noise, engine sysconf diagnostics, routine churn, and items already in Floor Context Bar
   if (
+    isEngineNoiseMessage(trimmed) ||
     low.startsWith("in what direction") ||
     low.startsWith("which direction") ||
+    low.endsWith("direction?") ||
     low.startsWith("what do you want to") ||
     low.startsWith("which ") ||
+    low.startsWith("you see here ") ||
+    low.startsWith("there are several objects") ||
+    low.startsWith("there are many objects") ||
+    low.startsWith("you hear ") ||
+    low.includes("nothing here to loot") ||
+    low.includes("nothing happens") ||
     low === "never mind." ||
     low === "okay." ||
     low.includes("you displaced ") ||
@@ -180,16 +188,8 @@ export function classifyMessageToWorldBubble(
     quickAction,
   });
 
-  // 1. Combat hit / miss / kill -> Priority 3, anchored directly over monster or hero
-  if (
-    low.includes("misses") ||
-    low.includes("you hit") ||
-    low.includes("you kill") ||
-    low.includes("hits!") ||
-    low.includes("bites!") ||
-    low.includes("claws!") ||
-    low.includes("stings!")
-  ) {
+  // 1. Combat kills & misses -> Priority 3 (exact hit damage numbers already render from C struct telemetry!)
+  if (low.includes("misses") || low.includes("you kill")) {
     const monPos = findNearestCell(
       session,
       (x, y) => {
@@ -198,26 +198,18 @@ export function classifyMessageToWorldBubble(
       },
       3
     );
-    const targetHero = low.includes("hits!") || low.includes("bites!") || low.includes("claws!");
-    const pos = targetHero || !monPos ? { x: session.heroX, y: session.heroY } : monPos;
-    return make(pos.x, pos.y, trimmed, "combat", 3, 2100);
+    const pos = monPos || { x: session.heroX, y: session.heroY };
+    return make(pos.x, pos.y, trimmed, "combat", 3, 1500);
   }
-
-  // 2. Loot right under hero -> Priority 2 with 1-click Pick Up chip
+  // Suppress redundant hit prose when exact numeric -N damage callouts already fire
   if (
-    low.startsWith("you see here ") ||
-    low.startsWith("there are several objects") ||
-    low.startsWith("there are many objects")
+    low.includes("you hit") ||
+    low.includes("hits!") ||
+    low.includes("bites!") ||
+    low.includes("claws!") ||
+    low.includes("stings!")
   ) {
-    return make(
-      session.heroX,
-      session.heroY,
-      trimmed,
-      "loot",
-      2,
-      3600,
-      { label: "Pick Up", keys: "," }
-    );
+    return null;
   }
 
   // 3. Boulder / Door / Fountain / Altar / Chest / Statue / Trap interaction -> Priority 3 over exact object
@@ -331,6 +323,6 @@ export function classifyMessageToWorldBubble(
     return make(anchor.x, anchor.y, trimmed, "alert", 3, 2900);
   }
 
-  // 8. General discovery / status feedback -> Priority 1
-  return make(session.heroX, session.heroY, trimmed, "lore", 1, 2400);
+  // 8. Everything else stays quietly in the collapsible Chronicle Log (zero bubble spam!)
+  return null;
 }
