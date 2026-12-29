@@ -489,6 +489,8 @@ export function describeMovementRestriction(
   let escaped = false;
   for (let i = recent.length - 1; i >= 0; i--) {
     const low = recent[i].toLowerCase();
+    const isHeroMsg = /\b(you|you're|your|yourself)\b/.test(low);
+    if (!isHeroMsg) continue;
     if (ESCAPE_RE.test(low)) {
       escaped = true;
       break;

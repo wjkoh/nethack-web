@@ -1679,4 +1679,18 @@ assert.equal(
   "Hero-following trap door bubble must not be dismissed as off-screen on the new floor"
 );
 
+// 69. Third-person monster trap messages ("The gnome is caught in a spider web.") must not mark the hero as trapped
+const gnomeWebSession = {
+  heroX: 10,
+  heroY: 5,
+  condMask: 0,
+  messages: ["The gnome is caught in a spider web.", "The orc is caught in a bear trap!"],
+  getCell: () => cells[5 * MAP_COLS + 10],
+};
+assert.equal(
+  describeMovementRestriction(gnomeWebSession, fakeMeta, false),
+  null,
+  "Monster trap messages must never show Stuck/Struggle Free on the hero"
+);
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
