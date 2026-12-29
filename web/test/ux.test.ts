@@ -16,6 +16,7 @@ import {
   stripKeyPrefix,
   ynChoiceLabel,
 } from "../src/ui/textParser.ts";
+import { buildGetlinAssist, searchAllMonsters } from "../src/ui/getlinAssist.ts";
 import type { AtlasMeta } from "../src/render/webgl2.ts";
 
 function makeGrid(): MapCell[] {
@@ -238,4 +239,26 @@ assert.equal(lore.title, "It is written in the Book of Tyr");
 assert.equal(lore.mode, "prose");
 assert.equal(lore.paragraphs.length, 2);
 
-console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, and inventory unit tests passed.");
+// 13. Genocide class/species & Wish visual assist pickers + dwarf self-genocide safety warning
+const classGeno = buildGetlinAssist(
+  "What class of monsters do you want to genocide? (or 'none' / '?' to see previous genocides)",
+  "dwarf Valkyrie"
+);
+assert.equal(classGeno.kind, "genocide_class");
+const lichOpt = classGeno.options.find((o) => o.value === "L");
+assert.ok(lichOpt && lichOpt.label === "Liches", "Blessed genocide must offer Liches (L) with sprite assist");
+const hOpt = classGeno.options.find((o) => o.value === "h");
+assert.ok(hOpt && hOpt.danger, "Class 'h' must warn dwarven heroes against fatal self-genocide");
+
+const speciesGeno = buildGetlinAssist("What type of monster do you want to genocide?", "dwarf Valkyrie");
+assert.equal(speciesGeno.kind, "genocide_species");
+assert.ok(speciesGeno.options.some((o) => o.value === "master mind flayer"));
+assert.ok(speciesGeno.options.some((o) => o.value === "arch-lich"));
+assert.ok(speciesGeno.options.some((o) => o.value === "nurse"));
+assert.ok(searchAllMonsters(fakeMeta, "kobold").some((m) => m.value === "kobold"));
+
+const wishAssist = buildGetlinAssist("For what do you wish?", "dwarf Valkyrie");
+assert.equal(wishAssist.kind, "wish");
+assert.ok(wishAssist.options.some((o) => o.value.includes("silver dragon scale mail")));
+
+console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, genocide/wish assist, and inventory unit tests passed.");

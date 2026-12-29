@@ -53,6 +53,12 @@ import {
   ynChoiceLabel,
   type ParsedItem,
 } from "./ui/textParser";
+import {
+  buildGetlinAssist,
+  findTileIdByName,
+  searchAllMonsters,
+  type AssistOption,
+} from "./ui/getlinAssist";
 
 const glCanvas = document.getElementById("gl-canvas") as HTMLCanvasElement;
 const hudCanvas = document.getElementById("hud-canvas") as HTMLCanvasElement;
@@ -131,6 +137,7 @@ const DECK_ACTIONS: ReadonlyArray<{
 
 let pendingImportFiles: Record<string, Uint8Array> | undefined;
 let activeHeroName = "Astrid";
+let activeHeroRaceRole = "dwarf Valkyrie";
 let selectedInvCategory = "All";
 let expandedInvSlot: string | null = null;
 let unreadLogCount = 0;
@@ -1292,46 +1299,124 @@ function renderPromptModal(req: InputRequest): void {
   }
 
   if (req.reqType === WEB_REQ.GETLIN) {
+    const heroContext = `${activeHeroRaceRole} ${session.getStatusStr(BL_FIELD.TITLE, "")}`;
+    const assist = buildGetlinAssist(req.str0 || "Enter value", heroContext);
+    const atlas = renderer.getAtlasMeta();
+
     showModal((el) => {
       const h = document.createElement("h3");
       h.className = "modal-title";
-      h.textContent = req.str0 || "Enter value";
+      h.textContent = assist.title;
       el.appendChild(h);
+
+      if (assist.subtitle) {
+        const sub = document.createElement("p");
+        sub.className = "modal-subtitle";
+        sub.textContent = assist.subtitle;
+        el.appendChild(sub);
+      }
 
       const inp = document.createElement("input");
       inp.className = "modal-input";
       inp.type = "text";
+      inp.placeholder = assist.placeholder;
       el.appendChild(inp);
 
-      // Zero-typing preset chips for common NetHack prompts!
-      const qLow = (req.str0 || "").toLowerCase();
-      const presets: string[] = [];
-      if (qLow.includes("engrave") || qLow.includes("write")) {
-        presets.push("Elbereth", "x");
-      } else if (qLow.includes("call") || qLow.includes("name")) {
-        presets.push("safe", "cursed", "blessed", "shop");
-      }
-      if (presets.length > 0) {
-        const chips = document.createElement("div");
-        chips.className = "preset-chips";
-        for (const p of presets) {
-          const cb = document.createElement("button");
-          cb.textContent = p;
-          cb.onclick = () => session.sendLine(p);
-          chips.appendChild(cb);
+      const listEl = document.createElement("div");
+      listEl.className = "menu-list";
+
+      const renderOptions = (filter: string) => {
+        listEl.innerHTML = "";
+        const q = filter.trim().toLowerCase();
+        let rows: AssistOption[] = assist.options;
+
+        if (q) {
+          rows = assist.options.filter(
+            (o) =>
+              o.label.toLowerCase().includes(q) ||
+              o.value.toLowerCase().includes(q) ||
+              o.subtitle.toLowerCase().includes(q) ||
+              (o.badge && o.badge.toLowerCase() === q)
+          );
+          if (assist.kind === "genocide_species") {
+            const existing = new Set(rows.map((r) => r.value.toLowerCase()));
+            for (const m of searchAllMonsters(atlas, q, 20)) {
+              if (!existing.has(m.value.toLowerCase())) rows.push(m);
+            }
+          }
         }
-        el.appendChild(chips);
+
+        let lastGroup: string | undefined;
+        for (const opt of rows) {
+          if (opt.group && opt.group !== lastGroup) {
+            lastGroup = opt.group;
+            const gh = document.createElement("div");
+            gh.className = "menu-item-hdr";
+            gh.textContent = opt.group;
+            listEl.appendChild(gh);
+          }
+
+          const btn = document.createElement("button");
+          btn.className = opt.danger ? "menu-item-btn assist-danger" : "menu-item-btn";
+          const tid = findTileIdByName(atlas, opt.spriteLookup);
+          if (tid !== null) {
+            btn.appendChild(makeTileSpriteEl(tid, atlas));
+          }
+
+          const body = document.createElement("div");
+          body.className = "menu-opt-body";
+          const titleRow = document.createElement("div");
+          titleRow.className = "item-title-row";
+          const strong = document.createElement("strong");
+          strong.textContent = opt.label;
+          titleRow.appendChild(strong);
+          if (opt.badge) {
+            const bd = document.createElement("span");
+            bd.className = "pill pill-enchant";
+            bd.textContent = opt.badge;
+            titleRow.appendChild(bd);
+          }
+          body.appendChild(titleRow);
+
+          const sub = document.createElement("span");
+          sub.className = "menu-opt-sub";
+          sub.textContent = opt.subtitle;
+          body.appendChild(sub);
+
+          if (opt.danger) {
+            const warn = document.createElement("span");
+            warn.className = "assist-warn-text";
+            warn.textContent = opt.danger;
+            body.appendChild(warn);
+          }
+
+          btn.appendChild(body);
+          btn.onclick = () => session.sendLine(opt.value);
+          listEl.appendChild(btn);
+        }
+      };
+
+      if (assist.options.length > 0 || assist.kind === "genocide_species") {
+        renderOptions("");
+        el.appendChild(listEl);
+        inp.oninput = () => renderOptions(inp.value);
       }
 
       const actions = document.createElement("div");
       actions.className = "modal-actions";
+      for (const sec of assist.secondaryActions) {
+        const sb = document.createElement("button");
+        sb.textContent = sec.label;
+        sb.onclick = () => session.sendLine(sec.value);
+        actions.appendChild(sb);
+      }
+      const cancel = document.createElement("button");
+      cancel.textContent = "Cancel";
+      cancel.onclick = () => session.sendLine("\x1b");
       const ok = document.createElement("button");
       ok.className = "active";
       ok.textContent = "Submit";
       ok.onclick = () => session.sendLine(inp.value);
-      const cancel = document.createElement("button");
-      cancel.textContent = "Cancel";
-      cancel.onclick = () => session.sendLine("\x1b");
       actions.append(cancel, ok);
       el.appendChild(actions);
 
@@ -1809,6 +1894,7 @@ function showStartModal(notice?: string): void {
       btn.innerHTML = `<strong>${r.role}</strong><span>${r.race} ${r.gender} · ${r.tag}</span>`;
       btn.onclick = () => {
         activeHeroName = nameInput.value.trim() || "Astrid";
+        activeHeroRaceRole = `${r.race} ${r.role}`;
         hideModal();
         session.start(
           ["-u", activeHeroName, "-p", r.role, "-r", r.race, "-g", r.gender, "-a", r.align],
