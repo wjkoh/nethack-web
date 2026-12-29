@@ -20,6 +20,8 @@ import pathlib
 import re
 from PIL import Image, ImageDraw
 
+from bespoke_sprites import maybe_paint_bespoke_sprite
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 UPSTREAM = REPO_ROOT / "upstream" / "nethack" / "win" / "share"
 MANIFEST_PATH = REPO_ROOT / "assets" / "manifest" / "nethack-5.0.1-catalog.json"
@@ -710,18 +712,26 @@ def scale2x_epx(img: Image.Image) -> Image.Image:
 
 
 def build_24x24_tile(
+    global_id: int,
     rows: list[list[tuple[int, int, int]]],
     sheet: str,
     name: str,
     has_emitter: bool,
-) -> tuple[Image.Image, Image.Image]:
+) -> tuple[Image.Image, Image.Image, bool]:
     low = name.lower()
 
     # 1. Use bespoke hand-crafted 24x24 pixel-art tiles for core dungeon architecture!
     if sheet == "other":
         bespoke = maybe_paint_bespoke_terrain(name)
         if bespoke is not None:
-            return bespoke
+            return bespoke[0], bespoke[1], True
+
+    # 2. Use bespoke native 24x24 Style 4A/4B sprites for all 13 hero roles, pets,
+    #    high-frequency & boss monsters, and core dungeon items!
+    if sheet in ("monsters", "objects"):
+        bespoke_sp = maybe_paint_bespoke_sprite(global_id, sheet, name)
+        if bespoke_sp is not None:
+            return bespoke_sp[0], bespoke_sp[1], True
 
     h = len(rows)
     w = len(rows[0]) if h else 16
@@ -757,7 +767,7 @@ def build_24x24_tile(
     if is_opaque_terrain:
         out_diff = src_diff.resize((TILE_SIZE, TILE_SIZE), Image.Resampling.NEAREST)
         out_emis = src_emis.resize((TILE_SIZE, TILE_SIZE), Image.Resampling.NEAREST)
-        return out_diff, out_emis
+        return out_diff, out_emis, False
 
     # Apply subtle top-left directional highlight & bottom-right depth shade on 16x16 source
     if sheet in ("monsters", "objects"):
@@ -815,7 +825,7 @@ def build_24x24_tile(
         for x, y in outline_pts:
             px[x, y] = OUTLINE_RGB
 
-    return out_diff, out_emis
+    return out_diff, out_emis, False
 
 
 def paste_with_extruded_pad(atlas: Image.Image, tile: Image.Image, gx: int, gy: int) -> None:
@@ -854,13 +864,16 @@ def main() -> int:
 
     tile_entries = []
     global_id = 0
+    bespoke_counts = {"monsters": 0, "objects": 0, "other": 0, "decals": 0}
     for sheet_name, txt_path in sheets:
         parsed = parse_nh_tile_txt(txt_path)
         for _local_idx, name, rows in parsed:
             gx = global_id % COLS
             gy = global_id // COLS
             emitter = emitters_by_id.get(global_id)
-            t_diff, t_emis = build_24x24_tile(rows, sheet_name, name, emitter is not None)
+            t_diff, t_emis, is_bespoke = build_24x24_tile(global_id, rows, sheet_name, name, emitter is not None)
+            if is_bespoke:
+                bespoke_counts[sheet_name] += 1
             paste_with_extruded_pad(atlas_diff, t_diff, gx, gy)
             paste_with_extruded_pad(atlas_emis, t_emis, gx, gy)
             tile_entries.append(
@@ -886,7 +899,7 @@ def main() -> int:
     atlas_emis.save(emis_path, optimize=True)
 
     atlas_meta = {
-        "version": "5.0.1-shadercore-v2",
+        "version": "5.0.1-shadercore-v3",
         "atlasWidth": ATLAS_SIZE,
         "atlasHeight": ATLAS_SIZE,
         "tileSize": TILE_SIZE,
@@ -895,16 +908,17 @@ def main() -> int:
         "cols": COLS,
         "tileCount": global_id,
         "decalOffset": 789 + 483 + 243,
+        "bespokeCounts": bespoke_counts,
         "tiles": tile_entries,
     }
     meta_path.write_text(json.dumps(atlas_meta))
 
-    # Build a crisp 3x zoomed QA contact sheet showing iconic Shader-Core Level 1 tiles
+    # Build a crisp 3x zoomed QA contact sheet showing iconic Shader-Core v3 heroes, pets, monsters, items, and terrain
     sample_ids = [
-        699, 68, 69, 44, 48, 22, 16, 0,
-        789 + 440, 789 + 299, 789 + 325, 789 + 16, 789 + 152, 789 + 215, 789 + 267, 789 + 412,
-        1272 + 1, 1272 + 2, 1272 + 13, 1272 + 15, 1272 + 19, 1272 + 25, 1272 + 26, 1272 + 41,
-        1272 + 34, 1272 + 36, 1272 + 44, 1272 + 63, 1272 + 69, 1272 + 82, 1272 + 173, 1515 + 1,
+        699, 700, 684, 692, 694, 678, 32, 68,
+        44, 582, 16, 127, 250, 20, 1004, 1006,
+        1088, 1094, 1114, 1158, 1201, 1221, 977, 1018,
+        1229, 1084, 843, 949, 1272 + 13, 1272 + 25, 1272 + 34, 1272 + 41,
     ]
     qa_cols = 8
     qa_rows = math.ceil(len(sample_ids) / qa_cols)
@@ -919,8 +933,10 @@ def main() -> int:
         qa.paste(big, (cx, cy), big)
     qa.save(QA_DIR / "bootstrap-preview.png")
 
+    total_bespoke = sum(bespoke_counts.values())
     print(
-        f"Built Shader-Core Atlas v2: {global_id} tiles -> "
+        f"Built Shader-Core Atlas v3: {global_id} tiles ({total_bespoke} bespoke 24x24: "
+        f"monsters={bespoke_counts['monsters']}, objects={bespoke_counts['objects']}, other={bespoke_counts['other']}) -> "
         f"{diff_path.name} ({diff_path.stat().st_size // 1024} KB), "
         f"{emis_path.name} ({emis_path.stat().st_size // 1024} KB), "
         f"{meta_path.name} ({meta_path.stat().st_size // 1024} KB)"
