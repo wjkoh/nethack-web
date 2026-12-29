@@ -1599,4 +1599,23 @@ const glovedSafe = selectSafeMultiMenuIds(lootPile, true);
 assert.deepEqual(glovedSafe.safeIds, [1, 2, 3], "Gloved Select All includes all items");
 assert.equal(glovedSafe.skippedHazardous, 0);
 
+// 65. Quivered throwables "(at the ready)" appear on Quick-Belt as Fire, and "Do what?" distinguishes f (Fire Quivered) from t (Throw)
+const readyInv = parseInventoryItems([
+  { id: 1, accel: "q".charCodeAt(0), tileId: 0, text: "an apple", groupAccel: 0, attr: 0 },
+  { id: 2, accel: "y".charCodeAt(0), tileId: 0, text: "4 elven daggers (at the ready)", groupAccel: 0, attr: 0 },
+  { id: 3, accel: "f".charCodeAt(0), tileId: 0, text: "a yellow potion", groupAccel: 0, attr: 0 },
+  { id: 4, accel: "g".charCodeAt(0), tileId: 0, text: "a wand of cold", groupAccel: 0, attr: 0 },
+  { id: 5, accel: "m".charCodeAt(0), tileId: 0, text: "a scroll labeled LOREM IPSUM", groupAccel: 0, attr: 0 },
+]);
+const readyBelt = selectQuickBeltItems(readyInv);
+assert.ok(
+  readyBelt.some((p) => p.item.slot === "y" && p.tag === "Fire" && p.keys === "f"),
+  "At-the-ready elven daggers must appear on Quick-Belt with Fire hotkey"
+);
+const fireOpt = classifyDoWhatOption("throw one of these elven daggers", "f", "Do what with the elven daggers?");
+const throwOpt = classifyDoWhatOption("throw one of these elven daggers", "t", "Do what with the elven daggers?");
+assert.equal(fireOpt.label, "Fire Quivered");
+assert.equal(throwOpt.label, "Throw");
+assert.notEqual(fireOpt.label, throwOpt.label, "Do what menu must not show duplicate Throw rows");
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

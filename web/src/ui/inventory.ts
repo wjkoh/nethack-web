@@ -233,7 +233,7 @@ export function selectQuickBeltItems(items: ReadonlyArray<InventoryItemModel>): 
     picks.push({ item: food, tag: "Eat", id: "belt_eat", icon: "e", keys: `e${food.slot}` });
   }
 
-  const quivered = items.find((it) => /\(in quiver\)/i.test(it.text));
+  const quivered = items.find((it) => /\((?:in quiver|at the ready)\)/i.test(it.text));
   if (quivered && picks.length < 4 && !hasSlot(quivered.slot)) {
     picks.push({ item: quivered, tag: "Fire", id: "belt_fire", icon: "f", keys: "f" });
   }

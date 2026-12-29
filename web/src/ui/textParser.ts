@@ -989,6 +989,9 @@ export function classifyDoWhatOption(
     return { label: "Fire / Shoot", tier: "primary", rank: 2 };
   }
   if (low.startsWith("throw ")) {
+    if (accelChar === "f") {
+      return { label: "Fire Quivered", tier: "primary", rank: 2 };
+    }
     const isThrowable =
       pLow.includes("potion") ||
       pLow.includes("dagger") ||
