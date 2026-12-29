@@ -747,6 +747,15 @@ function pumpActionQueue(): void {
   }
 }
 
+function openCenteredInventory(): void {
+  hideContextBubble();
+  actionsDeckEl.classList.add("hidden");
+  invDrawerEl.classList.add("hidden");
+  clearActionQueue();
+  clearPersistentBubbles();
+  session.sendKey("i");
+}
+
 function executeContextAction(act: ContextAction): void {
   hideContextBubble();
   actionsDeckEl.classList.add("hidden");
@@ -755,7 +764,7 @@ function executeContextAction(act: ContextAction): void {
   hpAtQueueStart = session.getHP()[0];
 
   if (act.kind === "open_inv") {
-    invDrawerEl.classList.remove("hidden");
+    openCenteredInventory();
     return;
   }
 
@@ -1536,11 +1545,7 @@ function renderQuickBelt(): void {
     picks.push({
       item: weapon,
       tag: "Wielded",
-      action: () => {
-        selectedInvCategory = "Weapons";
-        invDrawerEl.classList.remove("hidden");
-        renderInventoryDrawer();
-      },
+      action: () => openCenteredInventory(),
     });
   }
 
@@ -2050,8 +2055,17 @@ function renderPromptModal(req: InputRequest): void {
       const firstHeaderItem = (menu?.items || []).find(
         (it) => (it.id === 0 || how === 0) && it.text.trim().length > 0 && !shouldHideTerminalHint(it.text)
       );
-      const promotedTitle = !menu?.prompt && firstHeaderItem ? firstHeaderItem.text.trim() : null;
-      h.textContent = menu?.prompt || promotedTitle || (how === 0 ? "Dungeon Info" : "Choose an Option");
+      const isInvCategoryHdr = Boolean(
+        firstHeaderItem &&
+          /^(Weapons|Armor|Comestibles|Scrolls|Spellbooks|Potions|Rings|Amulets|Wands|Tools|Gems\/Stones|Coins)$/i.test(
+            firstHeaderItem.text.trim()
+          )
+      );
+      const promotedTitle =
+        !menu?.prompt && firstHeaderItem && !isInvCategoryHdr ? firstHeaderItem.text.trim() : null;
+      h.textContent =
+        menu?.prompt ||
+        (isInvCategoryHdr ? "Inventory" : promotedTitle || (how === 0 ? "Dungeon Info" : "Choose an Option"));
       el.appendChild(h);
 
       const list = document.createElement("div");
@@ -2895,10 +2909,7 @@ document.getElementById("btn-actions")!.onclick = () => {
 document.getElementById("btn-actions-close")!.onclick = () => actionsDeckEl.classList.add("hidden");
 document.getElementById("btn-explore")!.onclick = () =>
   executeContextAction({ id: "exp", label: "Explore", icon: "*", kind: "auto_explore" });
-document.getElementById("btn-inv")!.onclick = () => {
-  actionsDeckEl.classList.add("hidden");
-  invDrawerEl.classList.toggle("hidden");
-};
+document.getElementById("btn-inv")!.onclick = () => openCenteredInventory();
 document.getElementById("btn-inv-close")!.onclick = () => invDrawerEl.classList.add("hidden");
 document.getElementById("btn-search")!.onclick = () => {
   clearPersistentBubbles();
@@ -3241,8 +3252,7 @@ window.addEventListener("keydown", (e) => {
     }
     if (low === "e" || low === "i") {
       e.preventDefault();
-      actionsDeckEl.classList.add("hidden");
-      invDrawerEl.classList.toggle("hidden");
+      openCenteredInventory();
       return;
     }
     if (low === "q") {
