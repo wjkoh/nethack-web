@@ -45,7 +45,7 @@ export interface ContextAction {
   hint?: string;
   primary?: boolean;
   /** Either a raw key sequence, an extended command name, or a special client macro */
-  kind: "keys" | "extcmd" | "walk" | "walk_then_dir" | "auto_explore" | "rest" | "open_inv";
+  kind: "keys" | "extcmd" | "walk" | "walk_then_dir" | "auto_explore" | "rest" | "open_inv" | "help";
   keys?: string;
   extcmd?: string;
   dirKey?: string;

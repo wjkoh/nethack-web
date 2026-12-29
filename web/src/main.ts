@@ -112,6 +112,7 @@ const minimapCanvas = document.getElementById("minimap-canvas") as HTMLCanvasEle
 const minimapCtx = minimapCanvas.getContext("2d")!;
 
 const worldBubblesEl = document.getElementById("world-bubbles")!;
+const lowHpVignetteEl = document.getElementById("low-hp-vignette")!;
 const contextBubbleEl = document.getElementById("context-bubble")!;
 const dirPadEl = document.getElementById("dir-pad")!;
 const msgPanelEl = document.getElementById("msg-panel")!;
@@ -238,6 +239,7 @@ const DECK_ACTIONS: ReadonlyArray<{
   { category: "Hero", label: "Vanquished", action: { id: "vanq", label: "Vanquished", icon: "V", kind: "extcmd", extcmd: "vanquished" } },
   { category: "Hero", label: "Event Journal", action: { id: "chron", label: "Chronicle", icon: "v", kind: "keys", keys: "v" } },
   { category: "Hero", label: "Encyclopedia", action: { id: "enc", label: "Encyclopedia", icon: "/", kind: "keys", keys: "/" } },
+  { category: "Hero", label: "Controls & Guide", action: { id: "help", label: "Controls & Guide", icon: "?", kind: "help" } },
   { category: "Hero", label: "Toggle Autopickup", action: { id: "auto", label: "Autopickup", icon: "@", kind: "keys", keys: "@" } },
   { category: "Hero", label: "Help Guide", action: { id: "help", label: "Help", icon: "?", kind: "keys", keys: "?" } },
   { category: "Hero", label: "Quit Run", action: { id: "quit", label: "Quit", icon: "Q", kind: "extcmd", extcmd: "quit" } },
@@ -716,7 +718,7 @@ const session = new NetHackBrowserSession({
           // When NetHack prints "Something is engraved here on the floor." immediately before
           // 'You read: "..."', replace the boilerplate preamble with the actual engraving text.
           const isEngrPreamble =
-            /\b(is engraved here|is written here|been burned into the|been melted into the|graffiti on the|scrawled in blood here)\b/i.test(
+            /\b(is engraved here|is written here|been burned into the|been melted into the|graffiti on the|scrawled in blood here|entering the tutorial|armor has been removed for the tutorial)\b/i.test(
               prev.text
             ) && /^you (read|feel the words):/i.test(bubble.text);
           if (isEngrPreamble) {
@@ -827,6 +829,7 @@ const session = new NetHackBrowserSession({
     hideContextBubble();
     hideDirectionPad();
     floorBarEl.classList.add("hidden");
+    lowHpVignetteEl.classList.add("hidden");
     const keys = Object.keys(savedFiles);
     const recentMsgs = session.messages.filter((m) => !isEngineNoiseMessage(m)).slice(-14);
     const endedInSave = recentMsgs.some((m) => /^(saving\.\.\.|be seeing you)/i.test(m.trim()));
@@ -1039,8 +1042,12 @@ function pumpActionQueue(): void {
   }
 
   if (head.type === "path") {
-    const [hp] = session.getHP();
-    if (hp < hpAtQueueStart) {
+    const [hp, hpMax] = session.getHP();
+    if (hp < hpAtQueueStart || (hpMax > 0 && hp / hpMax <= 0.35)) {
+      clearActionQueue();
+      return;
+    }
+    if ((session.heroTelem?.uhs ?? 0) >= 3) {
       clearActionQueue();
       return;
     }
@@ -1092,6 +1099,11 @@ function executeContextAction(act: ContextAction): void {
 
   if (act.kind === "open_inv") {
     openCenteredInventory();
+    return;
+  }
+
+  if (act.kind === "help") {
+    showControlsGuideModal();
     return;
   }
 
@@ -1300,11 +1312,16 @@ function syncWorldBubbles(nowMs: number): void {
 
     const anchorX = b.followHero ? session.heroX : b.wx;
     const anchorY = b.followHero ? session.heroY : b.wy;
-    const screen = renderer.tileToScreen(anchorX, anchorY);
+    const onHeroTile = anchorX === session.heroX && anchorY === session.heroY;
+    const directlySouthOfHero = anchorX === session.heroX && anchorY === session.heroY + 1;
+    const screen = directlySouthOfHero
+      ? renderer.tileToScreen(session.heroX, session.heroY)
+      : renderer.tileToScreen(anchorX, anchorY);
     const w = el.offsetWidth || 180;
     const h = el.offsetHeight || 30;
     const clampedX = Math.max(w / 2 + 12, Math.min(window.innerWidth - w / 2 - 12, screen.x));
-    const desiredY = Math.max(h + 56, Math.min(window.innerHeight - 96, screen.y - screen.tilePx * 0.58));
+    const liftMult = onHeroTile || directlySouthOfHero ? 0.96 : 0.62;
+    const desiredY = Math.max(h + 56, Math.min(window.innerHeight - 96, screen.y - screen.tilePx * liftMult));
 
     boxes.push({
       id: b.id,
@@ -2250,15 +2267,6 @@ function renderQuickBelt(): void {
   const meta = renderer.getAtlasMeta();
   const picks: Array<{ item: (typeof items)[number]; tag: string; action: () => void }> = [];
 
-  const weapon = items.find((it) => it.category === "Weapons" && it.equipped);
-  if (weapon) {
-    picks.push({
-      item: weapon,
-      tag: "Wielded",
-      action: () => openCenteredInventory(),
-    });
-  }
-
   const food = items.find((it) => it.category === "Food");
   if (food) {
     picks.push({
@@ -2269,7 +2277,9 @@ function renderQuickBelt(): void {
     });
   }
 
-  const potion = items.find((it) => it.category === "Potions");
+  const potion =
+    items.find((it) => it.category === "Potions" && /\b(full healing|extra healing|healing)\b/i.test(it.text)) ||
+    items.find((it) => it.category === "Potions");
   if (potion) {
     picks.push({
       item: potion,
@@ -2279,13 +2289,52 @@ function renderQuickBelt(): void {
     });
   }
 
+  const wand = items.find((it) => it.category === "Wands" && !/:\s*0\)/.test(it.text));
+  if (wand) {
+    picks.push({
+      item: wand,
+      tag: "Zap",
+      action: () => {
+        markZapAttempt();
+        executeContextAction({ id: "belt_zap", label: "Zap", icon: "z", kind: "keys", keys: `z${wand.slot}` });
+      },
+    });
+  }
+
   const scroll = items.find((it) => it.category === "Scrolls");
-  if (scroll) {
+  if (scroll && picks.length < 4) {
     picks.push({
       item: scroll,
       tag: "Read",
       action: () =>
         executeContextAction({ id: "belt_read", label: "Read", icon: "r", kind: "keys", keys: `r${scroll.slot}` }),
+    });
+  }
+
+  const sigTool = items.find(
+    (it) =>
+      it.category === "Tools" &&
+      /\b(unicorn horn|stethoscope|camera|pick-axe|dwarvish mattock|brass lantern|oil lamp|magic lamp|skeleton key|lock pick|tin whistle|magic whistle)\b/i.test(
+        it.text
+      )
+  );
+  if (sigTool && picks.length < 4) {
+    picks.push({
+      item: sigTool,
+      tag: "Use",
+      action: () =>
+        executeContextAction({ id: "belt_tool", label: "Use", icon: "a", kind: "keys", keys: `a${sigTool.slot}` }),
+    });
+  }
+
+  const altWeapon = items.find(
+    (it) => it.category === "Weapons" && !it.equipped && /alternate weapon/i.test(it.text)
+  );
+  if (altWeapon && picks.length < 4) {
+    picks.push({
+      item: altWeapon,
+      tag: "Swap",
+      action: () => executeContextAction({ id: "belt_swap", label: "Swap", icon: "x", kind: "keys", keys: "x" }),
     });
   }
 
@@ -2345,6 +2394,8 @@ function renderHud(): void {
   const [hp, hpMax] = session.getHP();
   hpTextEl.textContent = `${hp}/${hpMax}`;
   hpFillEl.style.width = `${Math.max(0, Math.min(100, (hp / Math.max(1, hpMax)) * 100))}%`;
+  const isCriticalHp = session.running && hpMax > 0 && hp > 0 && hp / hpMax <= 0.3;
+  lowHpVignetteEl.classList.toggle("hidden", !isCriticalHp);
 
   const [pw, pwMax] = session.getPw();
   pwTextEl.textContent = `${pw}/${pwMax}`;
@@ -3742,10 +3793,76 @@ function showSaveExportModal(savedFiles: Record<string, Uint8Array>): void {
   });
 }
 
+function showControlsGuideModal(): void {
+  showModal((el) => {
+    const h = document.createElement("h3");
+    h.className = "modal-title";
+    h.textContent = "Controls & Quick Guide";
+    el.appendChild(h);
+
+    const grid = document.createElement("div");
+    grid.className = "controls-guide-grid";
+
+    const addSection = (title: string, rows: ReadonlyArray<[string, string]>) => {
+      const card = document.createElement("div");
+      card.className = "stat-sheet-card";
+      const hdr = document.createElement("div");
+      hdr.className = "stat-sheet-hdr";
+      hdr.textContent = title;
+      card.appendChild(hdr);
+      for (const [k, desc] of rows) {
+        const r = document.createElement("div");
+        r.className = "controls-guide-row";
+        r.innerHTML = `<span class="controls-guide-key">${k}</span><span>${desc}</span>`;
+        card.appendChild(r);
+      }
+      grid.appendChild(card);
+    };
+
+    addSection("Modern Controls", [
+      ["WASD / Arrows", "Move & melee attack"],
+      ["Home / PgUp / End / PgDn", "Move diagonally"],
+      ["Space / Enter", "Run context action or wait"],
+      ["Tab", "Switch actions & buttons"],
+      ["Q", "Command palette"],
+      ["E", "Visual Bag"],
+      ["F / R / .", "Auto-Explore / Search / Wait"],
+      ["1 – 4", "Quick-Belt items"],
+    ]);
+
+    addSection("Mouse & Touch", [
+      ["Click / Tap tile", "Walk, attack, or open door"],
+      ["Right-click / Long-press", "Tile context actions"],
+      ["Hover tile", "Inspect monster HP & loot"],
+      ["Scroll / Pinch", "Zoom map"],
+      ["Pad button", "Mobile 8-way thumb D-pad"],
+      ["Keys: Classic", "Classic vi-keys & a–z slots"],
+    ]);
+
+    el.appendChild(grid);
+
+    const actions = document.createElement("div");
+    actions.className = "modal-actions";
+    const encBtn = document.createElement("button");
+    encBtn.textContent = "Symbol Encyclopedia";
+    encBtn.onclick = () => {
+      hideModal();
+      session.sendKey("/");
+    };
+    const closeBtn = document.createElement("button");
+    closeBtn.className = "active";
+    closeBtn.textContent = "Close";
+    closeBtn.onclick = () => hideModal();
+    actions.append(encBtn, closeBtn);
+    el.appendChild(actions);
+  });
+}
+
 function showStartModal(notice?: string): void {
   clearAllWorldBubbles();
   resetContextHints();
   floorBarEl.classList.add("hidden");
+  lowHpVignetteEl.classList.add("hidden");
   if (!self.crossOriginIsolated) {
     showModal((el) => {
       const h = document.createElement("h3");
@@ -4327,6 +4444,11 @@ window.addEventListener("keydown", (e) => {
       openCenteredInventory();
       return;
     }
+    if (e.key === "?") {
+      e.preventDefault();
+      showControlsGuideModal();
+      return;
+    }
     if (low === "q") {
       e.preventDefault();
       toggleActionsDeck();
@@ -4695,6 +4817,13 @@ glCanvas.addEventListener("touchend", (e) => {
 
 // Expose DIRS_8 check helper for quick debugging if needed
 void DIRS_8;
+
+window.addEventListener("beforeunload", (e) => {
+  if (session.running) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
 
 // Boot asset load + 60 FPS render & world-bubble tracking loop
 async function boot(): Promise<void> {
