@@ -164,6 +164,27 @@ export function cleanMenuOption(rawText: string, hasItemTile: boolean): CleanMen
       parsedItem: null,
     };
   }
+  if (low === "(list everything)") {
+    return {
+      label: "Show All Items in Pack",
+      sublabel: "Browse every item you are carrying",
+      parsedItem: null,
+    };
+  }
+  if (low === "(list likely candidates)") {
+    return {
+      label: "Show Recommended Items",
+      sublabel: "Filter back to items suited for this action",
+      parsedItem: null,
+    };
+  }
+  if (low === "bare hands" || low === "unarmed" || low === "(none)") {
+    return {
+      label: "Bare Hands",
+      sublabel: "Use no weapon or item",
+      parsedItem: null,
+    };
+  }
 
   if (hasItemTile) {
     const item = parseItemDescription(stripped);
@@ -178,6 +199,102 @@ export function cleanMenuOption(rawText: string, hasItemTile: boolean): CleanMen
     label: stripped.charAt(0).toUpperCase() + stripped.slice(1),
     sublabel: null,
     parsedItem: null,
+  };
+}
+
+export interface ParsedYnPrompt {
+  title: string;
+  kind: "choices" | "item" | "number";
+  choices: string[];
+  allowedSlots: Set<string> | null;
+  allowAll: boolean;
+  allowHands: boolean;
+}
+
+/**
+ * Expand compact NetHack slot specs like "a-ce-g" or "ab$" into a set of single characters.
+ */
+function expandSlotSpec(spec: string): Set<string> {
+  const out = new Set<string>();
+  const cleaned = spec.replace(/\s+or\s+.*$/i, "").trim();
+  for (let i = 0; i < cleaned.length; i++) {
+    const ch = cleaned[i];
+    if (ch === "?" || ch === "*" || ch === " ") continue;
+    if (i + 2 < cleaned.length && cleaned[i + 1] === "-" && /[A-Za-z]/.test(ch) && /[A-Za-z]/.test(cleaned[i + 2])) {
+      const start = ch.charCodeAt(0);
+      const end = cleaned[i + 2].charCodeAt(0);
+      for (let c = Math.min(start, end); c <= Math.max(start, end); c++) {
+        out.add(String.fromCharCode(c));
+      }
+      i += 2;
+    } else if (/[A-Za-z$]/.test(ch)) {
+      out.add(ch);
+    }
+  }
+  return out;
+}
+
+/**
+ * Classify a WEB_REQ_YN prompt so item/count queries render clickable visual pickers
+ * instead of raw terminal key prompts or bogus Yes/No buttons.
+ */
+export function parseYnPromptMeta(rawQuery: string, rawResp: string): ParsedYnPrompt {
+  const trimmed = (rawQuery || "Confirm").trim();
+  const bracketMatch = trimmed.match(/\s*\[([^\]]+)\]\s*$/);
+  const bracketSpec = bracketMatch ? bracketMatch[1].trim() : "";
+  const title = bracketMatch ? trimmed.slice(0, bracketMatch.index).trim() : trimmed;
+  const low = title.toLowerCase();
+
+  const respChoices = (rawResp || "").split("").filter((c) => c >= " " && c !== "\x1b");
+  if (respChoices.length > 0) {
+    return {
+      title,
+      kind: "choices",
+      choices: respChoices,
+      allowedSlots: null,
+      allowAll: false,
+      allowHands: false,
+    };
+  }
+
+  // Empty resp (yn_function(query, NULL, 0)): check for numeric count vs item slot prompt
+  if (low.includes("how many") || low.includes("what count") || low.includes("how much")) {
+    return {
+      title,
+      kind: "number",
+      choices: [],
+      allowedSlots: null,
+      allowAll: false,
+      allowHands: false,
+    };
+  }
+
+  const looksLikeItemPrompt =
+    low.includes("what do you want to") ||
+    low.includes("which ") ||
+    low.includes("dip into") ||
+    bracketSpec.includes("*") ||
+    bracketSpec.includes("?");
+
+  if (looksLikeItemPrompt) {
+    const slots = bracketSpec ? expandSlotSpec(bracketSpec) : new Set<string>();
+    return {
+      title,
+      kind: "item",
+      choices: [],
+      allowedSlots: slots.size > 0 ? slots : null,
+      allowAll: bracketSpec.includes("*") || bracketSpec === "",
+      allowHands: bracketSpec.includes("-") || low.includes("wield") || low.includes("engrave"),
+    };
+  }
+
+  return {
+    title,
+    kind: "choices",
+    choices: ["y", "n"],
+    allowedSlots: null,
+    allowAll: false,
+    allowHands: false,
   };
 }
 

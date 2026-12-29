@@ -46,6 +46,7 @@ import {
   classifyLogCategory,
   cleanMenuOption,
   parseItemDescription,
+  parseYnPromptMeta,
   shouldHideTerminalHint,
   ynChoiceLabel,
   type ParsedItem,
@@ -299,6 +300,18 @@ function handlePromptState(req: InputRequest | null): void {
       (it) => it.id !== 0 && it.text.toLowerCase().trim() === target
     );
     if (match) {
+      session.sendMenuSelection([{ id: match.id, qty: -1 }]);
+      return;
+    }
+  }
+
+  // Auto-select queued inventory slot when a 1-click Quick-Belt or Bag verb opened a forced item menu!
+  if (req.reqType === WEB_REQ.SELECT_MENU && req.arg1 === 1 && actionQueue.length > 0 && actionQueue[0].type === "key") {
+    const wantedAccel = actionQueue[0].key.charCodeAt(0);
+    const menu = session.menus.get(req.arg0);
+    const match = menu?.items.find((it) => it.id !== 0 && it.accel === wantedAccel);
+    if (match) {
+      actionQueue.shift();
       session.sendMenuSelection([{ id: match.id, qty: -1 }]);
       return;
     }
@@ -1178,18 +1191,88 @@ function hideModal(): void {
 function renderPromptModal(req: InputRequest): void {
   if (req.reqType === WEB_REQ.YN) {
     const defChar = req.arg0 ? String.fromCharCode(req.arg0) : "n";
+    const metaYn = parseYnPromptMeta(req.str0 || "Confirm", req.str1 || "");
+    const atlas = renderer.getAtlasMeta();
+
     showModal((el) => {
       const h = document.createElement("h3");
       h.className = "modal-title";
-      h.textContent = req.str0 || "Confirm";
+      h.textContent = metaYn.title;
       el.appendChild(h);
+
+      if (metaYn.kind === "item") {
+        const allItems = parseInventoryItems(session.inventory);
+        const shown = metaYn.allowedSlots
+          ? allItems.filter((it) => metaYn.allowedSlots!.has(it.slot))
+          : allItems;
+        const candidates = shown.length > 0 ? shown : allItems;
+
+        const list = document.createElement("div");
+        list.className = "menu-list";
+        if (candidates.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "modal-subtitle";
+          empty.textContent = "No matching items in your pack.";
+          list.appendChild(empty);
+        } else {
+          for (const item of candidates) {
+            const btn = document.createElement("button");
+            btn.className = "menu-item-btn";
+            btn.appendChild(makeTileSpriteEl(item.tileId, atlas));
+            btn.appendChild(renderParsedItemBlock(item.parsed));
+            btn.onclick = () => session.sendKey(item.slot);
+            list.appendChild(btn);
+          }
+        }
+        el.appendChild(list);
+
+        const actions = document.createElement("div");
+        actions.className = "modal-actions";
+        if (metaYn.allowHands) {
+          const handsBtn = document.createElement("button");
+          handsBtn.textContent = "Bare Hands";
+          handsBtn.onclick = () => session.sendKey("-");
+          actions.appendChild(handsBtn);
+        }
+        if (metaYn.allowAll) {
+          const allBtn = document.createElement("button");
+          allBtn.textContent = "Show All Items";
+          allBtn.onclick = () => session.sendKey("*");
+          actions.appendChild(allBtn);
+        }
+        const cancelBtn = document.createElement("button");
+        cancelBtn.textContent = "Cancel";
+        cancelBtn.onclick = () => session.sendKey("\x1b");
+        actions.appendChild(cancelBtn);
+        el.appendChild(actions);
+        return;
+      }
+
+      if (metaYn.kind === "number") {
+        const chips = document.createElement("div");
+        chips.className = "preset-chips";
+        for (const n of ["1", "2", "3", "5", "9"]) {
+          const b = document.createElement("button");
+          b.textContent = n;
+          b.onclick = () => session.sendKey(n);
+          chips.appendChild(b);
+        }
+        el.appendChild(chips);
+        const actions = document.createElement("div");
+        actions.className = "modal-actions";
+        const cancelBtn = document.createElement("button");
+        cancelBtn.textContent = "Cancel";
+        cancelBtn.onclick = () => session.sendKey("\x1b");
+        actions.appendChild(cancelBtn);
+        el.appendChild(actions);
+        return;
+      }
 
       const actions = document.createElement("div");
       actions.className = "modal-actions";
-      const choices = (req.str1 || "yn").split("").filter((c) => c >= " " && c !== "\x1b");
-      for (const ch of choices) {
+      for (const ch of metaYn.choices) {
         const b = document.createElement("button");
-        b.textContent = ynChoiceLabel(ch, req.str0 || "");
+        b.textContent = ynChoiceLabel(ch, metaYn.title);
         if (ch === defChar) b.classList.add("active");
         b.onclick = () => session.sendKey(ch);
         actions.appendChild(b);
@@ -1254,8 +1337,11 @@ function renderPromptModal(req: InputRequest): void {
 
   if (req.reqType === WEB_REQ.SELECT_MENU) {
     const menu = session.menus.get(req.arg0);
-    const how = req.arg1;
+    const how = req.arg1; // 0 = PICK_NONE, 1 = PICK_ONE, 2 = PICK_ANY
+    const isMulti = how === 2;
     const meta = renderer.getAtlasMeta();
+    const selectedIds = new Set<number>();
+
     showModal((el) => {
       const h = document.createElement("h3");
       h.className = "modal-title";
@@ -1264,6 +1350,17 @@ function renderPromptModal(req: InputRequest): void {
 
       const list = document.createElement("div");
       list.className = "menu-list";
+      const selectableIds: number[] = [];
+      const rowButtons = new Map<number, HTMLButtonElement>();
+
+      let confirmBtn: HTMLButtonElement | null = null;
+      const syncConfirm = () => {
+        if (!confirmBtn) return;
+        const n = selectedIds.size;
+        confirmBtn.textContent = n > 0 ? `Confirm (${n})` : "Confirm";
+        confirmBtn.disabled = n === 0;
+      };
+
       for (const it of menu?.items || []) {
         if (it.id === 0 || how === 0) {
           if (shouldHideTerminalHint(it.text)) continue;
@@ -1272,8 +1369,14 @@ function renderPromptModal(req: InputRequest): void {
           hdr.textContent = it.text.trim();
           list.appendChild(hdr);
         } else {
+          selectableIds.push(it.id);
           const btn = document.createElement("button");
           btn.className = "menu-item-btn";
+          if (isMulti) {
+            const box = document.createElement("span");
+            box.className = "multi-check";
+            btn.appendChild(box);
+          }
           const hasTile = it.tileId !== WEB_TILE_NONE;
           if (hasTile) {
             btn.appendChild(makeTileSpriteEl(it.tileId, meta));
@@ -1295,7 +1398,22 @@ function renderPromptModal(req: InputRequest): void {
             }
             btn.appendChild(body);
           }
-          btn.onclick = () => session.sendMenuSelection([{ id: it.id, qty: -1 }]);
+
+          if (isMulti) {
+            rowButtons.set(it.id, btn);
+            btn.onclick = () => {
+              if (selectedIds.has(it.id)) {
+                selectedIds.delete(it.id);
+                btn.classList.remove("selected");
+              } else {
+                selectedIds.add(it.id);
+                btn.classList.add("selected");
+              }
+              syncConfirm();
+            };
+          } else {
+            btn.onclick = () => session.sendMenuSelection([{ id: it.id, qty: -1 }]);
+          }
           list.appendChild(btn);
         }
       }
@@ -1303,6 +1421,36 @@ function renderPromptModal(req: InputRequest): void {
 
       const actions = document.createElement("div");
       actions.className = "modal-actions";
+      if (isMulti && selectableIds.length > 0) {
+        const allBtn = document.createElement("button");
+        allBtn.textContent = "Select All";
+        allBtn.onclick = () => {
+          const selectAll = selectedIds.size < selectableIds.length;
+          selectedIds.clear();
+          for (const id of selectableIds) {
+            const rb = rowButtons.get(id);
+            if (selectAll) {
+              selectedIds.add(id);
+              rb?.classList.add("selected");
+            } else {
+              rb?.classList.remove("selected");
+            }
+          }
+          allBtn.textContent = selectAll ? "Clear All" : "Select All";
+          syncConfirm();
+        };
+        actions.appendChild(allBtn);
+
+        confirmBtn = document.createElement("button");
+        confirmBtn.className = "active";
+        confirmBtn.onclick = () => {
+          const picks = Array.from(selectedIds).map((id) => ({ id, qty: -1 }));
+          session.sendMenuSelection(picks);
+        };
+        syncConfirm();
+        actions.appendChild(confirmBtn);
+      }
+
       const closeBtn = document.createElement("button");
       closeBtn.textContent = how === 0 ? "Continue" : "Cancel";
       closeBtn.onclick = () => (how === 0 ? session.sendMenuSelection([]) : session.sendMenuCancel());

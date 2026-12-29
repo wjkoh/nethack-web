@@ -273,7 +273,22 @@ async function runTests() {
   assert.ok(tameMon && tameMon.hp > 0 && tameMon.hpmax > 0, "Expected live starting pet in WEB_OP_MON_LIST with exact HP");
   console.log(`    Verified hero @ (${hero.x},${hero.y}) fgTile=${hero.fgTile} bgTile=${hero.bgTile}, pet=${tameMon.name} HP=${tameMon.hp}/${tameMon.hpmax}, HP=${hp}, AC=${ac}, hunger=${s1.heroTelem.uhunger}, ${dlvl}`);
 
-  // Step 2: Execute 10 turns (wait '.' / search 's') and verify time advances
+  // Step 2: Verify force_invmenu opens a native clickable SELECT_MENU for item commands (e.g. 'e' Eat)
+  s1.sendKey("e");
+  const eatReq = await s1.nextInputReq();
+  assert.equal(eatReq.reqType, WEB_REQ.SELECT_MENU, "Expected 'e' (Eat) to open native SELECT_MENU via iflags.force_invmenu");
+  const eatMenu = s1.menus.get(eatReq.arg0);
+  assert.ok(eatMenu && eatMenu.items.some((it) => it.id !== 0 && it.tileId !== WEB_TILE_NONE), "Expected clickable item with sprite tileId in Eat menu");
+  // Cancel eat menu cleanly (-1)
+  {
+    const buf = new ArrayBuffer(4);
+    new DataView(buf).setInt32(0, -1, true);
+    s1.sendRawReply(new Uint8Array(buf));
+  }
+  await driveUntilPoskey(s1);
+  console.log(`    Verified 'e' (Eat) opened visual SELECT_MENU (${eatMenu.prompt}) with ${eatMenu.items.filter((i) => i.id !== 0).length} clickable items`);
+
+  // Step 3: Execute 10 turns (wait '.' / search 's') and verify time advances
   console.log("==> [2/4] Stepping 10 turns and verifying game clock + ring-buffer throughput...");
   for (let turn = 0; turn < 10; turn++) {
     s1.sendKey(turn % 2 === 0 ? "." : "s");

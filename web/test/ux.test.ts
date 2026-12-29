@@ -9,6 +9,7 @@ import {
   cleanMenuOption,
   formatBubbleText,
   parseItemDescription,
+  parseYnPromptMeta,
   shouldHideTerminalHint,
   stripKeyPrefix,
   ynChoiceLabel,
@@ -209,5 +210,16 @@ assert.equal(callouts[0].text, "-6");
 assert.equal(callouts[0].color, "#ff5a6e");
 assert.equal(callouts[1].text, "-3");
 assert.equal(callouts[1].color, "#ff9c42");
+
+// 11. YN item-slot & force_invmenu option parsing (never falls back to bogus Yes/No!)
+const dipPrompt = parseYnPromptMeta("What do you want to dip? [a-ce or ?*]", "");
+assert.equal(dipPrompt.kind, "item");
+assert.equal(dipPrompt.title, "What do you want to dip?");
+assert.ok(dipPrompt.allowedSlots?.has("a") && dipPrompt.allowedSlots?.has("b") && dipPrompt.allowedSlots?.has("c") && dipPrompt.allowedSlots?.has("e"));
+assert.equal(dipPrompt.allowAll, true);
+const qtyPrompt = parseYnPromptMeta("Split off how many?", "");
+assert.equal(qtyPrompt.kind, "number");
+const listAllOpt = cleanMenuOption("(list everything)", false);
+assert.equal(listAllOpt.label, "Show All Items in Pack");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, and inventory unit tests passed.");

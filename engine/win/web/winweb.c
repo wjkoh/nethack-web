@@ -194,6 +194,8 @@ web_init_nhwindows(int *argcp UNUSED, char **argv UNUSED)
     iflags.hilite_pet = TRUE;
     iflags.hilite_pile = TRUE;
     iflags.perm_invent = TRUE;
+    iflags.force_invmenu = TRUE;
+    flags.menu_style = MENU_FULL;
     flags.time = TRUE;
     (void) web_emit_begin(WEB_OP_INIT, 0, 0);
     web_flush();
