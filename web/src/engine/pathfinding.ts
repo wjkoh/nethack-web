@@ -102,6 +102,15 @@ export function shouldDeferPrefixedKey(pendingQueueLen: number, seq: string): bo
   return pendingQueueLen > 0 && seq.length > 1;
 }
 
+/**
+ * Return true when the next queued step is the atomic follow-up of an already-sent
+ * NetHack prefix key (e.g. '.' or 's' right after 'm'), so keydown handlers do not
+ * clear the queue mid-prefix and strand NetHack in iflags.menu_requested.
+ */
+export function hasAtomicPendingStep(queue: ReadonlyArray<{ type?: string; atomic?: boolean }>): boolean {
+  return queue.length > 0 && Boolean(queue[0]?.atomic);
+}
+
 export function isExploreInterestingCell(
   cell: MapCell | null | undefined,
   meta: AtlasMeta | null,

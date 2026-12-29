@@ -17,6 +17,7 @@ import {
   findAutoExploreTarget,
   findNearestSeenFeature,
   getRestAbortReason,
+  hasAtomicPendingStep,
   hasNearbyLiveHostile,
   isCellWalkable,
   isDoorCell,
@@ -1478,5 +1479,10 @@ assert.deepEqual(
   [42, 81],
   "Life-saved or quit prompt must preserve live HP"
 );
+
+// 58. Atomic follow-up keys after an 'm' prefix must shield actionQueue from keydown clearActionQueue()
+assert.equal(hasAtomicPendingStep([]), false, "Empty queue has no atomic pending step");
+assert.equal(hasAtomicPendingStep([{ atomic: false }]), false, "Normal queued steps are interruptible");
+assert.equal(hasAtomicPendingStep([{ atomic: true }]), true, "Follow-up key after 'm' prefix must be shielded until flushed");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

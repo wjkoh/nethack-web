@@ -25,6 +25,7 @@ import {
   findNearestSeenFeature,
   findPathAStar,
   getRestAbortReason,
+  hasAtomicPendingStep,
   hasNearbyLiveHostile,
   isCellHostile,
   isExploreInterestingCell,
@@ -600,7 +601,7 @@ let tileTargetMode = false;
 
 // Automated step / compound macro queue
 type QueuedStep =
-  | { type: "key"; key: string; stopOnDanger?: boolean }
+  | { type: "key"; key: string; stopOnDanger?: boolean; atomic?: boolean }
   | {
       type: "path";
       points: GridPoint[];
@@ -1064,10 +1065,11 @@ function handlePromptState(req: InputRequest | null): void {
 
 function scheduleQueuePump(): void {
   if (queueTimer !== null) return;
+  const delayMs = hasAtomicPendingStep(actionQueue) ? 0 : 42;
   queueTimer = window.setTimeout(() => {
     queueTimer = null;
     pumpActionQueue();
-  }, 42);
+  }, delayMs);
 }
 
 function pumpActionQueue(): void {
@@ -4211,27 +4213,39 @@ document.getElementById("btn-inv-close")!.onclick = () => {
   expandedInvSlot = null;
   invDrawerEl.classList.add("hidden");
 };
+function enqueueAtomicPrefixedAction(seq: string): void {
+  hideContextBubble();
+  closeActionsDeck();
+  clearActionQueue();
+  clearPersistentBubbles();
+  hpAtQueueStart = session.getHP()[0];
+  for (let i = 0; i < seq.length; i++) {
+    actionQueue.push({ type: "key", key: seq[i], atomic: i > 0 });
+  }
+  pumpActionQueue();
+}
+
 function triggerSearchTurn(): void {
   const seq = buildWaitOrSearchKeys("s", hasNearbyHostile(1));
-  if (shouldDeferPrefixedKey(actionQueue.length, seq)) return;
+  if (hasAtomicPendingStep(actionQueue) || shouldDeferPrefixedKey(actionQueue.length, seq)) return;
   clearPersistentBubbles();
   audio.playSearch();
   renderer.triggerSearchPulse(session.heroX, session.heroY);
   if (seq.length === 1) {
     session.sendKey(seq);
   } else {
-    executeContextAction({ id: "forced_search", label: "Search", icon: "s", kind: "keys", keys: seq });
+    enqueueAtomicPrefixedAction(seq);
   }
 }
 
 function triggerWaitTurn(): void {
   const seq = buildWaitOrSearchKeys(".", hasNearbyHostile(1));
-  if (shouldDeferPrefixedKey(actionQueue.length, seq)) return;
+  if (hasAtomicPendingStep(actionQueue) || shouldDeferPrefixedKey(actionQueue.length, seq)) return;
   clearPersistentBubbles();
   if (seq.length === 1) {
     session.sendKey(seq);
   } else {
-    executeContextAction({ id: "forced_wait", label: "Wait", icon: ".", kind: "keys", keys: seq });
+    enqueueAtomicPrefixedAction(seq);
   }
 }
 
@@ -4394,6 +4408,12 @@ window.addEventListener("keydown", (e) => {
       focused?.click();
       return;
     }
+  }
+
+  // Never abort an in-flight atomic prefix follow-up (e.g. '.' or 's' right after 'm')
+  if (hasAtomicPendingStep(actionQueue)) {
+    e.preventDefault();
+    return;
   }
 
   clearActionQueue();
