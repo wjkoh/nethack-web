@@ -11,7 +11,13 @@ import {
   NetHackBrowserSession,
   type MapCell,
 } from "../src/engine/session.ts";
-import { findPathAStar, findAutoExploreTarget } from "../src/engine/pathfinding.ts";
+import {
+  findPathAStar,
+  findAutoExploreTarget,
+  isCellWalkable,
+  isExploreInterestingCell,
+  isMonsterHostileAt,
+} from "../src/engine/pathfinding.ts";
 import {
   buildTileContextActions,
   classifyFloorContainers,
@@ -998,5 +1004,36 @@ const arrowVerbs = buildVerbsForItem("Weapons", "12 +0 arrows", "d");
 assert.ok(arrowVerbs.some((v) => v.label === "Quiver" && v.keys === "Qd"), "Missiles must offer Quiver verb");
 const rockVerbs = buildVerbsForItem("Other", "15 rocks", "e");
 assert.ok(rockVerbs.some((v) => v.label === "Quiver" && v.keys === "Qe"), "Rocks must offer Quiver verb");
+
+// 36. Continuous Auto-Explore, boulder safety, and peaceful-monster awareness
+setTile(11, 5, BOULDER_ID);
+assert.equal(isCellWalkable(cells[5 * MAP_COLS + 11], fakeMeta, false), false, "Auto-travel must not walk into boulders");
+assert.equal(isCellWalkable(cells[5 * MAP_COLS + 11], fakeMeta, true), true, "Explicit click on boulder may target it");
+setTile(11, 5, FLOOR_ID);
+
+const monsterCell = cells[5 * MAP_COLS + 12];
+monsterCell.seen = true;
+monsterCell.fgTile = 120;
+monsterCell.mgFlags = 0;
+assert.equal(isMonsterHostileAt(monsterCell, []), true, "Unknown monster defaults to hostile");
+assert.equal(
+  isMonsterHostileAt(monsterCell, [{ x: 12, y: 5, flags: WEB_MON.PEACEFUL }]),
+  false,
+  "Peaceful dwarf or shopkeeper must not block auto-explore"
+);
+assert.equal(
+  isMonsterHostileAt(monsterCell, [{ x: 12, y: 5, flags: WEB_MON.TAME }]),
+  false,
+  "Tame pet must not block auto-explore"
+);
+monsterCell.fgTile = FLOOR_ID;
+
+const ALTAR_ID = 1353;
+fakeMeta.tiles[ALTAR_ID] = { id: ALTAR_ID, x: 0, y: 0, sheet: "other", name: "altar", light: null };
+setTile(12, 5, ALTAR_ID);
+assert.equal(isExploreInterestingCell(cells[5 * MAP_COLS + 12], fakeMeta, 0), true, "Continuous explore pauses on altar");
+setTile(12, 5, FLOOR_ID);
+assert.equal(isExploreInterestingCell(cells[5 * MAP_COLS + 12], fakeMeta, 0), false, "Continuous explore continues across plain floor");
+assert.equal(isExploreInterestingCell(cells[5 * MAP_COLS + 12], fakeMeta, 1), true, "Continuous explore pauses on floor loot");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

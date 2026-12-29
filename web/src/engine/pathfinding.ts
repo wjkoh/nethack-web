@@ -1,4 +1,4 @@
-import { MG_FLAGS, WEB_TILE_NONE } from "./protocol";
+import { MG_FLAGS, WEB_MON, WEB_TILE_NONE } from "./protocol";
 import { MAP_COLS, MAP_ROWS, type MapCell } from "./session";
 import type { AtlasMeta } from "../render/webgl2";
 
@@ -38,6 +38,43 @@ export function isCellHostile(cell: MapCell): boolean {
   return isCellMonster(cell) && (cell.mgFlags & MG_FLAGS.PET) === 0;
 }
 
+export function isMonsterHostileAt(
+  cell: MapCell,
+  monsters: Iterable<{ x: number; y: number; flags: number }>
+): boolean {
+  if (!isCellHostile(cell)) return false;
+  for (const mon of monsters) {
+    if (mon.x === cell.x && mon.y === cell.y) {
+      if ((mon.flags & (WEB_MON.TAME | WEB_MON.PEACEFUL)) !== 0) {
+        return false;
+      }
+      return true;
+    }
+  }
+  return true;
+}
+
+export function isExploreInterestingCell(
+  cell: MapCell | null | undefined,
+  meta: AtlasMeta | null,
+  floorItemCount = 0
+): boolean {
+  if (floorItemCount > 0) return true;
+  if (!cell || !cell.seen) return false;
+  const bg = cell.bgTile !== WEB_TILE_NONE ? meta?.tiles[cell.bgTile]?.name.toLowerCase() || "" : "";
+  const fg = cell.fgTile !== WEB_TILE_NONE ? meta?.tiles[cell.fgTile]?.name.toLowerCase() || "" : "";
+  const check = (n: string) =>
+    n.includes("staircase") ||
+    n.includes("ladder") ||
+    n === "fountain" ||
+    n === "altar" ||
+    n === "sink" ||
+    n.includes("throne") ||
+    n === "grave" ||
+    n.includes("magic portal");
+  return check(bg) || check(fg);
+}
+
 export function isCellWalkable(
   cell: MapCell,
   meta: AtlasMeta | null,
@@ -45,6 +82,12 @@ export function isCellWalkable(
 ): boolean {
   if (!cell.seen) return false;
   if ((cell.mgFlags & MG_FLAGS.HERO) !== 0) return true;
+
+  // Never auto-shove boulders unless explicitly targeted as the destination
+  const fgMeta = cell.fgTile !== WEB_TILE_NONE ? meta?.tiles[cell.fgTile] : null;
+  if (fgMeta && fgMeta.name.toLowerCase() === "boulder") {
+    return allowGoal;
+  }
 
   // Inspect background terrain if entity sits on top; otherwise foreground tile
   const tileId =

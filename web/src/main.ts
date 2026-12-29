@@ -23,6 +23,8 @@ import {
   findAutoExploreTarget,
   findPathAStar,
   isCellHostile,
+  isExploreInterestingCell,
+  isMonsterHostileAt,
   type GridPoint,
 } from "./engine/pathfinding";
 import { DungeonAudio } from "./render/audio";
@@ -566,8 +568,14 @@ let tileTargetMode = false;
 
 // Automated step / compound macro queue
 type QueuedStep =
-  | { type: "key"; key: string }
-  | { type: "path"; points: GridPoint[]; onArrive?: ContextAction; stopOnHostile: boolean }
+  | { type: "key"; key: string; stopOnDanger?: boolean }
+  | {
+      type: "path";
+      points: GridPoint[];
+      onArrive?: ContextAction;
+      stopOnHostile: boolean;
+      continuousExplore?: number;
+    }
   | { type: "extcmd"; name: string; thenDir?: string };
 
 let actionQueue: QueuedStep[] = [];
@@ -610,7 +618,7 @@ function clearActionQueue(): void {
 function hasNearbyHostile(radius = 8): boolean {
   for (const c of session.cells) {
     if (!c.seen) continue;
-    if (isCellHostile(c)) {
+    if (isMonsterHostileAt(c, session.monsters.values())) {
       const d = Math.max(Math.abs(c.x - session.heroX), Math.abs(c.y - session.heroY));
       if (d <= radius) return true;
     }
@@ -1025,6 +1033,18 @@ function pumpActionQueue(): void {
   const head = actionQueue[0];
 
   if (head.type === "key") {
+    if (head.stopOnDanger) {
+      const [hp, hpMax] = session.getHP();
+      if (
+        hp < hpAtQueueStart ||
+        (hpMax > 0 && hp / hpMax <= 0.35) ||
+        (session.heroTelem?.uhs ?? 0) >= 3 ||
+        hasNearbyHostile(7)
+      ) {
+        clearActionQueue();
+        return;
+      }
+    }
     actionQueue.shift();
     if (/^[hjklyubn]$/.test(head.key)) markMoveAttempt();
     session.sendKey(head.key);
@@ -1058,10 +1078,72 @@ function pumpActionQueue(): void {
 
     if (head.points.length === 0) {
       const follow = head.onArrive;
+      const remainingExplore = head.continuousExplore ?? 0;
       actionQueue.shift();
       renderer.activePath = [];
       if (follow) {
         executeContextAction(follow);
+      } else if (remainingExplore > 0) {
+        const meta = renderer.getAtlasMeta();
+        const heroCell = session.getCell(session.heroX, session.heroY);
+        if (isExploreInterestingCell(heroCell, meta, session.floorItems.length)) {
+          return;
+        }
+        const nextTarget = findAutoExploreTarget(
+          session.cells,
+          { x: session.heroX, y: session.heroY },
+          meta
+        );
+        if (!nextTarget) {
+          deadEndSearchPos = { levelEpoch: session.levelEpoch, x: session.heroX, y: session.heroY };
+          worldBubbles.push({
+            id: Date.now(),
+            wx: session.heroX,
+            wy: session.heroY,
+            anchorKey: `${session.heroX},${session.heroY}`,
+            priority: 2,
+            text: "No unexplored floor visible — search walls or take stairs!",
+            tone: "lore",
+            bornAt: performance.now(),
+            durationMs: 3200,
+          });
+          renderFloorContextBar();
+          return;
+        }
+        const nextCell = session.getCell(nextTarget.x, nextTarget.y);
+        const isClosedDoor =
+          nextCell &&
+          nextCell.fgTile !== WEB_TILE_NONE &&
+          (meta?.tiles[nextCell.fgTile]?.name.toLowerCase().includes("closed door") ?? false);
+        if (isClosedDoor) {
+          executeContextAction({
+            id: "open_explore",
+            label: "Open Door",
+            icon: "o",
+            kind: "walk_then_dir",
+            keys: "o",
+            targetX: nextTarget.x,
+            targetY: nextTarget.y,
+          });
+          return;
+        }
+        const nextPath = findPathAStar(
+          session.cells,
+          { x: session.heroX, y: session.heroY },
+          nextTarget,
+          meta,
+          false
+        );
+        if (nextPath.length > 0) {
+          renderer.activePath = nextPath;
+          actionQueue.push({
+            type: "path",
+            points: nextPath,
+            stopOnHostile: true,
+            continuousExplore: Math.max(0, remainingExplore - nextPath.length),
+          });
+          pumpActionQueue();
+        }
       } else if (actionQueue.length > 0) {
         pumpActionQueue();
       }
@@ -1127,7 +1209,7 @@ function executeContextAction(act: ContextAction): void {
 
   if (act.kind === "rest") {
     const pts: QueuedStep[] = [];
-    for (let i = 0; i < 15; i++) pts.push({ type: "key", key: "." });
+    for (let i = 0; i < 15; i++) pts.push({ type: "key", key: ".", stopOnDanger: true });
     actionQueue.push(...pts);
     pumpActionQueue();
     return;
@@ -1182,7 +1264,12 @@ function executeContextAction(act: ContextAction): void {
     );
     if (path.length > 0) {
       renderer.activePath = path;
-      actionQueue.push({ type: "path", points: path, stopOnHostile: true });
+      actionQueue.push({
+        type: "path",
+        points: path,
+        stopOnHostile: true,
+        continuousExplore: Math.max(0, 60 - path.length),
+      });
       pumpActionQueue();
     }
     return;
