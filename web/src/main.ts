@@ -211,6 +211,7 @@ let activeHeroRaceRole = "dwarf Valkyrie";
 let selectedInvCategory = "All";
 let expandedInvSlot: string | null = null;
 let unreadLogCount = 0;
+let skipEndgameMessagePause = false;
 
 // Active World-Anchored Overlay Bubbles
 const worldBubbles: WorldOverlayBubble[] = [];
@@ -384,7 +385,7 @@ function handlePromptState(req: InputRequest | null): void {
   }
 
   // Auto-dismiss NetHack's redundant "Things that are here:" blocking popup when stepping on loot piles
-  // and transient "Saving..." WIN_MESSAGE pauses right before our clean Save Export modal!
+  // and transient "Saving..." or post-death "Open Full Morgue" WIN_MESSAGE pauses!
   if (req.reqType === WEB_REQ.WAIT_DISPLAY) {
     const tw = session.textWindows.get(req.arg0);
     if (tw && isAutoFloorListWindow(tw.lines)) {
@@ -392,8 +393,14 @@ function handlePromptState(req: InputRequest | null): void {
       return;
     }
     if (!tw) {
-      const latest = (session.messages[session.messages.length - 1] || "").trim().toLowerCase();
+      const recentClean = session.messages.filter((m) => !isEngineNoiseMessage(m)).slice(-8);
+      const latest = (recentClean[recentClean.length - 1] || "").trim().toLowerCase();
       if (latest.startsWith("saving...") || latest.startsWith("be seeing you")) {
+        session.sendKey(" ");
+        return;
+      }
+      if (skipEndgameMessagePause && !isAscensionNarration(recentClean)) {
+        skipEndgameMessagePause = false;
         session.sendKey(" ");
         return;
       }
@@ -1555,7 +1562,12 @@ function renderPromptModal(req: InputRequest): void {
         }
         b.textContent = label;
         if (isDisclosure ? ch === "q" : ch === defChar) b.classList.add("active");
-        b.onclick = () => session.sendKey(ch);
+        b.onclick = () => {
+          if (isDisclosure && ch === "q" && h.textContent !== "Victory! You Ascended!") {
+            skipEndgameMessagePause = true;
+          }
+          session.sendKey(ch);
+        };
         actions.appendChild(b);
       }
       el.appendChild(actions);
@@ -1919,6 +1931,37 @@ function renderPromptModal(req: InputRequest): void {
       return;
     }
 
+    // 1c. WIN_MESSAGE pause (no text window): render each message on its own line, never joined into one paragraph!
+    if (!tw) {
+      const cleanMsgs = session.messages.filter((m) => !isEngineNoiseMessage(m)).slice(-8);
+      showModal((el) => {
+        const h = document.createElement("h3");
+        h.className = "modal-title";
+        h.textContent = "Dungeon Messages";
+        el.appendChild(h);
+
+        const feed = document.createElement("div");
+        feed.className = "menu-list";
+        for (const msg of cleanMsgs) {
+          const row = document.createElement("div");
+          row.className = `msg-line cat-${classifyLogCategory(msg)}`;
+          row.textContent = formatLogLine(msg);
+          feed.appendChild(row);
+        }
+        el.appendChild(feed);
+
+        const actions = document.createElement("div");
+        actions.className = "modal-actions";
+        const ok = document.createElement("button");
+        ok.className = "active";
+        ok.textContent = "Continue";
+        ok.onclick = () => session.sendKey(" ");
+        actions.appendChild(ok);
+        el.appendChild(actions);
+      });
+      return;
+    }
+
     // 2. Frameless full-viewport Mythic Prologue ("It is written in the Book of Tyr")
     if (isPrologueWindow(parsed.title) && parsed.paragraphs.length > 0) {
       const heroCell = session.getCell(session.heroX, session.heroY);
@@ -2171,11 +2214,15 @@ function showDeathSummaryModal(_exitCode: number): void {
       logHdr.className = "morgue-section-hdr";
       logHdr.textContent = "Final Moments";
       el.appendChild(logHdr);
-      const pre = document.createElement("pre");
-      pre.className = "text-win-pre";
-      pre.style.maxHeight = "120px";
-      pre.textContent = recentMsgs.slice(-6).join("\n");
-      el.appendChild(pre);
+      const feed = document.createElement("div");
+      feed.className = "morgue-inv-grid";
+      for (const msg of recentMsgs.slice(-6)) {
+        const row = document.createElement("div");
+        row.className = `msg-line cat-${classifyLogCategory(msg)}`;
+        row.textContent = formatLogLine(msg);
+        feed.appendChild(row);
+      }
+      el.appendChild(feed);
     }
 
     if (hof.length > 0) {
@@ -2313,6 +2360,7 @@ function showStartModal(notice?: string): void {
         const isWizardQA = new URLSearchParams(window.location.search).get("wizard") === "1";
         activeHeroName = isWizardQA ? "root" : nameInput.value.trim() || "Astrid";
         activeHeroRaceRole = `${r.race} ${r.role}`;
+        skipEndgameMessagePause = false;
         hideModal();
         const argv = isWizardQA
           ? ["-D", "-u", "root", "-p", r.role, "-r", r.race, "-g", r.gender, "-a", r.align]
