@@ -24,7 +24,9 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
-const DEFAULT_WASM_JS = path.resolve(REPO_ROOT, "engine/out/nethack.js");
+const LOCAL_WASM_JS = path.resolve(REPO_ROOT, "engine/out/nethack.js");
+const TRACKED_WASM_JS = path.resolve(REPO_ROOT, "web/public/wasm/nethack.js");
+const DEFAULT_WASM_JS = fs.existsSync(LOCAL_WASM_JS) ? LOCAL_WASM_JS : TRACKED_WASM_JS;
 const WORKER_FILE = path.resolve(REPO_ROOT, "engine/test/worker.mjs");
 const CATALOG_PATH = path.resolve(REPO_ROOT, "assets/manifest/nethack-5.0.1-catalog.json");
 

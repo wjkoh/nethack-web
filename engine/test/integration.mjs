@@ -9,6 +9,7 @@
  */
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
@@ -27,7 +28,9 @@ import {
 } from "../js/protocol.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const WASM_JS = path.resolve(__dirname, "../out/nethack.js");
+const LOCAL_WASM_JS = path.resolve(__dirname, "../out/nethack.js");
+const TRACKED_WASM_JS = path.resolve(__dirname, "../../web/public/wasm/nethack.js");
+const WASM_JS = fs.existsSync(LOCAL_WASM_JS) ? LOCAL_WASM_JS : TRACKED_WASM_JS;
 const WORKER_FILE = path.resolve(__dirname, "./worker.mjs");
 
 class HeadlessSession {
