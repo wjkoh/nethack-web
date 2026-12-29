@@ -128,6 +128,19 @@ export function resolveBubbleCollisions(
 }
 
 /**
+ * Filter ONLY repetitive ambient dungeon chatter ("You hear someone counting money.",
+ * "You hear a distant howl.", etc.) while preserving direct action/wand/trap sounds
+ * ("You hear a click.", "You hear a crumbling sound.", "You hear a crackling sound.",
+ * "You hear hissing gas.", "You hear the rumble of distant thunder...").
+ */
+function isAmbientDungeonSound(low: string): boolean {
+  if (!low.startsWith("you hear ")) return false;
+  return /\b(counting money|cash register|snoring|footsteps|distant howl|low humming|strange wind|someone talking|someone muttering|mumbling|chattering|waves|laughter|bubbling|fountain|growl|bark|mew|squeak|buzzing|slurp|whirring)\b/.test(
+    low
+  );
+}
+
+/**
  * Route gameplay messages into prioritized, object-anchored world bubbles.
  * Routine movement churn (pet swaps, door opens) stays quietly in the message log
  * so combat and obstacle bubbles stay razor clean.
@@ -154,7 +167,7 @@ export function classifyMessageToWorldBubble(
     low.startsWith("you see here ") ||
     low.startsWith("there are several objects") ||
     low.startsWith("there are many objects") ||
-    low.startsWith("you hear ") ||
+    isAmbientDungeonSound(low) ||
     low.includes("nothing here to loot") ||
     low === "never mind." ||
     low === "okay." ||
@@ -497,4 +510,68 @@ export function describeMovementRestriction(
   }
 
   return null;
+}
+
+export interface ZapOutcomeContext {
+  dirKey: string | null;
+  hadBeam: boolean;
+  beamLabel: string | null;
+  heroX: number;
+  heroY: number;
+  levelEpoch: number;
+  monIdsBefore: ReadonlySet<number>;
+}
+
+/**
+ * Describe a wand zap outcome when NetHack 5.0.1 spent a turn and charge yet
+ * emitted zero pline() text (e.g. immediate wands into empty space, wand of
+ * nothing, wand of stasis, wand of create monster, self-teleportation, or a
+ * beam wand dissipating down an open corridor). Preserves unidentified wand
+ * secrecy by only stating observable effects.
+ */
+export function describeSilentZapOutcome(
+  ctx: ZapOutcomeContext,
+  session: Pick<NetHackBrowserSession, "heroX" | "heroY" | "levelEpoch" | "monsters">
+): { text: string; tone: "alert" | "lore" } {
+  const newNearby: string[] = [];
+  for (const m of session.monsters.values()) {
+    if (ctx.monIdsBefore.has(m.m_id)) continue;
+    const dist = Math.max(Math.abs(m.x - session.heroX), Math.abs(m.y - session.heroY));
+    if (dist <= 3) {
+      newNearby.push(m.name || "monster");
+    }
+  }
+  if (newNearby.length === 1) {
+    const name = newNearby[0];
+    const art = /^[aeiou]/i.test(name) ? "An" : "A";
+    return { text: `${art} ${name} suddenly appears!`, tone: "alert" };
+  }
+  if (newNearby.length > 1) {
+    return { text: `${newNearby.length} monsters suddenly appear!`, tone: "alert" };
+  }
+
+  const movedDist = Math.hypot(session.heroX - ctx.heroX, session.heroY - ctx.heroY);
+  if (session.levelEpoch !== ctx.levelEpoch || movedDist >= 2) {
+    return { text: "You teleport across the dungeon!", tone: "lore" };
+  }
+
+  if (ctx.hadBeam && ctx.beamLabel) {
+    const art = /^[aeiou]/i.test(ctx.beamLabel) ? "an" : "a";
+    return {
+      text: `You zap the wand: ${art} ${ctx.beamLabel} streaks out and fades.`,
+      tone: "lore",
+    };
+  }
+
+  if (ctx.dirKey === ".") {
+    return {
+      text: "You zap yourself with the wand: nothing obvious happens.",
+      tone: "lore",
+    };
+  }
+
+  return {
+    text: "You zap the wand: nothing obvious happens.",
+    tone: "lore",
+  };
 }

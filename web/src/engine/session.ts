@@ -50,9 +50,49 @@ export interface FloatingCallout {
   bornAt: number;
 }
 
+export interface ZapEffectEvent {
+  x: number;
+  y: number;
+  tileId: number;
+  kind: "beam" | "explosion" | "shield";
+  label: string;
+  color: string;
+  seq: number;
+}
+
+/**
+ * Classify NetHack 5.0.1 transient zap beam, shield reflection, and explosion tiles
+ * emitted during tmp_at(DISP_BEAM/DISP_FLASH) so the renderer can animate them across
+ * frames and the UI knows a visible ray fired even when tmp_at(DISP_END) clears the cell
+ * before the next animation frame.
+ */
+export function classifyZapTile(
+  tileId: number
+): Omit<ZapEffectEvent, "x" | "y" | "tileId" | "seq"> | null {
+  if (tileId >= 1350 && tileId <= 1353) return { kind: "beam", label: "magic missile", color: "#78b4ff" };
+  if (tileId >= 1354 && tileId <= 1357) return { kind: "beam", label: "bolt of fire", color: "#ff6b24" };
+  if (tileId >= 1358 && tileId <= 1361) return { kind: "beam", label: "bolt of cold", color: "#94f4ff" };
+  if (tileId >= 1362 && tileId <= 1365) return { kind: "beam", label: "sleep ray", color: "#c88aff" };
+  if (tileId >= 1366 && tileId <= 1369) return { kind: "beam", label: "death ray", color: "#ff2e4c" };
+  if (tileId >= 1370 && tileId <= 1373) return { kind: "beam", label: "bolt of lightning", color: "#ffe270" };
+  if (tileId >= 1374 && tileId <= 1377) return { kind: "beam", label: "cloud of poison gas", color: "#8df26b" };
+  if (tileId >= 1378 && tileId <= 1381) return { kind: "beam", label: "bolt of acid", color: "#b6ff3b" };
+  if (tileId === 1382) return { kind: "beam", label: "digging beam", color: "#ffbe55" };
+  if (tileId === 1383) return { kind: "beam", label: "flash of light", color: "#fff4c4" };
+  if (tileId >= 1386 && tileId <= 1389) return { kind: "shield", label: "magical reflection", color: "#78f4ff" };
+  if (tileId >= 1400 && tileId <= 1408) return { kind: "explosion", label: "dark blast", color: "#c88aff" };
+  if (tileId >= 1409 && tileId <= 1417) return { kind: "explosion", label: "noxious blast", color: "#8df26b" };
+  if (tileId >= 1418 && tileId <= 1435) return { kind: "explosion", label: "splashing blast", color: "#4b83f2" };
+  if (tileId >= 1436 && tileId <= 1444) return { kind: "explosion", label: "magical blast", color: "#78f4ff" };
+  if (tileId >= 1445 && tileId <= 1453) return { kind: "explosion", label: "fiery explosion", color: "#ff6b24" };
+  if (tileId >= 1454 && tileId <= 1462) return { kind: "explosion", label: "frosty blast", color: "#94f4ff" };
+  return null;
+}
+
 export interface SessionCallbacks {
   onUpdate: () => void;
   onMessage?: (text: string) => void;
+  onZapEffect?: (effect: ZapEffectEvent) => void;
   onPrompt: (req: InputRequest | null) => void;
   onCallout: (callout: FloatingCallout) => void;
   onHeroStep: (fromX: number, fromY: number, toX: number, toY: number) => void;
@@ -175,6 +215,7 @@ export class NetHackBrowserSession {
   private mapWinId: number | null = null;
   private invWinId: number | null = null;
   private calloutId = 1;
+  private zapEffectSeq = 0;
   private levelJustCleared = false;
   private readonly cb: SessionCallbacks;
 
@@ -301,6 +342,7 @@ export class NetHackBrowserSession {
   }
 
   public applyEvents(events: ReturnType<typeof decodeCommandBatch>): void {
+    this.zapEffectSeq = 0;
     // Pre-sync authoritative C u.ux/u.uy from HERO_TELEM before processing PUTSTR / STATUS_COND
     // so bubbles and callouts anchor to the hero's NEW tile even when invisible, blind, or hidden!
     let latestHeroTelem: HeroTelemEvent | null = null;
@@ -487,6 +529,17 @@ export class NetHackBrowserSession {
 
     if ((ev.mgFlags & MG_FLAGS.HERO) !== 0) {
       this.updateHeroPosition(ev.x, ev.y);
+    }
+
+    const zapFx = classifyZapTile(ev.fgTile);
+    if (zapFx) {
+      this.cb.onZapEffect?.({
+        x: ev.x,
+        y: ev.y,
+        tileId: ev.fgTile,
+        ...zapFx,
+        seq: this.zapEffectSeq++,
+      });
     }
   }
 

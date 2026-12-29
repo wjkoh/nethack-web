@@ -8,6 +8,7 @@ import {
   MAP_ROWS,
   type FloatingCallout,
   type NetHackBrowserSession,
+  type ZapEffectEvent,
 } from "../engine/session";
 
 export type RenderMode = "crt" | "clean" | "ascii";
@@ -348,6 +349,14 @@ export class WebGL2DungeonRenderer {
   private readonly lightPosRad = new Float32Array(MAX_LIGHTS * 4);
   private readonly lightCol = new Float32Array(MAX_LIGHTS * 4);
   private readonly particles: EmberParticle[] = [];
+  private readonly zapEffects: Array<{
+    x: number;
+    y: number;
+    color: string;
+    kind: "beam" | "explosion" | "shield";
+    startAt: number;
+    durationMs: number;
+  }> = [];
 
   constructor(glCanvas: HTMLCanvasElement, hudCanvas: HTMLCanvasElement) {
     this.glCanvas = glCanvas;
@@ -509,6 +518,19 @@ export class WebGL2DungeonRenderer {
   public addCallout(c: FloatingCallout): void {
     this.callouts.push(c);
     if (this.callouts.length > 16) this.callouts.shift();
+  }
+
+  public addZapEffect(fx: ZapEffectEvent): void {
+    const delayMs = Math.min(220, fx.seq * 20);
+    this.zapEffects.push({
+      x: fx.x,
+      y: fx.y,
+      color: fx.color,
+      kind: fx.kind,
+      startAt: performance.now() + delayMs,
+      durationMs: fx.kind === "explosion" ? 460 : 380,
+    });
+    if (this.zapEffects.length > 96) this.zapEffects.shift();
   }
 
   public spawnBurst(wx: number, wy: number, color: string, count = 8): void {
@@ -1020,6 +1042,57 @@ export class WebGL2DungeonRenderer {
       // Bottom-right
       ctx.moveTo(sx + tilePx - b, sy + tilePx); ctx.lineTo(sx + tilePx, sy + tilePx); ctx.lineTo(sx + tilePx, sy + tilePx - b);
       ctx.stroke();
+    }
+
+    // Animated glowing zap beams, reflections, and explosions captured from tmp_at()
+    for (let i = this.zapEffects.length - 1; i >= 0; i--) {
+      const fx = this.zapEffects[i];
+      if (nowMs < fx.startAt) continue;
+      const age = (nowMs - fx.startAt) / fx.durationMs;
+      if (age >= 1) {
+        this.zapEffects.splice(i, 1);
+        continue;
+      }
+      const cx = (fx.x - camLeft + 0.5) * tilePx;
+      const cy = (fx.y - camTop + 0.5) * tilePx;
+      const alpha = Math.pow(1 - age, 1.35);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      if (fx.kind === "explosion") {
+        const rad = tilePx * (0.42 + age * 0.45);
+        ctx.globalAlpha = alpha * 0.55;
+        ctx.fillStyle = fx.color;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = alpha * 0.85;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (fx.kind === "shield") {
+        const rad = tilePx * (0.34 + age * 0.16);
+        ctx.globalAlpha = alpha * 0.85;
+        ctx.strokeStyle = fx.color;
+        ctx.lineWidth = Math.max(2, tilePx * 0.08);
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        // Energy beam bolt with luminous outer halo + incandescent white core
+        const outerR = tilePx * (0.36 - age * 0.14);
+        ctx.globalAlpha = alpha * 0.58;
+        ctx.fillStyle = fx.color;
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(3, outerR), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = alpha * 0.92;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(2, outerR * 0.44), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     // Update & render pixel particles

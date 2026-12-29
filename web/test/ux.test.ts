@@ -2,13 +2,22 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import nodePath from "node:path";
 import { ALTAR_FLAG, MG_FLAGS, WEB_MON, WEB_OP, WEB_TILE_NONE } from "../src/engine/protocol.ts";
-import { diffConditionMask, diffMonsterTelemetry, MAP_COLS, MAP_ROWS, NetHackBrowserSession, type MapCell } from "../src/engine/session.ts";
+import {
+  classifyZapTile,
+  diffConditionMask,
+  diffMonsterTelemetry,
+  MAP_COLS,
+  MAP_ROWS,
+  NetHackBrowserSession,
+  type MapCell,
+} from "../src/engine/session.ts";
 import { findPathAStar, findAutoExploreTarget } from "../src/engine/pathfinding.ts";
 import { buildTileContextActions, describeAltar } from "../src/ui/contextBubble.ts";
 import { classifyItemCategory, parseInventoryItems } from "../src/ui/inventory.ts";
 import {
   classifyMessageToWorldBubble,
   describeMovementRestriction,
+  describeSilentZapOutcome,
   resolveBubbleCollisions,
 } from "../src/ui/worldBubbles.ts";
 import {
@@ -568,5 +577,60 @@ for (const q of [
     );
   }
 }
+
+// 29. Wand zap feedback: action sounds unblocked, ambient chatter filtered, zap tiles & silent outcomes classified
+const clickBubble = classifyMessageToWorldBubble("You hear a click.", fakeSession, 1000, fakeMeta);
+assert.ok(clickBubble && /click/i.test(clickBubble.text), "Wand of opening/locking 'You hear a click.' must render a bubble");
+const crumbleBubble = classifyMessageToWorldBubble("You hear a crumbling sound.", fakeSession, 1000, fakeMeta);
+assert.ok(crumbleBubble && /crumbling/i.test(crumbleBubble.text), "Wand of striking 'You hear a crumbling sound.' must render a bubble");
+const crackleBubble = classifyMessageToWorldBubble("You hear a crackling sound.", fakeSession, 1000, fakeMeta);
+assert.ok(crackleBubble && /crackling/i.test(crackleBubble.text), "Elemental wand 'You hear a crackling sound.' must render a bubble");
+assert.equal(
+  classifyMessageToWorldBubble("You hear someone counting money.", fakeSession, 1000, fakeMeta),
+  null,
+  "Repetitive ambient dungeon chatter must stay out of floating bubbles"
+);
+
+assert.equal(classifyZapTile(1354)?.label, "bolt of fire");
+assert.equal(classifyZapTile(1358)?.label, "bolt of cold");
+assert.equal(classifyZapTile(1382)?.label, "digging beam");
+assert.equal(classifyZapTile(1386)?.kind, "shield");
+assert.equal(classifyZapTile(1445)?.kind, "explosion");
+assert.equal(classifyZapTile(10), null);
+
+const emptyMonMap = new Map();
+assert.match(
+  describeSilentZapOutcome(
+    { dirKey: "l", hadBeam: false, beamLabel: null, heroX: 10, heroY: 10, levelEpoch: 1, monIdsBefore: new Set() },
+    { heroX: 10, heroY: 10, levelEpoch: 1, monsters: emptyMonMap }
+  ).text,
+  /nothing obvious happens/i
+);
+assert.match(
+  describeSilentZapOutcome(
+    { dirKey: "l", hadBeam: true, beamLabel: "bolt of fire", heroX: 10, heroY: 10, levelEpoch: 1, monIdsBefore: new Set() },
+    { heroX: 10, heroY: 10, levelEpoch: 1, monsters: emptyMonMap }
+  ).text,
+  /bolt of fire streaks out and fades/i
+);
+assert.match(
+  describeSilentZapOutcome(
+    { dirKey: null, hadBeam: false, beamLabel: null, heroX: 10, heroY: 10, levelEpoch: 1, monIdsBefore: new Set() },
+    {
+      heroX: 10,
+      heroY: 10,
+      levelEpoch: 1,
+      monsters: new Map([[42, { m_id: 42, x: 11, y: 10, level: 1, flags: 0, hp: 5, hpmax: 5, name: "newt" }]]),
+    }
+  ).text,
+  /A newt suddenly appears!/i
+);
+assert.match(
+  describeSilentZapOutcome(
+    { dirKey: ".", hadBeam: false, beamLabel: null, heroX: 10, heroY: 10, levelEpoch: 1, monIdsBefore: new Set() },
+    { heroX: 40, heroY: 12, levelEpoch: 1, monsters: emptyMonMap }
+  ).text,
+  /teleport/i
+);
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

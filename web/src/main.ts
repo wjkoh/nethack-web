@@ -40,6 +40,7 @@ import {
 import {
   classifyMessageToWorldBubble,
   describeMovementRestriction,
+  describeSilentZapOutcome,
   resolveBubbleCollisions,
   type BubbleBox,
   type WorldOverlayBubble,
@@ -373,6 +374,63 @@ let nextSyntheticBubbleId = 900000;
 // ALWAYS display a clear persistent bubble explaining why the hero could not move!
 let pendingMoveAttempt: { x: number; y: number; moves: number; msgCount: number } | null = null;
 
+// Track attempted wand zaps so silent NetHack 5.0.1 zap paths (immediate wands into empty space,
+// wand of nothing, wand of stasis, wand of create monster, or beams fading in open corridors)
+// ALWAYS produce a clear persistent feedback bubble!
+let pendingZapAttempt: {
+  moves: number;
+  msgCount: number;
+  gotBubble: boolean;
+  hadBeam: boolean;
+  beamLabel: string | null;
+  dirKey: string | null;
+  heroX: number;
+  heroY: number;
+  levelEpoch: number;
+  monIdsBefore: Set<number>;
+} | null = null;
+
+const DIR_KEY_TO_DELTA: Record<string, [number, number]> = {
+  h: [-1, 0],
+  l: [1, 0],
+  k: [0, -1],
+  j: [0, 1],
+  y: [-1, -1],
+  u: [1, -1],
+  b: [-1, 1],
+  n: [1, 1],
+  ".": [0, 0],
+};
+
+function markZapAttempt(dirKey: string | null = null): void {
+  pendingZapAttempt = {
+    moves: session.heroTelem?.moves ?? 0,
+    msgCount: session.messages.length,
+    gotBubble: false,
+    hadBeam: false,
+    beamLabel: null,
+    dirKey,
+    heroX: session.heroX,
+    heroY: session.heroY,
+    levelEpoch: session.levelEpoch,
+    monIdsBefore: new Set(session.monsters.keys()),
+  };
+}
+
+function armZapDirection(dirKey: string): void {
+  if (!pendingZapAttempt) return;
+  pendingZapAttempt.dirKey = dirKey;
+  pendingZapAttempt.moves = session.heroTelem?.moves ?? 0;
+  pendingZapAttempt.msgCount = session.messages.length;
+  pendingZapAttempt.gotBubble = false;
+  pendingZapAttempt.hadBeam = false;
+  pendingZapAttempt.beamLabel = null;
+  pendingZapAttempt.heroX = session.heroX;
+  pendingZapAttempt.heroY = session.heroY;
+  pendingZapAttempt.levelEpoch = session.levelEpoch;
+  pendingZapAttempt.monIdsBefore = new Set(session.monsters.keys());
+}
+
 function markMoveAttempt(): void {
   pendingMoveAttempt = {
     x: session.heroX,
@@ -480,6 +538,9 @@ const session = new NetHackBrowserSession({
       lastInteractedTile
     );
     if (bubble) {
+      if (pendingZapAttempt && bubble.tone !== "pet") {
+        pendingZapAttempt.gotBubble = true;
+      }
       // Per-anchor coalescing:
       // If another message lands on the exact same tile in the same turn burst (< 250ms,
       // e.g. "You faint from lack of food." -> "You regain consciousness."), merge as a
@@ -518,6 +579,18 @@ const session = new NetHackBrowserSession({
         const old = worldBubbles.shift()!;
         bubbleDomMap.get(old.id)?.remove();
         bubbleDomMap.delete(old.id);
+      }
+    }
+  },
+  onZapEffect(fx) {
+    renderer.addZapEffect(fx);
+    if (fx.kind === "beam" || fx.kind === "explosion") {
+      renderer.spawnBurst(fx.x, fx.y, fx.color, fx.kind === "explosion" ? 8 : 3);
+    }
+    if (pendingZapAttempt) {
+      pendingZapAttempt.hadBeam = true;
+      if (!pendingZapAttempt.beamLabel || fx.kind === "beam") {
+        pendingZapAttempt.beamLabel = fx.label;
       }
     }
   },
@@ -676,6 +749,21 @@ function handlePromptState(req: InputRequest | null): void {
 
   // If queued steps exist and NetHack is ready at POSKEY or GETCH, pump next step
   if (req.reqType === WEB_REQ.POSKEY || req.reqType === WEB_REQ.GETCH) {
+    if (pendingZapAttempt && req.reqType === WEB_REQ.POSKEY) {
+      const attempt = pendingZapAttempt;
+      pendingZapAttempt = null;
+      const turnSpent = (session.heroTelem?.moves ?? 0) > attempt.moves;
+      if (turnSpent && !attempt.gotBubble) {
+        const outcome = describeSilentZapOutcome(attempt, session);
+        pushSyntheticHeroBubble(outcome.text, outcome.tone);
+        if (!attempt.hadBeam) {
+          const delta = attempt.dirKey ? DIR_KEY_TO_DELTA[attempt.dirKey] : null;
+          const bx = delta ? session.heroX + delta[0] : session.heroX;
+          const by = delta ? session.heroY + delta[1] : session.heroY;
+          renderer.spawnBurst(bx, by, "#78f4ff", 7);
+        }
+      }
+    }
     if (pendingMoveAttempt && req.reqType === WEB_REQ.POSKEY) {
       const attempt = pendingMoveAttempt;
       pendingMoveAttempt = null;
@@ -1146,7 +1234,10 @@ function showDirectionPad(promptText = "Tap a direction or any target tile"): vo
   banner.appendChild(labelSpan);
   const cancel = document.createElement("button");
   cancel.textContent = "Cancel";
-  cancel.onclick = () => session.sendKey("\x1b");
+  cancel.onclick = () => {
+    pendingZapAttempt = null;
+    session.sendKey("\x1b");
+  };
   banner.appendChild(cancel);
   dirPadEl.appendChild(banner);
 
@@ -1159,6 +1250,7 @@ function showDirectionPad(promptText = "Tap a direction or any target tile"): vo
     b.title = `Direction (${d.key})`;
     b.onclick = (e) => {
       e.stopPropagation();
+      armZapDirection(d.key);
       session.sendKey(d.key);
     };
     dirPadEl.appendChild(b);
@@ -1786,7 +1878,10 @@ function renderPromptModal(req: InputRequest): void {
             btn.className = "menu-item-btn";
             btn.appendChild(makeTileSpriteEl(item.tileId, atlas));
             btn.appendChild(renderParsedItemBlock(item.parsed));
-            btn.onclick = () => session.sendKey(item.slot);
+            btn.onclick = () => {
+              if (/\bzap\b/i.test(metaYn.title)) markZapAttempt();
+              session.sendKey(item.slot);
+            };
             list.appendChild(btn);
           }
         }
@@ -2139,7 +2234,10 @@ function renderPromptModal(req: InputRequest): void {
           title.textContent = entry.label;
           body.appendChild(title);
           btn.appendChild(body);
-          btn.onclick = () => session.sendMenuSelection([{ id: entry.it.id, qty: -1 }]);
+          btn.onclick = () => {
+            if (/^zap\b/i.test(entry.label)) markZapAttempt();
+            session.sendMenuSelection([{ id: entry.it.id, qty: -1 }]);
+          };
           return btn;
         };
 
@@ -3112,6 +3210,7 @@ window.addEventListener("keydown", (e) => {
       const match = menu.items.find((it) => it.id !== 0 && it.accel === e.key.charCodeAt(0));
       if (match) {
         e.preventDefault();
+        if (/^zap\b/i.test(match.text.trim())) markZapAttempt();
         session.sendMenuSelection([{ id: match.id, qty: -1 }]);
       }
     }
@@ -3122,6 +3221,7 @@ window.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "Escape") {
       e.preventDefault();
+      pendingZapAttempt = null;
       session.sendKey("\x1b");
       return;
     }
@@ -3133,6 +3233,7 @@ window.addEventListener("keydown", (e) => {
       };
       if (dirArrows[e.key]) {
         e.preventDefault();
+        armZapDirection(dirArrows[e.key]);
         session.sendKey(dirArrows[e.key]);
         return;
       }
@@ -3141,6 +3242,7 @@ window.addEventListener("keydown", (e) => {
         const mapped = wasdDir[e.key.toLowerCase()];
         if (mapped) {
           e.preventDefault();
+          armZapDirection(mapped);
           session.sendKey(mapped);
           return;
         }
@@ -3179,10 +3281,13 @@ window.addEventListener("keydown", (e) => {
           return;
         }
         e.preventDefault();
+        if (/\bzap\b/i.test(req.str0 || "")) markZapAttempt();
         session.sendKey(k);
         return;
       }
       e.preventDefault();
+      if (directionPromptActive) armZapDirection(e.key);
+      else if (/\bzap\b/i.test(req.str0 || "")) markZapAttempt();
       session.sendKey(e.key);
     }
     return;
@@ -3340,7 +3445,10 @@ function handleSmartTileClick(tx: number, ty: number): void {
     const dir = tx === session.heroX && ty === session.heroY
       ? "."
       : deltaToDirKey(tx - session.heroX, ty - session.heroY);
-    if (dir) session.sendKey(dir);
+    if (dir) {
+      armZapDirection(dir);
+      session.sendKey(dir);
+    }
     return;
   }
 
