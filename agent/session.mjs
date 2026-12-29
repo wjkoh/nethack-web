@@ -509,6 +509,16 @@ export class NetHackAgentSession {
     };
   }
 
+  getSpectatorTiles() {
+    const out = [];
+    for (const g of this.map.values()) {
+      const isEmpty = (g.mgFlags & (MG_FLAGS.NOTHING | MG_FLAGS.UNEXPL)) !== 0;
+      if (isEmpty) continue;
+      out.push([g.x, g.y, g.fgTile, g.bgTile]);
+    }
+    return out;
+  }
+
   async terminate() {
     Atomics.store(this.sabI32, SAB_STATE_IDX, SAB_STATE.ABORT);
     Atomics.notify(this.sabI32, SAB_STATE_IDX, 1);

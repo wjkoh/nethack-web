@@ -140,22 +140,26 @@ async function handleToolCall(name, args = {}) {
   switch (name) {
     case "new_game": {
       const obs = await registry.create(args);
-      spectator?.broadcast("new_game", obs);
+      const sess = registry.get(obs.session_id);
+      spectator?.broadcast("new_game", obs, sess.getSpectatorTiles());
       return obs;
     }
     case "get_state": {
-      const obs = registry.get(args.session_id).getObservation(Boolean(args.include_full_map));
-      spectator?.broadcast("get_state", obs);
+      const sess = registry.get(args.session_id);
+      const obs = sess.getObservation(Boolean(args.include_full_map));
+      spectator?.broadcast("get_state", obs, sess.getSpectatorTiles());
       return obs;
     }
     case "act": {
-      const res = await registry.get(args.session_id).sendKeys(String(args.keys ?? ""));
-      spectator?.broadcast("act", res.observation);
+      const sess = registry.get(args.session_id);
+      const res = await sess.sendKeys(String(args.keys ?? ""));
+      spectator?.broadcast("act", res.observation, sess.getSpectatorTiles());
       return res;
     }
     case "respond_prompt": {
-      const obs = await registry.get(args.session_id).respondPrompt(args);
-      spectator?.broadcast("respond_prompt", obs);
+      const sess = registry.get(args.session_id);
+      const obs = await sess.respondPrompt(args);
+      spectator?.broadcast("respond_prompt", obs, sess.getSpectatorTiles());
       return obs;
     }
     case "save_export":

@@ -107,8 +107,13 @@ async function run() {
     assert.equal(lastFrame.event, "act");
     assert.equal(lastFrame.observation.hero.time, act.observation.hero.time);
     assert.ok(lastFrame.observation.ascii_map.includes("@"), "Expected live ASCII map in SSE frame");
+    assert.ok(Array.isArray(lastFrame.tiles) && lastFrame.tiles.length > 10, "Expected 24px sprite tile coordinates in SSE frame");
 
-    // 4. Verify /api/state returns the latest snapshot
+    // 4. Verify sprite atlas assets + /api/state serve cleanly
+    const atlasJsonRes = await fetch(`${spectatorUrl}assets/atlas.json`);
+    assert.equal(atlasJsonRes.status, 200);
+    const atlasPngRes = await fetch(`${spectatorUrl}assets/atlas-diffuse.png`);
+    assert.equal(atlasPngRes.status, 200);
     const apiRes = await fetch(`${spectatorUrl}api/state`);
     const snap = await apiRes.json();
     assert.equal(snap.seq, lastFrame.seq);
