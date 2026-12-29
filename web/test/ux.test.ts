@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { MG_FLAGS, WEB_MON, WEB_TILE_NONE } from "../src/engine/protocol.ts";
-import { diffMonsterTelemetry, MAP_COLS, MAP_ROWS, type MapCell } from "../src/engine/session.ts";
+import { diffConditionMask, diffMonsterTelemetry, MAP_COLS, MAP_ROWS, type MapCell } from "../src/engine/session.ts";
 import { findPathAStar, findAutoExploreTarget } from "../src/engine/pathfinding.ts";
 import { buildTileContextActions } from "../src/ui/contextBubble.ts";
 import { parseInventoryItems } from "../src/ui/inventory.ts";
@@ -353,5 +353,26 @@ const parsedStone = parseTombstoneData(ripLines, "Astrid", 0, "died", "Dlvl:3");
 assert.equal(parsedStone.name, "Astrid");
 assert.equal(parsedStone.gold, "42 Au");
 assert.ok(parsedStone.causeLines.join(" ").includes("killed by a kobold"));
+
+// 20. Pit, traps, movement restrictions, damage, and status-change alerts + BL_CONDITION bitmask diffing
+for (const hazardMsg of [
+  "You fall into a pit!",
+  "You land on a set of sharp iron spikes!",
+  "You are still in a pit.",
+  "You crawl to the edge of the pit.",
+  "A bear trap closes on your foot!",
+  "You stumble into a spider web!",
+  "A cloud of gas puts you to sleep!",
+  "A trap door opens up under you!",
+  "A rock falls on your head!",
+  "You are grabbed by the gelatinous cube!",
+  "You feel your life force draining away!",
+]) {
+  const b = classifyMessageToWorldBubble(hazardMsg, fakeSession, 1000, fakeMeta, null);
+  assert.ok(b && b.priority === 3 && b.tone === "alert", `Hazard/restriction must show Priority 3 alert bubble: ${hazardMsg}`);
+}
+const condAlerts = diffConditionMask(0, 0x04000000 | 0x00000080, 10, 5);
+assert.ok(condAlerts.some((c) => c.text === "TRAPPED!"), "BL_CONDITION Trapped bit must fire TRAPPED! callout");
+assert.ok(condAlerts.some((c) => c.text === "FOOD POISON!"), "BL_CONDITION FoodPois bit must fire FOOD POISON! callout");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

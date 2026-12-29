@@ -297,7 +297,8 @@ export function classifyMessageToWorldBubble(
       low.includes("crumbles") ||
       low.includes("steals") ||
       low.includes("explod") ||
-      low.includes("turns blank");
+      low.includes("turns blank") ||
+      /\b(drain|draining|drained|weak|weaker|sick|ill|fever|dizzy|slow|slower|blind|confus|stun|paralyz|slime|stone|petrif|hungry|faint|starv|hurt|pain|poison)\b/.test(low);
     return make(session.heroX, session.heroY, trimmed, isWrath ? "alert" : "lore", 3, 3000);
   }
 
@@ -376,42 +377,27 @@ export function classifyMessageToWorldBubble(
     return make(pos.x, pos.y, trimmed, "speech", 2, 3600);
   }
 
-  // 7. Failure / Warning / Critical Status feedback -> Priority 3
-  const isFailureOrAlert =
-    low.includes("in vain") ||
-    low.includes("can't") ||
-    low.includes("cannot") ||
-    low.includes("fail") ||
-    low.includes("ouch") ||
-    low.includes("hurt") ||
-    low.includes("hungry") ||
-    low.includes("weak") ||
-    low.includes("faint") ||
-    low.includes("starv") ||
-    low.includes("pass out") ||
-    low.includes("unconscious") ||
-    low.includes("paralyz") ||
-    low.includes("frozen") ||
-    low.includes("asleep") ||
-    low.includes("poison") ||
-    low.includes("petrif") ||
-    low.includes("blind") ||
-    low.includes("confused") ||
-    low.includes("stunned") ||
-    low.includes("nothing happens") ||
-    low.includes("welcome to experience") ||
-    low.includes("cursed") ||
-    low.includes("stuck");
+  // 7. Comprehensive Trap, Hazard, Damage, Movement-Restriction, and Status-Change Classifier -> Priority 3
+  const isHazardOrRestrictionOrStatus =
+    // Traps & dungeon hazards (trap.c)
+    /\b(pit|pits|spike|spikes|trap|trap door|trapdoor|hole|shaft|web|bear trap|land mine|dart|arrow|squeaky|gas|gush of water|falling rock|falls on your|flame erupts|lava|drown|submerg)\b/.test(low) ||
+    // Movement restrictions & physical states (hack.c / trap.c / mhitu.c)
+    /\b(stuck|still in|crawl|climb|struggle|tangled|held|grabbed|engulf|swallow|tethered|cannot move|can't move|won't move|in vain|can't|cannot|fail|collapse|overloaded|overtaxed|strained|stressed|burdened|slip|slips|stumble|wounded legs|limp)\b/.test(low) ||
+    // Direct damage & painful effects
+    /\b(ouch|hurt|pain|burn|scald|shock|acid|drain|draining|drained|bleed|chok|suffocat|strangl|crush|blast|explod|pierce|impale|stings|bites|claws|zap|bolt|beam|suffer|die|dead|killed|slain)\b/.test(low) ||
+    // Status changes, hunger, ailments, buffs, and progression
+    /\b(hungry|weak|faint|starv|satiated|pass out|unconscious|paralyz|frozen|asleep|sleep|wake|awaken|poison|petrif|turn to stone|slowing down|slime|blind|deaf|confus|stun|hallucin|ill|sick|lycan|were|polymorph|levitat|float|invisible|faster|slower|stronger|weaker|confident|welcome to experience|cursed|resist)\b/.test(low);
 
-  if (isFailureOrAlert) {
+  if (isHazardOrRestrictionOrStatus) {
     const anchor =
       lastTarget &&
       Math.max(Math.abs(lastTarget.x - session.heroX), Math.abs(lastTarget.y - session.heroY)) <= 1
         ? lastTarget
         : { x: session.heroX, y: session.heroY };
-    return make(anchor.x, anchor.y, trimmed, "alert", 3, 2900);
+    return make(anchor.x, anchor.y, trimmed, "alert", 3, 3200);
   }
 
-  // 8. Everything else stays quietly in the collapsible Chronicle Log (zero bubble spam!)
-  return null;
+  // 8. Default-show all other genuine NetHack gameplay events (noise & redundant churn are already
+  // filtered above, so no trap, damage, restriction, or status message can ever be silently dropped!)
+  return make(session.heroX, session.heroY, trimmed, "lore", 2, 2200);
 }

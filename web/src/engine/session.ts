@@ -67,6 +67,48 @@ export interface TelemetryCallout {
   color: string;
 }
 
+const COND_ALERT_MAP: ReadonlyArray<readonly [number, string, string]> = [
+  [0x04000000, "TRAPPED!", "#ff8c38"],
+  [0x00000200, "GRABBED!", "#ff8c38"],
+  [0x00000800, "HELD!", "#ff8c38"],
+  [0x00000002, "BLIND!", "#ff5a6e"],
+  [0x00000008, "CONFUSED!", "#ffbe55"],
+  [0x00400000, "STUNNED!", "#ffbe55"],
+  [0x00008000, "PARALYZED!", "#ff4760"],
+  [0x00020000, "ASLEEP!", "#94b8ff"],
+  [0x00000080, "FOOD POISON!", "#ff4760"],
+  [0x00040000, "SLIMED!", "#8df26b"],
+  [0x00100000, "PETRIFYING!", "#ff2e4c"],
+  [0x00200000, "STRANGLED!", "#ff2e4c"],
+  [0x00000400, "HALLUCINATING!", "#f28cff"],
+  [0x00002000, "IN LAVA!", "#ff4760"],
+  [0x00800000, "SUBMERGED!", "#2ce8f5"],
+  [0x01000000, "ILLNESS!", "#ff4760"],
+  [0x10000000, "WOUNDED LEGS!", "#ff8c38"],
+];
+
+/**
+ * Pure diff of NetHack BL_CONDITION bitmask transitions.
+ * Fires immediate floating alerts whenever the hero becomes trapped, blinded,
+ * paralyzed, poisoned, petrifying, slimed, stunned, confused, held, etc.
+ */
+export function diffConditionMask(
+  prevMask: number,
+  nextMask: number,
+  heroX: number,
+  heroY: number
+): TelemetryCallout[] {
+  const gained = (nextMask >>> 0) & ~(prevMask >>> 0);
+  if (gained === 0) return [];
+  const out: TelemetryCallout[] = [];
+  for (const [bit, label, color] of COND_ALERT_MAP) {
+    if ((gained & bit) !== 0) {
+      out.push({ x: heroX, y: heroY - 0.85, text: label, color });
+    }
+  }
+  return out;
+}
+
 /**
  * Pure telemetry diff between consecutive monster snapshots.
  * Emits exact numeric damage (-N) and healing (+N) directly on the monster's tile.
@@ -298,9 +340,24 @@ export class NetHackBrowserSession {
         case WEB_OP.STATUS_FIELD:
           this.status.set(ev.fldIdx, ev.value.trim());
           break;
-        case WEB_OP.STATUS_COND:
-          this.condMask = ev.mask >>> 0;
+        case WEB_OP.STATUS_COND: {
+          const prevMask = this.condMask;
+          const nextMask = ev.mask >>> 0;
+          this.condMask = nextMask;
+          const condAlerts = diffConditionMask(prevMask, nextMask, this.heroX, this.heroY);
+          const now = performance.now();
+          for (const a of condAlerts) {
+            this.cb.onCallout({
+              id: this.calloutId++,
+              x: a.x,
+              y: a.y,
+              text: a.text,
+              color: a.color,
+              bornAt: now,
+            });
+          }
           break;
+        }
         case WEB_OP.MENU_START:
           this.menus.set(ev.winid, { winid: ev.winid, prompt: "", items: [] });
           break;
