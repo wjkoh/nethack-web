@@ -73,7 +73,7 @@ const MODERN_TUTORIAL_RULES: ReadonlyArray<[RegExp, string]> = [
   [/Move diagonally with [^\"]+/i, "Move diagonally by clicking any corner tile or Home/PgUp/End/PgDn"],
   [/Knights can jump with '[^']+'/i, "Knights can jump via Actions (Q) → Jump"],
   [/Close the door with '[^']+'/i, "Close doors by right-clicking the door → Close Door"],
-  [/This door is locked\.\s*Kick it with '[^']+'/i, "This door is locked. Right-click it → Kick Door"],
+  [/This door is locked\.\s*Kick it with '[^']+'/i, "This door is locked. Try opening it, then press Space (Kick Door) or right-click it"],
   [/Note:\s*Outside the tutorial,\s*Ctrl-key combinations[^"]+/i, "Tip: Press Space to run the highlighted floor action, and Tab to switch actions"],
   [/Look around the map with '[^']+',\s*press ESC when you're done/i, "Hover over any tile or monster to inspect it, or use Actions (Q) → Inspect Tile"],
   [/Use '[^']+' to search for secret doors/i, "Press R (or click Search) a few times to search for secret doors"],

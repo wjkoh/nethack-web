@@ -270,7 +270,7 @@ export function renderCinematicPrologue(
 
   const hint = document.createElement("div");
   hint.className = "prologue-hint";
-  hint.textContent = "Click anywhere or press Space to begin";
+  hint.textContent = "Click anywhere or press Enter to begin";
   wrap.appendChild(hint);
 
   container.appendChild(wrap);

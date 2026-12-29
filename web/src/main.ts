@@ -30,6 +30,8 @@ import { WebGL2DungeonRenderer, type RenderMode } from "./render/webgl2";
 import {
   buildTileContextActions,
   describeAltar,
+  findAdjacentKnownLockedDoor,
+  findUnlockToolSlot,
   type ContextAction,
   type TileContextMenuModel,
 } from "./ui/contextBubble";
@@ -239,34 +241,8 @@ let floorActionIndex = 0;
 let lastFloorSignature = "";
 let quickBeltActions: Array<() => void> = [];
 
-const KEYCAP_SVGS: Record<string, { svg: string; cls: string; title: string }> = {
-  Space: {
-    cls: "space-keycap",
-    title: "Space",
-    svg: `<svg viewBox="0 0 18 8" width="16" height="8" aria-hidden="true"><path d="M2 2V6H16V2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  },
-  Enter: {
-    cls: "enter-keycap",
-    title: "Enter",
-    svg: `<svg viewBox="0 0 14 11" width="12" height="10" aria-hidden="true"><path d="M12 1.5V6.5H3M5.5 4L2.5 6.5L5.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  },
-  Tab: {
-    cls: "tab-keycap",
-    title: "Tab",
-    svg: `<svg viewBox="0 0 16 11" width="14" height="10" aria-hidden="true"><path d="M1.5 3.2H11.5M9.2 1.2L11.7 3.2L9.2 5.2M13.5 1.2V5.2M14.5 7.8H4.5M6.8 5.8L4.3 7.8L6.8 9.8M2.5 5.8V9.8" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  },
-};
-
 function makeKeycapEl(label: string, extraCls = ""): HTMLElement {
   const k = document.createElement("kbd");
-  const icon = KEYCAP_SVGS[label];
-  if (icon) {
-    k.className = `keycap ${icon.cls}${extraCls ? ` ${extraCls}` : ""}`;
-    k.title = icon.title;
-    k.setAttribute("aria-label", icon.title);
-    k.innerHTML = icon.svg;
-    return k;
-  }
   k.className = extraCls ? `keycap ${extraCls}` : "keycap";
   k.textContent = label;
   return k;
@@ -311,22 +287,17 @@ function getFocusableButtons(container: HTMLElement): HTMLButtonElement[] {
 
 function setContainerFocusedButton(
   container: HTMLElement,
-  targetBtn: HTMLButtonElement | null,
-  keyLabel: "Space" | "Enter" = "Space"
+  targetBtn: HTMLButtonElement | null
 ): void {
-  container.querySelectorAll(".dialog-space-keycap").forEach((el) => el.remove());
   container.querySelectorAll("button.kbd-focus").forEach((el) => el.classList.remove("kbd-focus"));
   if (!targetBtn) return;
   targetBtn.classList.add("kbd-focus");
-  // Keep Space/Enter keycap aligned cleanly inside any dialog button
-  targetBtn.appendChild(makeKeycapEl(keyLabel, "primary-keycap dialog-space-keycap"));
   targetBtn.scrollIntoView({ block: "nearest" });
 }
 
 function cycleContainerFocus(
   container: HTMLElement,
-  delta: number,
-  keyLabel: "Space" | "Enter" = "Space"
+  delta: number
 ): HTMLButtonElement | null {
   const btns = getFocusableButtons(container);
   if (btns.length === 0) return null;
@@ -338,11 +309,11 @@ function cycleContainerFocus(
         : btns.length - 1
       : (cur + delta + btns.length) % btns.length;
   const nextBtn = btns[nextIdx];
-  setContainerFocusedButton(container, nextBtn, keyLabel);
+  setContainerFocusedButton(container, nextBtn);
   return nextBtn;
 }
 
-function initDialogKeyboardFocus(container: HTMLElement, keyLabel: "Space" | "Enter" = "Enter"): void {
+function initDialogKeyboardFocus(container: HTMLElement): void {
   const btns = getFocusableButtons(container);
   if (btns.length === 0) return;
   const preferred =
@@ -352,31 +323,48 @@ function initDialogKeyboardFocus(container: HTMLElement, keyLabel: "Space" | "En
     btns.find((b) => b.classList.contains("primary")) ||
     btns.find((b) => b.classList.contains("prologue-cta")) ||
     btns[0];
-  setContainerFocusedButton(container, preferred, keyLabel);
+  setContainerFocusedButton(container, preferred);
+}
 
-  // Add subtle keyboard hints on the left of modal footers (Tab switch + Esc close when cancelable)
-  const actionsBar = container.querySelector<HTMLElement>(".modal-actions");
-  if (actionsBar && !actionsBar.querySelector(".modal-kbd-hint")) {
-    const hasCancel = btns.some((b) => /\b(cancel|close|never mind)\b/i.test(b.textContent || ""));
-    if (btns.length > 1 || hasCancel) {
-      const hint = document.createElement("span");
-      hint.className = "modal-kbd-hint";
-      if (btns.length > 1) {
-        const pair = document.createElement("span");
-        pair.className = "kbd-hint-pair";
-        pair.appendChild(makeKeycapEl("Tab"));
-        pair.appendChild(document.createTextNode("switch"));
-        hint.appendChild(pair);
-      }
-      if (hasCancel) {
-        const pair = document.createElement("span");
-        pair.className = "kbd-hint-pair";
-        pair.appendChild(makeKeycapEl("Esc"));
-        pair.appendChild(document.createTextNode("close"));
-        hint.appendChild(pair);
-      }
-      actionsBar.prepend(hint);
+const knownLockedDoors = new Set<string>();
+
+function isTileClosedDoor(x: number, y: number): boolean {
+  const cell = session.getCell(x, y);
+  const meta = renderer.getAtlasMeta();
+  if (!cell || cell.fgTile === WEB_TILE_NONE) return false;
+  return meta?.tiles[cell.fgTile]?.name.toLowerCase().includes("closed door") ?? false;
+}
+
+function recordDiscoveredLockedDoor(): void {
+  if (
+    lastInteractedTile &&
+    Math.max(Math.abs(lastInteractedTile.x - session.heroX), Math.abs(lastInteractedTile.y - session.heroY)) <= 1 &&
+    isTileClosedDoor(lastInteractedTile.x, lastInteractedTile.y)
+  ) {
+    knownLockedDoors.add(`${session.levelEpoch}:${lastInteractedTile.x},${lastInteractedTile.y}`);
+    return;
+  }
+  const deltas: ReadonlyArray<[number, number]> = [
+    [0, -1], [0, 1], [-1, 0], [1, 0],
+    [-1, -1], [1, -1], [-1, 1], [1, 1],
+  ];
+  for (const [dx, dy] of deltas) {
+    const tx = session.heroX + dx;
+    const ty = session.heroY + dy;
+    if (isTileClosedDoor(tx, ty)) {
+      knownLockedDoors.add(`${session.levelEpoch}:${tx},${ty}`);
+      return;
     }
+  }
+}
+
+function clearResolvedLockedDoorsNearHero(): void {
+  const deltas: ReadonlyArray<[number, number]> = [
+    [0, -1], [0, 1], [-1, 0], [1, 0],
+    [-1, -1], [1, -1], [-1, 1], [1, 1],
+  ];
+  for (const [dx, dy] of deltas) {
+    knownLockedDoors.delete(`${session.levelEpoch}:${session.heroX + dx},${session.heroY + dy}`);
   }
 }
 
@@ -564,8 +552,17 @@ const session = new NetHackBrowserSession({
     if (/\b(crash|shatter|splinter|breaks down)\b/.test(lowSfx)) {
       audio.playDoor(true);
       renderer.triggerShake(0.16, 160);
-    } else if (lowSfx === "the door opens." || lowSfx === "the door closes.") {
+      clearResolvedLockedDoorsNearHero();
+      renderFloorContextBar();
+    } else if (lowSfx === "the door opens." || lowSfx === "the door closes." || /\b(unlock the door|succeed in unlocking)\b/.test(lowSfx)) {
       audio.playDoor(false);
+      if (!lowSfx.includes("closes")) {
+        clearResolvedLockedDoorsNearHero();
+        renderFloorContextBar();
+      }
+    } else if (/\bdoor is locked\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
+      recordDiscoveredLockedDoor();
+      renderFloorContextBar();
     } else if (/\b(fountain|water|splash|sink)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
       audio.playFountain();
     } else if (/\b(tastes |drink|quaff)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
@@ -710,6 +707,7 @@ const session = new NetHackBrowserSession({
   onExit(code, savedFiles) {
     clearActionQueue();
     clearAllWorldBubbles();
+    knownLockedDoors.clear();
     hideContextBubble();
     hideDirectionPad();
     floorBarEl.classList.add("hidden");
@@ -1092,6 +1090,7 @@ function executeContextAction(act: ContextAction): void {
     const performAtTarget = (): void => {
       const dir = deltaToDirKey(tx - session.heroX, ty - session.heroY);
       if (!dir) return;
+      lastInteractedTile = { x: tx, y: ty };
       if (act.extcmd) {
         actionQueue.push({ type: "extcmd", name: act.extcmd, thenDir: dir });
       } else if (act.keys) {
@@ -1306,7 +1305,7 @@ function showContextBubble(model: TileContextMenuModel): void {
   }
   contextBubbleEl.appendChild(list);
   contextBubbleEl.classList.remove("hidden");
-  initDialogKeyboardFocus(contextBubbleEl, "Space");
+  initDialogKeyboardFocus(contextBubbleEl);
 }
 
 function hideContextBubble(): void {
@@ -1344,8 +1343,7 @@ function showDirectionPad(promptText = "Tap a direction or any target tile"): vo
   banner.appendChild(hintChip);
 
   const cancel = document.createElement("button");
-  cancel.appendChild(document.createTextNode("Cancel"));
-  cancel.appendChild(makeKeycapEl("Esc"));
+  cancel.textContent = "Cancel";
   cancel.onclick = () => {
     pendingZapAttempt = null;
     session.sendKey("\x1b");
@@ -1562,21 +1560,7 @@ function buildActionsDeck(): void {
     if (!firstBtn) firstBtn = b;
   }
   if (firstBtn) {
-    setContainerFocusedButton(actionsGridEl, firstBtn, "Enter");
-  }
-
-  const footer = document.getElementById("actions-footer");
-  if (footer && footer.childElementCount === 0) {
-    const addHint = (key: string, label: string) => {
-      const pair = document.createElement("span");
-      pair.className = "kbd-hint-pair";
-      pair.appendChild(makeKeycapEl(key));
-      pair.appendChild(document.createTextNode(label));
-      footer.appendChild(pair);
-    };
-    addHint("Tab", "switch");
-    addHint("Enter", "run");
-    addHint("Esc", "close");
+    setContainerFocusedButton(actionsGridEl, firstBtn);
   }
 }
 
@@ -1592,7 +1576,7 @@ actionsFilterEl.addEventListener("keydown", (e) => {
     e.preventDefault();
     e.stopPropagation();
     const delta = e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
-    cycleContainerFocus(actionsGridEl, delta, "Enter");
+    cycleContainerFocus(actionsGridEl, delta);
     return;
   }
   if (e.key === "Enter") {
@@ -1707,6 +1691,47 @@ function renderFloorContextBar(): void {
       // Diagonal movement breaks free from bear traps every turn (hack.c:1577) and climbs out of pits/webs
       act: { id: "struggle_free", label: "Struggle Free", icon: "!", kind: "keys", keys: "y" },
     });
+  }
+
+  // Context-aware Locked Door actions (only after hero has discovered an adjacent door is locked)
+  if (!isTrapped) {
+    const lockedDoor = findAdjacentKnownLockedDoor(
+      session.heroX,
+      session.heroY,
+      session.levelEpoch,
+      knownLockedDoors,
+      (x, y) => session.getCell(x, y),
+      renderer.getAtlasMeta()
+    );
+    if (lockedDoor) {
+      const unlockTool = findUnlockToolSlot(parseInventoryItems(session.inventory));
+      if (!featureLabel) featureLabel = "Locked Door";
+      if (unlockTool) {
+        featureButtons.push({
+          label: "Unlock Door",
+          primary: true,
+          act: {
+            id: `unlock_door_${lockedDoor.x}_${lockedDoor.y}`,
+            label: "Unlock Door",
+            icon: "a",
+            kind: "keys",
+            keys: `a${unlockTool.slot}${lockedDoor.dirKey}`,
+            ynAuto: { match: /unlock it/i, key: "y" },
+          },
+        });
+      }
+      featureButtons.push({
+        label: "Kick Door",
+        primary: !unlockTool,
+        act: {
+          id: `kick_door_${lockedDoor.x}_${lockedDoor.y}`,
+          label: "Kick Door",
+          icon: "K",
+          kind: "keys",
+          keys: `\x04${lockedDoor.dirKey}`,
+        },
+      });
+    }
   }
 
   if (items.length === 0 && featureButtons.length === 0) {
@@ -1835,27 +1860,11 @@ function renderFloorContextBar(): void {
   floorActionsList.forEach((entry, idx) => {
     const btn = document.createElement("button");
     const isSelected = idx === floorActionIndex;
-    if (isSelected) btn.className = "primary-btn";
-    btn.appendChild(document.createTextNode(entry.label));
-    if (isSelected) {
-      btn.appendChild(makeKeycapEl("Space", "primary-keycap"));
-    }
+    if (isSelected) btn.className = "primary-btn kbd-focus";
+    btn.textContent = entry.label;
     btn.onclick = () => executeContextAction(entry.act);
     actions.appendChild(btn);
   });
-
-  if (floorActionsList.length > 1) {
-    const cyc = document.createElement("button");
-    cyc.className = "tab-cycle-btn";
-    cyc.title = "Switch primary Space action (Tab)";
-    cyc.appendChild(makeKeycapEl("Tab"));
-    cyc.onclick = (e) => {
-      e.stopPropagation();
-      floorActionIndex = (floorActionIndex + 1) % floorActionsList.length;
-      renderFloorContextBar();
-    };
-    actions.appendChild(cyc);
-  }
 
   floorBarEl.appendChild(actions);
   floorBarEl.classList.remove("hidden");
@@ -2055,7 +2064,7 @@ function showModal(contentFn: (el: HTMLElement) => void, frameless = false): voi
   modalBackdropEl.onclick = null;
   contentFn(modalCardEl);
   modalBackdropEl.classList.remove("hidden");
-  initDialogKeyboardFocus(modalCardEl, "Enter");
+  initDialogKeyboardFocus(modalCardEl);
 }
 
 function hideModal(): void {
@@ -2463,7 +2472,7 @@ function renderPromptModal(req: InputRequest): void {
         if (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
           const delta = e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
-          cycleContainerFocus(modalCardEl, delta, "Enter");
+          cycleContainerFocus(modalCardEl, delta);
           return;
         }
         if (e.key === "Enter") {
@@ -2810,6 +2819,7 @@ function renderPromptModal(req: InputRequest): void {
 
         confirmBtn = document.createElement("button");
         confirmBtn.className = "active";
+        confirmBtn.dataset.multiConfirm = "1";
         confirmBtn.onclick = () => {
           const picks = Array.from(selectedIds).map((id) => ({ id, qty: -1 }));
           session.sendMenuSelection(picks);
@@ -3341,6 +3351,7 @@ function showSaveExportModal(savedFiles: Record<string, Uint8Array>): void {
 
 function showStartModal(notice?: string): void {
   clearAllWorldBubbles();
+  knownLockedDoors.clear();
   floorBarEl.classList.add("hidden");
   if (!self.crossOriginIsolated) {
     showModal((el) => {
@@ -3581,7 +3592,7 @@ window.addEventListener("keydown", (e) => {
       e.preventDefault();
       (e.target as HTMLInputElement).blur();
       const delta = e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
-      cycleContainerFocus(modalCardEl, delta, "Enter");
+      cycleContainerFocus(modalCardEl, delta);
     } else if (modalVisible && !session.currentReq && e.key === "Enter") {
       e.preventDefault();
       const focused = modalCardEl.querySelector<HTMLButtonElement>("button.kbd-focus");
@@ -3598,7 +3609,7 @@ window.addEventListener("keydown", (e) => {
       e.preventDefault();
       const delta =
         e.key === "ArrowUp" || e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
-      cycleContainerFocus(modalCardEl, delta, "Enter");
+      cycleContainerFocus(modalCardEl, delta);
       return;
     }
     if (e.key === " " || e.key === "Enter") {
@@ -3622,7 +3633,7 @@ window.addEventListener("keydown", (e) => {
     if (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       const delta = e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
-      cycleContainerFocus(contextBubbleEl, delta, "Space");
+      cycleContainerFocus(contextBubbleEl, delta);
       return;
     }
     if (e.key === " " || e.key === "Enter") {
@@ -3645,7 +3656,7 @@ window.addEventListener("keydown", (e) => {
       e.preventDefault();
       const delta =
         e.key === "ArrowUp" || e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
-      cycleContainerFocus(modalCardEl, delta, "Enter");
+      cycleContainerFocus(modalCardEl, delta);
       return;
     }
     if (e.key === "Escape") {
@@ -3672,7 +3683,7 @@ window.addEventListener("keydown", (e) => {
       e.preventDefault();
       const delta =
         e.key === "ArrowUp" || e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
-      cycleContainerFocus(modalCardEl, delta, "Enter");
+      cycleContainerFocus(modalCardEl, delta);
       return;
     }
     if (e.key === " " || e.key === "Enter") {
@@ -3684,6 +3695,22 @@ window.addEventListener("keydown", (e) => {
       const focused =
         modalCardEl.querySelector<HTMLButtonElement>("button.kbd-focus") ||
         getFocusableButtons(modalCardEl)[0];
+      if (req.arg1 === 2 && e.key === "Enter") {
+        // Multi-select menu: Enter submits checked items (or selects the focused item if none checked)
+        const confirmBtn = modalCardEl.querySelector<HTMLButtonElement>('button[data-multi-confirm="1"]');
+        if (focused && !focused.classList.contains("menu-item-btn")) {
+          focused.click();
+          return;
+        }
+        const checkedCount = modalCardEl.querySelectorAll(".menu-item-btn.selected").length;
+        if (checkedCount === 0 && focused && focused.classList.contains("menu-item-btn")) {
+          focused.click();
+        }
+        if (confirmBtn) {
+          confirmBtn.click();
+          return;
+        }
+      }
       focused?.click();
       return;
     }
@@ -3736,7 +3763,7 @@ window.addEventListener("keydown", (e) => {
       e.preventDefault();
       const delta =
         e.key === "ArrowLeft" || e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
-      cycleContainerFocus(modalCardEl, delta, "Enter");
+      cycleContainerFocus(modalCardEl, delta);
       return;
     }
     if ((e.key === "Enter" || e.key === " ") && ynAllBtns.length > 0) {
@@ -3803,11 +3830,14 @@ window.addEventListener("keydown", (e) => {
     session.sendKey(arrowMap[e.key]);
     return;
   }
-  if (e.key === "Tab" && req.reqType === WEB_REQ.POSKEY && floorActionsList.length > 1) {
+  if (e.key === "Tab" && req.reqType === WEB_REQ.POSKEY) {
+    // Always trap Tab on the map so browser focus never drifts onto corner HUD buttons
     e.preventDefault();
-    const delta = e.shiftKey ? -1 : 1;
-    floorActionIndex = (floorActionIndex + delta + floorActionsList.length) % floorActionsList.length;
-    renderFloorContextBar();
+    if (floorActionsList.length > 1) {
+      const delta = e.shiftKey ? -1 : 1;
+      floorActionIndex = (floorActionIndex + delta + floorActionsList.length) % floorActionsList.length;
+      renderFloorContextBar();
+    }
     return;
   }
   if (e.key === " " && req.reqType === WEB_REQ.POSKEY && !tileTargetMode && !directionPromptActive) {
@@ -3841,6 +3871,11 @@ window.addEventListener("keydown", (e) => {
   }
   if (e.key === "Enter") {
     e.preventDefault();
+    if (req.reqType === WEB_REQ.POSKEY && !tileTargetMode && !directionPromptActive && floorActionsList.length > 0) {
+      const chosen = floorActionsList[floorActionIndex] || floorActionsList[0];
+      executeContextAction(chosen.act);
+      return;
+    }
     session.sendKey("\r");
     return;
   }
@@ -3982,8 +4017,35 @@ function handleSmartTileClick(tx: number, ty: number): void {
 
   const fgName = cell.fgTile !== WEB_TILE_NONE ? meta?.tiles[cell.fgTile]?.name.toLowerCase() || "" : "";
 
-  // Smart default: clicking a closed door walks adjacent & opens it automatically!
+  // Smart default: clicking a closed door opens it (or unlocks/kicks if already discovered locked!)
   if (fgName.includes("closed door")) {
+    const isKnownLocked = knownLockedDoors.has(`${session.levelEpoch}:${tx},${ty}`);
+    if (isKnownLocked) {
+      const unlockTool = findUnlockToolSlot(parseInventoryItems(session.inventory));
+      if (unlockTool) {
+        executeContextAction({
+          id: "smart_unlock",
+          label: "Unlock Door",
+          icon: "a",
+          kind: "walk_then_dir",
+          keys: `a${unlockTool.slot}`,
+          ynAuto: { match: /unlock it/i, key: "y" },
+          targetX: tx,
+          targetY: ty,
+        });
+      } else {
+        executeContextAction({
+          id: "smart_kick",
+          label: "Kick Door",
+          icon: "K",
+          kind: "walk_then_dir",
+          keys: "\x04",
+          targetX: tx,
+          targetY: ty,
+        });
+      }
+      return;
+    }
     executeContextAction({
       id: "smart_open",
       label: "Open Door",
@@ -4009,6 +4071,7 @@ function handleSmartTileClick(tx: number, ty: number): void {
       clearActionQueue();
       clearPersistentBubbles();
       markMoveAttempt();
+      lastInteractedTile = { x: tx, y: ty };
       session.sendKey(dir);
       return;
     }
@@ -4030,6 +4093,8 @@ function handleContextTileRequest(clientX: number, clientY: number): void {
   const cell = session.getCell(t.x, t.y);
   if (!cell || !cell.seen) return;
   actionsDeckEl.classList.add("hidden");
+  const isKnownLocked = knownLockedDoors.has(`${session.levelEpoch}:${t.x},${t.y}`);
+  const unlockTool = isKnownLocked ? findUnlockToolSlot(parseInventoryItems(session.inventory)) : null;
   showContextBubble(
     buildTileContextActions(
       cell,
@@ -4037,7 +4102,9 @@ function handleContextTileRequest(clientX: number, clientY: number): void {
       session.heroY,
       renderer.getAtlasMeta(),
       session.heroTelem?.terrainTyp,
-      session.heroTelem?.terrainFlags ?? 0
+      session.heroTelem?.terrainFlags ?? 0,
+      isKnownLocked,
+      unlockTool
     )
   );
 }

@@ -64,13 +64,81 @@ export interface TileContextMenuModel {
   actions: ContextAction[];
 }
 
+export interface UnlockToolMatch {
+  slot: string;
+  name: string;
+}
+
+/**
+ * Find the best unlocking tool in the hero's inventory (skeleton/master key > lock pick > credit card).
+ */
+export function findUnlockToolSlot(
+  items: ReadonlyArray<{ slot: string; name?: string; text?: string }>
+): UnlockToolMatch | null {
+  const priorities: RegExp[] = [
+    /\b(skeleton key|master key)\b/i,
+    /\block pick\b/i,
+    /\bcredit card\b/i,
+  ];
+  for (const re of priorities) {
+    const hit = items.find((it) => it.slot && re.test(it.name || it.text || ""));
+    if (hit) return { slot: hit.slot, name: hit.name || hit.text || "" };
+  }
+  return null;
+}
+
+export interface AdjacentLockedDoor {
+  x: number;
+  y: number;
+  dirKey: string;
+  key: string;
+}
+
+/**
+ * Find an adjacent closed door that the player has already discovered is locked on this floor.
+ * Automatically prunes doors from `knownLockedDoors` once they are opened or broken down.
+ */
+export function findAdjacentKnownLockedDoor(
+  heroX: number,
+  heroY: number,
+  levelEpoch: number,
+  knownLockedDoors: Set<string>,
+  getCell: (x: number, y: number) => MapCell | null,
+  meta: AtlasMeta | null
+): AdjacentLockedDoor | null {
+  const deltas: ReadonlyArray<[number, number]> = [
+    [0, -1], [0, 1], [-1, 0], [1, 0],
+    [-1, -1], [1, -1], [-1, 1], [1, 1],
+  ];
+  for (const [dx, dy] of deltas) {
+    const tx = heroX + dx;
+    const ty = heroY + dy;
+    const key = `${levelEpoch}:${tx},${ty}`;
+    if (!knownLockedDoors.has(key)) continue;
+    const cell = getCell(tx, ty);
+    const fgName =
+      cell && cell.fgTile !== WEB_TILE_NONE
+        ? meta?.tiles[cell.fgTile]?.name.toLowerCase() || ""
+        : "";
+    if (!fgName.includes("closed door")) {
+      knownLockedDoors.delete(key);
+      continue;
+    }
+    const dirKey = deltaToDirKey(dx, dy);
+    if (dirKey) return { x: tx, y: ty, dirKey, key };
+  }
+  return null;
+}
+
 export function buildTileContextActions(
   cell: MapCell,
   heroX: number,
   heroY: number,
   meta: AtlasMeta | null,
   heroTerrainTyp?: number,
-  heroTerrainFlags = 0
+  heroTerrainFlags = 0,
+  knownLocked = false,
+  unlockTool: UnlockToolMatch | null = null
 ): TileContextMenuModel {
   const dx = cell.x - heroX;
   const dy = cell.y - heroY;
@@ -205,8 +273,57 @@ export function buildTileContextActions(
     return { title: `${cleanName} (Pet)`, subtitle: `Friendly companion · Distance ${dist}`, x: cell.x, y: cell.y, actions };
   }
 
-  // 4. Closed Door
+  // 4. Closed / Known-Locked Door
   if (fgLow.includes("closed door")) {
+    if (knownLocked) {
+      if (unlockTool) {
+        actions.push({
+          id: "unlock_door",
+          label: "Unlock Door",
+          icon: "a",
+          primary: true,
+          kind: "walk_then_dir",
+          keys: `a${unlockTool.slot}`,
+          ynAuto: { match: /unlock it/i, key: "y" },
+          targetX: cell.x,
+          targetY: cell.y,
+        });
+      }
+      actions.push(
+        {
+          id: "kick",
+          label: "Kick Door",
+          icon: "K",
+          hint: "^D",
+          primary: !unlockTool,
+          kind: "walk_then_dir",
+          keys: "\x04",
+          targetX: cell.x,
+          targetY: cell.y,
+        },
+        {
+          id: "open",
+          label: "Open Door",
+          icon: "o",
+          hint: "o",
+          kind: "walk_then_dir",
+          keys: "o",
+          targetX: cell.x,
+          targetY: cell.y,
+        }
+      );
+      if (!unlockTool) {
+        actions.push({
+          id: "unlock",
+          label: "Apply Key / Pick",
+          icon: "a",
+          hint: "a",
+          kind: "keys",
+          keys: "a",
+        });
+      }
+      return { title: "Locked Door", subtitle: `Distance ${dist}`, x: cell.x, y: cell.y, actions };
+    }
     actions.push(
       {
         id: "open",

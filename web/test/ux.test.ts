@@ -12,7 +12,12 @@ import {
   type MapCell,
 } from "../src/engine/session.ts";
 import { findPathAStar, findAutoExploreTarget } from "../src/engine/pathfinding.ts";
-import { buildTileContextActions, describeAltar } from "../src/ui/contextBubble.ts";
+import {
+  buildTileContextActions,
+  describeAltar,
+  findAdjacentKnownLockedDoor,
+  findUnlockToolSlot,
+} from "../src/ui/contextBubble.ts";
 import { classifyItemCategory, parseInventoryItems } from "../src/ui/inventory.ts";
 import {
   classifyMessageToWorldBubble,
@@ -661,7 +666,7 @@ const modernKickEngr = translateModernTutorialText(classicKickEngr);
 const modernKickBubble = classifyMessageToWorldBubble(modernKickEngr, fakeSession, 1000, fakeMeta);
 assert.ok(modernKickBubble, "Modern kick-door engraving must produce a bubble");
 assert.equal(modernKickBubble.tone, "lore");
-assert.match(modernKickBubble.text, /This door is locked\. Right-click it → Kick Door/);
+assert.match(modernKickBubble.text, /This door is locked\. Try opening it, then press Space \(Kick Door\) or right-click it/);
 
 const burnedEngrBubble = classifyMessageToWorldBubble(
   "Some text has been burned into the floor here.",
@@ -767,5 +772,76 @@ for (const rawEngr of extractedEngravings) {
     `Modern tutorial engraving leaked raw TTY keystroke: ${modern}`
   );
 }
+
+// 33. Context-aware locked door detection, unlocking tool priority, and auto-pruning
+assert.equal(
+  findUnlockToolSlot([
+    { slot: "a", name: "a +1 long sword" },
+    { slot: "d", name: "a credit card" },
+    { slot: "f", name: "a skeleton key" },
+  ])?.slot,
+  "f",
+  "Skeleton key must take priority over credit card"
+);
+assert.equal(
+  findUnlockToolSlot([
+    { slot: "a", name: "a lock pick" },
+    { slot: "b", name: "a credit card" },
+  ])?.slot,
+  "a",
+  "Lock pick must take priority over credit card"
+);
+assert.equal(findUnlockToolSlot([{ slot: "a", name: "a food ration" }]), null);
+
+setTile(14, 5, CLOSED_DOOR_ID);
+const lockedSet = new Set<string>(["1:14,5"]);
+const foundLocked = findAdjacentKnownLockedDoor(
+  13,
+  5,
+  1,
+  lockedSet,
+  (x, y) => cells[y * MAP_COLS + x] || null,
+  fakeMeta
+);
+assert.ok(foundLocked, "Adjacent known locked door must be detected");
+assert.equal(foundLocked.dirKey, "l");
+assert.equal(foundLocked.x, 14);
+assert.equal(foundLocked.y, 5);
+
+const lockedDoorMenuNoKey = buildTileContextActions(
+  cells[5 * MAP_COLS + 14],
+  13,
+  5,
+  fakeMeta,
+  undefined,
+  0,
+  true,
+  null
+);
+assert.equal(lockedDoorMenuNoKey.title, "Locked Door");
+assert.equal(lockedDoorMenuNoKey.actions[0].id, "kick", "Known locked door without key must promote Kick Door first");
+assert.equal(lockedDoorMenuNoKey.actions[0].primary, true);
+
+const lockedDoorMenuWithKey = buildTileContextActions(
+  cells[5 * MAP_COLS + 14],
+  13,
+  5,
+  fakeMeta,
+  undefined,
+  0,
+  true,
+  { slot: "f", name: "skeleton key" }
+);
+assert.equal(lockedDoorMenuWithKey.actions[0].id, "unlock_door", "Known locked door with key must promote Unlock Door first");
+assert.equal(lockedDoorMenuWithKey.actions[0].keys, "af");
+assert.equal(lockedDoorMenuWithKey.actions[1].id, "kick");
+
+// Once door opens/breaks down, findAdjacentKnownLockedDoor auto-prunes it
+setTile(14, 5, FLOOR_ID);
+assert.equal(
+  findAdjacentKnownLockedDoor(13, 5, 1, lockedSet, (x, y) => cells[y * MAP_COLS + x] || null, fakeMeta),
+  null
+);
+assert.equal(lockedSet.size, 0, "Resolved locked door must be pruned automatically");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
