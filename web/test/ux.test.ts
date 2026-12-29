@@ -21,6 +21,7 @@ import {
   isDoorCell,
   isExploreInterestingCell,
   isMonsterHostileAt,
+  pickStruggleDirectionKey,
   snapToNearestWalkable,
 } from "../src/engine/pathfinding.ts";
 import {
@@ -1285,6 +1286,50 @@ assert.equal(detourPath.length, 3, "A* must legally round the corner in 3 steps 
 assert.ok(
   !(detourPath[0].x === 9 && detourPath[0].y === 4),
   "First step must not jump diagonally across the blocked corner"
+);
+
+// 49. Struggle Free picks an open, monster-free walkable direction instead of hardcoding NW ('y')
+const pitGrid: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) => ({
+  x: i % MAP_COLS,
+  y: Math.floor(i / MAP_COLS),
+  seen: false,
+  fgTile: WEB_TILE_NONE,
+  bgTile: WEB_TILE_NONE,
+  mgFlags: 0,
+  ttyChar: 32,
+  ttyColor: 7,
+}));
+const setPG = (x: number, y: number, tile: number) => {
+  const c = pitGrid[y * MAP_COLS + x];
+  c.seen = true;
+  c.fgTile = tile;
+  c.bgTile = tile;
+};
+setPG(10, 5, FLOOR_ID); // hero in pit
+setPG(9, 4, WALL_ID);   // NW wall (old hardcoded 'y' would bang into this forever!)
+setPG(10, 4, WALL_ID);  // N wall
+setPG(11, 4, WALL_ID);  // NE wall
+setPG(9, 5, FLOOR_ID);  // W open
+setPG(11, 5, FLOOR_ID); // E open
+setPG(9, 6, FLOOR_ID);  // SW open ('b')
+setPG(10, 6, FLOOR_ID); // S open
+setPG(11, 6, FLOOR_ID); // SE open ('n')
+assert.equal(
+  pickStruggleDirectionKey(pitGrid, { x: 10, y: 5 }, fakeMeta, []),
+  "b",
+  "Struggle Free must pick an open diagonal ('b') when NW ('y') is a wall"
+);
+assert.equal(
+  pickStruggleDirectionKey(pitGrid, { x: 10, y: 5 }, fakeMeta, [{ x: 9, y: 6, flags: WEB_MON.PEACEFUL }]),
+  "n",
+  "Struggle Free must avoid peaceful monsters when picking an escape tile"
+);
+setPG(9, 6, WALL_ID);
+setPG(11, 6, WALL_ID);
+assert.equal(
+  pickStruggleDirectionKey(pitGrid, { x: 10, y: 5 }, fakeMeta, []),
+  "h",
+  "Struggle Free must fall back to an open orthogonal direction when all diagonals are walled"
 );
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

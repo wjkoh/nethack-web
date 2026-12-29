@@ -496,3 +496,63 @@ export function snapToNearestWalkable(
   }
   return null;
 }
+
+/**
+ * Choose a safe movement direction key (`y`/`u`/`b`/`n` or `h`/`l`/`k`/`j`) for the
+ * "Struggle Free" trap escape button (bear traps, pits, webs, lava).
+ * Prefers an open, monster-free, non-corner-blocked diagonal first (since diagonal movement
+ * breaks bear traps every turn in hack.c), then an open monster-free orthogonal neighbor,
+ * avoiding walls, closed doors, boulders, traps, and monsters (especially peaceful/pets).
+ */
+export function pickStruggleDirectionKey(
+  cells: ReadonlyArray<MapCell>,
+  hero: GridPoint,
+  meta: AtlasMeta | null,
+  monsters?: Iterable<{ x: number; y: number; flags: number }>
+): string {
+  const inBounds = (x: number, y: number) =>
+    x >= 1 && x < MAP_COLS && y >= 0 && y < MAP_ROWS;
+  const occupied = new Set<string>();
+  if (monsters) {
+    for (const m of monsters) occupied.add(`${m.x},${m.y}`);
+  }
+  const heroIsDoor = isDoorCell(cells, hero.x, hero.y, meta);
+
+  const isLegalStep = (
+    dx: number,
+    dy: number,
+    allowMonster: boolean,
+    allowGoalWalk: boolean
+  ): boolean => {
+    const nx = hero.x + dx;
+    const ny = hero.y + dy;
+    if (!inBounds(nx, ny)) return false;
+    if (dx !== 0 && dy !== 0) {
+      if (heroIsDoor || isDoorCell(cells, nx, ny, meta)) return false;
+      if (
+        isSolidCornerCell(cells, hero.x + dx, hero.y, meta) &&
+        isSolidCornerCell(cells, hero.x, hero.y + dy, meta)
+      ) {
+        return false;
+      }
+    }
+    const cell = cells[ny * MAP_COLS + nx];
+    if (!isCellWalkable(cell, meta, allowGoalWalk)) return false;
+    if (!allowMonster && (occupied.has(`${nx},${ny}`) || isCellMonster(cell))) return false;
+    return true;
+  };
+
+  const diags = DIRS_8.filter((d) => d.dx !== 0 && d.dy !== 0);
+  const orthos = DIRS_8.filter((d) => d.dx === 0 || d.dy === 0);
+
+  for (const d of diags) {
+    if (isLegalStep(d.dx, d.dy, false, false)) return d.key;
+  }
+  for (const d of orthos) {
+    if (isLegalStep(d.dx, d.dy, false, false)) return d.key;
+  }
+  for (const d of [...diags, ...orthos]) {
+    if (isLegalStep(d.dx, d.dy, true, true)) return d.key;
+  }
+  return "y";
+}

@@ -27,6 +27,7 @@ import {
   hasNearbyLiveHostile,
   isCellHostile,
   isExploreInterestingCell,
+  pickStruggleDirectionKey,
   snapToNearestWalkable,
   type GridPoint,
 } from "./engine/pathfinding";
@@ -2028,11 +2029,16 @@ function renderFloorContextBar(): void {
   if (isTrapped && !featureLabel) {
     featureLabel = (trapHint || "Trapped").split("—")[0].trim();
     prioritizeFeatureFirst = true;
+    const struggleDir = pickStruggleDirectionKey(
+      session.cells,
+      { x: session.heroX, y: session.heroY },
+      meta,
+      session.monsters.values()
+    );
     featureButtons.push({
       label: "Struggle Free",
       primary: true,
-      // Diagonal movement breaks free from bear traps every turn (hack.c:1577) and climbs out of pits/webs
-      act: { id: "struggle_free", label: "Struggle Free", icon: "!", kind: "keys", keys: "y" },
+      act: { id: "struggle_free", label: "Struggle Free", icon: "!", kind: "keys", keys: struggleDir },
     });
   }
 
