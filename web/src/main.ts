@@ -229,8 +229,34 @@ let floorActionIndex = 0;
 let lastFloorSignature = "";
 let quickBeltActions: Array<() => void> = [];
 
+const KEYCAP_SVGS: Record<string, { svg: string; cls: string; title: string }> = {
+  Space: {
+    cls: "space-keycap",
+    title: "Space",
+    svg: `<svg viewBox="0 0 18 8" width="16" height="8" aria-hidden="true"><path d="M2 2V6H16V2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  },
+  Enter: {
+    cls: "enter-keycap",
+    title: "Enter",
+    svg: `<svg viewBox="0 0 14 11" width="12" height="10" aria-hidden="true"><path d="M12 1.5V6.5H3M5.5 4L2.5 6.5L5.5 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  },
+  Tab: {
+    cls: "tab-keycap",
+    title: "Tab",
+    svg: `<svg viewBox="0 0 16 11" width="14" height="10" aria-hidden="true"><path d="M1.5 3.2H11.5M9.2 1.2L11.7 3.2L9.2 5.2M13.5 1.2V5.2M14.5 7.8H4.5M6.8 5.8L4.3 7.8L6.8 9.8M2.5 5.8V9.8" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  },
+};
+
 function makeKeycapEl(label: string, extraCls = ""): HTMLElement {
   const k = document.createElement("kbd");
+  const icon = KEYCAP_SVGS[label];
+  if (icon) {
+    k.className = `keycap ${icon.cls}${extraCls ? ` ${extraCls}` : ""}`;
+    k.title = icon.title;
+    k.setAttribute("aria-label", icon.title);
+    k.innerHTML = icon.svg;
+    return k;
+  }
   k.className = extraCls ? `keycap ${extraCls}` : "keycap";
   k.textContent = label;
   return k;
@@ -1517,7 +1543,6 @@ function renderFloorContextBar(): void {
     cyc.className = "tab-cycle-btn";
     cyc.title = "Switch primary Space action (Tab)";
     cyc.appendChild(makeKeycapEl("Tab"));
-    cyc.appendChild(document.createTextNode("⇄"));
     cyc.onclick = (e) => {
       e.stopPropagation();
       floorActionIndex = (floorActionIndex + 1) % floorActionsList.length;
