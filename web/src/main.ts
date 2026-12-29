@@ -46,12 +46,14 @@ import {
   classifyLogCategory,
   cleanMenuOption,
   extractDeathCause,
+  formatLogLine,
   isEndgameDisclosurePrompt,
   isEngineNoiseMessage,
   parseItemDescription,
   parseTextWindowContent,
   parseYnPromptMeta,
   shouldHideTerminalHint,
+  stripKeyPrefix,
   ynChoiceLabel,
   type ParsedItem,
 } from "./ui/textParser";
@@ -1227,7 +1229,7 @@ function renderHud(): void {
     const div = document.createElement("div");
     const cat = classifyLogCategory(line);
     div.className = `msg-line cat-${cat}${idx === recent.length - 1 ? " latest" : ""}`;
-    div.textContent = line;
+    div.textContent = formatLogLine(line);
     msgLogEl.appendChild(div);
   });
   msgLogEl.scrollTop = msgLogEl.scrollHeight;
@@ -1642,7 +1644,7 @@ function renderPromptModal(req: InputRequest): void {
             row.appendChild(makeTileSpriteEl(it.tileId, meta));
             row.appendChild(renderParsedItemBlock(parseItemDescription(it.text)));
           } else {
-            row.textContent = it.text.trim();
+            row.textContent = stripKeyPrefix(it.text);
           }
           list.appendChild(row);
         } else {

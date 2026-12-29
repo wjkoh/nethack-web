@@ -9,6 +9,7 @@ import {
   cleanMenuOption,
   extractDeathCause,
   formatBubbleText,
+  formatLogLine,
   isEndgameDisclosurePrompt,
   isEngineNoiseMessage,
   parseItemDescription,
@@ -289,5 +290,15 @@ assert.equal(buildGetlinAssist("What type of scroll do you want to write?").kind
 assert.equal(buildGetlinAssist("To what level do you want to teleport?").kind, "level_teleport");
 assert.equal(buildGetlinAssist('"Hello stranger, who are you?" -', "dwarf Valkyrie").kind, "vault_guard");
 assert.equal(buildGetlinAssist("Specify what? (type the word)").kind, "encyclopedia");
+
+// 16. Prayer feedback bubbles & prinv pickup prefix stripping ("f - a large box." -> "Picked up Large Box")
+assert.equal(formatBubbleText("f - a large box."), "Picked up Large Box");
+assert.equal(formatLogLine("f - a large box."), "Picked up Large Box");
+const prayB = classifyMessageToWorldBubble("You feel that Tyr is pleased.", fakeSession, 1000, fakeMeta, null);
+assert.ok(prayB && prayB.priority === 3 && prayB.tone === "lore", "Prayer blessing must show Priority 3 lore bubble");
+const wrathB = classifyMessageToWorldBubble("Tyr is angry with you!", fakeSession, 1000, fakeMeta, null);
+assert.ok(wrathB && wrathB.priority === 3 && wrathB.tone === "alert", "Divine wrath must show Priority 3 alert bubble");
+const pickB = classifyMessageToWorldBubble("f - a large box.", fakeSession, 1000, fakeMeta, null);
+assert.ok(pickB && pickB.text === "Picked up Large Box", "Pickup bubble must strip slot prefix cleanly");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

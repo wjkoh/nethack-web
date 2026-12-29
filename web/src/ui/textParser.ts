@@ -43,10 +43,25 @@ function titleCase(str: string): string {
 }
 
 /**
- * Strip leading NetHack menu accelerator prefixes like "a - ", "y - ", "12 - ".
+ * Strip leading NetHack menu/inventory accelerator prefixes like "a - ", "f - ", "y - ", "$ - ", "12 - ".
  */
 export function stripKeyPrefix(text: string): string {
-  return text.replace(/^\s*[A-Za-z0-9$#?]\s*[-+)]\s+/, "").trim();
+  return text.replace(/^\s*[A-Za-z0-9$#?]\s*[-+#)]\s+/, "").trim();
+}
+
+const PRINV_RE = /^\s*[A-Za-z$]\s*-\s+(.+?)\.?$/;
+
+/**
+ * Format a raw Chronicle Log line into clean human text without terminal inventory slot prefixes.
+ */
+export function formatLogLine(rawMsg: string): string {
+  const t = rawMsg.trim();
+  const m = t.match(PRINV_RE);
+  if (m) {
+    const item = parseItemDescription(m[1]);
+    return item.qty > 1 ? `Picked up ${item.qty}× ${item.name}` : `Picked up ${item.name}`;
+  }
+  return t;
 }
 
 export function shouldHideTerminalHint(text: string): boolean {
@@ -475,6 +490,13 @@ export function formatBubbleText(rawMsg: string): string {
   const t = rawMsg.trim();
   const low = t.toLowerCase();
 
+  // Strip prinv() pickup echo prefix ("f - a large box." -> "Picked up Large Box")
+  const prinvMatch = t.match(PRINV_RE);
+  if (prinvMatch) {
+    const item = parseItemDescription(prinvMatch[1]);
+    return item.qty > 1 ? `Picked up ${item.qty}× ${item.name}` : `Picked up ${item.name}`;
+  }
+
   if (low.includes("try to move the boulder") && low.includes("in vain")) {
     return "Boulder won't budge";
   }
@@ -518,7 +540,7 @@ export function formatBubbleText(rawMsg: string): string {
     return "Door is locked";
   }
 
-  return t;
+  return stripKeyPrefix(t);
 }
 
 /**

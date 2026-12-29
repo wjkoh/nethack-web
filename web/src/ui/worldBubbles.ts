@@ -212,7 +212,61 @@ export function classifyMessageToWorldBubble(
     return null;
   }
 
-  // 3. Boulder / Door / Fountain / Altar / Chest / Statue / Trap interaction -> Priority 3 over exact object
+  // 2. Clean pickup confirmation ("f - a large box." -> "Picked up Large Box", zero key prefix!)
+  if (/^\s*[A-Za-z$]\s*-\s+/.test(trimmed)) {
+    return make(session.heroX, session.heroY, trimmed, "loot", 2, 1800);
+  }
+
+  // 3. Prayer, divine boons/wrath, sacrifices, spells, potions, and magical effects -> Priority 3
+  const isDivineOrMagic =
+    low.includes("pray") ||
+    low.includes("pleased") ||
+    low.includes("displeased") ||
+    low.includes("angry") ||
+    low.includes("furious") ||
+    low.includes("wrath") ||
+    low.includes("reconciled") ||
+    low.includes("smiles upon") ||
+    low.includes("voice booms") ||
+    low.includes("booms out") ||
+    low.includes("sacrifice") ||
+    low.includes("offering") ||
+    low.includes("shimmering") ||
+    low.includes("soft glow") ||
+    low.includes("glows ") ||
+    low.includes("aura") ||
+    low.includes("lightning") ||
+    low.includes("thunder") ||
+    low.includes("feel much better") ||
+    low.includes("feel better") ||
+    low.includes("stomach feels") ||
+    low.includes("you feel ") ||
+    low.includes("your wounds") ||
+    low.includes("vanishes") ||
+    low.includes("turns to dust") ||
+    low.includes("disintegrat") ||
+    low.includes("genocid") ||
+    low.includes("teleport") ||
+    low.includes("identify") ||
+    low.includes("magic") ||
+    low.includes("forgiven") ||
+    low.includes("peaceful") ||
+    low.includes("blessed") ||
+    low.includes("uncursed") ||
+    low.includes("tastes ");
+
+  if (isDivineOrMagic) {
+    const isWrath =
+      low.includes("angry") ||
+      low.includes("furious") ||
+      low.includes("displeased") ||
+      low.includes("wrath") ||
+      low.includes("lightning") ||
+      low.includes("cursed");
+    return make(session.heroX, session.heroY, trimmed, isWrath ? "alert" : "lore", 3, 3000);
+  }
+
+  // 4. Boulder / Door / Fountain / Altar / Chest / Statue / Trap interaction -> Priority 3 over exact object
   const objectKeywords: ReadonlyArray<[string, BubbleTone]> = [
     ["boulder", "alert"],
     ["door", "alert"],
