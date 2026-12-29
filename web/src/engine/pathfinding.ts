@@ -54,6 +54,37 @@ export function isMonsterHostileAt(
   return true;
 }
 
+/**
+ * Determine whether any live visible/sensed hostile monster is within `radius` tiles of the hero.
+ * Uses authoritative `WEB_OP_MON_LIST` telemetry when available so out-of-LOS remembered
+ * peaceful monsters (like Gnomish Mines dwarves or shopkeepers behind a wall) never falsely
+ * block Auto-Explore or Rest. Falls back to `cells` only if telemetry is absent or saturated (>= 32).
+ */
+export function hasNearbyLiveHostile(
+  hero: GridPoint,
+  monsters: Iterable<{ x: number; y: number; flags: number }>,
+  radius: number,
+  cells?: ReadonlyArray<MapCell>,
+  hasTelemetry = true
+): boolean {
+  const monList = Array.isArray(monsters) ? monsters : Array.from(monsters);
+  for (const mon of monList) {
+    if ((mon.flags & (WEB_MON.TAME | WEB_MON.PEACEFUL)) !== 0) continue;
+    const d = Math.max(Math.abs(mon.x - hero.x), Math.abs(mon.y - hero.y));
+    if (d <= radius) return true;
+  }
+  if ((!hasTelemetry || monList.length >= 32) && cells) {
+    for (const c of cells) {
+      if (!c.seen) continue;
+      if (isMonsterHostileAt(c, monList)) {
+        const d = Math.max(Math.abs(c.x - hero.x), Math.abs(c.y - hero.y));
+        if (d <= radius) return true;
+      }
+    }
+  }
+  return false;
+}
+
 export function isExploreInterestingCell(
   cell: MapCell | null | undefined,
   meta: AtlasMeta | null,

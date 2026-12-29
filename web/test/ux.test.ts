@@ -15,6 +15,7 @@ import {
   findPathAStar,
   findAutoExploreTarget,
   findNearestSeenFeature,
+  hasNearbyLiveHostile,
   isCellWalkable,
   isDoorCell,
   isExploreInterestingCell,
@@ -1141,5 +1142,32 @@ setDG(10, 5, SHURIKEN_ID, STONE_ID); // dagger/shuriken lying in the doorway
 assert.equal(isDoorCell(doorGrid, 10, 5, fakeMeta), true, "Item flanked by N/S walls must be detected as a doorway");
 const doorPath = findPathAStar(doorGrid, { x: 11, y: 6 }, { x: 9, y: 5 }, fakeMeta, false);
 assert.ok(doorPath.length === 3 && doorPath[0].x === 11 && doorPath[0].y === 5, "A* must step orthogonally before entering item-covered doorway");
+
+// 42. Out-of-LOS remembered peaceful monster cell must not trigger Auto-Explore hostile pause when live telemetry is active
+const staleDwarfCell = cells[5 * MAP_COLS + 13];
+staleDwarfCell.seen = true;
+staleDwarfCell.fgTile = 120; // remembered dwarf behind a wall (absent from live MON_LIST)
+staleDwarfCell.mgFlags = 0;
+assert.equal(
+  hasNearbyLiveHostile({ x: 10, y: 5 }, [], 7, cells, true),
+  false,
+  "Out-of-LOS remembered peaceful dwarf must not block Auto-Explore when MON_LIST telemetry is active"
+);
+assert.equal(
+  hasNearbyLiveHostile({ x: 10, y: 5 }, [{ x: 13, y: 5, flags: WEB_MON.PEACEFUL }], 7, cells, true),
+  false,
+  "Visible peaceful monster must not block Auto-Explore"
+);
+assert.equal(
+  hasNearbyLiveHostile({ x: 10, y: 5 }, [{ x: 13, y: 5, flags: 0 }], 7, cells, true),
+  true,
+  "Live visible hostile monster within radius must pause Auto-Explore"
+);
+assert.equal(
+  hasNearbyLiveHostile({ x: 10, y: 5 }, [{ x: 25, y: 5, flags: 0 }], 7, cells, true),
+  false,
+  "Distant hostile beyond radius must not pause Auto-Explore"
+);
+staleDwarfCell.fgTile = FLOOR_ID;
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

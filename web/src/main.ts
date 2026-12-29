@@ -23,9 +23,9 @@ import {
   findAutoExploreTarget,
   findNearestSeenFeature,
   findPathAStar,
+  hasNearbyLiveHostile,
   isCellHostile,
   isExploreInterestingCell,
-  isMonsterHostileAt,
   snapToNearestWalkable,
   type GridPoint,
 } from "./engine/pathfinding";
@@ -621,14 +621,13 @@ function clearActionQueue(): void {
 }
 
 function hasNearbyHostile(radius = 8): boolean {
-  for (const c of session.cells) {
-    if (!c.seen) continue;
-    if (isMonsterHostileAt(c, session.monsters.values())) {
-      const d = Math.max(Math.abs(c.x - session.heroX), Math.abs(c.y - session.heroY));
-      if (d <= radius) return true;
-    }
-  }
-  return false;
+  return hasNearbyLiveHostile(
+    { x: session.heroX, y: session.heroY },
+    session.monsters.values(),
+    radius,
+    session.cells,
+    session.heroTelem !== null
+  );
 }
 
 const session = new NetHackBrowserSession({
