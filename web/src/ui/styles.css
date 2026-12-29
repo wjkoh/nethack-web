@@ -338,13 +338,35 @@ html, body, #app {
   z-index: 15;
   padding: 6px 10px;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: row;
+  flex-wrap: nowrap;
   justify-content: center;
   align-items: center;
-  gap: 6px 8px;
-  max-width: min(580px, calc(100vw - 24px));
+  gap: 8px;
+  max-width: min(560px, calc(100vw - 24px));
   border-color: var(--panel-border-hi);
   background: rgba(12, 16, 26, 0.94);
+}
+
+#floor-bar.floor-stacked {
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 10px;
+}
+
+.floor-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  max-width: 100%;
+}
+
+#floor-bar.floor-stacked .floor-summary-row {
+  width: 100%;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 #floor-bar::before {
@@ -390,6 +412,8 @@ html, body, #app {
 .floor-actions {
   display: flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 6px;
   flex-shrink: 0;
 }

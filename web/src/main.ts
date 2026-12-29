@@ -1613,49 +1613,6 @@ function renderFloorContextBar(): void {
   floorBarEl.innerHTML = "";
   const meta = renderer.getAtlasMeta();
 
-  if (featureLabel) {
-    const lbl = document.createElement("span");
-    lbl.className = "floor-feature-title";
-    lbl.textContent = featureLabel;
-    floorBarEl.appendChild(lbl);
-  }
-
-  if (items.length > 0) {
-    const strip = document.createElement("div");
-    strip.className = "floor-items-strip";
-    for (const fi of items.slice(0, 3)) {
-      const chip = document.createElement("div");
-      chip.className = "floor-chip";
-      if (fi.tileId !== WEB_TILE_NONE) {
-        chip.appendChild(makeTileSpriteEl(fi.tileId, meta));
-      }
-      const parsed = parseItemDescription(fi.name);
-      const sp = document.createElement("span");
-      sp.textContent = parsed.qty > 1 ? `${parsed.qty}× ${parsed.name}` : parsed.name;
-      chip.appendChild(sp);
-      if ((fi.flags & WEB_OBJ.BKNOWN) !== 0) {
-        const b = document.createElement("span");
-        if ((fi.flags & WEB_OBJ.BLESSED) !== 0) {
-          b.className = "pill pill-blessed";
-          b.textContent = "Blessed";
-          chip.appendChild(b);
-        } else if ((fi.flags & WEB_OBJ.CURSED) !== 0) {
-          b.className = "pill pill-cursed";
-          b.textContent = "Cursed";
-          chip.appendChild(b);
-        }
-      }
-      strip.appendChild(chip);
-    }
-    if (items.length > 3) {
-      const more = document.createElement("span");
-      more.className = "stat-chip";
-      more.textContent = `+${items.length - 3} more`;
-      strip.appendChild(more);
-    }
-    floorBarEl.appendChild(strip);
-  }
-
   const nextList: Array<{ id: string; label: string; act: ContextAction }> = [];
   if (items.length > 0) {
     const hasContainer = items.some((it) => /\b(chest|box|sack|bag)\b/i.test(it.name));
@@ -1696,6 +1653,64 @@ function renderFloorContextBar(): void {
     floorActionIndex = 0;
   }
   floorActionsList = nextList;
+
+  // Smart hybrid layout: single compact row for simple tiles (1 item/feature, <= 2 actions);
+  // clean 2-row stack (summary row + action row) for piles, containers, or combined tiles.
+  const isBusy =
+    items.length > 1 ||
+    (items.length > 0 && Boolean(featureLabel)) ||
+    floorActionsList.length >= 3;
+  floorBarEl.classList.toggle("floor-stacked", isBusy);
+
+  const summary = document.createElement("div");
+  summary.className = "floor-summary-row";
+
+  if (featureLabel) {
+    const lbl = document.createElement("span");
+    lbl.className = "floor-feature-title";
+    lbl.textContent = featureLabel;
+    summary.appendChild(lbl);
+  }
+
+  if (items.length > 0) {
+    const strip = document.createElement("div");
+    strip.className = "floor-items-strip";
+    for (const fi of items.slice(0, 3)) {
+      const chip = document.createElement("div");
+      chip.className = "floor-chip";
+      if (fi.tileId !== WEB_TILE_NONE) {
+        chip.appendChild(makeTileSpriteEl(fi.tileId, meta));
+      }
+      const parsed = parseItemDescription(fi.name);
+      const sp = document.createElement("span");
+      sp.textContent = parsed.qty > 1 ? `${parsed.qty}× ${parsed.name}` : parsed.name;
+      chip.appendChild(sp);
+      if ((fi.flags & WEB_OBJ.BKNOWN) !== 0) {
+        const b = document.createElement("span");
+        if ((fi.flags & WEB_OBJ.BLESSED) !== 0) {
+          b.className = "pill pill-blessed";
+          b.textContent = "Blessed";
+          chip.appendChild(b);
+        } else if ((fi.flags & WEB_OBJ.CURSED) !== 0) {
+          b.className = "pill pill-cursed";
+          b.textContent = "Cursed";
+          chip.appendChild(b);
+        }
+      }
+      strip.appendChild(chip);
+    }
+    if (items.length > 3) {
+      const more = document.createElement("span");
+      more.className = "stat-chip";
+      more.textContent = `+${items.length - 3} more`;
+      strip.appendChild(more);
+    }
+    summary.appendChild(strip);
+  }
+
+  if (summary.childElementCount > 0) {
+    floorBarEl.appendChild(summary);
+  }
 
   const actions = document.createElement("div");
   actions.className = "floor-actions";
