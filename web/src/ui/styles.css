@@ -631,6 +631,75 @@ button kbd {
   margin-left: 2px;
 }
 
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 16px;
+  padding: 0 4px;
+  margin-left: 5px;
+  border-radius: 3px;
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  color: #d6dfee;
+  background: linear-gradient(180deg, rgba(56, 68, 96, 0.92), rgba(26, 33, 48, 0.96));
+  border: 1px solid rgba(180, 198, 228, 0.34);
+  box-shadow: 0 1px 0 rgba(4, 6, 12, 0.95);
+  vertical-align: middle;
+}
+
+.keycap.primary-keycap {
+  color: #10141f;
+  background: linear-gradient(180deg, #ffe08a, #f2b444);
+  border-color: #fff0b8;
+  box-shadow: 0 1px 0 rgba(92, 56, 8, 0.9);
+}
+
+.keycap.slot-keycap {
+  margin-left: 0;
+  margin-right: 4px;
+  min-width: 19px;
+  height: 18px;
+  font-size: 10px;
+}
+
+.classic-only {
+  display: none !important;
+}
+
+body.classic-keys .classic-only {
+  display: inline-flex !important;
+}
+
+body.classic-keys .modern-only {
+  display: none !important;
+}
+
+.tab-cycle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 6px;
+  font-size: 10.5px;
+  color: var(--text-dim);
+  background: rgba(20, 26, 38, 0.72);
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+}
+
+.tab-cycle-btn:hover {
+  color: var(--text-main);
+  border-color: var(--panel-border-hi);
+}
+
+.menu-item-btn.kbd-focus {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: -1px;
+  background: rgba(44, 232, 245, 0.12);
+}
+
 .dock-sep {
   width: 1px;
   height: 18px;
@@ -1337,8 +1406,8 @@ button:disabled {
     padding: 9px 8px;
     font-size: 12px;
   }
-  #dock-panel button kbd, #dock-panel .dock-sep, #btn-mode-clean, #btn-mode-ascii {
-    display: none;
+  #dock-panel button kbd, #dock-panel .dock-sep, #btn-mode-clean, #btn-mode-ascii, .keycap, .tab-cycle-btn {
+    display: none !important;
   }
   #inv-drawer {
     top: 72px;

@@ -210,6 +210,64 @@ const DECK_ACTIONS: ReadonlyArray<{
 
 let selectedDeckCategory: DeckCategory = "Combat";
 
+type ControlMode = "modern" | "classic";
+const CONTROL_MODE_KEY = "nethack_web_control_mode_v1";
+
+function loadControlMode(): ControlMode {
+  try {
+    const saved = localStorage.getItem(CONTROL_MODE_KEY);
+    if (saved === "classic" || saved === "modern") return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return "modern";
+}
+
+let controlMode: ControlMode = loadControlMode();
+let floorActionsList: Array<{ id: string; label: string; act: ContextAction }> = [];
+let floorActionIndex = 0;
+let lastFloorSignature = "";
+let quickBeltActions: Array<() => void> = [];
+let menuFocusIndex = 0;
+
+function makeKeycapEl(label: string, extraCls = ""): HTMLElement {
+  const k = document.createElement("kbd");
+  k.className = extraCls ? `keycap ${extraCls}` : "keycap";
+  k.textContent = label;
+  return k;
+}
+
+function applyControlMode(mode: ControlMode): void {
+  controlMode = mode;
+  document.body.classList.toggle("classic-keys", mode === "classic");
+  try {
+    localStorage.setItem(CONTROL_MODE_KEY, mode);
+  } catch {
+    // ignore
+  }
+  const btn = document.getElementById("btn-keys-mode");
+  if (btn) btn.textContent = mode === "modern" ? "Keys: Modern" : "Keys: Classic";
+  const setKbd = (id: string, text: string) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle("hidden", !text);
+  };
+  if (mode === "modern") {
+    setKbd("kbd-actions", "Q");
+    setKbd("kbd-explore", "F");
+    setKbd("kbd-inv", "E");
+    setKbd("kbd-search", "R");
+    setKbd("kbd-wait", ".");
+  } else {
+    setKbd("kbd-actions", "#");
+    setKbd("kbd-explore", "");
+    setKbd("kbd-inv", "i");
+    setKbd("kbd-search", "s");
+    setKbd("kbd-wait", ".");
+  }
+}
+
 let pendingImportFiles: Record<string, Uint8Array> | undefined;
 let activeHeroName = "Astrid";
 let activeHeroRaceRole = "dwarf Valkyrie";
@@ -1095,6 +1153,7 @@ function renderInventoryDrawer(): void {
 
     const top = document.createElement("div");
     top.className = "inv-item-top";
+    top.appendChild(makeKeycapEl(item.slot, "slot-keycap classic-only"));
     top.appendChild(makeTileSpriteEl(item.tileId, meta));
     top.appendChild(renderParsedItemBlock(item.parsed));
     card.appendChild(top);
@@ -1273,6 +1332,9 @@ function renderFloorContextBar(): void {
   }
 
   if (items.length === 0 && featureButtons.length === 0) {
+    floorActionsList = [];
+    lastFloorSignature = "";
+    floorActionIndex = 0;
     floorBarEl.classList.add("hidden");
     return;
   }
@@ -1323,60 +1385,74 @@ function renderFloorContextBar(): void {
     floorBarEl.appendChild(strip);
   }
 
-  const actions = document.createElement("div");
-  actions.className = "floor-actions";
-
+  const nextList: Array<{ id: string; label: string; act: ContextAction }> = [];
   if (items.length > 0) {
     const hasContainer = items.some((it) => /\b(chest|box|sack|bag)\b/i.test(it.name));
     if (hasContainer) {
-      const lootBtn = document.createElement("button");
-      lootBtn.className = "primary-btn";
-      lootBtn.textContent = "Open / Loot";
-      lootBtn.onclick = () =>
-        executeContextAction({ id: "floor_loot", label: "Open / Loot", icon: "L", kind: "extcmd", extcmd: "loot" });
-      actions.appendChild(lootBtn);
-
-      const untrapBtn = document.createElement("button");
-      untrapBtn.textContent = "Untrap";
-      untrapBtn.onclick = () =>
-        executeContextAction({ id: "floor_untrap", label: "Untrap", icon: "U", kind: "extcmd", extcmd: "untrap" });
-      actions.appendChild(untrapBtn);
-
-      const forceBtn = document.createElement("button");
-      forceBtn.textContent = "Force Lock";
-      forceBtn.onclick = () =>
-        executeContextAction({ id: "floor_force", label: "Force Lock", icon: "F", kind: "extcmd", extcmd: "force" });
-      actions.appendChild(forceBtn);
+      nextList.push(
+        { id: "floor_loot", label: "Open / Loot", act: { id: "floor_loot", label: "Open / Loot", icon: "L", kind: "extcmd", extcmd: "loot" } },
+        { id: "floor_untrap", label: "Untrap", act: { id: "floor_untrap", label: "Untrap", icon: "U", kind: "extcmd", extcmd: "untrap" } },
+        { id: "floor_force", label: "Force Lock", act: { id: "floor_force", label: "Force Lock", icon: "F", kind: "extcmd", extcmd: "force" } }
+      );
     }
-
-    const pickBtn = document.createElement("button");
-    if (!hasContainer) pickBtn.className = "primary-btn";
-    pickBtn.textContent = items.length > 1 ? `Pick Up (${items.length})` : "Pick Up";
-    pickBtn.onclick = () =>
-      executeContextAction({ id: "floor_pick", label: "Pick Up", icon: ",", kind: "keys", keys: "," });
-    actions.appendChild(pickBtn);
-
-    // If a food item or corpse sits on the floor, offer 1-click Eat right on the bar
+    nextList.push({
+      id: "floor_pick",
+      label: items.length > 1 ? `Pick Up (${items.length})` : "Pick Up",
+      act: { id: "floor_pick", label: "Pick Up", icon: ",", kind: "keys", keys: "," },
+    });
     const hasEdible = items.some((it) =>
       /\b(corpse|ration|apple|orange|pear|melon|lembas|pancake|cream pie|tin|tins|lichen|slime mold|candy)\b/i.test(
         it.name
       )
     );
     if (hasEdible) {
-      const eatBtn = document.createElement("button");
-      eatBtn.textContent = "Eat";
-      eatBtn.onclick = () =>
-        executeContextAction({ id: "floor_eat", label: "Eat", icon: "e", kind: "keys", keys: "e" });
-      actions.appendChild(eatBtn);
+      nextList.push({
+        id: "floor_eat",
+        label: "Eat",
+        act: { id: "floor_eat", label: "Eat", icon: "e", kind: "keys", keys: "e" },
+      });
     }
   }
-
   for (const fb of featureButtons) {
+    nextList.push({ id: fb.act.id, label: fb.label, act: fb.act });
+  }
+
+  const sig = `${session.heroX},${session.heroY}:${nextList.map((a) => a.id).join(",")}`;
+  if (sig !== lastFloorSignature) {
+    lastFloorSignature = sig;
+    floorActionIndex = 0;
+  } else if (floorActionIndex >= nextList.length) {
+    floorActionIndex = 0;
+  }
+  floorActionsList = nextList;
+
+  const actions = document.createElement("div");
+  actions.className = "floor-actions";
+
+  floorActionsList.forEach((entry, idx) => {
     const btn = document.createElement("button");
-    if (fb.primary && items.length === 0) btn.className = "primary-btn";
-    btn.textContent = fb.label;
-    btn.onclick = () => executeContextAction(fb.act);
+    const isSelected = idx === floorActionIndex;
+    if (isSelected) btn.className = "primary-btn";
+    btn.appendChild(document.createTextNode(entry.label));
+    if (isSelected) {
+      btn.appendChild(makeKeycapEl("Space", "primary-keycap"));
+    }
+    btn.onclick = () => executeContextAction(entry.act);
     actions.appendChild(btn);
+  });
+
+  if (floorActionsList.length > 1) {
+    const cyc = document.createElement("button");
+    cyc.className = "tab-cycle-btn";
+    cyc.title = "Switch primary Space action (Tab)";
+    cyc.appendChild(makeKeycapEl("Tab"));
+    cyc.appendChild(document.createTextNode("⇄"));
+    cyc.onclick = (e) => {
+      e.stopPropagation();
+      floorActionIndex = (floorActionIndex + 1) % floorActionsList.length;
+      renderFloorContextBar();
+    };
+    actions.appendChild(cyc);
   }
 
   floorBarEl.appendChild(actions);
@@ -1437,15 +1513,18 @@ function renderQuickBelt(): void {
   }
 
   if (picks.length === 0) {
+    quickBeltActions = [];
     quickBeltEl.classList.add("hidden");
     return;
   }
 
+  quickBeltActions = picks.map((p) => p.action);
   quickBeltEl.innerHTML = "";
-  for (const p of picks) {
+  picks.forEach((p, idx) => {
     const btn = document.createElement("button");
     btn.className = "belt-btn";
-    btn.title = `${p.tag}: ${p.item.parsed.name}`;
+    btn.title = `${p.tag}: ${p.item.parsed.name} (Key ${idx + 1})`;
+    btn.appendChild(makeKeycapEl(String(idx + 1), "slot-keycap modern-only"));
     btn.appendChild(makeTileSpriteEl(p.item.tileId, meta));
     const lbl = document.createElement("span");
     lbl.textContent = p.item.parsed.name.length > 16
@@ -1458,7 +1537,7 @@ function renderQuickBelt(): void {
     btn.appendChild(tag);
     btn.onclick = p.action;
     quickBeltEl.appendChild(btn);
-  }
+  });
   quickBeltEl.classList.remove("hidden");
 }
 
@@ -1563,6 +1642,7 @@ function renderMinimap(): void {
 }
 
 function showModal(contentFn: (el: HTMLElement) => void, frameless = false): void {
+  menuFocusIndex = -1;
   modalCardEl.innerHTML = "";
   modalBackdropEl.classList.toggle("cinematic", frameless);
   modalCardEl.classList.toggle("frameless", frameless);
@@ -1699,7 +1779,8 @@ function renderPromptModal(req: InputRequest): void {
         if (isDisclosure && ch === "q" && h.textContent === "Victory! You Ascended!") {
           label = "View Ascension Record";
         }
-        b.textContent = label;
+        b.appendChild(document.createTextNode(label));
+        b.appendChild(makeKeycapEl(ch, "classic-only"));
         const isPrimary = isDisclosure ? ch === "q" : preferYes ? ch === "y" : ch === defChar;
         if (isPrimary) b.classList.add("active");
         b.onclick = () => {
@@ -1927,6 +2008,9 @@ function renderPromptModal(req: InputRequest): void {
         const makeActionRow = (entry: (typeof ranked)[number], highlight: boolean) => {
           const btn = document.createElement("button");
           btn.className = highlight ? "menu-item-btn action-primary-row" : "menu-item-btn";
+          if (entry.it.accel) {
+            btn.appendChild(makeKeycapEl(String.fromCharCode(entry.it.accel), "slot-keycap classic-only"));
+          }
           const body = document.createElement("div");
           body.className = "menu-opt-body";
           const title = document.createElement("strong");
@@ -2002,6 +2086,9 @@ function renderPromptModal(req: InputRequest): void {
             const box = document.createElement("span");
             box.className = "multi-check";
             btn.appendChild(box);
+          }
+          if (it.accel) {
+            btn.appendChild(makeKeycapEl(String.fromCharCode(it.accel), "slot-keycap classic-only"));
           }
           const resolvedTid =
             it.tileId !== WEB_TILE_NONE
@@ -2714,6 +2801,8 @@ function setMode(m: RenderMode): void {
 document.getElementById("btn-mode-crt")!.onclick = () => setMode("crt");
 document.getElementById("btn-mode-clean")!.onclick = () => setMode("clean");
 document.getElementById("btn-mode-ascii")!.onclick = () => setMode("ascii");
+document.getElementById("btn-keys-mode")!.onclick = () =>
+  applyControlMode(controlMode === "modern" ? "classic" : "modern");
 document.getElementById("btn-mute")!.onclick = (e) => {
   audio.muted = !audio.muted;
   (e.currentTarget as HTMLButtonElement).textContent = audio.muted ? "Muted" : "SFX";
@@ -2810,8 +2899,32 @@ window.addEventListener("keydown", (e) => {
       session.sendMenuSelection([]);
       return;
     }
+    // ArrowUp / ArrowDown + Enter/Space navigation across visible modal buttons (works in Modern & Classic!)
+    const navBtns = Array.from(
+      modalCardEl.querySelectorAll<HTMLButtonElement>(".menu-item-btn")
+    ).filter((b) => b.offsetParent !== null);
+    if (navBtns.length > 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      navBtns.forEach((b) => b.classList.remove("kbd-focus"));
+      menuFocusIndex =
+        e.key === "ArrowDown"
+          ? (menuFocusIndex + 1) % navBtns.length
+          : (menuFocusIndex - 1 + navBtns.length) % navBtns.length;
+      navBtns[menuFocusIndex].classList.add("kbd-focus");
+      navBtns[menuFocusIndex].scrollIntoView({ block: "nearest" });
+      return;
+    }
+    if (navBtns.length > 0 && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      const target =
+        navBtns.find((b) => b.classList.contains("kbd-focus")) ||
+        navBtns.find((b) => b.classList.contains("action-primary-row")) ||
+        navBtns[0];
+      target?.click();
+      return;
+    }
     const menu = session.menus.get(req.arg0);
-    if (menu && e.key.length === 1) {
+    if (controlMode === "classic" && menu && e.key.length === 1) {
       const match = menu.items.find((it) => it.id !== 0 && it.accel === e.key.charCodeAt(0));
       if (match) {
         e.preventDefault();
@@ -2876,8 +2989,38 @@ window.addEventListener("keydown", (e) => {
     session.sendKey(arrowMap[e.key]);
     return;
   }
+  if (e.key === "Tab" && req.reqType === WEB_REQ.POSKEY && floorActionsList.length > 1) {
+    e.preventDefault();
+    const delta = e.shiftKey ? -1 : 1;
+    floorActionIndex = (floorActionIndex + delta + floorActionsList.length) % floorActionsList.length;
+    renderFloorContextBar();
+    return;
+  }
+  if (e.key === " " && req.reqType === WEB_REQ.POSKEY && !tileTargetMode && !directionPromptActive) {
+    e.preventDefault();
+    if (floorActionsList.length > 0) {
+      const chosen = floorActionsList[floorActionIndex] || floorActionsList[0];
+      executeContextAction(chosen.act);
+    } else {
+      clearPersistentBubbles();
+      session.sendKey(".");
+    }
+    return;
+  }
   if (e.key === "Escape") {
     e.preventDefault();
+    if (!invDrawerEl.classList.contains("hidden")) {
+      invDrawerEl.classList.add("hidden");
+      return;
+    }
+    if (!actionsDeckEl.classList.contains("hidden")) {
+      actionsDeckEl.classList.add("hidden");
+      return;
+    }
+    if (!msgPanelEl.classList.contains("hidden")) {
+      msgPanelEl.classList.add("hidden");
+      return;
+    }
     clearPersistentBubbles();
     session.sendKey("\x1b");
     return;
@@ -2896,6 +3039,61 @@ window.addEventListener("keydown", (e) => {
     }
     return;
   }
+
+  // Modern Web-Native Keyboard System (WASD + Arrows move, Space = context action, Tab = cycle,
+  // E/I = Bag, Q = Actions, F = Explore, R = Search, 1-4 = Quick-Belt)
+  if (controlMode === "modern" && !e.metaKey && !e.altKey && req.reqType === WEB_REQ.POSKEY && !tileTargetMode) {
+    const low = e.key.toLowerCase();
+    const wasdMap: Record<string, string> = { w: "k", a: "h", s: "j", d: "l" };
+    if (wasdMap[low]) {
+      e.preventDefault();
+      clearPersistentBubbles();
+      markMoveAttempt();
+      const d = keyToDelta[wasdMap[low]];
+      if (d) lastInteractedTile = { x: session.heroX + d[0], y: session.heroY + d[1] };
+      session.sendKey(wasdMap[low]);
+      return;
+    }
+    if (low === "e" || low === "i") {
+      e.preventDefault();
+      actionsDeckEl.classList.add("hidden");
+      invDrawerEl.classList.toggle("hidden");
+      return;
+    }
+    if (low === "q") {
+      e.preventDefault();
+      invDrawerEl.classList.add("hidden");
+      actionsDeckEl.classList.toggle("hidden");
+      return;
+    }
+    if (low === "f") {
+      e.preventDefault();
+      executeContextAction({ id: "exp", label: "Explore", icon: "*", kind: "auto_explore" });
+      return;
+    }
+    if (low === "r") {
+      e.preventDefault();
+      clearPersistentBubbles();
+      session.sendKey("s");
+      return;
+    }
+    if (e.key === ".") {
+      e.preventDefault();
+      clearPersistentBubbles();
+      session.sendKey(".");
+      return;
+    }
+    if (e.key >= "1" && e.key <= "4") {
+      const idx = Number(e.key) - 1;
+      if (quickBeltActions[idx]) {
+        e.preventDefault();
+        quickBeltActions[idx]();
+      }
+      return;
+    }
+    return;
+  }
+
   if (!e.metaKey && !e.altKey && e.key.length === 1) {
     e.preventDefault();
     clearPersistentBubbles();
@@ -3195,6 +3393,7 @@ async function boot(): Promise<void> {
   if (new URLSearchParams(window.location.search).get("wizard") === "1") {
     (window as unknown as Record<string, unknown>).__nhQA = { session, renderer };
   }
+  applyControlMode(controlMode);
   buildActionsDeck();
   await renderer.loadAssets();
   showStartModal();
