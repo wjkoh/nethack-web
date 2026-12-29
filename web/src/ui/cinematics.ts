@@ -188,6 +188,82 @@ export function buildCarvedTombstoneSvg(info: TombstoneInfo): HTMLElement {
 }
 
 /**
+ * Build a radiant golden celestial Ascension Crest SVG celebrating a victorious
+ * NetHack 5.0.1 Ascension to Demigodhood.
+ */
+export function buildAscensionCrestSvg(info: {
+  name: string;
+  dlvl: string;
+  gold: number;
+  turns: number;
+  year: string;
+}): HTMLElement {
+  const wrap = document.createElement("div");
+  wrap.className = "tombstone-wrap";
+
+  wrap.innerHTML = `
+  <svg class="tombstone-svg" viewBox="0 0 320 330" width="260" height="268" role="img" aria-label="Ascension Crest of ${escapeXml(info.name)}">
+    <defs>
+      <radialGradient id="ascendHalo" cx="50%" cy="42%" r="54%">
+        <stop offset="0%" stop-color="#ffdf7a" stop-opacity="0.45" />
+        <stop offset="55%" stop-color="#ffbe55" stop-opacity="0.14" />
+        <stop offset="100%" stop-color="#04060c" stop-opacity="0" />
+      </radialGradient>
+      <linearGradient id="crestGold" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#fff0b5" />
+        <stop offset="45%" stop-color="#ffbe55" />
+        <stop offset="100%" stop-color="#a86814" />
+      </linearGradient>
+      <linearGradient id="shieldFace" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#222a42" />
+        <stop offset="100%" stop-color="#0f1422" />
+      </linearGradient>
+    </defs>
+
+    <!-- Celestial radiance halo -->
+    <circle cx="160" cy="148" r="142" fill="url(#ascendHalo)" />
+
+    <!-- Starburst rays -->
+    <g stroke="#ffdf7a" stroke-opacity="0.32" stroke-width="1.5">
+      <line x1="160" y1="14" x2="160" y2="48" />
+      <line x1="160" y1="262" x2="160" y2="296" />
+      <line x1="36" y1="148" x2="68" y2="148" />
+      <line x1="252" y1="148" x2="284" y2="148" />
+      <line x1="72" y1="60" x2="96" y2="84" />
+      <line x1="248" y1="60" x2="224" y2="84" />
+      <line x1="72" y1="236" x2="96" y2="212" />
+      <line x1="248" y1="236" x2="224" y2="212" />
+    </g>
+
+    <!-- Royal heraldic shield -->
+    <path d="M 68 58 L 252 58 L 252 174 C 252 232 204 274 160 294 C 116 274 68 232 68 174 Z"
+          fill="url(#shieldFace)" stroke="url(#crestGold)" stroke-width="3" />
+    <path d="M 78 68 L 242 68 L 242 172 C 242 224 199 262 160 280 C 121 262 78 224 78 172 Z"
+          fill="none" stroke="#ffdf7a" stroke-opacity="0.45" stroke-width="1.2" />
+
+    <!-- Crown atop the shield -->
+    <path d="M 118 54 L 126 28 L 146 42 L 160 20 L 174 42 L 194 28 L 202 54 Z"
+          fill="url(#crestGold)" stroke="#fff3c4" stroke-width="1.2" />
+
+    <!-- Amulet of Yendor emblem -->
+    <circle cx="160" cy="116" r="24" fill="none" stroke="url(#crestGold)" stroke-width="2.5" />
+    <polygon points="160,98 174,116 160,134 146,116" fill="#2ce8f5" stroke="#ffffff" stroke-width="1.4" />
+    <circle cx="160" cy="116" r="5" fill="#ffffff" opacity="0.92" />
+
+    <!-- Chiseled Ascension inscriptions -->
+    <text x="160" y="164" text-anchor="middle" fill="#ffdf7a" font-family="Georgia, serif" font-size="13" font-weight="700" letter-spacing="3">ASCENDED</text>
+    <line x1="106" y1="174" x2="214" y2="174" stroke="#ffbe55" stroke-opacity="0.55" stroke-width="1" />
+
+    <text x="160" y="198" text-anchor="middle" fill="#fff7e6" font-family="Georgia, serif" font-size="15.5" font-weight="700">${escapeXml(info.name.length > 22 ? info.name.slice(0, 21) + "…" : info.name)}</text>
+    <text x="160" y="218" text-anchor="middle" fill="#9cf5fc" font-family="Georgia, serif" font-size="12" font-style="italic">Granted Immortality</text>
+    <text x="160" y="238" text-anchor="middle" fill="#c7d0df" font-family="ui-monospace, Menlo, monospace" font-size="9.5">${escapeXml(`${info.gold} Au · ${info.turns} Turns`)}</text>
+    <text x="160" y="254" text-anchor="middle" fill="#ffbe55" font-family="ui-monospace, Menlo, monospace" font-size="9.5">${escapeXml(info.year)}</text>
+  </svg>`;
+
+  return wrap;
+}
+
+/**
  * Render the opening mythic prologue ("It is written in the Book of Tyr") directly
  * over the dimmed dungeon canvas with zero box/card borders.
  */
@@ -251,6 +327,64 @@ export function renderCinematicPrologue(
   hint.className = "prologue-hint";
   hint.textContent = "Click anywhere or press Space to begin";
   wrap.appendChild(hint);
+
+  container.appendChild(wrap);
+}
+
+export function isAscensionNarration(lines: ReadonlyArray<string>): boolean {
+  const joined = lines.join(" ");
+  return /ascend to the status of|grant thee the gift of immortality|invisible choir sings/i.test(joined);
+}
+
+/**
+ * Render the climactic Ascension narration directly over the dimmed Astral Plane
+ * with the golden Ascension Crest and zero box/card borders.
+ */
+export function renderCinematicAscension(
+  container: HTMLElement,
+  info: { name: string; dlvl: string; gold: number; turns: number; year: string },
+  rawLines: ReadonlyArray<string>,
+  onContinue: () => void
+): void {
+  const wrap = document.createElement("div");
+  wrap.className = "prologue-stage";
+
+  wrap.appendChild(buildAscensionCrestSvg(info));
+
+  const kicker = document.createElement("div");
+  kicker.className = "prologue-kicker";
+  kicker.textContent = "The Astral Plane · High Altar";
+  wrap.appendChild(kicker);
+
+  const h = document.createElement("h1");
+  h.className = "prologue-title";
+  h.textContent = "Ascended to Immortality";
+  wrap.appendChild(h);
+
+  const sacredLines = rawLines.filter((l) =>
+    /offer the amulet|invisible choir|voice of|mortal|immortality|ascend|demigod|reward/i.test(l)
+  );
+  const shown = sacredLines.length > 0 ? sacredLines : rawLines.slice(-4);
+
+  const body = document.createElement("div");
+  body.className = "prologue-body";
+  shown.forEach((line, idx) => {
+    const p = document.createElement("p");
+    p.style.animationDelay = `${100 + idx * 120}ms`;
+    if (idx === shown.length - 1) p.classList.add("prologue-lead");
+    p.textContent = line.trim();
+    body.appendChild(p);
+  });
+  wrap.appendChild(body);
+
+  const btn = document.createElement("button");
+  btn.className = "prologue-cta";
+  btn.textContent = "View Ascension Record";
+  btn.onclick = (e) => {
+    e.stopPropagation();
+    onContinue();
+  };
+  wrap.appendChild(btn);
 
   container.appendChild(wrap);
 }

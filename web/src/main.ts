@@ -29,6 +29,7 @@ import { DungeonAudio } from "./render/audio";
 import { WebGL2DungeonRenderer, type RenderMode } from "./render/webgl2";
 import {
   buildTileContextActions,
+  describeAltar,
   type ContextAction,
   type TileContextMenuModel,
 } from "./ui/contextBubble";
@@ -69,10 +70,13 @@ import {
   type AssistOption,
 } from "./ui/getlinAssist";
 import {
+  buildAscensionCrestSvg,
   buildCarvedTombstoneSvg,
+  isAscensionNarration,
   isPrologueWindow,
   isTombstoneWindow,
   parseTombstoneData,
+  renderCinematicAscension,
   renderCinematicPrologue,
 } from "./ui/cinematics";
 
@@ -338,7 +342,16 @@ const session = new NetHackBrowserSession({
     hideContextBubble();
     hideDirectionPad();
     const keys = Object.keys(savedFiles);
-    if (keys.length > 0) {
+    const recentMsgs = session.messages.filter((m) => !isEngineNoiseMessage(m)).slice(-14);
+    const endedInSave = recentMsgs.some((m) => /^(saving\.\.\.|be seeing you)/i.test(m.trim()));
+    const endedInOutcome =
+      isAscensionNarration(recentMsgs) ||
+      recentMsgs.some((m) =>
+        /\b(you die|ascend to the status of|demigod|gift of immortality|went to your reward|escaped the dungeon)\b/i.test(
+          m
+        )
+      );
+    if (keys.length > 0 && (endedInSave || !endedInOutcome)) {
       showSaveExportModal(savedFiles);
     } else {
       showDeathSummaryModal(code);
@@ -371,12 +384,19 @@ function handlePromptState(req: InputRequest | null): void {
   }
 
   // Auto-dismiss NetHack's redundant "Things that are here:" blocking popup when stepping on loot piles
-  // because our Hero-anchored Floor Context Pill already shows all floor items with 24x24 sprites & Pick Up!
+  // and transient "Saving..." WIN_MESSAGE pauses right before our clean Save Export modal!
   if (req.reqType === WEB_REQ.WAIT_DISPLAY) {
     const tw = session.textWindows.get(req.arg0);
     if (tw && isAutoFloorListWindow(tw.lines)) {
       session.sendKey(" ");
       return;
+    }
+    if (!tw) {
+      const latest = (session.messages[session.messages.length - 1] || "").trim().toLowerCase();
+      if (latest.startsWith("saving...") || latest.startsWith("be seeing you")) {
+        session.sendKey(" ");
+        return;
+      }
     }
   }
 
@@ -1079,7 +1099,7 @@ function renderFloorContextBar(): void {
       { label: "Dip", act: { id: "fdip", label: "Dip", icon: "!", kind: "extcmd", extcmd: "dip" } }
     );
   } else if (ttyp === TERRAIN_TYP.ALTAR) {
-    featureLabel = "Altar";
+    featureLabel = describeAltar(tflags);
     featureButtons.push(
       { label: "Pray", primary: true, act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } },
       { label: "Offer", act: { id: "aoffer", label: "Offer", icon: "O", kind: "extcmd", extcmd: "offer" } }
@@ -1192,7 +1212,11 @@ function renderFloorContextBar(): void {
     actions.appendChild(pickBtn);
 
     // If a food item or corpse sits on the floor, offer 1-click Eat right on the bar
-    const hasEdible = items.some((it) => /corpse|ration|apple|orange|pear|melon|lembas|pancake|cream pie|tin|lichen|slime mold|candy/i.test(it.name));
+    const hasEdible = items.some((it) =>
+      /\b(corpse|ration|apple|orange|pear|melon|lembas|pancake|cream pie|tin|tins|lichen|slime mold|candy)\b/i.test(
+        it.name
+      )
+    );
     if (hasEdible) {
       const eatBtn = document.createElement("button");
       eatBtn.textContent = "Eat";
@@ -1493,7 +1517,9 @@ function renderPromptModal(req: InputRequest): void {
       const isDisclosure = isEndgameDisclosurePrompt(metaYn.title);
       if (isDisclosure) {
         const cause = extractDeathCause(session.messages, session.exitBanner);
-        const ascended = /ascend/i.test(cause);
+        const ascended =
+          isAscensionNarration(session.messages.slice(-16)) ||
+          /ascend to the status|demigod|immortality|went to your reward/i.test(cause);
         const quit = /when you quit/i.test(metaYn.title) || /\bquit\b/i.test(cause);
         h.textContent = ascended
           ? "Victory! You Ascended!"
@@ -1523,7 +1549,11 @@ function renderPromptModal(req: InputRequest): void {
       actions.className = "modal-actions";
       for (const ch of metaYn.choices) {
         const b = document.createElement("button");
-        b.textContent = ynChoiceLabel(ch, metaYn.title);
+        let label = ynChoiceLabel(ch, metaYn.title);
+        if (isDisclosure && ch === "q" && h.textContent === "Victory! You Ascended!") {
+          label = "View Ascension Record";
+        }
+        b.textContent = label;
         if (isDisclosure ? ch === "q" : ch === defChar) b.classList.add("active");
         b.onclick = () => session.sendKey(ch);
         actions.appendChild(b);
@@ -1703,8 +1733,11 @@ function renderPromptModal(req: InputRequest): void {
     showModal((el) => {
       const h = document.createElement("h3");
       h.className = "modal-title";
-      const firstLine = (menu?.items || []).find((it) => it.text.trim().length > 0)?.text.trim();
-      h.textContent = menu?.prompt || (how === 0 ? firstLine || "Dungeon Info" : "Choose an Option");
+      const firstHeaderItem = (menu?.items || []).find(
+        (it) => (it.id === 0 || how === 0) && it.text.trim().length > 0 && !shouldHideTerminalHint(it.text)
+      );
+      const promotedTitle = !menu?.prompt && firstHeaderItem ? firstHeaderItem.text.trim() : null;
+      h.textContent = menu?.prompt || promotedTitle || (how === 0 ? "Dungeon Info" : "Choose an Option");
       el.appendChild(h);
 
       const list = document.createElement("div");
@@ -1723,7 +1756,7 @@ function renderPromptModal(req: InputRequest): void {
       for (const it of menu?.items || []) {
         if (it.id === 0 || how === 0) {
           if (shouldHideTerminalHint(it.text)) continue;
-          if (how === 0 && !menu?.prompt && it.text.trim() === firstLine) continue;
+          if (promotedTitle && it === firstHeaderItem) continue;
           const row = document.createElement("div");
           const isHeading = it.attr !== 0 || it.text.trim().endsWith(":");
           const fallbackTid =
@@ -1868,6 +1901,24 @@ function renderPromptModal(req: InputRequest): void {
       return;
     }
 
+    // 1b. Frameless full-viewport Cinematic Ascension Narration!
+    if (!tw && isAscensionNarration(rawLines)) {
+      const heroTitle = session.getStatusStr(BL_FIELD.TITLE, activeHeroName);
+      const dlvl = session.getStatusStr(BL_FIELD.LEVELDESC, "Astral Plane");
+      const gold = session.heroTelem?.gold ?? session.getStatusNum(BL_FIELD.GOLD, 0);
+      const turns = session.heroTelem?.moves ?? session.getStatusNum(BL_FIELD.TIME, 1);
+      showModal((el) => {
+        renderCinematicAscension(
+          el,
+          { name: heroTitle, dlvl, gold, turns, year: String(new Date().getFullYear()) },
+          rawLines,
+          () => session.sendKey(" ")
+        );
+      }, true);
+      modalBackdropEl.onclick = () => session.sendKey(" ");
+      return;
+    }
+
     // 2. Frameless full-viewport Mythic Prologue ("It is written in the Book of Tyr")
     if (isPrologueWindow(parsed.title) && parsed.paragraphs.length > 0) {
       const heroCell = session.getCell(session.heroX, session.heroY);
@@ -1999,9 +2050,11 @@ function showDeathSummaryModal(_exitCode: number): void {
   ].join(" ");
 
   const ripBlock = session.capturedDisclosures.find((d) => d.includes("REST") || d.includes("IN PEACE"));
-  const recentMsgs = session.messages.filter((m) => !isEngineNoiseMessage(m)).slice(-8);
+  const recentMsgs = session.messages.filter((m) => !isEngineNoiseMessage(m)).slice(-12);
   const deathMsg = extractDeathCause(recentMsgs, session.exitBanner);
-  const ascended = /ascend/i.test(deathMsg);
+  const ascended =
+    isAscensionNarration(recentMsgs) ||
+    /ascend to the status|demigod|gift of immortality|went to your reward/i.test(deathMsg);
 
   const hof = recordHallOfFame({
     hero: title,
@@ -2040,7 +2093,8 @@ function showDeathSummaryModal(_exitCode: number): void {
 
     const banner = document.createElement("div");
     banner.className = ascended ? "morgue-banner ascended" : "morgue-banner";
-    banner.innerHTML = `<div><strong>${title}</strong> · ${dlvl} · Pure Permadeath</div><div class="morgue-cause">${deathMsg}</div>`;
+    const modeTag = ascended ? "Ascended to Demigodhood" : "Pure Permadeath";
+    banner.innerHTML = `<div><strong>${title}</strong> · ${dlvl} · ${modeTag}</div><div class="morgue-cause">${deathMsg}</div>`;
     el.appendChild(banner);
 
     const statGrid = document.createElement("div");
@@ -2066,7 +2120,19 @@ function showDeathSummaryModal(_exitCode: number): void {
     attrLine.className = "modal-subtitle";
     attrLine.style.marginBottom = "10px";
     attrLine.textContent = `Attributes: ${attrs}`;
-    if (ripBlock || !ascended) {
+    const heroSplit = document.createElement("div");
+    heroSplit.className = "morgue-memorial-row";
+    if (ascended) {
+      heroSplit.appendChild(
+        buildAscensionCrestSvg({
+          name: title,
+          dlvl,
+          gold,
+          turns,
+          year: String(new Date().getFullYear()),
+        })
+      );
+    } else {
       const stoneInfo = parseTombstoneData(
         ripBlock ? ripBlock.split("\n") : [],
         title,
@@ -2074,19 +2140,14 @@ function showDeathSummaryModal(_exitCode: number): void {
         deathMsg,
         dlvl
       );
-      const heroSplit = document.createElement("div");
-      heroSplit.className = "morgue-memorial-row";
       heroSplit.appendChild(buildCarvedTombstoneSvg(stoneInfo));
-      const rightCol = document.createElement("div");
-      rightCol.className = "morgue-memorial-stats";
-      rightCol.appendChild(statGrid);
-      rightCol.appendChild(attrLine);
-      heroSplit.appendChild(rightCol);
-      el.appendChild(heroSplit);
-    } else {
-      el.appendChild(statGrid);
-      el.appendChild(attrLine);
     }
+    const rightCol = document.createElement("div");
+    rightCol.className = "morgue-memorial-stats";
+    rightCol.appendChild(statGrid);
+    rightCol.appendChild(attrLine);
+    heroSplit.appendChild(rightCol);
+    el.appendChild(heroSplit);
 
     if (finalItems.length > 0) {
       const invHdr = document.createElement("div");
@@ -2112,8 +2173,8 @@ function showDeathSummaryModal(_exitCode: number): void {
       el.appendChild(logHdr);
       const pre = document.createElement("pre");
       pre.className = "text-win-pre";
-      pre.style.maxHeight = "110px";
-      pre.textContent = recentMsgs.join("\n");
+      pre.style.maxHeight = "120px";
+      pre.textContent = recentMsgs.slice(-6).join("\n");
       el.appendChild(pre);
     }
 
@@ -2130,7 +2191,7 @@ function showDeathSummaryModal(_exitCode: number): void {
           .slice(0, 5)
           .map(
             (r) =>
-              `<tr><td>${r.hero}</td><td>${r.dlvl}</td><td>${r.turns}</td><td>${r.gold}</td><td>${r.cause.slice(0, 36)}</td></tr>`
+              `<tr><td>${r.hero}</td><td>${r.dlvl}</td><td>${r.turns}</td><td>${r.gold}</td><td>${r.cause.length > 44 ? r.cause.slice(0, 43) + "…" : r.cause}</td></tr>`
           )
           .join("")}</tbody>`;
       el.appendChild(tbl);
@@ -2139,7 +2200,7 @@ function showDeathSummaryModal(_exitCode: number): void {
     const actions = document.createElement("div");
     actions.className = "modal-actions";
     const copyBtn = document.createElement("button");
-    copyBtn.textContent = "Copy Morgue Report";
+    copyBtn.textContent = ascended ? "Copy Ascension Record" : "Copy Morgue Report";
     copyBtn.onclick = () => {
       navigator.clipboard?.writeText(morgueText).catch(() => {});
       copyBtn.textContent = "Copied!";
@@ -2249,13 +2310,14 @@ function showStartModal(notice?: string): void {
       btn.className = "role-btn";
       btn.innerHTML = `<strong>${r.role}</strong><span>${r.race} ${r.gender} · ${r.tag}</span>`;
       btn.onclick = () => {
-        activeHeroName = nameInput.value.trim() || "Astrid";
+        const isWizardQA = new URLSearchParams(window.location.search).get("wizard") === "1";
+        activeHeroName = isWizardQA ? "root" : nameInput.value.trim() || "Astrid";
         activeHeroRaceRole = `${r.race} ${r.role}`;
         hideModal();
-        session.start(
-          ["-u", activeHeroName, "-p", r.role, "-r", r.race, "-g", r.gender, "-a", r.align],
-          pendingImportFiles
-        );
+        const argv = isWizardQA
+          ? ["-D", "-u", "root", "-p", r.role, "-r", r.race, "-g", r.gender, "-a", r.align]
+          : ["-u", activeHeroName, "-p", r.role, "-r", r.race, "-g", r.gender, "-a", r.align];
+        session.start(argv, pendingImportFiles);
         pendingImportFiles = undefined;
       };
       grid.appendChild(btn);
@@ -2418,10 +2480,30 @@ window.addEventListener("keydown", (e) => {
   }
 
   if (req.reqType === WEB_REQ.YN) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "Escape") {
       e.preventDefault();
       session.sendKey("\x1b");
-    } else if (e.key.length === 1) {
+      return;
+    }
+    const defChar = req.arg0 ? String.fromCharCode(req.arg0) : "";
+    if ((e.key === "Enter" || e.key === " ") && defChar) {
+      e.preventDefault();
+      session.sendKey(defChar);
+      return;
+    }
+    if (e.key.length === 1) {
+      const resp = req.str1 || "";
+      if (resp.length > 0) {
+        const hasUpper = /[A-Z]/.test(resp);
+        const k = hasUpper ? e.key : e.key.toLowerCase();
+        if (!resp.includes(k) && !(/[0-9]/.test(k) && resp.includes("#"))) {
+          return;
+        }
+        e.preventDefault();
+        session.sendKey(k);
+        return;
+      }
       e.preventDefault();
       session.sendKey(e.key);
     }
@@ -2758,6 +2840,9 @@ void DIRS_8;
 
 // Boot asset load + 60 FPS render & world-bubble tracking loop
 async function boot(): Promise<void> {
+  if (new URLSearchParams(window.location.search).get("wizard") === "1") {
+    (window as unknown as Record<string, unknown>).__nhQA = { session, renderer };
+  }
   buildActionsDeck();
   await renderer.loadAssets();
   showStartModal();

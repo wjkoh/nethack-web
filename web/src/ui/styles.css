@@ -330,11 +330,13 @@ html, body, #app {
   left: 0;
   transform: translateX(-50%);
   z-index: 15;
-  padding: 5px 10px;
+  padding: 6px 10px;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 8px;
-  max-width: min(520px, calc(100vw - 24px));
+  gap: 6px 8px;
+  max-width: min(580px, calc(100vw - 24px));
   border-color: var(--panel-border-hi);
   background: rgba(12, 16, 26, 0.94);
 }
@@ -353,8 +355,11 @@ html, body, #app {
 .floor-items-strip {
   display: flex;
   align-items: center;
-  gap: 8px;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  max-width: 100%;
 }
 
 .floor-chip {
@@ -1183,6 +1188,10 @@ button:disabled {
 .morgue-banner.ascended {
   border-left-color: var(--accent-gold);
   background: rgba(255, 190, 85, 0.14);
+}
+
+.morgue-banner.ascended .morgue-cause {
+  color: #ffe5a3;
 }
 
 .morgue-cause {

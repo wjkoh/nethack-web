@@ -55,6 +55,15 @@ export const LADDER_FLAG = {
   DOWN: 2,
 } as const;
 
+export const ALTAR_FLAG = {
+  CHAOTIC: 0x01,
+  NEUTRAL: 0x02,
+  LAWFUL: 0x04,
+  MASK: 0x07,
+  SHRINE: 0x08,
+  SANCTUM: 0x10,
+} as const;
+
 export const HUNGER_STATES = [
   "Satiated",
   "Not Hungry",

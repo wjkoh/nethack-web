@@ -74,6 +74,20 @@ txt = txt.replace(
 )
 
 p.write_text(txt)
+
+# 6. Configure out-of-tree sysconf cleanly: allow debug/wizard mode for E2E QA (?wizard=1)
+# and omit MAXPLAYERS=10 so NetHack never prints "MAXPLAYERS are set in sysconf file."
+root_dir = p.parents[4]
+for rel in ("sys/libnh/sysconf", "sys/unix/sysconf"):
+    sc = root_dir / rel
+    if sc.exists():
+        st = sc.read_text()
+        st = st.replace("WIZARDS=root games", "WIZARDS=*")
+        st = st.replace("MAXPLAYERS=10", "#MAXPLAYERS=10")
+        sc.write_text(st)
+wasm_data = root_dir / "targets/wasm/wasm-data"
+if wasm_data.is_dir():
+    (wasm_data / "sysconf").write_text((root_dir / "sys/libnh/sysconf").read_text())
 PY
 
 echo "==> Running NetHack setup.sh with $HINT_FILE"

@@ -75,8 +75,8 @@ const GENOCIDE_CLASS_OPTIONS: ReadonlyArray<AssistOption> = [
     label: "Vampires",
     value: "V",
     badge: "V",
-    spriteLookup: "vampire lord",
-    subtitle: "Vampire, Vampire Lord · Level draining attacks",
+    spriteLookup: "vampire leader",
+    subtitle: "Vampire, Vampire Leader, Vampire Mage · Level draining attacks",
   },
   {
     label: "Nymphs",
@@ -166,7 +166,7 @@ const WISH_OPTIONS: ReadonlyArray<AssistOption> = [
   { label: "Helm of Brilliance", value: "blessed +2 helm of brilliance", spriteLookup: "helm of brilliance", subtitle: "Boosts Intelligence & Wisdom" },
   { label: "Bag of Holding", value: "blessed bag of holding", spriteLookup: "bag of holding", subtitle: "Reduces pack weight dramatically" },
   { label: "Magic Marker", value: "blessed magic marker", spriteLookup: "magic marker", subtitle: "Write custom scrolls like Genocide or Enchant Armor" },
-  { label: "2 Scrolls of Charging", value: "2 blessed scrolls of charging", spriteLookup: "scroll of charging", subtitle: "Recharge your Wand of Wishing" },
+  { label: "2 Scrolls of Charging", value: "2 blessed scrolls of charging", spriteLookup: "scroll", subtitle: "Recharge your Wand of Wishing" },
   { label: "Amulet of Life Saving", value: "blessed amulet of life saving", spriteLookup: "amulet of life saving", subtitle: "Revives you once upon fatal blow" },
   { label: "Cloak of Magic Resistance", value: "blessed greased +2 cloak of magic resistance", spriteLookup: "cloak of magic resistance", subtitle: "Protects against spells & traps" },
 ];
@@ -175,7 +175,7 @@ const POLYMORPH_OPTIONS: ReadonlyArray<AssistOption> = [
   { label: "Master Mind Flayer", value: "master mind flayer", spriteLookup: "master mind flayer", subtitle: "Telepathy, psychic blast, tentacles" },
   { label: "Silver Dragon", value: "silver dragon", spriteLookup: "silver dragon", subtitle: "Reflection, flight, frost breath, lays silver scales" },
   { label: "Gray Dragon", value: "gray dragon", spriteLookup: "gray dragon", subtitle: "Magic resistance, flight, magic missile breath" },
-  { label: "Vampire Lord", value: "vampire lord", spriteLookup: "vampire lord", subtitle: "Flight, regeneration, level-drain bite, can wear armor" },
+  { label: "Vampire Leader", value: "vampire leader", spriteLookup: "vampire leader", subtitle: "Flight, regeneration, level-drain bite, can wear armor" },
   { label: "Xorn", value: "xorn", spriteLookup: "xorn", subtitle: "Phases freely through solid dungeon rock walls" },
   { label: "Umber Hulk", value: "umber hulk", spriteLookup: "umber hulk", subtitle: "Digs tunnels through rock and confuses enemies" },
   { label: "Rust Monster", value: "rust monster", spriteLookup: "rust monster", subtitle: "Eats iron items to gain nutrition and intrinsics" },
@@ -489,7 +489,7 @@ export function buildGetlinAssist(
       placeholder: "Enter name...",
       options: [
         { label: `Give Your Name (${cleanHero})`, value: cleanHero, spriteLookup: "guard", subtitle: "Drop gold if carrying any and leave peacefully" },
-        { label: "Claim to be Croesus", value: "Croesus", spriteLookup: "king", subtitle: "Bluff the guard to remain inside the vault" },
+        { label: "Claim to be Croesus", value: "Croesus", spriteLookup: "King Arthur", subtitle: "Bluff the guard to remain inside the vault" },
       ],
       secondaryActions: [],
     };

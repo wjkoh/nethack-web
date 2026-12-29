@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { MG_FLAGS, WEB_MON, WEB_OP, WEB_TILE_NONE } from "../src/engine/protocol.ts";
+import fs from "node:fs";
+import nodePath from "node:path";
+import { ALTAR_FLAG, MG_FLAGS, WEB_MON, WEB_OP, WEB_TILE_NONE } from "../src/engine/protocol.ts";
 import { diffConditionMask, diffMonsterTelemetry, MAP_COLS, MAP_ROWS, NetHackBrowserSession, type MapCell } from "../src/engine/session.ts";
 import { findPathAStar, findAutoExploreTarget } from "../src/engine/pathfinding.ts";
-import { buildTileContextActions } from "../src/ui/contextBubble.ts";
-import { parseInventoryItems } from "../src/ui/inventory.ts";
+import { buildTileContextActions, describeAltar } from "../src/ui/contextBubble.ts";
+import { classifyItemCategory, parseInventoryItems } from "../src/ui/inventory.ts";
 import { classifyMessageToWorldBubble, resolveBubbleCollisions } from "../src/ui/worldBubbles.ts";
 import {
   cleanMenuOption,
@@ -22,8 +24,8 @@ import {
   stripKeyPrefix,
   ynChoiceLabel,
 } from "../src/ui/textParser.ts";
-import { buildGetlinAssist, resolveItemTileId, searchAllMonsters } from "../src/ui/getlinAssist.ts";
-import { isPrologueWindow, isTombstoneWindow, parseTombstoneData } from "../src/ui/cinematics.ts";
+import { buildGetlinAssist, findTileIdByName, resolveItemTileId, searchAllMonsters } from "../src/ui/getlinAssist.ts";
+import { isAscensionNarration, isPrologueWindow, isTombstoneWindow, parseTombstoneData } from "../src/ui/cinematics.ts";
 import type { AtlasMeta } from "../src/render/webgl2.ts";
 
 function makeGrid(): MapCell[] {
@@ -427,5 +429,38 @@ const boulderStay = classifyMessageToWorldBubble(
   { x: 10, y: 6 }
 );
 assert.ok(boulderStay && !boulderStay.followHero, "World-object bubbles stay pinned to the object tile");
+
+// 23. Beginning-to-Ascension QA regressions: altar alignment, item category word boundaries, assist sprites, Ascension narration
+assert.equal(describeAltar(ALTAR_FLAG.LAWFUL | ALTAR_FLAG.SANCTUM), "Lawful High Altar");
+assert.equal(describeAltar(ALTAR_FLAG.NEUTRAL | ALTAR_FLAG.SANCTUM), "Neutral High Altar");
+assert.equal(describeAltar(ALTAR_FLAG.CHAOTIC), "Chaotic Altar");
+assert.equal(classifyItemCategory("Wands", "a platinum wand"), "Wands", "platinum wand must never match food 'tin'");
+assert.equal(classifyItemCategory("", "a platinum wand"), "Wands", "headerless platinum wand must classify as Wands");
+assert.equal(classifyItemCategory("Weapons", "a +1 dwarvish spear"), "Weapons");
+assert.equal(isAscensionNarration(["You ascend to the status of Demigoddess..."]), true);
+assert.equal(isAscensionNarration(["Saving...", "Be seeing you..."]), false);
+assert.equal(isAscensionNarration(["It is written in the Book of Tyr: your god seeks the Amulet."]), false);
+
+const realAtlasPath = nodePath.resolve(process.cwd(), "web/public/assets/atlas.json");
+const realAtlas = JSON.parse(fs.readFileSync(realAtlasPath, "utf8")) as AtlasMeta;
+for (const q of [
+  "For what do you wish?",
+  "What class of monsters do you want to genocide?",
+  "What type of monster do you want to genocide?",
+  "Become what kind of monster?",
+  "What type of scroll do you want to write?",
+  "What type of spellbook do you want to write?",
+  "To what level do you want to teleport?",
+  '"Hello stranger, who are you?" -',
+]) {
+  const assist = buildGetlinAssist(q, "dwarf Valkyrie");
+  for (const opt of assist.options) {
+    assert.notEqual(
+      findTileIdByName(realAtlas, opt.spriteLookup),
+      null,
+      `Assist option "${opt.label}" spriteLookup "${opt.spriteLookup}" must resolve in atlas.json`
+    );
+  }
+}
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

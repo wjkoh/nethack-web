@@ -25,23 +25,28 @@ export interface InventoryItemModel {
 export function classifyItemCategory(headerText: string, itemText: string): string {
   const h = headerText.toLowerCase();
   const t = itemText.toLowerCase();
-  if (h.includes("weapon") || t.includes("sword") || t.includes("dagger") || t.includes("spear") || t.includes("bow") || t.includes("arrow") || t.includes("axe") || t.includes("mace")) {
-    return "Weapons";
-  }
-  if (h.includes("armor") || t.includes("mail") || t.includes("shield") || t.includes("helm") || t.includes("boots") || t.includes("cloak") || t.includes("gloves")) {
-    return "Armor";
-  }
-  if (h.includes("comestible") || h.includes("food") || t.includes("ration") || t.includes("apple") || t.includes("corpse") || t.includes("lembas") || t.includes("tin")) {
-    return "Food";
-  }
-  if (h.includes("potion") || t.includes("potion")) return "Potions";
-  if (h.includes("scroll") || t.includes("scroll")) return "Scrolls";
-  if (h.includes("wand") || t.includes("wand")) return "Wands";
-  if (h.includes("spellbook") || t.includes("spellbook")) return "Spellbooks";
-  if (h.includes("ring") || h.includes("amulet") || t.includes("ring") || t.includes("amulet")) return "Jewelry";
-  if (h.includes("tool") || t.includes("lamp") || t.includes("key") || t.includes("pick") || t.includes("bag") || t.includes("sack") || t.includes("whistle") || t.includes("box") || t.includes("chest")) {
-    return "Tools";
-  }
+  // Trust NetHack's authoritative inventory section header first!
+  if (h.includes("weapon")) return "Weapons";
+  if (h.includes("armor") || h.includes("armour")) return "Armor";
+  if (h.includes("comestible") || h.includes("food")) return "Food";
+  if (h.includes("potion")) return "Potions";
+  if (h.includes("scroll")) return "Scrolls";
+  if (h.includes("wand")) return "Wands";
+  if (h.includes("spellbook")) return "Spellbooks";
+  if (h.includes("ring") || h.includes("amulet")) return "Jewelry";
+  if (h.includes("tool")) return "Tools";
+  if (h.includes("gem") || h.includes("stone") || h.includes("coin")) return "Other";
+
+  // Fallback keyword classification for headerless items (e.g. floor / container rows)
+  if (/\b(sword|dagger|spear|bow|arrow|axe|mace|katana|sabre|lance|hammer|flail|whip|dart)\b/.test(t)) return "Weapons";
+  if (/\b(mail|shield|helm|helmet|boots|cloak|gloves|gauntlets|plate|shirt|hat|robe)\b/.test(t)) return "Armor";
+  if (/\b(wand)\b/.test(t)) return "Wands";
+  if (/\b(potion)\b/.test(t)) return "Potions";
+  if (/\b(scroll)\b/.test(t)) return "Scrolls";
+  if (/\b(spellbook)\b/.test(t)) return "Spellbooks";
+  if (/\b(ring|amulet)\b/.test(t)) return "Jewelry";
+  if (/\b(ration|apple|orange|pear|melon|corpse|lembas|tin|tins|pancake|pie|candy|cookie|lichen|slime mold|tripe|meat|egg)\b/.test(t)) return "Food";
+  if (/\b(lamp|lantern|key|lock pick|pick-axe|bag|sack|whistle|box|chest|flute|horn|harp|bugle|drum|marker|towel|mirror)\b/.test(t)) return "Tools";
   return "Other";
 }
 

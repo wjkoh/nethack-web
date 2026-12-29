@@ -20,7 +20,7 @@ interface EmscriptenModule {
     mount: (fs: unknown, opts: Record<string, unknown>, mountpoint: string) => void;
     syncfs: (populate: boolean, cb: (err?: unknown) => void) => void;
     readdir: (path: string) => string[];
-    stat: (path: string) => { mode: number };
+    stat: (path: string) => { mode: number; mtime?: Date | number };
     isFile: (mode: number) => boolean;
     readFile: (path: string) => Uint8Array;
     writeFile: (path: string, data: Uint8Array) => void;
@@ -38,15 +38,35 @@ function syncFs(mod: EmscriptenModule, populate: boolean): Promise<void> {
   });
 }
 
-function collectSaveFiles(mod: EmscriptenModule): Record<string, Uint8Array> {
+function extractHeroFromArgv(argv: string[]): string | null {
+  for (let i = 0; i < argv.length - 1; i++) {
+    if (argv[i] === "-u" && argv[i + 1]) return argv[i + 1];
+  }
+  return null;
+}
+
+function collectSaveFiles(
+  mod: EmscriptenModule,
+  heroName: string | null,
+  preRunSnapshot: Map<string, string>
+): Record<string, Uint8Array> {
   const out: Record<string, Uint8Array> = {};
+  const heroLow = heroName ? heroName.toLowerCase() : null;
+
   try {
     for (const name of mod.FS.readdir("/save")) {
       if (name === "." || name === "..") continue;
+      if (heroLow && !name.toLowerCase().includes(heroLow)) continue;
       const full = `/save/${name}`;
-      if (mod.FS.isFile(mod.FS.stat(full).mode)) {
-        out[full] = mod.FS.readFile(full).slice();
-      }
+      const st = mod.FS.stat(full);
+      if (!mod.FS.isFile(st.mode)) continue;
+      const data = mod.FS.readFile(full).slice();
+      const mtime = st.mtime instanceof Date ? st.mtime.getTime() : Number(st.mtime || 0);
+      const sig = `${data.byteLength}:${mtime}`;
+      const prevSig = preRunSnapshot.get(full);
+      // Skip untouched pre-existing save files from previous sessions
+      if (prevSig !== undefined && prevSig === sig) continue;
+      out[full] = data;
     }
   } catch {
     // /save not populated
@@ -134,12 +154,30 @@ self.onmessage = async (ev: MessageEvent<BootMsg>) => {
       await syncFs(mod, false);
     }
 
+    const heroName = extractHeroFromArgv(argv);
+    const preRunSnapshot = new Map<string, string>();
+    try {
+      for (const name of mod.FS.readdir("/save")) {
+        if (name === "." || name === "..") continue;
+        const full = `/save/${name}`;
+        const st = mod.FS.stat(full);
+        if (mod.FS.isFile(st.mode)) {
+          const data = mod.FS.readFile(full);
+          const mtime = st.mtime instanceof Date ? st.mtime.getTime() : Number(st.mtime || 0);
+          preRunSnapshot.set(full, `${data.byteLength}:${mtime}`);
+        }
+      }
+    } catch {
+      // /save empty
+    }
+
     const rc = mod.callMain(argv);
     await syncFs(mod, false);
-    const savedFiles = collectSaveFiles(mod);
+    const savedFiles = collectSaveFiles(mod, heroName, preRunSnapshot);
     self.postMessage({ type: "exit", code: rc, savedFiles });
   } catch (err: unknown) {
-    const savedFiles = mod ? collectSaveFiles(mod) : {};
+    const heroName = extractHeroFromArgv(argv);
+    const savedFiles = mod ? collectSaveFiles(mod, heroName, new Map()) : {};
     if (mod) {
       await syncFs(mod, false).catch(() => {});
     }

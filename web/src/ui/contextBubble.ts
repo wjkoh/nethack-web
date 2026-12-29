@@ -1,7 +1,21 @@
-import { LADDER_FLAG, MG_FLAGS, TERRAIN_TYP, WEB_TILE_NONE } from "../engine/protocol";
+import { ALTAR_FLAG, LADDER_FLAG, MG_FLAGS, TERRAIN_TYP, WEB_TILE_NONE } from "../engine/protocol";
 import type { MapCell } from "../engine/session";
 import { deltaToDirKey, isCellHostile, isCellMonster } from "../engine/pathfinding";
 import type { AtlasMeta } from "../render/webgl2";
+
+export function describeAltar(terrainFlags: number): string {
+  const alignBits = terrainFlags & ALTAR_FLAG.MASK;
+  const alignLabel =
+    alignBits === ALTAR_FLAG.LAWFUL
+      ? "Lawful"
+      : alignBits === ALTAR_FLAG.NEUTRAL
+      ? "Neutral"
+      : alignBits === ALTAR_FLAG.CHAOTIC
+      ? "Chaotic"
+      : "Unaligned";
+  const isHigh = (terrainFlags & ALTAR_FLAG.SANCTUM) !== 0;
+  return isHigh ? `${alignLabel} High Altar` : `${alignLabel} Altar`;
+}
 
 function describeHeroTerrain(terrainTyp?: number, terrainFlags = 0, fallbackBg?: string): string {
   if (terrainTyp === TERRAIN_TYP.STAIRS) {
@@ -11,7 +25,7 @@ function describeHeroTerrain(terrainTyp?: number, terrainFlags = 0, fallbackBg?:
     return (terrainFlags & LADDER_FLAG.UP) !== 0 ? "Ladder Up" : "Ladder Down";
   }
   if (terrainTyp === TERRAIN_TYP.FOUNTAIN) return "Fountain";
-  if (terrainTyp === TERRAIN_TYP.ALTAR) return "Altar";
+  if (terrainTyp === TERRAIN_TYP.ALTAR) return describeAltar(terrainFlags);
   if (terrainTyp === TERRAIN_TYP.SINK) return "Sink";
   if (terrainTyp === TERRAIN_TYP.THRONE) return "Opulent Throne";
   if (terrainTyp === TERRAIN_TYP.GRAVE) return "Headstone";

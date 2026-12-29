@@ -785,19 +785,55 @@ web_yn_function(const char *query, const char *resp, char def)
 {
     int n;
     int32_t ch;
+    boolean preserve_case = FALSE;
 
-    web_flush();
-    n = web_js_wait_input(WEB_REQ_YN, (int) (unsigned char) def, 0,
-                          query ? query : "", resp ? resp : "",
-                          web_reply_buf, 16);
-    if (n < 4) {
-        return def ? def : 'q';
+    if (resp && *resp) {
+        const char *rp;
+        for (rp = resp; *rp; rp++) {
+            if (*rp >= 'A' && *rp <= 'Z') {
+                preserve_case = TRUE;
+                break;
+            }
+        }
     }
-    ch = get_i32(web_reply_buf);
-    if (ch == '#' && n >= 8) {
-        yn_number = (long) get_i32(web_reply_buf + 4);
+
+    for (;;) {
+        char q;
+        web_flush();
+        n = web_js_wait_input(WEB_REQ_YN, (int) (unsigned char) def, 0,
+                              query ? query : "", resp ? resp : "",
+                              web_reply_buf, 16);
+        if (n < 4) {
+            return def ? def : 'q';
+        }
+        ch = get_i32(web_reply_buf);
+        if (ch == '#' && n >= 8) {
+            yn_number = (long) get_i32(web_reply_buf + 4);
+        }
+        q = (char) ch;
+
+        /* When resp is NULL/empty, any single character is accepted as-is */
+        if (!resp || !*resp) {
+            return q;
+        }
+
+        if (!preserve_case && q >= 'A' && q <= 'Z') {
+            q = (char) (q - 'A' + 'a');
+        }
+        if (q == '\033') {
+            if (strchr(resp, 'q')) return 'q';
+            if (strchr(resp, 'n')) return 'n';
+            return def ? def : 'q';
+        }
+        if (q == ' ' || q == '\r' || q == '\n') {
+            if (def) return def;
+        }
+        if (strchr(resp, q) != NULL || (q >= '0' && q <= '9' && strchr(resp, '#') != NULL)) {
+            return q;
+        }
+        /* Reject invalid keypresses cleanly instead of crashing NetHack with impossible() */
+        web_nhbell();
     }
-    return (char) ch;
 }
 
 static int
