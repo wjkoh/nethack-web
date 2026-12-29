@@ -21,6 +21,7 @@ import re
 from PIL import Image, ImageDraw
 
 from bespoke_sprites import maybe_paint_bespoke_sprite
+from illustrated_sheets import IllustratedSheetBank
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 UPSTREAM = REPO_ROOT / "upstream" / "nethack" / "win" / "share"
@@ -28,11 +29,11 @@ MANIFEST_PATH = REPO_ROOT / "assets" / "manifest" / "nethack-5.0.1-catalog.json"
 WEB_ASSETS = REPO_ROOT / "web" / "public" / "assets"
 QA_DIR = REPO_ROOT / "assets" / "qa"
 
-TILE_SIZE = 24
-PAD = 2
-STRIDE = TILE_SIZE + PAD * 2  # 28 px per cell -> 73 cols fit in 2048
+TILE_SIZE = 48
+PAD = 1
+STRIDE = TILE_SIZE + PAD * 2  # 50 px per cell -> 40 cols x 40 rows = 1,600 slots in 2048x2048!
 ATLAS_SIZE = 2048
-COLS = ATLAS_SIZE // STRIDE  # 73 cols -> 73 * 21 = 1533 >= 1522 tiles!
+COLS = ATLAS_SIZE // STRIDE  # 40 cols -> 40 * 40 = 1600 >= 1522 + 7 variant tiles!
 
 NH_BG_COLORS = {(71, 108, 108), (72, 108, 108)}
 
@@ -861,19 +862,30 @@ def main() -> int:
 
     atlas_diff = Image.new("RGBA", (ATLAS_SIZE, ATLAS_SIZE), (0, 0, 0, 0))
     atlas_emis = Image.new("RGBA", (ATLAS_SIZE, ATLAS_SIZE), (0, 0, 0, 0))
+    sheet_bank = IllustratedSheetBank()
 
     tile_entries = []
     global_id = 0
     bespoke_counts = {"monsters": 0, "objects": 0, "other": 0, "decals": 0}
+    illustrated_count = 0
     for sheet_name, txt_path in sheets:
         parsed = parse_nh_tile_txt(txt_path)
         for _local_idx, name, rows in parsed:
             gx = global_id % COLS
             gy = global_id // COLS
             emitter = emitters_by_id.get(global_id)
-            t_diff, t_emis, is_bespoke = build_24x24_tile(global_id, rows, sheet_name, name, emitter is not None)
-            if is_bespoke:
+            canonical_name = names_by_id.get(global_id, name)
+            ill = sheet_bank.lookup(sheet_name, canonical_name, global_id) or sheet_bank.lookup(sheet_name, name, global_id)
+            if ill is not None:
+                t_diff, t_emis = ill
                 bespoke_counts[sheet_name] += 1
+                illustrated_count += 1
+            else:
+                t24_diff, t24_emis, is_bespoke = build_24x24_tile(global_id, rows, sheet_name, name, emitter is not None)
+                if is_bespoke:
+                    bespoke_counts[sheet_name] += 1
+                t_diff = t24_diff.resize((TILE_SIZE, TILE_SIZE), Image.Resampling.NEAREST)
+                t_emis = t24_emis.resize((TILE_SIZE, TILE_SIZE), Image.Resampling.NEAREST)
             paste_with_extruded_pad(atlas_diff, t_diff, gx, gy)
             paste_with_extruded_pad(atlas_emis, t_emis, gx, gy)
             tile_entries.append(
@@ -882,11 +894,54 @@ def main() -> int:
                     "x": gx * STRIDE + PAD,
                     "y": gy * STRIDE + PAD,
                     "sheet": sheet_name,
-                    "name": names_by_id.get(global_id, name),
+                    "name": canonical_name,
                     "light": emitter,
                 }
             )
             global_id += 1
+
+    # Pack extra Style 4A/4B architectural variant tiles (floors, cracked/grated walls, flickering wall torch)
+    # into slots global_id..global_id+N inside the same 2048x2048 atlas without altering tileCount (1522).
+    variants_meta: dict[str, object] = {}
+    if sheet_bank.available:
+        extra_slot = global_id
+
+        def pack_extra(diff_img: Image.Image, emis_img: Image.Image) -> dict[str, int]:
+            nonlocal extra_slot
+            gx = extra_slot % COLS
+            gy = extra_slot // COLS
+            paste_with_extruded_pad(atlas_diff, diff_img, gx, gy)
+            paste_with_extruded_pad(atlas_emis, emis_img, gx, gy)
+            pos = {"x": gx * STRIDE + PAD, "y": gy * STRIDE + PAD}
+            extra_slot += 1
+            return pos
+
+        floor_clean_entry = next((t for t in tile_entries if t["name"].lower() == "floor of a room"), None)
+        wall_horiz_entry = next((t for t in tile_entries if t["name"].lower() == "main walls horizontal"), None)
+        floor_clean_pos = (
+            {"x": floor_clean_entry["x"], "y": floor_clean_entry["y"]}
+            if floor_clean_entry
+            else pack_extra(*sheet_bank.tiles["floor_clean"])
+        )
+        wall_plain_pos = (
+            {"x": wall_horiz_entry["x"], "y": wall_horiz_entry["y"]}
+            if wall_horiz_entry
+            else pack_extra(*sheet_bank.tiles["wall_plain"])
+        )
+        variants_meta = {
+            "floors": [
+                floor_clean_pos,
+                pack_extra(*sheet_bank.tiles["floor_cracked"]),
+                pack_extra(*sheet_bank.tiles["floor_mossy"]),
+                pack_extra(*sheet_bank.tiles["floor_pebbly"]),
+            ],
+            "walls": [
+                wall_plain_pos,
+                pack_extra(*sheet_bank.tiles["wall_cracked"]),
+                pack_extra(*sheet_bank.tiles["wall_grate"]),
+            ],
+            "wallTorch": pack_extra(*sheet_bank.tiles["wall_torch"]),
+        }
 
     WEB_ASSETS.mkdir(parents=True, exist_ok=True)
     QA_DIR.mkdir(parents=True, exist_ok=True)
@@ -899,7 +954,7 @@ def main() -> int:
     atlas_emis.save(emis_path, optimize=True)
 
     atlas_meta = {
-        "version": "5.0.1-shadercore-v3",
+        "version": "5.0.1-shadercore-v4-48px",
         "atlasWidth": ATLAS_SIZE,
         "atlasHeight": ATLAS_SIZE,
         "tileSize": TILE_SIZE,
@@ -909,25 +964,27 @@ def main() -> int:
         "tileCount": global_id,
         "decalOffset": 789 + 483 + 243,
         "bespokeCounts": bespoke_counts,
+        "illustratedCount": illustrated_count,
+        "variants": variants_meta,
         "tiles": tile_entries,
     }
     meta_path.write_text(json.dumps(atlas_meta))
 
-    # Build a crisp 3x zoomed QA contact sheet showing iconic Shader-Core v3 heroes, pets, monsters, items, and terrain
+    # Build a crisp 2x zoomed QA contact sheet showing Style 4A/4B illustrated 48x48 sprites
     sample_ids = [
         699, 700, 684, 692, 694, 678, 32, 68,
-        44, 582, 16, 127, 250, 20, 1004, 1006,
-        1088, 1094, 1114, 1158, 1201, 1221, 977, 1018,
-        1229, 1084, 843, 949, 1272 + 13, 1272 + 25, 1272 + 34, 1272 + 41,
+        122, 20, 58, 92, 130, 132, 1088, 1094,
+        1114, 1158, 1201, 1221, 977, 1018, 843, 949,
+        1272 + 13, 1272 + 16, 1272 + 25, 1272 + 26, 1272 + 34, 1272 + 41, 1272 + 19, 1272 + 22,
     ]
     qa_cols = 8
     qa_rows = math.ceil(len(sample_ids) / qa_cols)
-    cell = TILE_SIZE * 3 + 8
-    qa = Image.new("RGBA", (qa_cols * cell + 8, qa_rows * cell + 8), (16, 20, 30, 255))
+    cell = TILE_SIZE * 2 + 8
+    qa = Image.new("RGBA", (qa_cols * cell + 8, qa_rows * cell + 8), (44, 43, 39, 255))
     for i, tid in enumerate(sample_ids):
         t = tile_entries[tid]
         crop = atlas_diff.crop((t["x"], t["y"], t["x"] + TILE_SIZE, t["y"] + TILE_SIZE))
-        big = crop.resize((TILE_SIZE * 3, TILE_SIZE * 3), Image.Resampling.NEAREST)
+        big = crop.resize((TILE_SIZE * 2, TILE_SIZE * 2), Image.Resampling.NEAREST)
         cx = (i % qa_cols) * cell + 8
         cy = (i // qa_cols) * cell + 8
         qa.paste(big, (cx, cy), big)
@@ -935,7 +992,8 @@ def main() -> int:
 
     total_bespoke = sum(bespoke_counts.values())
     print(
-        f"Built Shader-Core Atlas v3: {global_id} tiles ({total_bespoke} bespoke 24x24: "
+        f"Built Shader-Core Atlas v4 (48x48): {global_id} tiles ({illustrated_count} illustrated 48x48 + "
+        f"{total_bespoke - illustrated_count} bespoke 2x; "
         f"monsters={bespoke_counts['monsters']}, objects={bespoke_counts['objects']}, other={bespoke_counts['other']}) -> "
         f"{diff_path.name} ({diff_path.stat().st_size // 1024} KB), "
         f"{emis_path.name} ({emis_path.stat().st_size // 1024} KB), "

@@ -28,6 +28,17 @@ export interface AtlasTileMeta {
   light: LightEmitterMeta | null;
 }
 
+export interface AtlasRect {
+  x: number;
+  y: number;
+}
+
+export interface AtlasVariantsMeta {
+  floors?: AtlasRect[];
+  walls?: AtlasRect[];
+  wallTorch?: AtlasRect;
+}
+
 export interface AtlasMeta {
   version: string;
   atlasWidth: number;
@@ -38,6 +49,7 @@ export interface AtlasMeta {
   cols: number;
   tileCount: number;
   decalOffset: number;
+  variants?: AtlasVariantsMeta;
   tiles: AtlasTileMeta[];
 }
 
@@ -177,14 +189,14 @@ void main() {
     ao *= mix(0.72, 1.0, smoothstep(0.0, 0.18, 1.0 - vLocalUv.x));
   }
 
-  // Dynamic 8-step quantized pixel lighting with gentle warm torch flicker + cool midnight fog
+  // Dynamic 8-step quantized pixel lighting: warm amber torchlight vs. weathered slate stone & cool teal contrast
   float distHero = distance(vWorldPos, uHeroPos);
   float heroFlick = 0.97 + 0.03 * sin(uTime * 6.4) * cos(uTime * 4.1);
-  float heroTorch = clamp(1.0 - distHero / (8.8 * heroFlick), 0.0, 1.0);
+  float heroTorch = clamp(1.0 - distHero / (9.4 * heroFlick), 0.0, 1.0);
   float qTorch = floor(heroTorch * 8.0 + 0.4) / 8.0;
 
-  vec3 ambientFog = vec3(0.24, 0.31, 0.49); // midnight-blue explored fog
-  vec3 warmLit = vec3(1.12, 0.98, 0.82);
+  vec3 ambientFog = vec3(0.32, 0.35, 0.44); // cool weathered slate explored shadow (not harsh dark navy)
+  vec3 warmLit = vec3(1.18, 1.02, 0.80);    // rich warm amber torchlight
   vec3 lightAccum = mix(ambientFog, warmLit, qTorch);
 
   for (int i = 0; i < ${MAX_LIGHTS}; i++) {
@@ -200,7 +212,7 @@ void main() {
     }
   }
 
-  vec3 finalRgb = col * lightAccum * ao + emis.rgb * 0.65;
+  vec3 finalRgb = col * lightAccum * ao + emis.rgb * 0.72;
   outColor = vec4(finalRgb, alpha);
   outEmissive = vec4(emis.rgb * alpha, alpha);
 }
@@ -258,12 +270,12 @@ void main() {
   vec3 col = base + bloom * (uCrtEnabled == 1 ? 0.95 : 0.62);
 
   if (uCrtEnabled == 1) {
-    float scan = sin(uv.y * uResolution.y * 1.15) * 0.055;
+    float scan = sin(uv.y * uResolution.y * 1.15) * 0.035;
     col *= (1.0 - scan);
     // Warm phosphor vignette
     vec2 vig = uv * (1.0 - uv);
-    float v = pow(clamp(vig.x * vig.y * 16.0, 0.0, 1.0), 0.18);
-    col *= mix(0.68, 1.04, v);
+    float v = pow(clamp(vig.x * vig.y * 16.0, 0.0, 1.0), 0.16);
+    col *= mix(0.76, 1.04, v);
   }
 
   outFrag = vec4(col, 1.0);
@@ -316,7 +328,7 @@ interface EmberParticle {
 
 export class WebGL2DungeonRenderer {
   public mode: RenderMode = "crt";
-  public zoom = 2; // integer pixel scale (1..4)
+  public zoom = typeof window !== "undefined" && window.innerWidth < 768 ? 1.0 : 1.35; // 64.8px heroic desktop / 48px mobile with 48px atlas
   public camX = 40;
   public camY = 10;
   public hoverTile: { x: number; y: number } | null = null;
@@ -633,6 +645,31 @@ export class WebGL2DungeonRenderer {
     const interpHeroY = session.prevHeroY + (session.heroY - session.prevHeroY) * ease + this.lungeDy * lungeAmt;
 
     let count = 0;
+    const pushRawRect = (
+      wx: number,
+      wy: number,
+      ax: number,
+      ay: number,
+      mgFlags: number,
+      alpha: number,
+      anim: number,
+      layer: number
+    ) => {
+      if (count >= MAX_INSTANCES) return;
+      const base = count * FLOATS_PER_INST;
+      this.instData[base + 0] = wx;
+      this.instData[base + 1] = wy;
+      this.instData[base + 2] = ax / meta.atlasWidth;
+      this.instData[base + 3] = ay / meta.atlasHeight;
+      this.instData[base + 4] = (ax + meta.tileSize) / meta.atlasWidth;
+      this.instData[base + 5] = (ay + meta.tileSize) / meta.atlasHeight;
+      this.instData[base + 6] = mgFlags;
+      this.instData[base + 7] = alpha;
+      this.instData[base + 8] = anim;
+      this.instData[base + 9] = layer;
+      count++;
+    };
+
     const pushTile = (
       wx: number,
       wy: number,
@@ -645,18 +682,54 @@ export class WebGL2DungeonRenderer {
       if (count >= MAX_INSTANCES || tileId >= meta.tileCount) return;
       const t = meta.tiles[tileId];
       if (!t) return;
-      const base = count * FLOATS_PER_INST;
-      this.instData[base + 0] = wx;
-      this.instData[base + 1] = wy;
-      this.instData[base + 2] = t.x / meta.atlasWidth;
-      this.instData[base + 3] = t.y / meta.atlasHeight;
-      this.instData[base + 4] = (t.x + meta.tileSize) / meta.atlasWidth;
-      this.instData[base + 5] = (t.y + meta.tileSize) / meta.atlasHeight;
-      this.instData[base + 6] = mgFlags;
-      this.instData[base + 7] = alpha;
-      this.instData[base + 8] = anim;
-      this.instData[base + 9] = layer;
-      count++;
+      pushRawRect(wx, wy, t.x, t.y, mgFlags, alpha, anim, layer);
+    };
+
+    const tileHash = (x: number, y: number): number => {
+      let h = (x * 374761393 + y * 668265263 + session.levelEpoch * 1442695041) | 0;
+      h = ((h ^ (h >>> 13)) * 1274126177) | 0;
+      return (h ^ (h >>> 16)) >>> 0;
+    };
+
+    const floorVariants = meta.variants?.floors;
+    const wallVariants = meta.variants?.walls;
+    const wallTorchRect = meta.variants?.wallTorch;
+
+    const pushFloorOrTile = (
+      wx: number,
+      wy: number,
+      cellX: number,
+      cellY: number,
+      tileId: number,
+      mgFlags: number,
+      alpha: number,
+      anim: number,
+      layer: number
+    ) => {
+      const t = meta.tiles[tileId];
+      if (t && floorVariants && floorVariants.length >= 4 && t.name.toLowerCase() === "floor of a room") {
+        const roll = tileHash(cellX, cellY) % 100;
+        const vIdx = roll < 46 ? 0 : roll < 66 ? 1 : roll < 84 ? 2 : 3;
+        const vr = floorVariants[vIdx];
+        pushRawRect(wx, wy, vr.x, vr.y, mgFlags, alpha, anim, layer);
+        return;
+      }
+      pushTile(wx, wy, tileId, mgFlags, alpha, anim, layer);
+    };
+
+    const isRoomFloorCell = (x: number, y: number): boolean => {
+      const c = session.getCell(x, y);
+      if (!c || !c.seen) return false;
+      const fgNm = c.fgTile !== WEB_TILE_NONE ? (meta.tiles[c.fgTile]?.name.toLowerCase() || "") : "";
+      const bgNm = c.bgTile !== WEB_TILE_NONE ? (meta.tiles[c.bgTile]?.name.toLowerCase() || "") : "";
+      return (
+        fgNm === "floor of a room" ||
+        bgNm === "floor of a room" ||
+        fgNm.includes("fountain") ||
+        fgNm.includes("altar") ||
+        fgNm.includes("staircase") ||
+        (c.fgTile !== WEB_TILE_NONE && c.fgTile < 1272)
+      );
     };
 
     const candidateLights: Array<{
@@ -723,18 +796,19 @@ export class WebGL2DungeonRenderer {
         const bgMeta = meta.tiles[bgId];
         const isLiquid = bgMeta && /lava|water|pool|fountain/.test(bgMeta.name.toLowerCase());
         const aoBits = computeFloorAo(cell.x, cell.y, bgId);
-        pushTile(cell.x, cell.y, bgId, aoBits, 1.0, isLiquid ? 2 : 0, 0);
+        pushFloorOrTile(cell.x, cell.y, cell.x, cell.y, bgId, aoBits, 1.0, isLiquid ? 2 : 0, 0);
       }
     }
 
-    // Pass B: Foreground tiles + decals + dynamic light emitter scan
+    // Pass B: Foreground tiles + deterministic wall torches/grates/cracks + decals + dynamic lights
     for (const cell of session.cells) {
       if (!cell.seen || cell.fgTile === WEB_TILE_NONE) continue;
       const isHero = (cell.mgFlags & MG_FLAGS.HERO) !== 0;
       const isPet = (cell.mgFlags & MG_FLAGS.PET) !== 0;
       const isPile = (cell.mgFlags & MG_FLAGS.OBJPILE) !== 0;
       const tMeta = meta.tiles[cell.fgTile];
-      const isLiquid = tMeta && /lava|water|pool|fountain/.test(tMeta.name.toLowerCase());
+      const tNameLow = tMeta?.name.toLowerCase() || "";
+      const isLiquid = /lava|water|pool|fountain/.test(tNameLow);
       const isPureFloor =
         cell.bgTile === WEB_TILE_NONE || cell.bgTile === cell.fgTile;
       const aoBits = isPureFloor ? computeFloorAo(cell.x, cell.y, cell.fgTile) : 0;
@@ -742,7 +816,47 @@ export class WebGL2DungeonRenderer {
       const wx = isHero ? interpHeroX : cell.x;
       const wy = isHero ? interpHeroY : cell.y;
       const anim = isHero || isPet ? 1 : isLiquid ? 2 : 0;
-      pushTile(wx, wy, cell.fgTile, cell.mgFlags | aoBits, 1.0, anim, aoBits ? 0 : 1);
+
+      // North-facing room walls: mix in flickering amber wall torches, iron grates, and cracked stone!
+      let drewWallVariant = false;
+      if (
+        !isHero &&
+        !isPet &&
+        tNameLow.endsWith("walls horizontal") &&
+        isRoomFloorCell(cell.x, cell.y + 1)
+      ) {
+        const h = tileHash(cell.x, cell.y);
+        const flankingWalls = isWallCell(cell.x - 1, cell.y) && isWallCell(cell.x + 1, cell.y);
+        if (wallTorchRect && flankingWalls && (cell.x % 4 === 1)) {
+          pushRawRect(wx, wy, wallTorchRect.x, wallTorchRect.y, cell.mgFlags, 1.0, 0, 1);
+          drewWallVariant = true;
+          const dist = Math.hypot(cell.x - session.heroX, cell.y - session.heroY);
+          if (dist < 16) {
+            candidateLights.push({
+              x: cell.x + 0.5,
+              y: cell.y + 0.9,
+              r: 1.0,
+              g: 0.66,
+              b: 0.24,
+              rad: 5.2,
+              flicker: true,
+              dist,
+            });
+          }
+        } else if (wallVariants && wallVariants.length >= 3) {
+          if (flankingWalls && (cell.x % 4 === 3) && (h % 100) < 62) {
+            pushRawRect(wx, wy, wallVariants[2].x, wallVariants[2].y, cell.mgFlags, 1.0, 0, 1);
+            drewWallVariant = true;
+          } else if ((h % 100) < 36) {
+            pushRawRect(wx, wy, wallVariants[1].x, wallVariants[1].y, cell.mgFlags, 1.0, 0, 1);
+            drewWallVariant = true;
+          }
+        }
+      }
+
+      if (!drewWallVariant) {
+        pushFloorOrTile(wx, wy, cell.x, cell.y, cell.fgTile, cell.mgFlags | aoBits, 1.0, anim, aoBits ? 0 : 1);
+      }
 
       if (isPet) {
         pushTile(wx, wy, decalPetId, 0, 0.95, 1, 2);

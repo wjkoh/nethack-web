@@ -143,9 +143,10 @@ export function makeTileSpriteEl(tileId: number, meta: AtlasMeta | null): HTMLEl
   if (meta && tileId !== WEB_TILE_NONE && tileId < meta.tileCount) {
     const t = meta.tiles[tileId];
     if (t) {
+      const scale = 24 / (meta.tileSize || 24);
       el.style.backgroundImage = "url(/assets/atlas-diffuse.png)";
-      el.style.backgroundPosition = `-${t.x}px -${t.y}px`;
-      el.style.backgroundSize = `${meta.atlasWidth}px ${meta.atlasHeight}px`;
+      el.style.backgroundPosition = `-${t.x * scale}px -${t.y * scale}px`;
+      el.style.backgroundSize = `${meta.atlasWidth * scale}px ${meta.atlasHeight * scale}px`;
     }
   }
   return el;

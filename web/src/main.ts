@@ -3542,12 +3542,22 @@ document.getElementById("btn-save")!.onclick = () => {
   clearPersistentBubbles();
   session.sendKey("S");
 };
-document.getElementById("btn-zoom-in")!.onclick = () => {
-  renderer.zoom = Math.min(4, renderer.zoom + 1);
-};
-document.getElementById("btn-zoom-out")!.onclick = () => {
-  renderer.zoom = Math.max(1, renderer.zoom - 1);
-};
+const ZOOM_STEPS = [0.75, 1.0, 1.35, 1.75, 2.25];
+function stepZoom(delta: number): void {
+  let nearest = 0;
+  let bestD = Infinity;
+  ZOOM_STEPS.forEach((z, idx) => {
+    const d = Math.abs(z - renderer.zoom);
+    if (d < bestD) {
+      bestD = d;
+      nearest = idx;
+    }
+  });
+  const next = Math.max(0, Math.min(ZOOM_STEPS.length - 1, nearest + delta));
+  renderer.zoom = ZOOM_STEPS[next];
+}
+document.getElementById("btn-zoom-in")!.onclick = () => stepZoom(1);
+document.getElementById("btn-zoom-out")!.onclick = () => stepZoom(-1);
 btnLogToggleEl.onclick = () => {
   const opening = msgPanelEl.classList.contains("hidden");
   msgPanelEl.classList.toggle("hidden");
@@ -4212,8 +4222,8 @@ glCanvas.addEventListener(
   "wheel",
   (e) => {
     e.preventDefault();
-    if (e.deltaY < 0) renderer.zoom = Math.min(4, renderer.zoom + 1);
-    else renderer.zoom = Math.max(1, renderer.zoom - 1);
+    if (e.deltaY < 0) stepZoom(1);
+    else stepZoom(-1);
   },
   { passive: false }
 );
@@ -4261,7 +4271,7 @@ glCanvas.addEventListener(
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
       const ratio = Math.hypot(dx, dy) / pinchStartDist;
-      renderer.zoom = Math.max(1, Math.min(4, Math.round(pinchStartZoom * ratio)));
+      renderer.zoom = Math.max(0.75, Math.min(2.25, Number((pinchStartZoom * ratio).toFixed(2))));
     }
   },
   { passive: true }

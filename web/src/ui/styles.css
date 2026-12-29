@@ -1,13 +1,13 @@
 :root {
-  --bg-void: #080a0f;
-  --panel-bg: rgba(14, 18, 28, 0.9);
-  --panel-border: rgba(182, 152, 96, 0.44);
-  --panel-border-hi: rgba(255, 206, 108, 0.85);
-  --text-main: #ede6d6;
-  --text-dim: #929db2;
+  --bg-void: #0a0b10;
+  --panel-bg: rgba(20, 22, 30, 0.94);
+  --panel-border: #555a6e;
+  --panel-border-hi: #f2be5c;
+  --text-main: #f0e8d8;
+  --text-dim: #9aa3b5;
   --accent-gold: #ffbe55;
-  --accent-cyan: #2ce8f5;
-  --accent-red: #e83b52;
+  --accent-cyan: #38e8f5;
+  --accent-red: #e84358;
   --accent-green: #4cd964;
   --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
@@ -50,10 +50,13 @@ html, body, #app {
 
 .hud-card {
   background: var(--panel-bg);
-  border: 1px solid var(--panel-border);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(8px);
-  border-radius: 7px;
+  border: 2px solid var(--panel-border);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.78),
+    inset 0 1px 0 rgba(255, 244, 214, 0.14),
+    inset 0 -2px 0 rgba(6, 7, 12, 0.72),
+    0 0 0 1px rgba(8, 9, 14, 0.95);
+  border-radius: 3px;
 }
 
 /* World-anchored floating message bubbles over game objects */
@@ -70,14 +73,14 @@ html, body, #app {
   transform: translate(-50%, -100%);
   max-width: 280px;
   padding: 5px 10px;
-  border-radius: 8px;
+  border-radius: 3px;
   font-size: 12px;
   line-height: 1.35;
   white-space: pre-line;
-  background: rgba(12, 16, 26, 0.94);
-  border: 1px solid var(--panel-border-hi);
+  background: rgba(18, 20, 28, 0.96);
+  border: 2px solid var(--panel-border-hi);
   color: var(--text-main);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 244, 214, 0.1);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -438,10 +441,13 @@ html, body, #app {
 .belt-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 2px 7px 2px 4px;
+  gap: 6px;
+  padding: 3px 8px 3px 5px;
   font-size: 11px;
-  background: rgba(24, 30, 46, 0.85);
+  background: #1c202c;
+  border: 2px solid #494e62;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.55);
 }
 
 .belt-btn .belt-tag {
@@ -544,12 +550,12 @@ html, body, #app {
   position: absolute;
   bottom: 12px;
   left: 12px;
-  padding: 8px 12px;
+  padding: 7px 11px;
   z-index: 10;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  max-width: min(460px, max(310px, calc(100vw - 880px)));
+  gap: 5px;
+  max-width: min(410px, max(280px, calc(100vw - 915px)));
 }
 
 .status-top {
@@ -601,12 +607,13 @@ html, body, #app {
 .bar-label.pw { color: var(--accent-cyan); }
 
 .bar-track {
-  width: 70px;
-  height: 9px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  width: 78px;
+  height: 10px;
+  background: #10121a;
+  border: 2px solid #43485a;
   border-radius: 2px;
   overflow: hidden;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 
 .bar-fill {
@@ -614,8 +621,24 @@ html, body, #app {
   transition: width 120ms ease-out;
 }
 
-.bar-fill.hp { background: linear-gradient(90deg, #b82438, #f24b62); }
-.bar-fill.pw { background: linear-gradient(90deg, #1b8fb8, #2ce8f5); }
+.bar-fill.hp {
+  background: repeating-linear-gradient(
+    90deg,
+    #df3b50 0px,
+    #df3b50 6px,
+    #a82034 6px,
+    #a82034 8px
+  );
+}
+.bar-fill.pw {
+  background: repeating-linear-gradient(
+    90deg,
+    #35dff0 0px,
+    #35dff0 6px,
+    #1b8fb8 6px,
+    #1b8fb8 8px
+  );
+}
 
 .bar-val { font-size: 12px; min-width: 38px; }
 .stat-chip { color: var(--text-dim); font-size: 12px; }
@@ -635,26 +658,32 @@ html, body, #app {
   justify-content: flex-end;
 }
 
+#dock-panel button {
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+
 button {
-  background: rgba(34, 42, 60, 0.88);
+  background: #232736;
   color: var(--text-main);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 5px;
+  border: 2px solid #4a5064;
+  border-radius: 2px;
   padding: 5px 9px;
   font-family: var(--mono);
   font-size: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.5);
   cursor: pointer;
 }
 
 button:hover {
   border-color: var(--panel-border-hi);
-  background: rgba(52, 64, 88, 0.94);
+  background: #30364a;
 }
 
 button.active, button.primary-btn {
   border-color: var(--accent-gold);
   color: var(--accent-gold);
-  background: rgba(255, 190, 85, 0.14);
+  background: rgba(255, 190, 85, 0.16);
 }
 
 button kbd {
