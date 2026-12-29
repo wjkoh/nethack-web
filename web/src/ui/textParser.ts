@@ -1098,6 +1098,29 @@ export function parseDungeonOverviewWindow(lines: ReadonlyArray<string>): Parsed
 }
 
 /**
+ * Parse compact NetHack attribute strings (e.g. "St:18/05 Dx:13 Co:20 In:8 Wi:10 Ch:9")
+ * into structured label/value pairs for styled stat pills on the Death Morgue / Ascension sheet.
+ */
+export function parseMorgueAttributes(rawAttrs: string): Array<{ label: string; value: string }> {
+  const names: Record<string, string> = {
+    st: "STR",
+    dx: "DEX",
+    co: "CON",
+    in: "INT",
+    wi: "WIS",
+    ch: "CHA",
+  };
+  const out: Array<{ label: string; value: string }> = [];
+  const re = /\b(St|Dx|Co|In|Wi|Ch):([^\s]+)/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(rawAttrs || "")) !== null) {
+    const key = m[1].toLowerCase();
+    out.push({ label: names[key] || m[1].toUpperCase(), value: m[2] });
+  }
+  return out;
+}
+
+/**
  * Classify a log message into a semantic visual category for the styled web message feed.
  */
 export function classifyLogCategory(rawMsg: string): "combat" | "loot" | "warn" | "system" {

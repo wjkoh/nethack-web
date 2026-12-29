@@ -71,6 +71,7 @@ import {
   parseDiscoveriesLines,
   parseDungeonOverviewWindow,
   parseItemDescription,
+  parseMorgueAttributes,
   parseSpellMenuRow,
   parseTextWindowContent,
   parseYnPromptMeta,
@@ -1438,6 +1439,20 @@ assert.deepEqual(
   filteredFloor.map((it) => it.name),
   ["a statue of a newt", "a food ration"],
   "Boulders and iron chains must be excluded from floor Pick Up bar while statues and real items remain"
+);
+
+// 55. Morgue attribute parser turns raw NetHack St/Dx/Co/In/Wi/Ch line into structured stat pills
+assert.deepEqual(
+  parseMorgueAttributes("St:18/05 Dx:13 Co:20 In:8 Wi:10 Ch:9"),
+  [
+    { label: "STR", value: "18/05" },
+    { label: "DEX", value: "13" },
+    { label: "CON", value: "20" },
+    { label: "INT", value: "8" },
+    { label: "WIS", value: "10" },
+    { label: "CHA", value: "9" },
+  ],
+  "Morgue attributes must parse cleanly including percentile Strength"
 );
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

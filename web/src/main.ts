@@ -89,6 +89,7 @@ import {
   parseDiscoveriesLines,
   parseDungeonOverviewWindow,
   parseItemDescription,
+  parseMorgueAttributes,
   parseSpellMenuRow,
   parseTextWindowContent,
   parseYnPromptMeta,
@@ -3798,10 +3799,11 @@ function showDeathSummaryModal(_exitCode: number): void {
 
     const statGrid = document.createElement("div");
     statGrid.className = "morgue-stats";
+    const displayHp = !ascended && !escaped ? 0 : hp;
     const stats: Array<[string, string]> = [
       ["Depth", dlvl],
       ["Turns", String(turns)],
-      ["HP / Max", `${hp} / ${hpMax}`],
+      ["HP / Max", `${displayHp} / ${hpMax}`],
       ["Pw / Max", `${pw} / ${pwMax}`],
       ["Armor Class", ac],
       ["XP Level", String(xp)],
@@ -3815,10 +3817,21 @@ function showDeathSummaryModal(_exitCode: number): void {
       statGrid.appendChild(box);
     }
 
-    const attrLine = document.createElement("div");
-    attrLine.className = "modal-subtitle";
-    attrLine.style.marginBottom = "10px";
-    attrLine.textContent = `Attributes: ${attrs}`;
+    const parsedAttrs = parseMorgueAttributes(attrs);
+    const attrStrip = document.createElement("div");
+    if (parsedAttrs.length > 0) {
+      attrStrip.className = "morgue-attr-pills";
+      for (const a of parsedAttrs) {
+        const pill = document.createElement("span");
+        pill.className = "morgue-attr-pill";
+        pill.innerHTML = `<span class="morgue-attr-k">${a.label}</span><span class="morgue-attr-v">${a.value}</span>`;
+        attrStrip.appendChild(pill);
+      }
+    } else {
+      attrStrip.className = "modal-subtitle";
+      attrStrip.style.marginBottom = "10px";
+      attrStrip.textContent = `Attributes: ${attrs}`;
+    }
     const heroSplit = document.createElement("div");
     heroSplit.className = "morgue-memorial-row";
     if (ascended || escaped) {
@@ -3844,7 +3857,7 @@ function showDeathSummaryModal(_exitCode: number): void {
     const rightCol = document.createElement("div");
     rightCol.className = "morgue-memorial-stats";
     rightCol.appendChild(statGrid);
-    rightCol.appendChild(attrLine);
+    rightCol.appendChild(attrStrip);
     heroSplit.appendChild(rightCol);
     el.appendChild(heroSplit);
 
