@@ -24,6 +24,7 @@ import {
   isMonsterHostileAt,
   isSokobanLikeLevel,
   pickStruggleDirectionKey,
+  shouldDeferPrefixedKey,
   snapToNearestWalkable,
 } from "../src/engine/pathfinding.ts";
 import {
@@ -1454,5 +1455,10 @@ assert.deepEqual(
   ],
   "Morgue attributes must parse cleanly including percentile Strength"
 );
+
+// 56. Rapid Wait/Search presses beside a hostile must not clobber a pending 'm.'/'ms' action queue
+assert.equal(shouldDeferPrefixedKey(1, "m."), true, "Must defer overlapping m. while previous m. is still pending");
+assert.equal(shouldDeferPrefixedKey(0, "m."), false, "Must allow m. when action queue is empty");
+assert.equal(shouldDeferPrefixedKey(1, "."), false, "Single-key wait does not use m prefix");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

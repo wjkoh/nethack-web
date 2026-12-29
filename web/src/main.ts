@@ -30,6 +30,7 @@ import {
   isExploreInterestingCell,
   isSokobanLikeLevel,
   pickStruggleDirectionKey,
+  shouldDeferPrefixedKey,
   snapToNearestWalkable,
   type GridPoint,
 } from "./engine/pathfinding";
@@ -4207,10 +4208,11 @@ document.getElementById("btn-inv-close")!.onclick = () => {
   invDrawerEl.classList.add("hidden");
 };
 function triggerSearchTurn(): void {
+  const seq = buildWaitOrSearchKeys("s", hasNearbyHostile(1));
+  if (shouldDeferPrefixedKey(actionQueue.length, seq)) return;
   clearPersistentBubbles();
   audio.playSearch();
   renderer.triggerSearchPulse(session.heroX, session.heroY);
-  const seq = buildWaitOrSearchKeys("s", hasNearbyHostile(1));
   if (seq.length === 1) {
     session.sendKey(seq);
   } else {
@@ -4219,8 +4221,9 @@ function triggerSearchTurn(): void {
 }
 
 function triggerWaitTurn(): void {
-  clearPersistentBubbles();
   const seq = buildWaitOrSearchKeys(".", hasNearbyHostile(1));
+  if (shouldDeferPrefixedKey(actionQueue.length, seq)) return;
+  clearPersistentBubbles();
   if (seq.length === 1) {
     session.sendKey(seq);
   } else {

@@ -94,6 +94,14 @@ export function buildWaitOrSearchKeys(action: "." | "s", hostileAdjacent: boolea
   return hostileAdjacent ? `m${action}` : action;
 }
 
+/**
+ * Prevent overlapping rapid Wait/Search clicks from clearing a queued '.'/'s'
+ * behind an already-sent 'm' prefix (which otherwise triggers "Double m prefix, canceled.").
+ */
+export function shouldDeferPrefixedKey(pendingQueueLen: number, seq: string): boolean {
+  return pendingQueueLen > 0 && seq.length > 1;
+}
+
 export function isExploreInterestingCell(
   cell: MapCell | null | undefined,
   meta: AtlasMeta | null,
