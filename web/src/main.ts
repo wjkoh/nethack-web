@@ -4617,8 +4617,7 @@ window.addEventListener("keydown", (e) => {
       const chosen = floorActionsList[floorActionIndex] || floorActionsList[0];
       executeContextAction(chosen.act);
     } else {
-      clearPersistentBubbles();
-      session.sendKey(".");
+      triggerWaitTurn();
     }
     return;
   }
