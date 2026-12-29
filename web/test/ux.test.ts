@@ -300,5 +300,7 @@ const wrathB = classifyMessageToWorldBubble("Tyr is angry with you!", fakeSessio
 assert.ok(wrathB && wrathB.priority === 3 && wrathB.tone === "alert", "Divine wrath must show Priority 3 alert bubble");
 const pickB = classifyMessageToWorldBubble("f - a large box.", fakeSession, 1000, fakeMeta, null);
 assert.ok(pickB && pickB.text === "Picked up Large Box", "Pickup bubble must strip slot prefix cleanly");
+const rustB = classifyMessageToWorldBubble("Your dwarvish spear rusts!", fakeSession, 1000, fakeMeta, null);
+assert.ok(rustB && rustB.priority === 3 && rustB.tone === "alert", "Weapon rusting must show Priority 3 alert bubble");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

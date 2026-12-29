@@ -2421,12 +2421,31 @@ function handleContextTileRequest(clientX: number, clientY: number): void {
   );
 }
 
+// Hover tooltip auto-hide timeout so stationary cursors never block the dungeon view
+let tooltipHideTimer: number | null = null;
+
+function hideTileTooltip(): void {
+  if (tooltipHideTimer !== null) {
+    window.clearTimeout(tooltipHideTimer);
+    tooltipHideTimer = null;
+  }
+  tooltipEl.classList.add("hidden");
+}
+
+function scheduleTooltipAutoHide(ms: number): void {
+  if (tooltipHideTimer !== null) window.clearTimeout(tooltipHideTimer);
+  tooltipHideTimer = window.setTimeout(() => {
+    tooltipHideTimer = null;
+    tooltipEl.classList.add("hidden");
+  }, ms);
+}
+
 glCanvas.addEventListener("mousemove", (e) => {
   const t = renderer.screenToTile(e.clientX, e.clientY);
   const cell = session.getCell(t.x, t.y);
   if (!cell || !cell.seen) {
     renderer.hoverTile = null;
-    tooltipEl.classList.add("hidden");
+    hideTileTooltip();
     return;
   }
   renderer.hoverTile = t;
@@ -2462,6 +2481,7 @@ glCanvas.addEventListener("mousemove", (e) => {
     tooltipEl.style.left = `${Math.min(window.innerWidth - 220, e.clientX + 14)}px`;
     tooltipEl.style.top = `${Math.min(window.innerHeight - 110, e.clientY + 14)}px`;
     tooltipEl.classList.remove("hidden");
+    scheduleTooltipAutoHide(2200);
     return;
   }
 
@@ -2477,23 +2497,26 @@ glCanvas.addEventListener("mousemove", (e) => {
     tooltipEl.style.left = `${Math.min(window.innerWidth - 200, e.clientX + 14)}px`;
     tooltipEl.style.top = `${Math.min(window.innerHeight - 70, e.clientY + 14)}px`;
     tooltipEl.classList.remove("hidden");
+    scheduleTooltipAutoHide(1500);
   } else {
-    tooltipEl.classList.add("hidden");
+    hideTileTooltip();
   }
 });
 
 glCanvas.addEventListener("mouseleave", () => {
   renderer.hoverTile = null;
-  tooltipEl.classList.add("hidden");
+  hideTileTooltip();
 });
 
 glCanvas.addEventListener("click", (e) => {
+  hideTileTooltip();
   const t = renderer.screenToTile(e.clientX, e.clientY);
   handleSmartTileClick(t.x, t.y);
 });
 
 glCanvas.addEventListener("contextmenu", (e) => {
   e.preventDefault();
+  hideTileTooltip();
   handleContextTileRequest(e.clientX, e.clientY);
 });
 

@@ -217,7 +217,7 @@ export function classifyMessageToWorldBubble(
     return make(session.heroX, session.heroY, trimmed, "loot", 2, 1800);
   }
 
-  // 3. Prayer, divine boons/wrath, sacrifices, spells, potions, and magical effects -> Priority 3
+  // 3. Prayer, divine boons/wrath, sacrifices, spells, potions, item erosion/damage, and magical effects -> Priority 3
   const isDivineOrMagic =
     low.includes("pray") ||
     low.includes("pleased") ||
@@ -234,6 +234,8 @@ export function classifyMessageToWorldBubble(
     low.includes("shimmering") ||
     low.includes("soft glow") ||
     low.includes("glows ") ||
+    low.includes("gleam") ||
+    low.includes("excalibur") ||
     low.includes("aura") ||
     low.includes("lightning") ||
     low.includes("thunder") ||
@@ -244,6 +246,8 @@ export function classifyMessageToWorldBubble(
     low.includes("your wounds") ||
     low.includes("vanishes") ||
     low.includes("turns to dust") ||
+    low.includes("turns into") ||
+    low.includes("turns blank") ||
     low.includes("disintegrat") ||
     low.includes("genocid") ||
     low.includes("teleport") ||
@@ -253,7 +257,27 @@ export function classifyMessageToWorldBubble(
     low.includes("peaceful") ||
     low.includes("blessed") ||
     low.includes("uncursed") ||
-    low.includes("tastes ");
+    low.includes("tastes ") ||
+    low.includes("rust") ||
+    low.includes("corrod") ||
+    low.includes("erod") ||
+    low.includes("rots") ||
+    low.includes("rotten") ||
+    low.includes("burnt") ||
+    low.includes("burns") ||
+    low.includes("wet") ||
+    low.includes("shatter") ||
+    low.includes("breaks") ||
+    low.includes("crumbles") ||
+    low.includes("melts") ||
+    low.includes("evaporat") ||
+    low.includes("explod") ||
+    low.includes("steals") ||
+    low.includes("dries up") ||
+    low.includes("emerges") ||
+    low.includes("enchant") ||
+    low.includes("proof") ||
+    low.includes("slips");
 
   if (isDivineOrMagic) {
     const isWrath =
@@ -262,7 +286,18 @@ export function classifyMessageToWorldBubble(
       low.includes("displeased") ||
       low.includes("wrath") ||
       low.includes("lightning") ||
-      low.includes("cursed");
+      low.includes("cursed") ||
+      low.includes("rust") ||
+      low.includes("corrod") ||
+      low.includes("erod") ||
+      low.includes("rots") ||
+      low.includes("burn") ||
+      low.includes("shatter") ||
+      low.includes("breaks") ||
+      low.includes("crumbles") ||
+      low.includes("steals") ||
+      low.includes("explod") ||
+      low.includes("turns blank");
     return make(session.heroX, session.heroY, trimmed, isWrath ? "alert" : "lore", 3, 3000);
   }
 
