@@ -30,6 +30,7 @@ import {
   buildTileContextActions,
   classifyFloorContainers,
   describeAltar,
+  filterPickableFloorItems,
   findAdjacentDisarmableTrap,
   findAdjacentKnownLockedDoor,
   findAdjacentStuckBoulder,
@@ -1424,6 +1425,19 @@ assert.deepEqual(
   findPathAStar(sokoGrid, { x: 10, y: 5 }, { x: 11, y: 6 }, fakeMeta, false, isSokobanLikeLevel(sokoGrid, fakeMeta)),
   [],
   "Sokoban strict A* must refuse illegal diagonal squeezes between a boulder and a wall"
+);
+
+// 54. Floor context bar filters out unpickable boulders (e.g. from Scroll of Earth) and iron chains while keeping normal items & statues
+const filteredFloor = filterPickableFloorItems([
+  { oclass: 14, name: "a boulder" },
+  { oclass: 16, name: "an iron chain" },
+  { oclass: 14, name: "a statue of a newt" },
+  { oclass: 7, name: "a food ration" },
+]);
+assert.deepEqual(
+  filteredFloor.map((it) => it.name),
+  ["a statue of a newt", "a food ration"],
+  "Boulders and iron chains must be excluded from floor Pick Up bar while statues and real items remain"
 );
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

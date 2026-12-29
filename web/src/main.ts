@@ -39,6 +39,7 @@ import {
   buildTileContextActions,
   classifyFloorContainers,
   describeAltar,
+  filterPickableFloorItems,
   findAdjacentDisarmableTrap,
   findAdjacentKnownLockedDoor,
   findAdjacentStuckBoulder,
@@ -684,7 +685,11 @@ const session = new NetHackBrowserSession({
         stuckDoor = { levelEpoch: session.levelEpoch, x: lastInteractedTile.x, y: lastInteractedTile.y };
         renderFloorContextBar();
       }
-    } else if (/\b(find a hidden|secret door|secret corridor|hidden passage)\b/.test(lowSfx)) {
+    } else if (
+      /\b(find a hidden|secret door|secret corridor|hidden passage|door crashes open|door opens|door shatters|door breaks open)\b/.test(
+        lowSfx
+      )
+    ) {
       deadEndSearchPos = null;
       renderFloorContextBar();
     } else if (/\bdoor is locked\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
@@ -1921,11 +1926,9 @@ actionsFilterEl.addEventListener("keydown", (e) => {
 // =========================================================================
 
 function renderFloorContextBar(): void {
-  // Exclude NetHack's attached punishment iron chain (uchain, CHAIN_CLASS = 16),
-  // which NetHack's pickup.c explicitly skips and never allows picking up.
-  const items = session.floorItems.filter(
-    (fi) => fi.oclass !== 16 && !/\biron chain\b/i.test(fi.name)
-  );
+  // Exclude NetHack's attached punishment iron chain (uchain, CHAIN_CLASS = 16)
+  // and boulders (e.g., dropped on the hero's tile by a Scroll of Earth).
+  const items = filterPickableFloorItems(session.floorItems);
   const telem = session.heroTelem;
   const ttyp = telem?.terrainTyp ?? -1;
   const tflags = telem?.terrainFlags ?? 0;

@@ -173,6 +173,22 @@ export function hasNearbyShopkeeper(
 }
 
 /**
+ * Filter out floor items that NetHack never lets normal players pick up as a default Spacebar action:
+ * - Attached punishment iron chain (CHAIN_CLASS = 16)
+ * - Boulders (6000 aum; e.g. dropped on the player's square by a Scroll of Earth or falling rock)
+ */
+export function filterPickableFloorItems<T extends { oclass?: number; name: string }>(
+  floorItems: ReadonlyArray<T>
+): T[] {
+  return floorItems.filter(
+    (fi) =>
+      fi.oclass !== 16 &&
+      !/\biron chain\b/i.test(fi.name) &&
+      !/\bboulders?\b/i.test(fi.name)
+  );
+}
+
+/**
  * 2 & 3. Distinguish rigid lockable containers (chests/boxes), soft bags (sacks), and corpses on the floor.
  */
 export function classifyFloorContainers(
