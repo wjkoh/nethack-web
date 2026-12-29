@@ -249,6 +249,13 @@ export function findAutoExploreTarget(
   const idx = (x: number, y: number) => y * MAP_COLS + x;
   const inBounds = (x: number, y: number) =>
     x >= 1 && x < MAP_COLS && y >= 0 && y < MAP_ROWS;
+  const isDoor = (x: number, y: number): boolean => {
+    if (!inBounds(x, y)) return false;
+    const c = cells[idx(x, y)];
+    const tid = c.fgTile < 1272 && c.bgTile !== WEB_TILE_NONE ? c.bgTile : c.fgTile;
+    const name = tid !== WEB_TILE_NONE ? meta?.tiles[tid]?.name.toLowerCase() || "" : "";
+    return name.includes("door");
+  };
 
   const visited = new Uint8Array(MAP_COLS * MAP_ROWS);
   const queue: GridPoint[] = [start];
@@ -256,10 +263,13 @@ export function findAutoExploreTarget(
 
   while (queue.length > 0) {
     const cur = queue.shift()!;
+    const curIsDoor = isDoor(cur.x, cur.y);
     for (const d of DIRS_8) {
       const nx = cur.x + d.dx;
       const ny = cur.y + d.dy;
       if (!inBounds(nx, ny)) continue;
+      const isDiag = d.dx !== 0 && d.dy !== 0;
+      if (isDiag && (curIsDoor || isDoor(nx, ny))) continue;
       const nIdx = idx(nx, ny);
       const nCell = cells[nIdx];
       // If current walkable cell touches an unseen cell, it is an exploration frontier!

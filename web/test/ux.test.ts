@@ -1068,4 +1068,29 @@ setTile(15, 5, FLOOR_ID);
 const snappedClick = snapToNearestWalkable(cells, { x: 16, y: 5 }, fakeMeta, 2);
 assert.ok(snappedClick && snappedClick.x === 15 && snappedClick.y === 5, "Minimap click on wall must snap to adjacent floor");
 
+// 39. findAutoExploreTarget respects doorway diagonal rules consistently with findPathAStar
+const dCells: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) => ({
+  x: i % MAP_COLS,
+  y: Math.floor(i / MAP_COLS),
+  seen: false,
+  fgTile: WEB_TILE_NONE,
+  bgTile: WEB_TILE_NONE,
+  mgFlags: 0,
+  ttyChar: 32,
+  ttyColor: 7,
+}));
+const setD = (x: number, y: number, tile: number) => {
+  const c = dCells[y * MAP_COLS + x];
+  c.seen = true;
+  c.fgTile = tile;
+  c.bgTile = tile;
+};
+setD(10, 5, OPEN_DOOR_ID);
+setD(11, 5, FLOOR_ID);
+setD(11, 4, FLOOR_ID); // diagonally adjacent to doorway (10,5), only reachable orthogonally via (11,5)
+const expTarget = findAutoExploreTarget(dCells, { x: 10, y: 5 }, fakeMeta);
+assert.ok(expTarget, "Must find reachable frontier through doorway");
+const expPath = findPathAStar(dCells, { x: 10, y: 5 }, expTarget, fakeMeta, false);
+assert.ok(expPath.length > 0, "Auto-Explore target from doorway must always have a valid A* path");
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

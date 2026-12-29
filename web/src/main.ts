@@ -1253,6 +1253,19 @@ function executeContextAction(act: ContextAction): void {
   }
 
   if (act.kind === "auto_explore") {
+    const [hp, hpMax] = session.getHP();
+    if (hpMax > 0 && hp / hpMax <= 0.35) {
+      pushSyntheticHeroBubble("Low HP — heal before Auto-Exploring.", "alert");
+      return;
+    }
+    if ((session.heroTelem?.uhs ?? 0) >= 3) {
+      pushSyntheticHeroBubble("Hungry — eat before Auto-Exploring.", "alert");
+      return;
+    }
+    if (hasNearbyHostile(7)) {
+      pushSyntheticHeroBubble("Hostile monster nearby — Auto-Explore paused.", "alert");
+      return;
+    }
     const target = findAutoExploreTarget(
       session.cells,
       { x: session.heroX, y: session.heroY },
