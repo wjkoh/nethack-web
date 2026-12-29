@@ -38,6 +38,29 @@ export function isPetrifyingCorpseName(itemText: string): boolean {
 }
 
 /**
+ * Identify corpses that cause a cannibalism penalty (-1 Luck, aggravation, god anger)
+ * for the hero's race. (Orcs do not suffer cannibalism penalties in NetHack.)
+ */
+export function isCannibalisticCorpseName(itemText: string, heroRaceRole?: string): boolean {
+  if (!heroRaceRole || !/\bcorpse\b/i.test(itemText)) return false;
+  const race = heroRaceRole.toLowerCase();
+  const text = itemText.toLowerCase();
+  if (/\bdwarf|dwarven|dwarvish\b/.test(race)) {
+    return /\b(?:dwarf|dwarven|dwarvish)\b.*\bcorpse\b/.test(text);
+  }
+  if (/\belf|elven|elvish\b/.test(race)) {
+    return /\b(?:elf|elven|elvish|woodland-elf|green-elf|grey-elf|gray-elf|elf-lord|elvenking)\b.*\bcorpse\b/.test(text);
+  }
+  if (/\bgnome|gnomish\b/.test(race)) {
+    return /\b(?:gnome|gnomish)\b.*\bcorpse\b/.test(text);
+  }
+  if (/\bhuman\b/.test(race)) {
+    return /\b(?:human|shopkeeper|guard|soldier|sergeant|lieutenant|captain|watchman|watch captain|priest|priestess|oracle|nurse|archeologist|barbarian|caveman|cavewoman|healer|knight|monk|ranger|rogue|samurai|tourist|valkyrie|wizard)\b.*\bcorpse\b/.test(text);
+  }
+  return false;
+}
+
+/**
  * True when the hero currently has gloves or gauntlets worn on hands.
  */
 export function isHeroWearingGloves(items: ReadonlyArray<InventoryItemModel>): boolean {
@@ -70,11 +93,12 @@ export function selectSafeMultiMenuIds(
 /**
  * Distinguish true comestibles from non-edible items whose color or material happens to
  * contain "orange" or "tin" (e.g. "orange gem", "orange potion", "tin whistle", "tinning kit"),
- * and exclude instant-stoning corpses so Eat is never offered on them.
+ * and exclude instant-stoning or cannibalistic same-race corpses so Eat is never offered on them.
  */
-export function isEdibleItemName(itemText: string): boolean {
+export function isEdibleItemName(itemText: string, heroRaceRole?: string): boolean {
   const t = itemText.toLowerCase();
   if (isPetrifyingCorpseName(t)) return false;
+  if (isCannibalisticCorpseName(t, heroRaceRole)) return false;
   if (NON_EDIBLE_NOUN_RE.test(t) && !/\bcorpse\b/.test(t)) return false;
   return EDIBLE_ITEM_RE.test(t);
 }
@@ -225,25 +249,38 @@ const UTILITY_TOOL_RE =
  * tripe rations or corpses, skips blank/unlabeled scrolls (meant for Magic Markers),
  * and promotes explicitly quivered ammo and throwables so ranged combat stays one key away.
  */
-export function selectQuickBeltItems(items: ReadonlyArray<InventoryItemModel>): QuickBeltPick[] {
+export function selectQuickBeltItems(
+  items: ReadonlyArray<InventoryItemModel>,
+  heroRaceRole?: string
+): QuickBeltPick[] {
   const picks: QuickBeltPick[] = [];
   const hasSlot = (slot: string) => picks.some((p) => p.item.slot === slot);
+
+  const isForbiddenFood = (it: InventoryItemModel) =>
+    isPetrifyingCorpseName(it.text) || isCannibalisticCorpseName(it.text, heroRaceRole);
 
   const food =
     items.find(
       (it) =>
         it.category === "Food" &&
+        !isForbiddenFood(it) &&
         !AVOID_QUICK_FOOD_RE.test(it.text) &&
         !/\b(cursed|unpaid|tin)\b/i.test(it.text)
     ) ||
     items.find(
       (it) =>
         it.category === "Food" &&
+        !isForbiddenFood(it) &&
         !AVOID_QUICK_FOOD_RE.test(it.text) &&
         !/\bcursed\b/i.test(it.text)
     ) ||
-    items.find((it) => it.category === "Food" && !isPetrifyingCorpseName(it.text)) ||
-    items.find((it) => it.category === "Food");
+    items.find(
+      (it) =>
+        it.category === "Food" &&
+        !isForbiddenFood(it) &&
+        !/\bcorpses?\b/i.test(it.text)
+    ) ||
+    items.find((it) => it.category === "Food" && !isForbiddenFood(it));
   if (food) {
     picks.push({ item: food, tag: "Eat", id: "belt_eat", icon: "e", keys: `e${food.slot}` });
   }

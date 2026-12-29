@@ -53,6 +53,7 @@ import {
 import {
   buildVerbsForItem,
   classifyItemCategory,
+  isCannibalisticCorpseName,
   isEdibleItemName,
   isHeroWearingGloves,
   isPetrifyingCorpseName,
@@ -1756,6 +1757,35 @@ assert.equal(
   shouldEmitTravelAbortBubble("Hostile monster nearby — Auto-Explore paused.", 200),
   true,
   "Previous synthetic travel-paused bubble may be updated cleanly"
+);
+
+// 73. Cannibalistic same-race corpses must never be promoted on Quick-Belt or offered as Floor Eat, and lifting messages strip slot prefixes
+assert.equal(isCannibalisticCorpseName("a dwarf corpse", "dwarf Valkyrie"), true);
+assert.equal(isCannibalisticCorpseName("a gnome corpse", "dwarf Valkyrie"), false);
+assert.equal(isCannibalisticCorpseName("an elf lord corpse", "elf Ranger"), true);
+assert.equal(isCannibalisticCorpseName("an orc corpse", "orc Barbarian"), false, "Orcs do not suffer cannibalism penalties");
+assert.equal(isEdibleItemName("a dwarf corpse", "dwarf Valkyrie"), false);
+assert.equal(isEdibleItemName("a giant ant corpse", "dwarf Valkyrie"), true);
+const dwarfPack = parseInventoryItems([
+  { id: 0, accel: 0, tileId: 0, text: "Comestibles", groupAccel: 0, attr: 0 },
+  { id: 1, accel: "m".charCodeAt(0), tileId: 0, text: "a dwarf corpse", groupAccel: 0, attr: 0 },
+  { id: 2, accel: "u".charCodeAt(0), tileId: 0, text: "2 tripe rations", groupAccel: 0, attr: 0 },
+  { id: 3, accel: "z".charCodeAt(0), tileId: 0, text: "a lizard corpse", groupAccel: 0, attr: 0 },
+]);
+const dwarfBelt = selectQuickBeltItems(dwarfPack, "dwarf Valkyrie");
+assert.equal(dwarfBelt[0]?.item.slot, "u", "Quick-Belt must skip cannibalistic dwarf corpse and prefer non-corpse food");
+assert.equal(
+  selectQuickBeltItems([dwarfPack[0]], "dwarf Valkyrie").length,
+  0,
+  "Quick-Belt must omit the Food slot entirely when the only comestible is a cannibalistic corpse"
+);
+assert.equal(
+  formatLogLine("You have trouble lifting m - a dwarf corpse."),
+  "You have trouble lifting a dwarf corpse."
+);
+assert.equal(
+  formatBubbleText("You have trouble lifting m - a dwarf corpse."),
+  "You have trouble lifting a dwarf corpse."
 );
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

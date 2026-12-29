@@ -156,6 +156,10 @@ export function formatLogLine(rawMsg: string, modernMode = false): string {
     const item = parseItemDescription(readyMatch[1]);
     return item.qty > 1 ? `Readied ${item.qty}× ${item.name}` : `Readied ${item.name}`;
   }
+  const liftMatch = t.match(/^You have trouble lifting\s+[A-Za-z$]\s*-\s+(.+?)\.?$/i);
+  if (liftMatch) {
+    return `You have trouble lifting ${liftMatch[1]}.`;
+  }
   const m = t.match(PRINV_RE);
   if (m) {
     return formatPrinvAction(m[1]);
@@ -629,6 +633,10 @@ export function formatBubbleText(rawMsg: string): string {
   if (readyMatch) {
     const item = parseItemDescription(readyMatch[1]);
     return item.qty > 1 ? `Readied ${item.qty}× ${item.name}` : `Readied ${item.name}`;
+  }
+  const liftMatch = t.match(/^You have trouble lifting\s+[A-Za-z$]\s*-\s+(.+?)\.?$/i);
+  if (liftMatch) {
+    return `You have trouble lifting ${liftMatch[1]}.`;
   }
 
   // Strip prinv() echo prefix ("f - a large box." -> "Picked up Large Box",

@@ -2425,7 +2425,7 @@ function renderFloorContextBar(): void {
         act: { id: "floor_pick", label: "Pick Up", icon: ",", kind: "keys", keys: "," },
       });
     }
-    const hasEdible = items.some((it) => isEdibleItemName(it.name));
+    const hasEdible = items.some((it) => isEdibleItemName(it.name, activeHeroRaceRole));
     if (hasEdible) {
       itemActions.push({
         id: "floor_eat",
@@ -2552,7 +2552,7 @@ function renderQuickBelt(): void {
   }
 
   const meta = renderer.getAtlasMeta();
-  const picks = selectQuickBeltItems(items).map((pick) => ({
+  const picks = selectQuickBeltItems(items, activeHeroRaceRole).map((pick) => ({
     item: pick.item,
     tag: pick.tag,
     action: () => {
