@@ -37,7 +37,7 @@ import {
   hasNearbyShopkeeper,
   summarizeUnpaidItems,
 } from "../src/ui/contextBubble.ts";
-import { buildVerbsForItem, classifyItemCategory, parseInventoryItems } from "../src/ui/inventory.ts";
+import { buildVerbsForItem, classifyItemCategory, isEdibleItemName, parseInventoryItems } from "../src/ui/inventory.ts";
 import {
   classifyMessageToWorldBubble,
   describeMovementRestriction,
@@ -1169,5 +1169,17 @@ assert.equal(
   "Distant hostile beyond radius must not pause Auto-Explore"
 );
 staleDwarfCell.fgTile = FLOOR_ID;
+
+// 43. Non-edible items containing "orange" or "tin" must never show Eat or classify as Food
+assert.equal(isEdibleItemName("an orange gem"), false, "Orange gem is not edible");
+assert.equal(isEdibleItemName("an orange potion"), false, "Orange potion is not edible");
+assert.equal(isEdibleItemName("a tin whistle"), false, "Tin whistle is not edible");
+assert.equal(isEdibleItemName("a tinning kit"), false, "Tinning kit is not edible");
+assert.equal(isEdibleItemName("an orange"), true, "Actual orange fruit is edible");
+assert.equal(isEdibleItemName("a tin of spinach"), true, "Tin of spinach is edible");
+assert.equal(isEdibleItemName("a food ration"), true, "Food ration is edible");
+assert.equal(isEdibleItemName("a stone giant corpse"), true, "Corpse containing 'stone' is still edible");
+assert.equal(classifyItemCategory("", "an orange gem"), "Other", "Headerless orange gem must not classify as Food");
+assert.equal(classifyItemCategory("", "a tin whistle"), "Tools", "Headerless tin whistle must classify as Tools");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

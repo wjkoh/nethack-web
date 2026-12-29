@@ -49,6 +49,7 @@ import {
   type TileContextMenuModel,
 } from "./ui/contextBubble";
 import {
+  isEdibleItemName,
   makeTileSpriteEl,
   parseInventoryItems,
 } from "./ui/inventory";
@@ -1241,6 +1242,10 @@ function executeContextAction(act: ContextAction): void {
       pushSyntheticHeroBubble("You are already standing there.", "lore");
       return;
     }
+    if (hasNearbyHostile(7)) {
+      pushSyntheticHeroBubble("Hostile monster nearby — travel paused.", "alert");
+      return;
+    }
     const path = findPathAStar(
       session.cells,
       { x: session.heroX, y: session.heroY },
@@ -2294,7 +2299,14 @@ function renderFloorContextBar(): void {
         itemActions.push({
           id: "floor_force",
           label: "Force Lock",
-          act: { id: "floor_force", label: "Force Lock", icon: "F", kind: "extcmd", extcmd: "force" },
+          act: {
+            id: "floor_force",
+            label: "Force Lock",
+            icon: "F",
+            kind: "extcmd",
+            extcmd: "force",
+            ynAuto: { match: /force its lock\??/i, key: "y" },
+          },
         });
         itemActions.push(untrapSelfAction);
       } else {
@@ -2316,11 +2328,7 @@ function renderFloorContextBar(): void {
       label: items.length > 1 ? `Pick Up (${items.length})` : "Pick Up",
       act: { id: "floor_pick", label: "Pick Up", icon: ",", kind: "keys", keys: "," },
     });
-    const hasEdible = items.some((it) =>
-      /\b(corpse|ration|apple|orange|pear|melon|lembas|pancake|cream pie|tin|tins|lichen|slime mold|candy)\b/i.test(
-        it.name
-      )
-    );
+    const hasEdible = items.some((it) => isEdibleItemName(it.name));
     if (hasEdible) {
       itemActions.push({
         id: "floor_eat",

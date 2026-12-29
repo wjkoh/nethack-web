@@ -22,6 +22,22 @@ export interface InventoryItemModel {
   verbs: ItemVerb[];
 }
 
+const NON_EDIBLE_NOUN_RE =
+  /\b(gem|gems|stone|stones|rock|rocks|potion|potions|scroll|scrolls|spellbook|spellbooks|wand|wands|ring|rings|amulet|amulets|whistle|opener|kit|lamp|lantern|armor|armour|helm|helmet|cloak|boots|shield|gloves|gauntlets|mail|plate|sword|dagger|spear|axe|bow|arrow|dart|box|chest|bag|sack|key|statue|figurine|mirror|crystal)\b/i;
+
+const EDIBLE_ITEM_RE =
+  /\b(corpse|ration|rations|apple|apples|orange|oranges|pear|pears|melon|melons|banana|bananas|carrot|carrots|clove|lembas|pancake|pancakes|cream pie|pie|tin|tins|lichen|slime mold|candy|cookie|tripe|meat|egg|eggs|lump of royal jelly|sprig of wolfsbane|eucalyptus)\b/i;
+
+/**
+ * Distinguish true comestibles from non-edible items whose color or material happens to
+ * contain "orange" or "tin" (e.g. "orange gem", "orange potion", "tin whistle", "tinning kit").
+ */
+export function isEdibleItemName(itemText: string): boolean {
+  const t = itemText.toLowerCase();
+  if (NON_EDIBLE_NOUN_RE.test(t) && !/\bcorpse\b/.test(t)) return false;
+  return EDIBLE_ITEM_RE.test(t);
+}
+
 export function classifyItemCategory(headerText: string, itemText: string): string {
   const h = headerText.toLowerCase();
   const t = itemText.toLowerCase();
@@ -45,7 +61,7 @@ export function classifyItemCategory(headerText: string, itemText: string): stri
   if (/\b(scroll)\b/.test(t)) return "Scrolls";
   if (/\b(spellbook)\b/.test(t)) return "Spellbooks";
   if (/\b(ring|amulet)\b/.test(t)) return "Jewelry";
-  if (/\b(ration|apple|orange|pear|melon|corpse|lembas|tin|tins|pancake|pie|candy|cookie|lichen|slime mold|tripe|meat|egg)\b/.test(t)) return "Food";
+  if (isEdibleItemName(t)) return "Food";
   if (/\b(lamp|lantern|key|lock pick|pick-axe|bag|sack|whistle|box|chest|flute|horn|harp|bugle|drum|marker|towel|mirror)\b/.test(t)) return "Tools";
   return "Other";
 }
