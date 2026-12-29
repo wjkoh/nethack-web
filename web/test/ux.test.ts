@@ -24,6 +24,7 @@ import {
   isExploreInterestingCell,
   isMonsterHostileAt,
   isSokobanLikeLevel,
+  isTelemetryMonsterRevealed,
   pickStruggleDirectionKey,
   shouldDeferPrefixedKey,
   snapToNearestWalkable,
@@ -1484,5 +1485,29 @@ assert.deepEqual(
 assert.equal(hasAtomicPendingStep([]), false, "Empty queue has no atomic pending step");
 assert.equal(hasAtomicPendingStep([{ atomic: false }]), false, "Normal queued steps are interruptible");
 assert.equal(hasAtomicPendingStep([{ atomic: true }]), true, "Follow-up key after 'm' prefix must be shielded until flushed");
+
+// 59. Disguised mimics (appearing as boulders/objects) and hidden hiders must not leak HP bars or hostile pauses
+const mimicCell = cells[5 * MAP_COLS + 14];
+mimicCell.seen = true;
+mimicCell.fgTile = BOULDER_ID; // disguised as a boulder (>= 789)
+mimicCell.mgFlags = 0;
+assert.equal(isTelemetryMonsterRevealed(mimicCell), false, "Disguised mimic boulder must not count as a revealed monster");
+assert.equal(
+  hasNearbyLiveHostile({ x: 10, y: 5 }, [{ x: 14, y: 5, flags: 0 }], 7, cells, true),
+  false,
+  "Disguised mimic must not spoil itself by pausing Auto-Explore or Rest"
+);
+mimicCell.fgTile = 210; // revealed giant mimic monster tile (< 789)
+assert.equal(isTelemetryMonsterRevealed(mimicCell), true, "Revealed mimic must show HP bar and hostile telemetry");
+assert.equal(
+  hasNearbyLiveHostile({ x: 10, y: 5 }, [{ x: 14, y: 5, flags: 0 }], 7, cells, true),
+  true,
+  "Revealed mimic must trigger hostile awareness"
+);
+mimicCell.fgTile = WEB_TILE_NONE;
+mimicCell.mgFlags = MG_FLAGS.INVIS;
+assert.equal(isTelemetryMonsterRevealed(mimicCell), true, "Sensed invisible monster must remain revealed");
+mimicCell.fgTile = FLOOR_ID;
+mimicCell.mgFlags = 0;
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

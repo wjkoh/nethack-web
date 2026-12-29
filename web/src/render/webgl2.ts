@@ -1,3 +1,4 @@
+import { isTelemetryMonsterRevealed } from "../engine/pathfinding";
 import {
   MG_FLAGS,
   WEB_MON,
@@ -1120,6 +1121,7 @@ export class WebGL2DungeonRenderer {
 
     // Live floating monster & pet HP bars + status tags directly from C struct telemetry
     for (const mon of session.monsters.values()) {
+      if (!isTelemetryMonsterRevealed(session.getCell(mon.x, mon.y))) continue;
       const sx = (mon.x - camLeft) * tilePx;
       const sy = (mon.y - camTop) * tilePx;
       if (sx < -tilePx || sx > w + tilePx || sy < -tilePx || sy > h + tilePx) continue;

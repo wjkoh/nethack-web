@@ -38,6 +38,18 @@ export function isCellHostile(cell: MapCell): boolean {
   return isCellMonster(cell) && (cell.mgFlags & MG_FLAGS.PET) === 0;
 }
 
+/**
+ * Return true only when NetHack is visibly showing or sensing a monster on `cell`.
+ * Disguised mimics (appearing as boulders/objects/doors with fgTile >= 789 or NONE) and
+ * undetected ceiling/floor hiders stay in C's canspotmon() telemetry, so callers must
+ * check this before drawing HP bars, hover cards, or pausing Auto-Explore/Rest.
+ */
+export function isTelemetryMonsterRevealed(cell: MapCell | null | undefined): boolean {
+  if (!cell || !cell.seen) return false;
+  if ((cell.mgFlags & (MG_FLAGS.INVIS | MG_FLAGS.DETECT)) !== 0) return true;
+  return isCellMonster(cell);
+}
+
 export function isMonsterHostileAt(
   cell: MapCell,
   monsters: Iterable<{ x: number; y: number; flags: number }>
@@ -68,8 +80,15 @@ export function hasNearbyLiveHostile(
   hasTelemetry = true
 ): boolean {
   const monList = Array.isArray(monsters) ? monsters : Array.from(monsters);
+  const hasGrid = Boolean(cells && cells.length >= MAP_COLS * MAP_ROWS);
   for (const mon of monList) {
     if ((mon.flags & (WEB_MON.TAME | WEB_MON.PEACEFUL)) !== 0) continue;
+    if (hasGrid && cells) {
+      const idx = mon.y * MAP_COLS + mon.x;
+      if (idx >= 0 && idx < cells.length && !isTelemetryMonsterRevealed(cells[idx])) {
+        continue;
+      }
+    }
     const d = Math.max(Math.abs(mon.x - hero.x), Math.abs(mon.y - hero.y));
     if (d <= radius) return true;
   }

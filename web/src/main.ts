@@ -30,6 +30,7 @@ import {
   isCellHostile,
   isExploreInterestingCell,
   isSokobanLikeLevel,
+  isTelemetryMonsterRevealed,
   pickStruggleDirectionKey,
   shouldDeferPrefixedKey,
   snapToNearestWalkable,
@@ -4909,7 +4910,8 @@ glCanvas.addEventListener("mousemove", (e) => {
     return;
   }
   renderer.hoverTile = t;
-  const mon = session.getMonsterAt(t.x, t.y);
+  const rawMon = session.getMonsterAt(t.x, t.y);
+  const mon = rawMon && isTelemetryMonsterRevealed(cell) ? rawMon : null;
   if (mon) {
     const isPet = (mon.flags & WEB_MON.TAME) !== 0;
     const isPeaceful = (mon.flags & WEB_MON.PEACEFUL) !== 0;
