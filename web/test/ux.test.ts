@@ -17,6 +17,7 @@ import {
   findPathAStar,
   findAutoExploreTarget,
   findNearestSeenFeature,
+  getPathAbortReason,
   getRestAbortReason,
   hasAtomicPendingStep,
   hasNearbyLiveHostile,
@@ -1710,5 +1711,28 @@ assert.equal(drinkYnAuto.match.test("Drink from the fountain?"), true);
 assert.equal(drinkYnAuto.match.test("Drink from the sink?"), true);
 assert.equal(buildInventoryQuickUseYnAuto("e"), null, "Bare floor eat command must not auto-decline floor food");
 assert.equal(buildInventoryQuickUseYnAuto("q"), null, "Bare drink command must not auto-decline fountains");
+
+// 71. Mid-path travel/auto-explore aborts must surface a clear hero alert bubble instead of silently stopping
+assert.equal(
+  getPathAbortReason({ hp: 103, hpMax: 103, peakHp: 103, uhs: 2, hostileNearby: true, stopOnHostile: true }),
+  "Hostile monster nearby — travel paused."
+);
+assert.equal(
+  getPathAbortReason({ hp: 103, hpMax: 103, peakHp: 103, uhs: 2, hostileNearby: true, stopOnHostile: true, isExplore: true }),
+  "Hostile monster nearby — Auto-Explore paused."
+);
+assert.equal(
+  getPathAbortReason({ hp: 103, hpMax: 103, peakHp: 103, uhs: 3, hostileNearby: false, stopOnHostile: true }),
+  "Weak from hunger — travel paused."
+);
+assert.equal(
+  getPathAbortReason({ hp: 98, hpMax: 103, peakHp: 103, uhs: 1, hostileNearby: false, stopOnHostile: true }),
+  "Took damage — travel paused."
+);
+assert.equal(
+  getPathAbortReason({ hp: 103, hpMax: 103, peakHp: 103, uhs: 2, hostileNearby: false, stopOnHostile: true }),
+  null,
+  "Merely Hungry (uhs=2) with no hostile nearby must continue traveling cleanly"
+);
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

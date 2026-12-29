@@ -25,6 +25,7 @@ import {
   findAutoExploreTarget,
   findNearestSeenFeature,
   findPathAStar,
+  getPathAbortReason,
   getRestAbortReason,
   hasAtomicPendingStep,
   hasNearbyLiveHostile,
@@ -1127,18 +1128,21 @@ function pumpActionQueue(): void {
 
   if (head.type === "path") {
     const [hp, hpMax] = session.getHP();
-    if (hp < hpAtQueueStart || (hpMax > 0 && hp / hpMax <= 0.35)) {
+    const pathAbort = getPathAbortReason({
+      hp,
+      hpMax,
+      peakHp: hpAtQueueStart,
+      uhs: session.heroTelem?.uhs ?? 0,
+      hostileNearby: head.stopOnHostile ? hasNearbyHostile(7) : false,
+      stopOnHostile: head.stopOnHostile,
+      isExplore: head.continuousExplore !== undefined,
+    });
+    if (pathAbort) {
       clearActionQueue();
+      pushSyntheticHeroBubble(pathAbort, "alert");
       return;
     }
-    if ((session.heroTelem?.uhs ?? 0) >= 3) {
-      clearActionQueue();
-      return;
-    }
-    if (head.stopOnHostile && hasNearbyHostile(7)) {
-      clearActionQueue();
-      return;
-    }
+    if (hp > hpAtQueueStart) hpAtQueueStart = hp;
 
     if (head.points.length === 0) {
       const follow = head.onArrive;

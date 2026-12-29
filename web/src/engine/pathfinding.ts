@@ -645,6 +645,32 @@ export function getRestAbortReason(opts: {
 }
 
 /**
+ * Determine whether a queued A* path (Go to Stairs, click-to-walk, or Auto-Explore)
+ * should pause mid-travel and return a user-facing alert message so travel never
+ * halts silently.
+ */
+export function getPathAbortReason(opts: {
+  hp: number;
+  hpMax: number;
+  peakHp: number;
+  uhs: number;
+  hostileNearby: boolean;
+  stopOnHostile: boolean;
+  isExplore?: boolean;
+}): string | null {
+  const mode = opts.isExplore ? "Auto-Explore" : "travel";
+  if (opts.hp < opts.peakHp) return `Took damage — ${mode} paused.`;
+  if (opts.hpMax > 0 && opts.hp / opts.hpMax <= 0.35) {
+    return `Low HP — ${mode} paused.`;
+  }
+  if (opts.uhs >= 3) return `Weak from hunger — ${mode} paused.`;
+  if (opts.stopOnHostile && opts.hostileNearby) {
+    return `Hostile monster nearby — ${mode} paused.`;
+  }
+  return null;
+}
+
+/**
  * Classify movement-blocking messages that must immediately abort queued A* auto-travel.
  * "strict_diag" permanently disables diagonal corner squeezes on the current level
  * (e.g., Sokoban), while "abort" halts travel without locking out the squeeze once
