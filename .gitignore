@@ -11,6 +11,8 @@ result-*
 
 # Build & tool caches
 .cache/
+__pycache__/
+*.pyc
 build/
 dist/
 node_modules/
@@ -19,9 +21,7 @@ web/node_modules/
 engine/build/
 engine/out/
 
-# Generated web static WASM bundles (built in CI / task wasm:build)
-web/public/wasm/nethack.wasm
-web/public/wasm/nethack.js
+# Optional local unpacked data file (nethack.wasm + nethack.js are tracked for zero-Emscripten CI & Cloudflare Pages builds)
 web/public/wasm/nethack.data
 
 # Test artifacts
