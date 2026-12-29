@@ -281,3 +281,74 @@ export function findAutoExploreTarget(
   }
   return null;
 }
+
+export type NotableFeatureKind = "stairs_down" | "stairs_up" | "altar" | "fountain";
+
+/**
+ * Find the nearest explored tile matching a notable dungeon feature (e.g. stairs down/up, altar, fountain).
+ */
+export function findNearestSeenFeature(
+  cells: ReadonlyArray<MapCell>,
+  start: GridPoint,
+  meta: AtlasMeta | null,
+  kind: NotableFeatureKind
+): GridPoint | null {
+  const matches = (name: string): boolean => {
+    if (kind === "stairs_down") return name.includes("staircase down") || name.includes("ladder down");
+    if (kind === "stairs_up") return name.includes("staircase up") || name.includes("ladder up");
+    if (kind === "altar") return name === "altar";
+    if (kind === "fountain") return name === "fountain";
+    return false;
+  };
+  let best: GridPoint | null = null;
+  let bestDist = Infinity;
+  for (const c of cells) {
+    if (!c.seen) continue;
+    const bg = c.bgTile !== WEB_TILE_NONE ? meta?.tiles[c.bgTile]?.name.toLowerCase() || "" : "";
+    const fg = c.fgTile !== WEB_TILE_NONE ? meta?.tiles[c.fgTile]?.name.toLowerCase() || "" : "";
+    if (matches(bg) || matches(fg)) {
+      const dist = Math.abs(c.x - start.x) + Math.abs(c.y - start.y);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = { x: c.x, y: c.y };
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Snap an imprecise click (such as on the compact minimap) to the nearest seen walkable tile within maxRadius.
+ */
+export function snapToNearestWalkable(
+  cells: ReadonlyArray<MapCell>,
+  target: GridPoint,
+  meta: AtlasMeta | null,
+  maxRadius = 2
+): GridPoint | null {
+  const get = (x: number, y: number) =>
+    x >= 1 && x < MAP_COLS && y >= 0 && y < MAP_ROWS ? cells[y * MAP_COLS + x] : null;
+  const direct = get(target.x, target.y);
+  if (direct && isCellWalkable(direct, meta, true)) return target;
+  for (let r = 1; r <= maxRadius; r++) {
+    let best: GridPoint | null = null;
+    let bestD2 = Infinity;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const nx = target.x + dx;
+        const ny = target.y + dy;
+        const c = get(nx, ny);
+        if (c && isCellWalkable(c, meta, false)) {
+          const d2 = dx * dx + dy * dy;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            best = { x: nx, y: ny };
+          }
+        }
+      }
+    }
+    if (best) return best;
+  }
+  return null;
+}

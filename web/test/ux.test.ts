@@ -14,9 +14,11 @@ import {
 import {
   findPathAStar,
   findAutoExploreTarget,
+  findNearestSeenFeature,
   isCellWalkable,
   isExploreInterestingCell,
   isMonsterHostileAt,
+  snapToNearestWalkable,
 } from "../src/engine/pathfinding.ts";
 import {
   buildTileContextActions,
@@ -1051,5 +1053,19 @@ const untrapAct = chestTileMenu.actions.find((a) => a.id === "untrap_container")
 assert.equal(untrapAct?.onArrive?.dirKey, ".", "Container Untrap must pre-aim self '.' without opening compass");
 assert.ok(untrapAct?.onArrive?.ynAuto?.match.test("There is a chest here.  Check it for traps?"), "Container Untrap must auto-confirm trap check");
 setTile(14, 5, FLOOR_ID);
+
+// 38. Nearest seen feature travel (Stairs Down / Up) and minimap click snapping
+const STAIRS_DOWN_ID = 1354;
+fakeMeta.tiles[STAIRS_DOWN_ID] = { id: STAIRS_DOWN_ID, x: 0, y: 0, sheet: "other", name: "staircase down", light: null };
+setTile(15, 5, STAIRS_DOWN_ID);
+const foundStairs = findNearestSeenFeature(cells, { x: 10, y: 5 }, fakeMeta, "stairs_down");
+assert.deepEqual(foundStairs, { x: 15, y: 5 }, "Must locate explored staircase down");
+setTile(15, 5, FLOOR_ID);
+
+// Clicking a wall next to seen floor on the compact minimap snaps to the nearest walkable floor
+setTile(16, 5, WALL_ID);
+setTile(15, 5, FLOOR_ID);
+const snappedClick = snapToNearestWalkable(cells, { x: 16, y: 5 }, fakeMeta, 2);
+assert.ok(snappedClick && snappedClick.x === 15 && snappedClick.y === 5, "Minimap click on wall must snap to adjacent floor");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

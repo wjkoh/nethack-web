@@ -21,10 +21,12 @@ import {
   DIRS_8,
   deltaToDirKey,
   findAutoExploreTarget,
+  findNearestSeenFeature,
   findPathAStar,
   isCellHostile,
   isExploreInterestingCell,
   isMonsterHostileAt,
+  snapToNearestWalkable,
   type GridPoint,
 } from "./engine/pathfinding";
 import { DungeonAudio } from "./render/audio";
@@ -219,6 +221,8 @@ const DECK_ACTIONS: ReadonlyArray<{
   { category: "Items", label: "Name / Call", action: { id: "call", label: "Call", icon: "C", kind: "keys", keys: "C" } },
 
   // Dungeon & Gods
+  { category: "Dungeon", label: "Go to Stairs Down", action: { id: "goto_down", label: "Go to Stairs Down", icon: ">", kind: "goto_feature", featureKind: "stairs_down" } },
+  { category: "Dungeon", label: "Go to Stairs Up", action: { id: "goto_up", label: "Go to Stairs Up", icon: "<", kind: "goto_feature", featureKind: "stairs_up" } },
   { category: "Dungeon", label: "Open Door", action: { id: "open", label: "Open", icon: "o", kind: "keys", keys: "o" } },
   { category: "Dungeon", label: "Close Door", action: { id: "close", label: "Close", icon: "c", kind: "keys", keys: "c" } },
   { category: "Dungeon", label: "Force Lock", action: { id: "force", label: "Force", icon: "F", kind: "extcmd", extcmd: "force" } },
@@ -1215,6 +1219,39 @@ function executeContextAction(act: ContextAction): void {
     return;
   }
 
+  if (act.kind === "goto_feature" && act.featureKind) {
+    const meta = renderer.getAtlasMeta();
+    const target = findNearestSeenFeature(
+      session.cells,
+      { x: session.heroX, y: session.heroY },
+      meta,
+      act.featureKind
+    );
+    if (!target) {
+      pushSyntheticHeroBubble(`No ${act.label.replace(/^Go to /i, "").toLowerCase()} discovered on this floor yet.`, "lore");
+      return;
+    }
+    if (target.x === session.heroX && target.y === session.heroY) {
+      pushSyntheticHeroBubble("You are already standing there.", "lore");
+      return;
+    }
+    const path = findPathAStar(
+      session.cells,
+      { x: session.heroX, y: session.heroY },
+      target,
+      meta,
+      false
+    );
+    if (path.length > 0) {
+      renderer.activePath = path;
+      actionQueue.push({ type: "path", points: path, stopOnHostile: true });
+      pumpActionQueue();
+    } else {
+      pushSyntheticHeroBubble("Cannot reach that tile from here.", "alert");
+    }
+    return;
+  }
+
   if (act.kind === "auto_explore") {
     const target = findAutoExploreTarget(
       session.cells,
@@ -1952,6 +1989,7 @@ function renderFloorContextBar(): void {
     Boolean(trapHint && /bear trap|pit|web|lava|stuck in place/i.test(trapHint));
   if (isTrapped && !featureLabel) {
     featureLabel = (trapHint || "Trapped").split("—")[0].trim();
+    prioritizeFeatureFirst = true;
     featureButtons.push({
       label: "Struggle Free",
       primary: true,
@@ -2155,6 +2193,18 @@ function renderFloorContextBar(): void {
       primary: true,
       act: { id: "search_burst_5", label: "Search Walls (5×)", icon: "s", kind: "keys", keys: "sssss" },
     });
+    const knownDown = findNearestSeenFeature(
+      session.cells,
+      { x: session.heroX, y: session.heroY },
+      meta,
+      "stairs_down"
+    );
+    if (knownDown && (knownDown.x !== session.heroX || knownDown.y !== session.heroY)) {
+      featureButtons.push({
+        label: "Go to Stairs Down",
+        act: { id: "goto_down", label: "Go to Stairs Down", icon: ">", kind: "goto_feature", featureKind: "stairs_down" },
+      });
+    }
   }
 
   // 8b. Encumbrance Relief (when Strained / Overtaxed / Overloaded: cap >= 3)
@@ -4209,7 +4259,14 @@ minimapCanvas.addEventListener("click", (e) => {
   const rect = minimapCanvas.getBoundingClientRect();
   const tx = Math.floor(((e.clientX - rect.left) / rect.width) * MAP_COLS);
   const ty = Math.floor(((e.clientY - rect.top) / rect.height) * MAP_ROWS);
-  executeContextAction({ id: "mini_walk", label: "Walk", icon: "", kind: "walk", targetX: tx, targetY: ty });
+  const snapped = snapToNearestWalkable(
+    session.cells,
+    { x: tx, y: ty },
+    renderer.getAtlasMeta(),
+    2
+  );
+  if (!snapped) return;
+  executeContextAction({ id: "mini_walk", label: "Walk", icon: "", kind: "walk", targetX: snapped.x, targetY: snapped.y });
 });
 
 // =========================================================================

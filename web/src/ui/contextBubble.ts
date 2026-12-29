@@ -45,10 +45,11 @@ export interface ContextAction {
   hint?: string;
   primary?: boolean;
   /** Either a raw key sequence, an extended command name, or a special client macro */
-  kind: "keys" | "extcmd" | "walk" | "walk_then_dir" | "auto_explore" | "rest" | "open_inv" | "help";
+  kind: "keys" | "extcmd" | "walk" | "walk_then_dir" | "auto_explore" | "goto_feature" | "rest" | "open_inv" | "help";
   keys?: string;
   extcmd?: string;
   dirKey?: string;
+  featureKind?: "stairs_down" | "stairs_up" | "altar" | "fountain";
   /** Optional safe auto-answer when a specific WEB_REQ.YN prompt follows (e.g. Drink from Fountain -> 'y') */
   ynAuto?: { match: RegExp; key: string };
   targetX?: number;
