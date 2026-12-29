@@ -48,10 +48,11 @@ tasks:
       - node agent/mcp-server.mjs
 
   test:
-    desc: Run catalog verification, protocol unit tests, WASM integration, and MCP stdio E2E tests
+    desc: Run catalog verification, protocol/UX unit tests, WASM integration, and MCP stdio E2E tests
     cmds:
       - python3 scripts/audit_upstream.py --check
       - node engine/test/protocol.test.mjs
+      - bash -euo pipefail -c 'ESBUILD=$(echo web/node_modules/.pnpm/esbuild@*/node_modules/esbuild/bin/esbuild | awk "{print \$1}"); "$ESBUILD" web/test/ux.test.ts --bundle --platform=node --format=esm | node --input-type=module'
       - node engine/test/integration.mjs
       - node agent/test/mcp.test.mjs
 

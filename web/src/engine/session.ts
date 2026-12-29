@@ -48,6 +48,7 @@ export interface FloatingCallout {
 
 export interface SessionCallbacks {
   onUpdate: () => void;
+  onMessage?: (text: string) => void;
   onPrompt: (req: InputRequest | null) => void;
   onCallout: (callout: FloatingCallout) => void;
   onHeroStep: (fromX: number, fromY: number, toX: number, toY: number) => void;
@@ -217,6 +218,7 @@ export class NetHackBrowserSession {
             this.messages.push(ev.text);
             if (this.messages.length > 80) this.messages.shift();
             this.maybeEmitCallout(ev.text);
+            this.cb.onMessage?.(ev.text);
           }
           break;
         }

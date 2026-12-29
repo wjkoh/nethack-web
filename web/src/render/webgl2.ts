@@ -296,6 +296,7 @@ export class WebGL2DungeonRenderer {
   public camX = 40;
   public camY = 10;
   public hoverTile: { x: number; y: number } | null = null;
+  public activePath: ReadonlyArray<{ x: number; y: number }> = [];
   public readonly callouts: FloatingCallout[] = [];
 
   private readonly glCanvas: HTMLCanvasElement;
@@ -465,6 +466,20 @@ export class WebGL2DungeonRenderer {
     return {
       x: Math.floor(camLeft + px / tilePx),
       y: Math.floor(camTop + py / tilePx),
+    };
+  }
+
+  public tileToScreen(wx: number, wy: number): { x: number; y: number; tilePx: number } {
+    const rect = this.glCanvas.getBoundingClientRect();
+    const tilePx = (this.atlasMeta?.tileSize || 24) * this.zoom;
+    const viewW = rect.width / tilePx;
+    const viewH = rect.height / tilePx;
+    const camLeft = this.camX - viewW / 2 + 0.5;
+    const camTop = this.camY - viewH / 2 + 0.5;
+    return {
+      x: rect.left + (wx - camLeft + 0.5) * tilePx,
+      y: rect.top + (wy - camTop + 0.5) * tilePx,
+      tilePx,
     };
   }
 
@@ -749,6 +764,18 @@ export class WebGL2DungeonRenderer {
   ): void {
     const ctx = this.hudCtx;
     if (clear) ctx.clearRect(0, 0, w, h);
+
+    // Subtle glowing breadcrumb dots along active A* auto-travel path
+    if (this.activePath.length > 0) {
+      ctx.fillStyle = "rgba(44, 232, 245, 0.55)";
+      for (const pt of this.activePath) {
+        const px = (pt.x - camLeft + 0.5) * tilePx;
+        const py = (pt.y - camTop + 0.5) * tilePx;
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(3, tilePx * 0.1), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
 
     // Animated corner-bracket hover cursor
     if (this.hoverTile) {

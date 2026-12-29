@@ -1,0 +1,240 @@
+import { MG_FLAGS, WEB_TILE_NONE } from "./protocol";
+import { MAP_COLS, MAP_ROWS, type MapCell } from "./session";
+import type { AtlasMeta } from "../render/webgl2";
+
+export interface GridPoint {
+  x: number;
+  y: number;
+}
+
+export const DIRS_8: ReadonlyArray<{ dx: number; dy: number; key: string }> = [
+  { dx: -1, dy: 0, key: "h" },
+  { dx: 1, dy: 0, key: "l" },
+  { dx: 0, dy: -1, key: "k" },
+  { dx: 0, dy: 1, key: "j" },
+  { dx: -1, dy: -1, key: "y" },
+  { dx: 1, dy: -1, key: "u" },
+  { dx: -1, dy: 1, key: "b" },
+  { dx: 1, dy: 1, key: "n" },
+];
+
+export function deltaToDirKey(dx: number, dy: number): string | null {
+  const sx = Math.sign(dx);
+  const sy = Math.sign(dy);
+  for (const d of DIRS_8) {
+    if (d.dx === sx && d.dy === sy) return d.key;
+  }
+  return null;
+}
+
+export function isCellMonster(cell: MapCell): boolean {
+  if (!cell.seen || cell.fgTile === WEB_TILE_NONE) return false;
+  if ((cell.mgFlags & MG_FLAGS.HERO) !== 0) return false;
+  if ((cell.mgFlags & (MG_FLAGS.CORPSE | MG_FLAGS.STATUE)) !== 0) return false;
+  return cell.fgTile < 789;
+}
+
+export function isCellHostile(cell: MapCell): boolean {
+  return isCellMonster(cell) && (cell.mgFlags & MG_FLAGS.PET) === 0;
+}
+
+export function isCellWalkable(
+  cell: MapCell,
+  meta: AtlasMeta | null,
+  allowGoal: boolean
+): boolean {
+  if (!cell.seen) return false;
+  if ((cell.mgFlags & MG_FLAGS.HERO) !== 0) return true;
+
+  // Inspect background terrain if entity sits on top; otherwise foreground tile
+  const tileId =
+    cell.fgTile < 1272 && cell.bgTile !== WEB_TILE_NONE ? cell.bgTile : cell.fgTile;
+
+  // Check closed doors, walls, solid stone, lava, water, iron bars, traps
+  const tMeta = tileId !== WEB_TILE_NONE ? meta?.tiles[tileId] : null;
+  if (tMeta) {
+    const n = tMeta.name.toLowerCase();
+    if (
+      n === "stone" ||
+      n === "unexplored" ||
+      n === "nothing" ||
+      n.includes("wall") ||
+      n.includes("iron bars") ||
+      n.includes("lava") ||
+      n === "pool" ||
+      n === "water" ||
+      n === "tree" ||
+      n.includes("closed drawbridge")
+    ) {
+      return false;
+    }
+    if (n.includes("closed door")) {
+      return allowGoal;
+    }
+    // Avoid walking across known traps during auto-travel unless explicitly clicked as goal
+    if (tMeta.sheet === "other" && n.includes("trap") || n === "pit" || n === "spiked pit" || n === "hole" || n === "web" || n === "land mine" || n === "squeaky board") {
+      return allowGoal;
+    }
+  } else {
+    // Fallback by ttyChar if atlas metadata unavailable
+    const ch = cell.ttyChar;
+    if (ch === 32 || ch === 45 || ch === 124) return false; // space, '-', '|'
+  }
+
+  // Don't path through hostile monsters unless it's the final clicked tile
+  if (isCellHostile(cell)) {
+    return allowGoal;
+  }
+
+  return true;
+}
+
+/**
+ * 8-way A* pathfinder across explored NetHack cells.
+ * Prohibits illegal diagonal squeezing through open/closed doorway corners
+ * (matching NetHack's real doorway movement rule!).
+ */
+export function findPathAStar(
+  cells: ReadonlyArray<MapCell>,
+  start: GridPoint,
+  goal: GridPoint,
+  meta: AtlasMeta | null,
+  stopAdjacent = false
+): GridPoint[] {
+  if (start.x === goal.x && start.y === goal.y) return [];
+
+  const idx = (x: number, y: number) => y * MAP_COLS + x;
+  const inBounds = (x: number, y: number) =>
+    x >= 1 && x < MAP_COLS && y >= 0 && y < MAP_ROWS;
+
+  if (!inBounds(goal.x, goal.y)) return [];
+
+  const isDoor = (x: number, y: number): boolean => {
+    if (!inBounds(x, y)) return false;
+    const c = cells[idx(x, y)];
+    const tid = c.fgTile < 1272 && c.bgTile !== WEB_TILE_NONE ? c.bgTile : c.fgTile;
+    const name = tid !== WEB_TILE_NONE ? meta?.tiles[tid]?.name.toLowerCase() || "" : "";
+    return name.includes("door");
+  };
+
+  const open: number[] = [idx(start.x, start.y)];
+  const inOpen = new Uint8Array(MAP_COLS * MAP_ROWS);
+  const closed = new Uint8Array(MAP_COLS * MAP_ROWS);
+  const cameFrom = new Int32Array(MAP_COLS * MAP_ROWS).fill(-1);
+  const gScore = new Float32Array(MAP_COLS * MAP_ROWS).fill(1e9);
+  const fScore = new Float32Array(MAP_COLS * MAP_ROWS).fill(1e9);
+
+  const sIdx = idx(start.x, start.y);
+  const gIdx = idx(goal.x, goal.y);
+  gScore[sIdx] = 0;
+  fScore[sIdx] = Math.max(Math.abs(goal.x - start.x), Math.abs(goal.y - start.y));
+  inOpen[sIdx] = 1;
+
+  while (open.length > 0) {
+    // Pick lowest fScore in open
+    let bestPos = 0;
+    let curr = open[0];
+    for (let i = 1; i < open.length; i++) {
+      if (fScore[open[i]] < fScore[curr]) {
+        curr = open[i];
+        bestPos = i;
+      }
+    }
+    open.splice(bestPos, 1);
+    inOpen[curr] = 0;
+    closed[curr] = 1;
+
+    const cx = curr % MAP_COLS;
+    const cy = Math.floor(curr / MAP_COLS);
+
+    const reached = stopAdjacent
+      ? Math.max(Math.abs(cx - goal.x), Math.abs(cy - goal.y)) <= 1
+      : curr === gIdx;
+
+    if (reached) {
+      const path: GridPoint[] = [];
+      let p = curr;
+      while (p !== -1 && p !== sIdx) {
+        path.push({ x: p % MAP_COLS, y: Math.floor(p / MAP_COLS) });
+        p = cameFrom[p];
+      }
+      path.reverse();
+      return path;
+    }
+
+    for (const d of DIRS_8) {
+      const nx = cx + d.dx;
+      const ny = cy + d.dy;
+      if (!inBounds(nx, ny)) continue;
+      const nIdx = idx(nx, ny);
+      if (closed[nIdx]) continue;
+
+      const isGoal = nIdx === gIdx;
+      if (!isCellWalkable(cells[nIdx], meta, isGoal)) continue;
+
+      // NetHack forbids diagonal movement into or out of doorways!
+      if (d.dx !== 0 && d.dy !== 0) {
+        if (isDoor(cx, cy) || isDoor(nx, ny)) continue;
+      }
+
+      const stepCost = d.dx !== 0 && d.dy !== 0 ? 1.05 : 1.0;
+      const tentative = gScore[curr] + stepCost;
+      if (tentative < gScore[nIdx]) {
+        cameFrom[nIdx] = curr;
+        gScore[nIdx] = tentative;
+        const h = Math.max(Math.abs(goal.x - nx), Math.abs(goal.y - ny));
+        fScore[nIdx] = tentative + h;
+        if (!inOpen[nIdx]) {
+          open.push(nIdx);
+          inOpen[nIdx] = 1;
+        }
+      }
+    }
+  }
+
+  return [];
+}
+
+/**
+ * Find the nearest unexplored frontier tile for one-click Auto-Explore!
+ */
+export function findAutoExploreTarget(
+  cells: ReadonlyArray<MapCell>,
+  start: GridPoint,
+  meta: AtlasMeta | null
+): GridPoint | null {
+  const idx = (x: number, y: number) => y * MAP_COLS + x;
+  const inBounds = (x: number, y: number) =>
+    x >= 1 && x < MAP_COLS && y >= 0 && y < MAP_ROWS;
+
+  const visited = new Uint8Array(MAP_COLS * MAP_ROWS);
+  const queue: GridPoint[] = [start];
+  visited[idx(start.x, start.y)] = 1;
+
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    for (const d of DIRS_8) {
+      const nx = cur.x + d.dx;
+      const ny = cur.y + d.dy;
+      if (!inBounds(nx, ny)) continue;
+      const nIdx = idx(nx, ny);
+      const nCell = cells[nIdx];
+      // If current walkable cell touches an unseen cell, it is an exploration frontier!
+      if (!nCell.seen) {
+        if (cur.x !== start.x || cur.y !== start.y) return cur;
+        continue;
+      }
+      // Or if it's a closed door adjacent to explored space, explore it!
+      const tid = nCell.fgTile < 1272 && nCell.bgTile !== WEB_TILE_NONE ? nCell.bgTile : nCell.fgTile;
+      const name = tid !== WEB_TILE_NONE ? meta?.tiles[tid]?.name.toLowerCase() || "" : "";
+      if (name.includes("closed door")) {
+        return { x: nx, y: ny };
+      }
+      if (!visited[nIdx] && isCellWalkable(nCell, meta, false)) {
+        visited[nIdx] = 1;
+        queue.push({ x: nx, y: ny });
+      }
+    }
+  }
+  return null;
+}

@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { MG_FLAGS, WEB_TILE_NONE } from "../src/engine/protocol.ts";
+import { MAP_COLS, MAP_ROWS, type MapCell } from "../src/engine/session.ts";
+import { findPathAStar, findAutoExploreTarget } from "../src/engine/pathfinding.ts";
+import { buildTileContextActions } from "../src/ui/contextBubble.ts";
+import { parseInventoryItems } from "../src/ui/inventory.ts";
+import type { AtlasMeta } from "../src/render/webgl2.ts";
+
+function makeGrid(): MapCell[] {
+  const cells: MapCell[] = [];
+  for (let y = 0; y < MAP_ROWS; y++) {
+    for (let x = 0; x < MAP_COLS; x++) {
+      cells.push({
+        x,
+        y,
+        fgTile: WEB_TILE_NONE,
+        bgTile: WEB_TILE_NONE,
+        ttyChar: 32,
+        color: 7,
+        mgFlags: MG_FLAGS.UNEXPL,
+        seen: false,
+        visible: false,
+      });
+    }
+  }
+  return cells;
+}
+
+const FLOOR_ID = 1291;
+const WALL_ID = 1274;
+const OPEN_DOOR_ID = 1285;
+const CLOSED_DOOR_ID = 1287;
+const FOUNTAIN_ID = 1313;
+const KOBOLD_ID = 44;
+
+const fakeMeta: AtlasMeta = {
+  version: "test",
+  atlasWidth: 2048,
+  atlasHeight: 2048,
+  tileSize: 24,
+  pad: 2,
+  stride: 28,
+  cols: 73,
+  tileCount: 1522,
+  decalOffset: 1515,
+  tiles: Array.from({ length: 1522 }, (_, id) => ({
+    id,
+    x: 0,
+    y: 0,
+    sheet: id < 789 ? "monsters" : id < 1272 ? "objects" : "other",
+    name:
+      id === FLOOR_ID
+        ? "floor of a room"
+        : id === WALL_ID
+        ? "main walls horizontal"
+        : id === OPEN_DOOR_ID
+        ? "vertical open door"
+        : id === CLOSED_DOOR_ID
+        ? "vertical closed door"
+        : id === FOUNTAIN_ID
+        ? "fountain"
+        : id === KOBOLD_ID
+        ? "kobold,male"
+        : "stone",
+    light: null,
+  })),
+};
+
+// 1. A* pathfinding respects walls AND NetHack's no-diagonal doorway rule!
+const cells = makeGrid();
+const setTile = (x: number, y: number, fgTile: number, mgFlags = 0) => {
+  const c = cells[y * MAP_COLS + x];
+  c.fgTile = fgTile;
+  c.bgTile = FLOOR_ID;
+  c.seen = true;
+  c.mgFlags = mgFlags;
+};
+
+// Small 5x3 room with an open doorway at (12, 5)
+for (let y = 4; y <= 6; y++) {
+  for (let x = 9; x <= 14; x++) {
+    setTile(x, y, FLOOR_ID);
+  }
+}
+// Wall column at x=12 except open doorway at (12, 5)
+setTile(12, 4, WALL_ID);
+setTile(12, 5, OPEN_DOOR_ID);
+setTile(12, 6, WALL_ID);
+
+const path = findPathAStar(cells, { x: 11, y: 4 }, { x: 13, y: 6 }, fakeMeta, false);
+assert.ok(path.length >= 4, `Expected orthogonal doorway path, got length ${path.length}`);
+// Must step orthogonally into (12, 5) via (11, 5) and exit orthogonally via (13, 5)
+const doorStepIdx = path.findIndex((p) => p.x === 12 && p.y === 5);
+assert.ok(doorStepIdx > 0, "Path must pass through open doorway (12,5)");
+const beforeDoor = path[doorStepIdx - 1];
+assert.equal(beforeDoor.y, 5, "Must enter doorway orthogonally (no diagonal squeeze)");
+
+// 2. Auto-explore detects closed door frontier
+setTile(14, 5, CLOSED_DOOR_ID);
+const frontier = findAutoExploreTarget(cells, { x: 10, y: 5 }, fakeMeta);
+assert.ok(frontier, "Expected auto-explore frontier target");
+
+// 3. Context-aware tile bubbles
+const closedDoorMenu = buildTileContextActions(cells[5 * MAP_COLS + 14], 13, 5, fakeMeta);
+assert.equal(closedDoorMenu.title, "Closed Door");
+assert.ok(closedDoorMenu.actions.some((a) => a.id === "open" && a.primary), "Closed door should offer Open as primary");
+assert.ok(closedDoorMenu.actions.some((a) => a.id === "kick"), "Closed door should offer Kick");
+
+setTile(11, 5, KOBOLD_ID);
+const koboldMenu = buildTileContextActions(cells[5 * MAP_COLS + 11], 10, 5, fakeMeta);
+assert.equal(koboldMenu.title, "kobold");
+assert.ok(koboldMenu.actions.some((a) => a.id === "attack" && a.primary), "Adjacent kobold should offer Attack as primary");
+
+// 4. Visual inventory categorization + valid verbs
+const parsedInv = parseInventoryItems([
+  { op: 0x0d, winid: 3, tileId: WEB_TILE_NONE, id: 0, accel: 0, groupAcc: 0, attr: 0, color: 0, itemFlags: 0, text: "Weapons" },
+  { op: 0x0d, winid: 3, tileId: 805, id: 97, accel: 97, groupAcc: 0, attr: 0, color: 0, itemFlags: 0, text: "a +1 dwarvish spear (weapon in right hand)" },
+  { op: 0x0d, winid: 3, tileId: WEB_TILE_NONE, id: 0, accel: 0, groupAcc: 0, attr: 0, color: 0, itemFlags: 0, text: "Potions" },
+  { op: 0x0d, winid: 3, tileId: 1088, id: 98, accel: 98, groupAcc: 0, attr: 0, color: 0, itemFlags: 0, text: "a ruby potion" },
+]);
+assert.equal(parsedInv.length, 2);
+assert.equal(parsedInv[0].category, "Weapons");
+assert.equal(parsedInv[0].equipped, true);
+assert.ok(parsedInv[0].verbs.some((v) => v.label === "Throw" && v.keys === "ta"));
+assert.equal(parsedInv[1].category, "Potions");
+assert.ok(parsedInv[1].verbs.some((v) => v.label === "Drink" && v.keys === "qb" && v.primary));
+
+console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, and inventory unit tests passed.");

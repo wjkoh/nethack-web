@@ -1,0 +1,142 @@
+import type { MenuItemEvent } from "../engine/protocol";
+import { WEB_TILE_NONE } from "../engine/protocol";
+import type { AtlasMeta } from "../render/webgl2";
+
+export interface ItemVerb {
+  label: string;
+  hint: string;
+  /** Key sequence to execute; item slot letter will be substituted for $SLOT */
+  keys?: string;
+  extcmd?: string;
+  primary?: boolean;
+}
+
+export interface InventoryItemModel {
+  slot: string;
+  text: string;
+  tileId: number;
+  category: string;
+  equipped: boolean;
+  verbs: ItemVerb[];
+}
+
+export function classifyItemCategory(headerText: string, itemText: string): string {
+  const h = headerText.toLowerCase();
+  const t = itemText.toLowerCase();
+  if (h.includes("weapon") || t.includes("sword") || t.includes("dagger") || t.includes("spear") || t.includes("bow") || t.includes("arrow") || t.includes("axe") || t.includes("mace")) {
+    return "Weapons";
+  }
+  if (h.includes("armor") || t.includes("mail") || t.includes("shield") || t.includes("helm") || t.includes("boots") || t.includes("cloak") || t.includes("gloves")) {
+    return "Armor";
+  }
+  if (h.includes("comestible") || h.includes("food") || t.includes("ration") || t.includes("apple") || t.includes("corpse") || t.includes("lembas") || t.includes("tin")) {
+    return "Food";
+  }
+  if (h.includes("potion") || t.includes("potion")) return "Potions";
+  if (h.includes("scroll") || t.includes("scroll")) return "Scrolls";
+  if (h.includes("wand") || t.includes("wand")) return "Wands";
+  if (h.includes("spellbook") || t.includes("spellbook")) return "Spellbooks";
+  if (h.includes("ring") || h.includes("amulet") || t.includes("ring") || t.includes("amulet")) return "Jewelry";
+  if (h.includes("tool") || t.includes("lamp") || t.includes("key") || t.includes("pick") || t.includes("bag") || t.includes("sack") || t.includes("whistle") || t.includes("box") || t.includes("chest")) {
+    return "Tools";
+  }
+  return "Other";
+}
+
+export function buildVerbsForItem(category: string, text: string, slot: string): ItemVerb[] {
+  const low = text.toLowerCase();
+  const equipped =
+    low.includes("weapon in") ||
+    low.includes("being worn") ||
+    low.includes("on left") ||
+    low.includes("on right");
+
+  const verbs: ItemVerb[] = [];
+  switch (category) {
+    case "Weapons":
+      if (!equipped) verbs.push({ label: "Wield", hint: "w", keys: `w${slot}`, primary: true });
+      else verbs.push({ label: "Unwield", hint: "w-", keys: "w-" });
+      verbs.push({ label: "Throw", hint: "t", keys: `t${slot}` });
+      break;
+    case "Armor":
+      if (!equipped) verbs.push({ label: "Wear", hint: "W", keys: `W${slot}`, primary: true });
+      else verbs.push({ label: "Take Off", hint: "T", keys: `T${slot}`, primary: true });
+      break;
+    case "Food":
+      verbs.push({ label: "Eat", hint: "e", keys: `e${slot}`, primary: true });
+      break;
+    case "Potions":
+      verbs.push({ label: "Drink", hint: "q", keys: `q${slot}`, primary: true });
+      verbs.push({ label: "Throw", hint: "t", keys: `t${slot}` });
+      break;
+    case "Scrolls":
+      verbs.push({ label: "Read", hint: "r", keys: `r${slot}`, primary: true });
+      break;
+    case "Spellbooks":
+      verbs.push({ label: "Study", hint: "r", keys: `r${slot}`, primary: true });
+      break;
+    case "Wands":
+      verbs.push({ label: "Zap", hint: "z", keys: `z${slot}`, primary: true });
+      break;
+    case "Jewelry":
+      if (!equipped) verbs.push({ label: "Put On", hint: "P", keys: `P${slot}`, primary: true });
+      else verbs.push({ label: "Remove", hint: "R", keys: `R${slot}`, primary: true });
+      break;
+    case "Tools":
+      verbs.push({ label: "Use / Apply", hint: "a", keys: `a${slot}`, primary: true });
+      break;
+    default:
+      verbs.push({ label: "Use", hint: "a", keys: `a${slot}` });
+      break;
+  }
+
+  verbs.push({ label: "Drop", hint: "d", keys: `d${slot}` });
+  return verbs;
+}
+
+export function parseInventoryItems(rawItems: ReadonlyArray<MenuItemEvent>): InventoryItemModel[] {
+  const out: InventoryItemModel[] = [];
+  let currentHeader = "Other";
+
+  for (const it of rawItems) {
+    if (it.id === 0) {
+      currentHeader = it.text.trim();
+      continue;
+    }
+    const slot = it.accel ? String.fromCharCode(it.accel) : "";
+    if (!slot) continue;
+    const category = classifyItemCategory(currentHeader, it.text);
+    const low = it.text.toLowerCase();
+    const equipped =
+      low.includes("weapon in") ||
+      low.includes("being worn") ||
+      low.includes("on left") ||
+      low.includes("on right");
+    out.push({
+      slot,
+      text: it.text,
+      tileId: it.tileId,
+      category,
+      equipped,
+      verbs: buildVerbsForItem(category, it.text, slot),
+    });
+  }
+  return out;
+}
+
+/**
+ * Render a 24x24 item sprite icon from the atlas PNG using CSS background-position.
+ */
+export function makeTileSpriteEl(tileId: number, meta: AtlasMeta | null): HTMLElement {
+  const el = document.createElement("span");
+  el.className = "sprite-icon";
+  if (meta && tileId !== WEB_TILE_NONE && tileId < meta.tileCount) {
+    const t = meta.tiles[tileId];
+    if (t) {
+      el.style.backgroundImage = "url(/assets/atlas-diffuse.png)";
+      el.style.backgroundPosition = `-${t.x}px -${t.y}px`;
+      el.style.backgroundSize = `${meta.atlasWidth}px ${meta.atlasHeight}px`;
+    }
+  }
+  return el;
+}

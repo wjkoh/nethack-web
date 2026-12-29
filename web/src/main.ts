@@ -11,14 +11,38 @@ import {
   MAP_ROWS,
   NetHackBrowserSession,
 } from "./engine/session";
+import {
+  DIRS_8,
+  deltaToDirKey,
+  findAutoExploreTarget,
+  findPathAStar,
+  isCellHostile,
+  type GridPoint,
+} from "./engine/pathfinding";
 import { DungeonAudio } from "./render/audio";
 import { WebGL2DungeonRenderer, type RenderMode } from "./render/webgl2";
+import {
+  buildTileContextActions,
+  type ContextAction,
+  type TileContextMenuModel,
+} from "./ui/contextBubble";
+import {
+  makeTileSpriteEl,
+  parseInventoryItems,
+} from "./ui/inventory";
+import {
+  classifyMessageToWorldBubble,
+  type WorldOverlayBubble,
+} from "./ui/worldBubbles";
 
 const glCanvas = document.getElementById("gl-canvas") as HTMLCanvasElement;
 const hudCanvas = document.getElementById("hud-canvas") as HTMLCanvasElement;
 const minimapCanvas = document.getElementById("minimap-canvas") as HTMLCanvasElement;
 const minimapCtx = minimapCanvas.getContext("2d")!;
 
+const worldBubblesEl = document.getElementById("world-bubbles")!;
+const contextBubbleEl = document.getElementById("context-bubble")!;
+const dirPadEl = document.getElementById("dir-pad")!;
 const msgLogEl = document.getElementById("msg-log")!;
 const dlvlBadgeEl = document.getElementById("dlvl-badge")!;
 const heroTitleEl = document.getElementById("hero-title")!;
@@ -32,7 +56,10 @@ const goldValEl = document.getElementById("gold-val")!;
 const timeValEl = document.getElementById("time-val")!;
 const tooltipEl = document.getElementById("tile-tooltip")!;
 const invDrawerEl = document.getElementById("inv-drawer")!;
+const invTabsEl = document.getElementById("inv-tabs")!;
 const invListEl = document.getElementById("inv-list")!;
+const actionsDeckEl = document.getElementById("actions-deck")!;
+const actionsGridEl = document.getElementById("actions-grid")!;
 const modalBackdropEl = document.getElementById("modal-backdrop")!;
 const modalCardEl = document.getElementById("modal-card")!;
 
@@ -48,16 +75,102 @@ const STARTER_ROLES = [
   { role: "Archeologist", race: "dwarf", gender: "male", align: "lawful", tag: "Pick-axe + whip" },
 ];
 
+const DECK_ACTIONS: ReadonlyArray<{
+  label: string;
+  hint: string;
+  action: ContextAction;
+}> = [
+  { label: "Auto-Explore", hint: "*", action: { id: "exp", label: "Auto-Explore", icon: "*", kind: "auto_explore" } },
+  { label: "Pick Up Loot", hint: ",", action: { id: "pick", label: "Pick Up", icon: ",", kind: "keys", keys: "," } },
+  { label: "Eat Food", hint: "e", action: { id: "eat", label: "Eat", icon: "e", kind: "keys", keys: "e" } },
+  { label: "Drink / Quaff", hint: "q", action: { id: "quaff", label: "Drink", icon: "q", kind: "keys", keys: "q" } },
+  { label: "Read Scroll", hint: "r", action: { id: "read", label: "Read", icon: "r", kind: "keys", keys: "r" } },
+  { label: "Zap Wand", hint: "z", action: { id: "zap", label: "Zap", icon: "z", kind: "keys", keys: "z" } },
+  { label: "Cast Spell", hint: "Z", action: { id: "cast", label: "Cast", icon: "Z", kind: "keys", keys: "Z" } },
+  { label: "Apply Tool", hint: "a", action: { id: "app", label: "Apply", icon: "a", kind: "keys", keys: "a" } },
+  { label: "Open Door", hint: "o", action: { id: "open", label: "Open", icon: "o", kind: "keys", keys: "o" } },
+  { label: "Close Door", hint: "c", action: { id: "close", label: "Close", icon: "c", kind: "keys", keys: "c" } },
+  { label: "Kick", hint: "^D", action: { id: "kick", label: "Kick", icon: "K", kind: "keys", keys: "\x04" } },
+  { label: "Pray to God", hint: "#pray", action: { id: "pray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } },
+  { label: "Dip Item", hint: "#dip", action: { id: "dip", label: "Dip", icon: "!", kind: "extcmd", extcmd: "dip" } },
+  { label: "Loot Container", hint: "#loot", action: { id: "loot", label: "Loot", icon: "L", kind: "extcmd", extcmd: "loot" } },
+  { label: "Untrap", hint: "#untrap", action: { id: "untrap", label: "Untrap", icon: "U", kind: "extcmd", extcmd: "untrap" } },
+  { label: "Engrave Floor", hint: "E", action: { id: "eng", label: "Engrave", icon: "E", kind: "keys", keys: "E" } },
+  { label: "Rest 15 Turns", hint: "15.", action: { id: "rest", label: "Rest", icon: "z", kind: "rest" } },
+  { label: "Help / Guide", hint: "?", action: { id: "help", label: "Help", icon: "?", kind: "keys", keys: "?" } },
+];
+
 let pendingImportFiles: Record<string, Uint8Array> | undefined;
 let activeHeroName = "Astrid";
+let selectedInvCategory = "All";
+let expandedInvSlot: string | null = null;
+
+// Active World-Anchored Overlay Bubbles
+const worldBubbles: WorldOverlayBubble[] = [];
+const bubbleDomMap = new Map<number, HTMLElement>();
+
+// Active Context Bubble state
+let activeContextTile: { x: number; y: number } | null = null;
+
+// Direction Targeting Mode state (when NetHack asks "In what direction?")
+let directionPromptActive = false;
+
+// Automated step / compound macro queue
+type QueuedStep =
+  | { type: "key"; key: string }
+  | { type: "path"; points: GridPoint[]; onArrive?: ContextAction; stopOnHostile: boolean }
+  | { type: "extcmd"; name: string; thenDir?: string };
+
+let actionQueue: QueuedStep[] = [];
+let pendingExtCmdName: string | null = null;
+let queueTimer: number | null = null;
+let hpAtQueueStart = 999;
+
+function clearActionQueue(): void {
+  actionQueue = [];
+  pendingExtCmdName = null;
+  renderer.activePath = [];
+  if (queueTimer !== null) {
+    window.clearTimeout(queueTimer);
+    queueTimer = null;
+  }
+}
+
+function hasNearbyHostile(radius = 8): boolean {
+  for (const c of session.cells) {
+    if (!c.seen) continue;
+    if (isCellHostile(c)) {
+      const d = Math.max(Math.abs(c.x - session.heroX), Math.abs(c.y - session.heroY));
+      if (d <= radius) return true;
+    }
+  }
+  return false;
+}
 
 const session = new NetHackBrowserSession({
   onUpdate() {
     renderHud();
     renderMinimap();
   },
+  onMessage(text) {
+    const bubble = classifyMessageToWorldBubble(text, session, performance.now());
+    if (bubble) {
+      // Avoid stacking duplicate text right over the same tile
+      const dup = worldBubbles.find(
+        (b) => b.text === bubble.text && performance.now() - b.bornAt < 800
+      );
+      if (!dup) {
+        worldBubbles.push(bubble);
+        while (worldBubbles.length > 5) {
+          const old = worldBubbles.shift()!;
+          bubbleDomMap.get(old.id)?.remove();
+          bubbleDomMap.delete(old.id);
+        }
+      }
+    }
+  },
   onPrompt(req) {
-    renderPromptModal(req);
+    handlePromptState(req);
   },
   onCallout(c) {
     renderer.addCallout(c);
@@ -76,6 +189,9 @@ const session = new NetHackBrowserSession({
     renderer.spawnBurst(tx, ty, "#ffbe55", 3);
   },
   onExit(code, savedFiles) {
+    clearActionQueue();
+    hideContextBubble();
+    hideDirectionPad();
     const keys = Object.keys(savedFiles);
     if (keys.length > 0) {
       showSaveExportModal(savedFiles);
@@ -84,13 +200,542 @@ const session = new NetHackBrowserSession({
     }
   },
   onError(msg) {
+    clearActionQueue();
     showStartModal(`Engine error: ${msg}`);
   },
 });
 
+function isDirectionQuery(): boolean {
+  const latest = (session.messages[session.messages.length - 1] || "").toLowerCase();
+  return (
+    latest.includes("in what direction") ||
+    latest.includes("which direction") ||
+    latest.includes("direction?")
+  );
+}
+
+function handlePromptState(req: InputRequest | null): void {
+  directionPromptActive = false;
+  hideDirectionPad();
+
+  if (!req) {
+    hideModal();
+    return;
+  }
+
+  // Auto-select matching extended command when triggered via bubble/deck!
+  if (req.reqType === WEB_REQ.SELECT_MENU && pendingExtCmdName) {
+    const target = pendingExtCmdName.toLowerCase();
+    pendingExtCmdName = null;
+    const menu = session.menus.get(req.arg0);
+    const match = menu?.items.find(
+      (it) => it.id !== 0 && it.text.toLowerCase().trim() === target
+    );
+    if (match) {
+      session.sendMenuSelection([{ id: match.id, qty: -1 }]);
+      return;
+    }
+  }
+
+  // If NetHack is waiting for a single direction key ("In what direction?")
+  if (req.reqType === WEB_REQ.GETCH && isDirectionQuery()) {
+    // If our queued action already knows the direction key, send it automatically!
+    const next = actionQueue[0];
+    if (next && next.type === "key") {
+      actionQueue.shift();
+      session.sendKey(next.key);
+      return;
+    }
+    directionPromptActive = true;
+    showDirectionPad();
+    return;
+  }
+
+  // If queued steps exist and NetHack is ready at POSKEY or GETCH, pump next step
+  if (req.reqType === WEB_REQ.POSKEY || req.reqType === WEB_REQ.GETCH) {
+    hideModal();
+    if (actionQueue.length > 0) {
+      scheduleQueuePump();
+    }
+    return;
+  }
+
+  // Any interactive modal interrupts auto-travel cleanly
+  if (actionQueue.length > 0 && actionQueue[0].type === "path") {
+    clearActionQueue();
+  }
+  renderPromptModal(req);
+}
+
+function scheduleQueuePump(): void {
+  if (queueTimer !== null) return;
+  queueTimer = window.setTimeout(() => {
+    queueTimer = null;
+    pumpActionQueue();
+  }, 42);
+}
+
+function pumpActionQueue(): void {
+  const req = session.currentReq;
+  if (!req || (req.reqType !== WEB_REQ.POSKEY && req.reqType !== WEB_REQ.GETCH)) return;
+  if (actionQueue.length === 0) {
+    renderer.activePath = [];
+    return;
+  }
+
+  const head = actionQueue[0];
+
+  if (head.type === "key") {
+    actionQueue.shift();
+    session.sendKey(head.key);
+    return;
+  }
+
+  if (head.type === "extcmd") {
+    actionQueue.shift();
+    pendingExtCmdName = head.name;
+    if (head.thenDir) {
+      actionQueue.unshift({ type: "key", key: head.thenDir });
+    }
+    session.sendKey("#");
+    return;
+  }
+
+  if (head.type === "path") {
+    const [hp] = session.getHP();
+    if (hp < hpAtQueueStart) {
+      clearActionQueue();
+      return;
+    }
+    if (head.stopOnHostile && hasNearbyHostile(7)) {
+      clearActionQueue();
+      return;
+    }
+
+    if (head.points.length === 0) {
+      const follow = head.onArrive;
+      actionQueue.shift();
+      renderer.activePath = [];
+      if (follow) {
+        executeContextAction(follow);
+      } else if (actionQueue.length > 0) {
+        pumpActionQueue();
+      }
+      return;
+    }
+
+    const nextPt = head.points[0];
+    const dir = deltaToDirKey(nextPt.x - session.heroX, nextPt.y - session.heroY);
+    if (!dir) {
+      clearActionQueue();
+      return;
+    }
+    head.points.shift();
+    renderer.activePath = head.points;
+    session.sendKey(dir);
+  }
+}
+
+function executeContextAction(act: ContextAction): void {
+  hideContextBubble();
+  actionsDeckEl.classList.add("hidden");
+  clearActionQueue();
+  hpAtQueueStart = session.getHP()[0];
+
+  if (act.kind === "open_inv") {
+    invDrawerEl.classList.remove("hidden");
+    return;
+  }
+
+  if (act.kind === "keys" && act.keys) {
+    for (const ch of act.keys) {
+      actionQueue.push({ type: "key", key: ch });
+    }
+    pumpActionQueue();
+    return;
+  }
+
+  if (act.kind === "extcmd" && act.extcmd) {
+    actionQueue.push({ type: "extcmd", name: act.extcmd, thenDir: act.dirKey });
+    pumpActionQueue();
+    return;
+  }
+
+  if (act.kind === "rest") {
+    const pts: QueuedStep[] = [];
+    for (let i = 0; i < 15; i++) pts.push({ type: "key", key: "." });
+    actionQueue.push(...pts);
+    pumpActionQueue();
+    return;
+  }
+
+  if (act.kind === "auto_explore") {
+    const target = findAutoExploreTarget(
+      session.cells,
+      { x: session.heroX, y: session.heroY },
+      renderer.getAtlasMeta()
+    );
+    if (!target) {
+      worldBubbles.push({
+        id: Date.now(),
+        wx: session.heroX,
+        wy: session.heroY,
+        text: "No unexplored floor visible — search walls or take stairs!",
+        tone: "lore",
+        bornAt: performance.now(),
+        durationMs: 3200,
+      });
+      return;
+    }
+    const cell = session.getCell(target.x, target.y);
+    const meta = renderer.getAtlasMeta();
+    const isClosedDoor =
+      cell && cell.fgTile !== WEB_TILE_NONE &&
+      (meta?.tiles[cell.fgTile]?.name.toLowerCase().includes("closed door") ?? false);
+
+    if (isClosedDoor) {
+      executeContextAction({
+        id: "open_explore",
+        label: "Open Door",
+        icon: "o",
+        kind: "walk_then_dir",
+        keys: "o",
+        targetX: target.x,
+        targetY: target.y,
+      });
+      return;
+    }
+    const path = findPathAStar(
+      session.cells,
+      { x: session.heroX, y: session.heroY },
+      target,
+      meta,
+      false
+    );
+    if (path.length > 0) {
+      renderer.activePath = path;
+      actionQueue.push({ type: "path", points: path, stopOnHostile: true });
+      pumpActionQueue();
+    }
+    return;
+  }
+
+  if (act.kind === "walk" && act.targetX !== undefined && act.targetY !== undefined) {
+    const path = findPathAStar(
+      session.cells,
+      { x: session.heroX, y: session.heroY },
+      { x: act.targetX, y: act.targetY },
+      renderer.getAtlasMeta(),
+      false
+    );
+    if (path.length > 0) {
+      renderer.activePath = path;
+      actionQueue.push({ type: "path", points: path, stopOnHostile: true });
+      pumpActionQueue();
+    }
+    return;
+  }
+
+  if (act.kind === "walk_then_dir" && act.targetX !== undefined && act.targetY !== undefined) {
+    const tx = act.targetX;
+    const ty = act.targetY;
+    const dist = Math.max(Math.abs(tx - session.heroX), Math.abs(ty - session.heroY));
+    const performAtTarget = (): void => {
+      const dir = deltaToDirKey(tx - session.heroX, ty - session.heroY);
+      if (!dir) return;
+      if (act.extcmd) {
+        actionQueue.push({ type: "extcmd", name: act.extcmd, thenDir: dir });
+      } else if (act.keys) {
+        for (const ch of act.keys) actionQueue.push({ type: "key", key: ch });
+        actionQueue.push({ type: "key", key: dir });
+      }
+      pumpActionQueue();
+    };
+
+    if (dist <= 1) {
+      performAtTarget();
+    } else {
+      const path = findPathAStar(
+        session.cells,
+        { x: session.heroX, y: session.heroY },
+        { x: tx, y: ty },
+        renderer.getAtlasMeta(),
+        true
+      );
+      if (path.length > 0) {
+        renderer.activePath = path;
+        actionQueue.push({
+          type: "path",
+          points: path,
+          stopOnHostile: true,
+          onArrive: { ...act },
+        });
+        pumpActionQueue();
+      }
+    }
+  }
+}
+
+// =========================================================================
+// World-Anchored Floating Bubbles (Messages + Context Menu + Direction Pad)
+// =========================================================================
+
+function syncWorldBubbles(nowMs: number): void {
+  for (let i = worldBubbles.length - 1; i >= 0; i--) {
+    const b = worldBubbles[i];
+    const age = nowMs - b.bornAt;
+    if (age >= b.durationMs) {
+      bubbleDomMap.get(b.id)?.remove();
+      bubbleDomMap.delete(b.id);
+      worldBubbles.splice(i, 1);
+      continue;
+    }
+
+    let el = bubbleDomMap.get(b.id);
+    if (!el) {
+      el = document.createElement("div");
+      el.className = `world-bubble tone-${b.tone}`;
+      const span = document.createElement("span");
+      span.textContent = b.text;
+      el.appendChild(span);
+      if (b.quickAction) {
+        const qa = b.quickAction;
+        const btn = document.createElement("button");
+        btn.className = "world-bubble-btn";
+        btn.textContent = qa.label;
+        btn.onclick = (ev) => {
+          ev.stopPropagation();
+          executeContextAction({
+            id: "qa",
+            label: qa.label,
+            icon: "",
+            kind: "keys",
+            keys: qa.keys,
+          });
+          b.bornAt = 0; // dismiss immediately
+        };
+        el.appendChild(btn);
+      }
+      worldBubblesEl.appendChild(el);
+      bubbleDomMap.set(b.id, el);
+    }
+
+    const screen = renderer.tileToScreen(b.wx, b.wy);
+    const stackOffset = (worldBubbles.length - 1 - i) * 34;
+    const clampedX = Math.max(135, Math.min(window.innerWidth - 135, screen.x));
+    const clampedY = Math.max(76, Math.min(window.innerHeight - 90, screen.y - screen.tilePx * 0.55 - stackOffset));
+    el.style.left = `${clampedX}px`;
+    el.style.top = `${clampedY}px`;
+    const fadeWindow = 500;
+    const remaining = b.durationMs - age;
+    el.style.opacity = remaining < fadeWindow ? String(Math.max(0, remaining / fadeWindow)) : "1";
+  }
+
+  // Keep open Context Action Bubble anchored cleanly near its tile
+  if (activeContextTile && !contextBubbleEl.classList.contains("hidden")) {
+    const pos = renderer.tileToScreen(activeContextTile.x, activeContextTile.y);
+    const bw = contextBubbleEl.offsetWidth || 220;
+    const bh = contextBubbleEl.offsetHeight || 160;
+    const left = Math.max(12, Math.min(window.innerWidth - bw - 12, pos.x + pos.tilePx * 0.6));
+    const top = Math.max(12, Math.min(window.innerHeight - bh - 12, pos.y - bh * 0.35));
+    contextBubbleEl.style.left = `${left}px`;
+    contextBubbleEl.style.top = `${top}px`;
+  }
+
+  // Keep Direction Pad compass buttons anchored cleanly around Hero tile
+  if (directionPromptActive && !dirPadEl.classList.contains("hidden")) {
+    positionDirectionPad();
+  }
+}
+
+function showContextBubble(model: TileContextMenuModel): void {
+  activeContextTile = { x: model.x, y: model.y };
+  contextBubbleEl.innerHTML = "";
+
+  const hdr = document.createElement("div");
+  hdr.className = "ctx-hdr";
+  hdr.innerHTML = `<div class="ctx-title">${model.title}</div><div class="ctx-sub">${model.subtitle}</div>`;
+  contextBubbleEl.appendChild(hdr);
+
+  const list = document.createElement("div");
+  list.className = "ctx-actions";
+  for (const act of model.actions) {
+    const btn = document.createElement("button");
+    btn.className = act.primary ? "ctx-btn primary" : "ctx-btn";
+    btn.innerHTML = `<span>${act.label}</span>${act.hint ? `<kbd>${act.hint}</kbd>` : ""}`;
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      executeContextAction(act);
+    };
+    list.appendChild(btn);
+  }
+  contextBubbleEl.appendChild(list);
+  contextBubbleEl.classList.remove("hidden");
+}
+
+function hideContextBubble(): void {
+  activeContextTile = null;
+  contextBubbleEl.classList.add("hidden");
+}
+
+const DIR_ARROWS: ReadonlyArray<{ dx: number; dy: number; key: string; glyph: string }> = [
+  { dx: -1, dy: -1, key: "y", glyph: "↖" },
+  { dx: 0, dy: -1, key: "k", glyph: "↑" },
+  { dx: 1, dy: -1, key: "u", glyph: "↗" },
+  { dx: -1, dy: 0, key: "h", glyph: "←" },
+  { dx: 1, dy: 0, key: "l", glyph: "→" },
+  { dx: -1, dy: 1, key: "b", glyph: "↙" },
+  { dx: 0, dy: 1, key: "j", glyph: "↓" },
+  { dx: 1, dy: 1, key: "n", glyph: "↘" },
+  { dx: 0, dy: 0, key: ".", glyph: "•" },
+];
+
+function showDirectionPad(): void {
+  dirPadEl.innerHTML = "";
+  const banner = document.createElement("div");
+  banner.className = "dir-banner";
+  banner.innerHTML = `<span>Tap a direction or any target tile</span>`;
+  const cancel = document.createElement("button");
+  cancel.textContent = "Cancel";
+  cancel.onclick = () => session.sendKey("\x1b");
+  banner.appendChild(cancel);
+  dirPadEl.appendChild(banner);
+
+  for (const d of DIR_ARROWS) {
+    const b = document.createElement("button");
+    b.className = "dir-btn";
+    b.dataset.dx = String(d.dx);
+    b.dataset.dy = String(d.dy);
+    b.textContent = d.glyph;
+    b.title = `Direction (${d.key})`;
+    b.onclick = (e) => {
+      e.stopPropagation();
+      session.sendKey(d.key);
+    };
+    dirPadEl.appendChild(b);
+  }
+  dirPadEl.classList.remove("hidden");
+  positionDirectionPad();
+}
+
+function positionDirectionPad(): void {
+  const buttons = dirPadEl.querySelectorAll<HTMLButtonElement>(".dir-btn");
+  buttons.forEach((b) => {
+    const dx = Number(b.dataset.dx || 0);
+    const dy = Number(b.dataset.dy || 0);
+    const pos = renderer.tileToScreen(session.heroX + dx, session.heroY + dy);
+    b.style.left = `${pos.x}px`;
+    b.style.top = `${pos.y}px`;
+  });
+}
+
+function hideDirectionPad(): void {
+  dirPadEl.classList.add("hidden");
+  dirPadEl.innerHTML = "";
+}
+
+// =========================================================================
+// Visual Categorized Inventory & Actions Deck
+// =========================================================================
+
+function renderInventoryDrawer(): void {
+  const items = parseInventoryItems(session.inventory);
+  const categories = ["All", ...Array.from(new Set(items.map((it) => it.category)))];
+  if (!categories.includes(selectedInvCategory)) selectedInvCategory = "All";
+
+  invTabsEl.innerHTML = "";
+  for (const cat of categories) {
+    const btn = document.createElement("button");
+    btn.className = cat === selectedInvCategory ? "inv-tab active" : "inv-tab";
+    btn.textContent = cat;
+    btn.onclick = () => {
+      selectedInvCategory = cat;
+      renderInventoryDrawer();
+    };
+    invTabsEl.appendChild(btn);
+  }
+
+  invListEl.innerHTML = "";
+  const visible = selectedInvCategory === "All"
+    ? items
+    : items.filter((it) => it.category === selectedInvCategory);
+
+  if (visible.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "modal-subtitle";
+    empty.style.padding = "10px";
+    empty.textContent = "Your pack is empty.";
+    invListEl.appendChild(empty);
+    return;
+  }
+
+  const meta = renderer.getAtlasMeta();
+  for (const item of visible) {
+    const card = document.createElement("div");
+    const isExp = expandedInvSlot === item.slot;
+    card.className = isExp ? "inv-item-card expanded" : "inv-item-card";
+
+    const top = document.createElement("div");
+    top.className = "inv-item-top";
+    top.appendChild(makeTileSpriteEl(item.tileId, meta));
+
+    const label = document.createElement("div");
+    label.className = "inv-item-text";
+    label.innerHTML = `<span class="inv-item-slot">${item.slot}</span>${item.text}`;
+    top.appendChild(label);
+    card.appendChild(top);
+
+    card.onclick = () => {
+      expandedInvSlot = expandedInvSlot === item.slot ? null : item.slot;
+      renderInventoryDrawer();
+    };
+
+    if (isExp) {
+      const verbs = document.createElement("div");
+      verbs.className = "inv-verbs";
+      for (const v of item.verbs) {
+        const vb = document.createElement("button");
+        if (v.primary) vb.classList.add("active");
+        vb.innerHTML = `${v.label} <kbd>${v.hint}</kbd>`;
+        vb.onclick = (e) => {
+          e.stopPropagation();
+          invDrawerEl.classList.add("hidden");
+          if (v.keys) {
+            executeContextAction({
+              id: `inv_${v.label}`,
+              label: v.label,
+              icon: "",
+              kind: "keys",
+              keys: v.keys,
+            });
+          }
+        };
+        verbs.appendChild(vb);
+      }
+      card.appendChild(verbs);
+    }
+
+    invListEl.appendChild(card);
+  }
+}
+
+function buildActionsDeck(): void {
+  actionsGridEl.innerHTML = "";
+  for (const entry of DECK_ACTIONS) {
+    const b = document.createElement("button");
+    b.className = "action-deck-btn";
+    b.innerHTML = `<span>${entry.label}</span><kbd>${entry.hint}</kbd>`;
+    b.onclick = () => executeContextAction(entry.action);
+    actionsGridEl.appendChild(b);
+  }
+}
+
+// =========================================================================
+// Core HUD, Minimap, and Modals
+// =========================================================================
+
 function renderHud(): void {
-  // Messages
-  const recent = session.messages.slice(-5);
+  const recent = session.messages.slice(-4);
   msgLogEl.innerHTML = "";
   recent.forEach((line, idx) => {
     const div = document.createElement("div");
@@ -99,7 +744,6 @@ function renderHud(): void {
     msgLogEl.appendChild(div);
   });
 
-  // Status
   heroTitleEl.textContent = session.getStatusStr(BL_FIELD.TITLE, activeHeroName);
   dlvlBadgeEl.textContent = session.getStatusStr(BL_FIELD.LEVELDESC, "Dlvl:1");
 
@@ -115,7 +759,6 @@ function renderHud(): void {
   goldValEl.textContent = session.getStatusStr(BL_FIELD.GOLD, "0");
   timeValEl.textContent = session.getStatusStr(BL_FIELD.TIME, "1");
 
-  // Conditions
   condPillsEl.innerHTML = "";
   for (const [bit, label] of BL_COND_NAMES) {
     if ((session.condMask & bit) !== 0) {
@@ -126,15 +769,7 @@ function renderHud(): void {
     }
   }
 
-  // Persistent inventory drawer
-  invListEl.innerHTML = "";
-  for (const it of session.inventory) {
-    const row = document.createElement("div");
-    row.className = it.id === 0 ? "inv-row hdr" : "inv-row";
-    const acc = it.accel ? `${String.fromCharCode(it.accel)} - ` : "";
-    row.textContent = `${acc}${it.text}`;
-    invListEl.appendChild(row);
-  }
+  renderInventoryDrawer();
 }
 
 function renderMinimap(): void {
@@ -149,19 +784,12 @@ function renderMinimap(): void {
   for (const cell of session.cells) {
     if (!cell.seen) continue;
     let color = "#2e3a52";
-    if ((cell.mgFlags & MG_FLAGS.HERO) !== 0) {
-      color = "#ffdf6b";
-    } else if ((cell.mgFlags & MG_FLAGS.PET) !== 0) {
-      color = "#4cd964";
-    } else if (cell.fgTile < 789) {
-      color = "#e83b52"; // monster
-    } else if (cell.fgTile >= 789 && cell.fgTile < 1272) {
-      color = "#ffbe55"; // item
-    } else if (cell.ttyChar === 60 || cell.ttyChar === 62) {
-      color = "#2ce8f5"; // stairs
-    } else if (cell.ttyChar === 46 || cell.ttyChar === 35) {
-      color = "#4b5875"; // floor/corridor
-    }
+    if ((cell.mgFlags & MG_FLAGS.HERO) !== 0) color = "#ffdf6b";
+    else if ((cell.mgFlags & MG_FLAGS.PET) !== 0) color = "#4cd964";
+    else if (cell.fgTile < 789) color = "#e83b52";
+    else if (cell.fgTile >= 789 && cell.fgTile < 1272) color = "#ffbe55";
+    else if (cell.ttyChar === 60 || cell.ttyChar === 62) color = "#2ce8f5";
+    else if (cell.ttyChar === 46 || cell.ttyChar === 35) color = "#4b5875";
     minimapCtx.fillStyle = color;
     minimapCtx.fillRect(Math.floor(cell.x * sx), Math.floor(cell.y * sy), Math.ceil(sx), Math.ceil(sy));
   }
@@ -178,12 +806,7 @@ function hideModal(): void {
   modalCardEl.innerHTML = "";
 }
 
-function renderPromptModal(req: InputRequest | null): void {
-  if (!req || req.reqType === WEB_REQ.POSKEY || req.reqType === WEB_REQ.GETCH) {
-    hideModal();
-    return;
-  }
-
+function renderPromptModal(req: InputRequest): void {
   if (req.reqType === WEB_REQ.YN) {
     const defChar = req.arg0 ? String.fromCharCode(req.arg0) : "n";
     showModal((el) => {
@@ -219,6 +842,26 @@ function renderPromptModal(req: InputRequest | null): void {
       inp.type = "text";
       el.appendChild(inp);
 
+      // Zero-typing preset chips for common NetHack prompts!
+      const qLow = (req.str0 || "").toLowerCase();
+      const presets: string[] = [];
+      if (qLow.includes("engrave") || qLow.includes("write")) {
+        presets.push("Elbereth", "x");
+      } else if (qLow.includes("call") || qLow.includes("name")) {
+        presets.push("safe", "cursed", "blessed", "shop");
+      }
+      if (presets.length > 0) {
+        const chips = document.createElement("div");
+        chips.className = "preset-chips";
+        for (const p of presets) {
+          const cb = document.createElement("button");
+          cb.textContent = p;
+          cb.onclick = () => session.sendLine(p);
+          chips.appendChild(cb);
+        }
+        el.appendChild(chips);
+      }
+
       const actions = document.createElement("div");
       actions.className = "modal-actions";
       const ok = document.createElement("button");
@@ -242,11 +885,12 @@ function renderPromptModal(req: InputRequest | null): void {
 
   if (req.reqType === WEB_REQ.SELECT_MENU) {
     const menu = session.menus.get(req.arg0);
-    const how = req.arg1; // 0 PICK_NONE, 1 PICK_ONE, 2 PICK_ANY
+    const how = req.arg1;
+    const meta = renderer.getAtlasMeta();
     showModal((el) => {
       const h = document.createElement("h3");
       h.className = "modal-title";
-      h.textContent = menu?.prompt || "Menu";
+      h.textContent = menu?.prompt || "Choose an Option";
       el.appendChild(h);
 
       const list = document.createElement("div");
@@ -260,8 +904,13 @@ function renderPromptModal(req: InputRequest | null): void {
         } else {
           const btn = document.createElement("button");
           btn.className = "menu-item-btn";
+          if (it.tileId !== WEB_TILE_NONE) {
+            btn.appendChild(makeTileSpriteEl(it.tileId, meta));
+          }
+          const span = document.createElement("span");
           const acc = it.accel ? `${String.fromCharCode(it.accel)} - ` : "";
-          btn.textContent = `${acc}${it.text}`;
+          span.textContent = `${acc}${it.text}`;
+          btn.appendChild(span);
           btn.onclick = () => session.sendMenuSelection([{ id: it.id, qty: -1 }]);
           list.appendChild(btn);
         }
@@ -271,7 +920,7 @@ function renderPromptModal(req: InputRequest | null): void {
       const actions = document.createElement("div");
       actions.className = "modal-actions";
       const closeBtn = document.createElement("button");
-      closeBtn.textContent = how === 0 ? "Continue (Space)" : "Cancel (Esc)";
+      closeBtn.textContent = how === 0 ? "Continue" : "Cancel";
       closeBtn.onclick = () => (how === 0 ? session.sendMenuSelection([]) : session.sendMenuCancel());
       actions.appendChild(closeBtn);
       el.appendChild(actions);
@@ -296,7 +945,7 @@ function renderPromptModal(req: InputRequest | null): void {
       actions.className = "modal-actions";
       const ok = document.createElement("button");
       ok.className = "active";
-      ok.textContent = "Continue (Space)";
+      ok.textContent = "Continue";
       ok.onclick = () => session.sendKey(" ");
       actions.appendChild(ok);
       el.appendChild(actions);
@@ -314,7 +963,7 @@ function showSaveExportModal(savedFiles: Record<string, Uint8Array>): void {
     const p = document.createElement("p");
     p.className = "modal-subtitle";
     p.textContent =
-      "Your NetHack 5.0.1 run is persisted in browser IndexedDB. Download a portable .nhsav backup below to transfer devices or guard against browser storage cleanup.";
+      "Your NetHack 5.0.1 run is stored in browser IndexedDB. Download a portable .nhsav backup to transfer devices or guard against browser storage cleanup.";
     el.appendChild(p);
 
     const actions = document.createElement("div");
@@ -368,7 +1017,7 @@ function showStartModal(notice?: string): void {
       const p = document.createElement("p");
       p.className = "modal-subtitle";
       p.textContent =
-        "SharedArrayBuffer is unavailable because Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy headers are missing. Open this app directly via Vite dev or Cloudflare Pages.";
+        "SharedArrayBuffer is unavailable because Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy headers are missing.";
       el.appendChild(p);
     });
     return;
@@ -384,7 +1033,7 @@ function showStartModal(notice?: string): void {
     p.className = "modal-subtitle";
     p.textContent =
       notice ||
-      "Authentic C99 + Lua NetHack 5.0.1 in WebAssembly with dynamic torchlight, CRT/Clean/ASCII modes, full classic keyboard controls, and click-to-move mouse play.";
+      "Tap or click anywhere to move, attack, or open doors. Right-click or long-press any tile for context action bubbles. Classic keyboard shortcuts also work anytime.";
     el.appendChild(p);
 
     const nameInput = document.createElement("input");
@@ -455,7 +1104,10 @@ function showStartModal(notice?: string): void {
   });
 }
 
-// Mode switcher buttons
+// =========================================================================
+// Dock Controls & Mode Switcher
+// =========================================================================
+
 function setMode(m: RenderMode): void {
   renderer.mode = m;
   document.getElementById("btn-mode-crt")!.classList.toggle("active", m === "crt");
@@ -470,7 +1122,17 @@ document.getElementById("btn-mute")!.onclick = (e) => {
   audio.muted = !audio.muted;
   (e.currentTarget as HTMLButtonElement).textContent = audio.muted ? "Muted" : "SFX";
 };
-document.getElementById("btn-inv")!.onclick = () => invDrawerEl.classList.toggle("hidden");
+document.getElementById("btn-actions")!.onclick = () => {
+  hideContextBubble();
+  actionsDeckEl.classList.toggle("hidden");
+};
+document.getElementById("btn-actions-close")!.onclick = () => actionsDeckEl.classList.add("hidden");
+document.getElementById("btn-explore")!.onclick = () =>
+  executeContextAction({ id: "exp", label: "Explore", icon: "*", kind: "auto_explore" });
+document.getElementById("btn-inv")!.onclick = () => {
+  actionsDeckEl.classList.add("hidden");
+  invDrawerEl.classList.toggle("hidden");
+};
 document.getElementById("btn-inv-close")!.onclick = () => invDrawerEl.classList.add("hidden");
 document.getElementById("btn-search")!.onclick = () => session.sendKey("s");
 document.getElementById("btn-wait")!.onclick = () => session.sendKey(".");
@@ -482,9 +1144,23 @@ document.getElementById("btn-zoom-out")!.onclick = () => {
   renderer.zoom = Math.max(1, renderer.zoom - 1);
 };
 
-// Classic 100% keyboard pass-through + modal shortcuts
+// Click on minimap to auto-walk to that room!
+minimapCanvas.addEventListener("click", (e) => {
+  const rect = minimapCanvas.getBoundingClientRect();
+  const tx = Math.floor(((e.clientX - rect.left) / rect.width) * MAP_COLS);
+  const ty = Math.floor(((e.clientY - rect.top) / rect.height) * MAP_ROWS);
+  executeContextAction({ id: "mini_walk", label: "Walk", icon: "", kind: "walk", targetX: tx, targetY: ty });
+});
+
+// =========================================================================
+// Classic Keyboard + Mouse + Mobile Touch (Pinch-Zoom + Long-Press)
+// =========================================================================
+
 window.addEventListener("keydown", (e) => {
   if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+  clearActionQueue();
+  hideContextBubble();
+
   const req = session.currentReq;
   if (!req) return;
 
@@ -529,7 +1205,6 @@ window.addEventListener("keydown", (e) => {
     return;
   }
 
-  // Standard POSKEY / GETCH gameplay
   const arrowMap: Record<string, string> = {
     ArrowLeft: "h",
     ArrowDown: "j",
@@ -569,7 +1244,88 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
-// Mouse hover tooltip & click-to-move/interact
+function handleSmartTileClick(tx: number, ty: number): void {
+  // If NetHack is waiting for a direction ("In what direction?"), clicking ANY tile aims along that vector!
+  if (directionPromptActive) {
+    const dir = tx === session.heroX && ty === session.heroY
+      ? "."
+      : deltaToDirKey(tx - session.heroX, ty - session.heroY);
+    if (dir) session.sendKey(dir);
+    return;
+  }
+
+  if (!session.currentReq || session.currentReq.reqType !== WEB_REQ.POSKEY) return;
+  const cell = session.getCell(tx, ty);
+  if (!cell || !cell.seen) return;
+
+  // If context bubble was open, dismiss it first
+  if (activeContextTile) {
+    hideContextBubble();
+    return;
+  }
+
+  const meta = renderer.getAtlasMeta();
+  const dx = tx - session.heroX;
+  const dy = ty - session.heroY;
+  const dist = Math.max(Math.abs(dx), Math.abs(dy));
+
+  // Clicking on Hero tile opens Hero Context Action Bubble (zero keyboard!)
+  if (dist === 0) {
+    showContextBubble(buildTileContextActions(cell, session.heroX, session.heroY, meta));
+    return;
+  }
+
+  const fgName = cell.fgTile !== WEB_TILE_NONE ? meta?.tiles[cell.fgTile]?.name.toLowerCase() || "" : "";
+
+  // Smart default: clicking a closed door walks adjacent & opens it automatically!
+  if (fgName.includes("closed door")) {
+    executeContextAction({
+      id: "smart_open",
+      label: "Open Door",
+      icon: "o",
+      kind: "walk_then_dir",
+      keys: "o",
+      targetX: tx,
+      targetY: ty,
+    });
+    return;
+  }
+
+  // Smart default: clicking a fountain or altar opens its context action bubble!
+  if (fgName.includes("fountain") || fgName.includes("altar") || fgName.includes("sink")) {
+    showContextBubble(buildTileContextActions(cell, session.heroX, session.heroY, meta));
+    return;
+  }
+
+  // Adjacent hostile / pet / tile -> instant single-step or attack
+  if (dist === 1) {
+    const dir = deltaToDirKey(dx, dy);
+    if (dir) {
+      clearActionQueue();
+      session.sendKey(dir);
+      return;
+    }
+  }
+
+  // Distant explored tile -> smooth client-side A* auto-travel!
+  executeContextAction({
+    id: "smart_walk",
+    label: "Walk",
+    icon: ">",
+    kind: "walk",
+    targetX: tx,
+    targetY: ty,
+  });
+}
+
+function handleContextTileRequest(clientX: number, clientY: number): void {
+  const t = renderer.screenToTile(clientX, clientY);
+  const cell = session.getCell(t.x, t.y);
+  if (!cell || !cell.seen) return;
+  actionsDeckEl.classList.add("hidden");
+  showContextBubble(buildTileContextActions(cell, session.heroX, session.heroY, renderer.getAtlasMeta()));
+}
+
 glCanvas.addEventListener("mousemove", (e) => {
   const t = renderer.screenToTile(e.clientX, e.clientY);
   const cell = session.getCell(t.x, t.y);
@@ -582,9 +1338,10 @@ glCanvas.addEventListener("mousemove", (e) => {
   const meta = renderer.getAtlasMeta();
   const tileMeta = cell.fgTile !== WEB_TILE_NONE ? meta?.tiles[cell.fgTile] : null;
   if (tileMeta) {
+    const clean = tileMeta.name.replace(/,(male|female|nogender)$/i, "");
     const petTag = (cell.mgFlags & MG_FLAGS.PET) !== 0 ? " · Pet" : "";
     const statueTag = (cell.mgFlags & MG_FLAGS.STATUE) !== 0 ? " · Statue" : "";
-    tooltipEl.textContent = `${tileMeta.name}${petTag}${statueTag} (${t.x},${t.y})`;
+    tooltipEl.textContent = `${clean}${petTag}${statueTag} · Right-click for actions`;
     tooltipEl.style.left = `${e.clientX + 14}px`;
     tooltipEl.style.top = `${e.clientY + 14}px`;
     tooltipEl.classList.remove("hidden");
@@ -599,29 +1356,13 @@ glCanvas.addEventListener("mouseleave", () => {
 });
 
 glCanvas.addEventListener("click", (e) => {
-  if (!session.currentReq || session.currentReq.reqType !== WEB_REQ.POSKEY) return;
   const t = renderer.screenToTile(e.clientX, e.clientY);
-  const dx = t.x - session.heroX;
-  const dy = t.y - session.heroY;
-  // Adjacent click sends direct step/attack key; distant click uses native NetHack poskey travel
-  if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx !== 0 || dy !== 0)) {
-    const dirTable: Record<string, string> = {
-      "-1,0": "h",
-      "1,0": "l",
-      "0,-1": "k",
-      "0,1": "j",
-      "-1,-1": "y",
-      "1,-1": "u",
-      "-1,1": "b",
-      "1,1": "n",
-    };
-    const key = dirTable[`${dx},${dy}`];
-    if (key) {
-      session.sendKey(key);
-      return;
-    }
-  }
-  session.sendPosClick(t.x, t.y, 1);
+  handleSmartTileClick(t.x, t.y);
+});
+
+glCanvas.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  handleContextTileRequest(e.clientX, e.clientY);
 });
 
 glCanvas.addEventListener(
@@ -634,12 +1375,77 @@ glCanvas.addEventListener(
   { passive: false }
 );
 
-// Boot asset load + 60 FPS loop
+// Mobile Touch Support: Tap, 320 ms Long-Press Context Bubble, and Pinch-to-Zoom!
+let longPressTimer: number | null = null;
+let longPressFired = false;
+let pinchStartDist = 0;
+let pinchStartZoom = 2;
+
+glCanvas.addEventListener(
+  "touchstart",
+  (e) => {
+    if (e.touches.length === 2) {
+      if (longPressTimer) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchStartDist = Math.hypot(dx, dy);
+      pinchStartZoom = renderer.zoom;
+      return;
+    }
+    if (e.touches.length === 1) {
+      longPressFired = false;
+      const touch = e.touches[0];
+      longPressTimer = window.setTimeout(() => {
+        longPressFired = true;
+        handleContextTileRequest(touch.clientX, touch.clientY);
+      }, 320);
+    }
+  },
+  { passive: true }
+);
+
+glCanvas.addEventListener(
+  "touchmove",
+  (e) => {
+    if (longPressTimer) {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
+    }
+    if (e.touches.length === 2 && pinchStartDist > 0) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const ratio = Math.hypot(dx, dy) / pinchStartDist;
+      renderer.zoom = Math.max(1, Math.min(4, Math.round(pinchStartZoom * ratio)));
+    }
+  },
+  { passive: true }
+);
+
+glCanvas.addEventListener("touchend", (e) => {
+  if (longPressTimer) {
+    clearTimeout(longPressTimer);
+    longPressTimer = null;
+  }
+  if (longPressFired) {
+    e.preventDefault();
+    longPressFired = false;
+  }
+});
+
+// Expose DIRS_8 check helper for quick debugging if needed
+void DIRS_8;
+
+// Boot asset load + 60 FPS render & world-bubble tracking loop
 async function boot(): Promise<void> {
+  buildActionsDeck();
   await renderer.loadAssets();
   showStartModal();
   const loop = (now: number) => {
     renderer.render(session, now);
+    syncWorldBubbles(now);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

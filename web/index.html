@@ -11,7 +11,16 @@
       <canvas id="gl-canvas"></canvas>
       <canvas id="hud-canvas"></canvas>
 
-      <!-- Top-left message feed -->
+      <!-- World-anchored floating message bubbles over game objects -->
+      <div id="world-bubbles"></div>
+
+      <!-- World-anchored context-aware action bubble for clicked/right-clicked tile -->
+      <div id="context-bubble" class="hud-card hidden"></div>
+
+      <!-- Zero-typing 8-direction compass overlay when NetHack asks "In what direction?" -->
+      <div id="dir-pad" class="hidden"></div>
+
+      <!-- Top-left compact message feed -->
       <section id="msg-panel" class="hud-card">
         <div id="msg-log"></div>
       </section>
@@ -31,13 +40,23 @@
       <!-- Hover tooltip -->
       <div id="tile-tooltip" class="hidden"></div>
 
-      <!-- Collapsible persistent inventory drawer -->
+      <!-- Visual categorized inventory drawer with 1-click item verb bubbles -->
       <aside id="inv-drawer" class="hud-card hidden">
         <div class="drawer-hdr">
           <span>Inventory</span>
           <button id="btn-inv-close">x</button>
         </div>
+        <div id="inv-tabs" class="inv-tabs"></div>
         <div id="inv-list"></div>
+      </aside>
+
+      <!-- Zero-typing Actions Deck popup -->
+      <aside id="actions-deck" class="hud-card hidden">
+        <div class="drawer-hdr">
+          <span>Dungeon Actions</span>
+          <button id="btn-actions-close">x</button>
+        </div>
+        <div id="actions-grid" class="actions-grid"></div>
       </aside>
 
       <!-- Bottom-left status HUD -->
@@ -63,9 +82,11 @@
         </div>
       </section>
 
-      <!-- Bottom-right quick action & mode dock -->
+      <!-- Bottom-right zero-keyboard action & display dock -->
       <section id="dock-panel" class="hud-card">
-        <button id="btn-inv" title="Inventory (i)">Inv <kbd>i</kbd></button>
+        <button id="btn-actions" class="primary-btn" title="All Actions (no keyboard needed)">Actions</button>
+        <button id="btn-explore" title="Auto-Explore nearest unseen room">Explore</button>
+        <button id="btn-inv" title="Visual Inventory (i)">Bag <kbd>i</kbd></button>
         <button id="btn-search" title="Search (s)">Search <kbd>s</kbd></button>
         <button id="btn-wait" title="Wait (.)">Wait <kbd>.</kbd></button>
         <button id="btn-save" title="Save & Export (S)">Save <kbd>S</kbd></button>
