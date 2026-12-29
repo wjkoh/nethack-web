@@ -85,6 +85,15 @@ export function hasNearbyLiveHostile(
   return false;
 }
 
+/**
+ * NetHack 5.0.1 rejects plain '.' (wait) and 's' (search) when a hostile monster is adjacent
+ * unless prefixed with 'm' ("Use 'm' prefix to force..."). Automatically prefix 'm' when
+ * clicking Wait or Search with an adjacent hostile so Elbereth resting works in Modern mode.
+ */
+export function buildWaitOrSearchKeys(action: "." | "s", hostileAdjacent: boolean): string {
+  return hostileAdjacent ? `m${action}` : action;
+}
+
 export function isExploreInterestingCell(
   cell: MapCell | null | undefined,
   meta: AtlasMeta | null,

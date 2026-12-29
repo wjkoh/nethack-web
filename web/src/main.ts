@@ -19,6 +19,7 @@ import {
 } from "./engine/session";
 import {
   DIRS_8,
+  buildWaitOrSearchKeys,
   deltaToDirKey,
   findAutoExploreTarget,
   findNearestSeenFeature,
@@ -4236,16 +4237,30 @@ document.getElementById("btn-inv-close")!.onclick = () => {
   expandedInvSlot = null;
   invDrawerEl.classList.add("hidden");
 };
-document.getElementById("btn-search")!.onclick = () => {
+function triggerSearchTurn(): void {
   clearPersistentBubbles();
   audio.playSearch();
   renderer.triggerSearchPulse(session.heroX, session.heroY);
-  session.sendKey("s");
-};
-document.getElementById("btn-wait")!.onclick = () => {
+  const seq = buildWaitOrSearchKeys("s", hasNearbyHostile(1));
+  if (seq.length === 1) {
+    session.sendKey(seq);
+  } else {
+    executeContextAction({ id: "forced_search", label: "Search", icon: "s", kind: "keys", keys: seq });
+  }
+}
+
+function triggerWaitTurn(): void {
   clearPersistentBubbles();
-  session.sendKey(".");
-};
+  const seq = buildWaitOrSearchKeys(".", hasNearbyHostile(1));
+  if (seq.length === 1) {
+    session.sendKey(seq);
+  } else {
+    executeContextAction({ id: "forced_wait", label: "Wait", icon: ".", kind: "keys", keys: seq });
+  }
+}
+
+document.getElementById("btn-search")!.onclick = () => triggerSearchTurn();
+document.getElementById("btn-wait")!.onclick = () => triggerWaitTurn();
 const touchDpadEl = document.getElementById("touch-dpad");
 const btnDpadEl = document.getElementById("btn-dpad");
 btnDpadEl?.addEventListener("click", () => {
@@ -4689,16 +4704,12 @@ window.addEventListener("keydown", (e) => {
     }
     if (low === "r") {
       e.preventDefault();
-      clearPersistentBubbles();
-      audio.playSearch();
-      renderer.triggerSearchPulse(session.heroX, session.heroY);
-      session.sendKey("s");
+      triggerSearchTurn();
       return;
     }
     if (e.key === ".") {
       e.preventDefault();
-      clearPersistentBubbles();
-      session.sendKey(".");
+      triggerWaitTurn();
       return;
     }
     if (e.key >= "1" && e.key <= "4") {

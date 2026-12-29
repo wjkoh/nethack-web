@@ -12,6 +12,7 @@ import {
   type MapCell,
 } from "../src/engine/session.ts";
 import {
+  buildWaitOrSearchKeys,
   findPathAStar,
   findAutoExploreTarget,
   findNearestSeenFeature,
@@ -1232,5 +1233,16 @@ const multiBillRow = parseItemDescription("200 zorkmids, 2 scrolls of identify")
 assert.equal(multiBillRow.qty, 2);
 assert.equal(multiBillRow.price, 200);
 assert.equal(multiBillRow.name, "Scrolls of Identify");
+
+// 46. Reinforcing an existing engraving ("add to the writing in the dust") keeps Elbereth quick-assist
+const reinforceEngrave = buildGetlinAssist("What do you want to add to the writing in the dust here?");
+assert.equal(reinforceEngrave.kind, "engrave", "Adding to dust writing must trigger engrave assist");
+assert.ok(reinforceEngrave.options.some((o) => o.value === "Elbereth"), "Elbereth quick-button must appear when reinforcing");
+
+// 47. Wait and Search prefix 'm' when a hostile is adjacent (NetHack 5.0.1 Elbereth resting)
+assert.equal(buildWaitOrSearchKeys(".", false), ".");
+assert.equal(buildWaitOrSearchKeys(".", true), "m.");
+assert.equal(buildWaitOrSearchKeys("s", false), "s");
+assert.equal(buildWaitOrSearchKeys("s", true), "ms");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

@@ -506,7 +506,7 @@ export function buildGetlinAssist(
     };
   }
 
-  if (/\b(engrave|write|burn|frost|melt|carve|inscribe)\b|add to the engraving/.test(low)) {
+  if (/\b(engrave|write|writing|burn|frost|melt|carve|inscribe)\b|add to the (?:engraving|writing|graffiti)/.test(low)) {
     return {
       kind: "engrave",
       title: trimmed,
