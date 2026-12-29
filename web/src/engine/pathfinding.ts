@@ -89,9 +89,14 @@ export function isCellWalkable(
     return allowGoal;
   }
 
-  // Inspect background terrain if entity sits on top; otherwise foreground tile
-  const tileId =
-    cell.fgTile < 1272 && cell.bgTile !== WEB_TILE_NONE ? cell.bgTile : cell.fgTile;
+  // Inspect background terrain if entity sits on top, ignoring placeholder stone/unexplored/nothing bgTile
+  let tileId = cell.fgTile;
+  if (cell.fgTile < 1272 && cell.bgTile !== WEB_TILE_NONE) {
+    const bgName = meta?.tiles[cell.bgTile]?.name.toLowerCase() || "";
+    if (bgName && bgName !== "stone" && bgName !== "unexplored" && bgName !== "nothing") {
+      tileId = cell.bgTile;
+    }
+  }
 
   // Check closed doors, walls, solid stone, lava, water, iron bars, traps
   const tMeta = tileId !== WEB_TILE_NONE ? meta?.tiles[tileId] : null;

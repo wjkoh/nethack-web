@@ -363,6 +363,7 @@ function initDialogKeyboardFocus(container: HTMLElement): void {
 
 const knownLockedDoors = new Set<string>();
 const knownLockedContainers = new Set<string>();
+const knownFloorShopPrices = new Map<string, number>();
 let recentShopDebtAlert = false;
 let faceDirty = false;
 let stuckBoulder: { levelEpoch: number; x: number; y: number } | null = null;
@@ -677,6 +678,12 @@ const session = new NetHackBrowserSession({
     } else if (/\b(unpaid items|you owe|please pay)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
       recentShopDebtAlert = true;
       renderFloorContextBar();
+    } else if (/^you see here .+\(for sale,\s*\d+\s*zorkmid/i.test(lowSfx)) {
+      const m = lowSfx.match(/\(for sale,\s*(\d+)\s*zorkmid/i);
+      if (m) {
+        knownFloorShopPrices.set(`${session.levelEpoch}:${session.heroX},${session.heroY}`, parseInt(m[1], 10));
+        renderFloorContextBar();
+      }
     } else if (/\b(cream pie|venom|grease)\b/.test(lowSfx) && /\b(face|eyes|blind|splash)\b/.test(lowSfx)) {
       faceDirty = true;
       renderFloorContextBar();
@@ -2366,17 +2373,22 @@ function renderFloorContextBar(): void {
         chip.appendChild(makeTileSpriteEl(fi.tileId, meta));
       }
       const parsed = parseItemDescription(fi.name);
+      const tileShopPrice =
+        items.length === 1
+          ? knownFloorShopPrices.get(`${session.levelEpoch}:${session.heroX},${session.heroY}`) ?? null
+          : null;
+      const effectivePrice = parsed.price ?? tileShopPrice;
       const sp = document.createElement("span");
       sp.textContent = parsed.qty > 1 ? `${parsed.qty}× ${parsed.name}` : parsed.name;
       chip.appendChild(sp);
-      if (parsed.unpaid || parsed.price !== null) {
+      if (parsed.unpaid || effectivePrice !== null) {
         const pb = document.createElement("span");
         pb.className = "pill pill-shop";
         pb.textContent = parsed.unpaid
-          ? parsed.price !== null
-            ? `Unpaid · ${parsed.price} Au`
+          ? effectivePrice !== null
+            ? `Unpaid · ${effectivePrice} Au`
             : "Unpaid"
-          : `${parsed.price} Au`;
+          : `${effectivePrice} Au`;
         chip.appendChild(pb);
       }
       if ((fi.flags & WEB_OBJ.BKNOWN) !== 0) {

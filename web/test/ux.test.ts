@@ -1093,4 +1093,25 @@ assert.ok(expTarget, "Must find reachable frontier through doorway");
 const expPath = findPathAStar(dCells, { x: 10, y: 5 }, expTarget, fakeMeta, false);
 assert.ok(expPath.length > 0, "Auto-Explore target from doorway must always have a valid A* path");
 
+// 40. Floor items sitting on placeholder stone/unexplored bgTile must remain walkable for Auto-Explore & A*
+const SHURIKEN_ID = 820;
+const STONE_ID = 1469;
+fakeMeta.tiles[SHURIKEN_ID] = { id: SHURIKEN_ID, x: 0, y: 0, sheet: "objects", name: "shuriken", light: null };
+fakeMeta.tiles[STONE_ID] = { id: STONE_ID, x: 0, y: 0, sheet: "other", name: "stone", light: null };
+const itemCorridorCell: MapCell = {
+  x: 12,
+  y: 5,
+  seen: true,
+  fgTile: SHURIKEN_ID,
+  bgTile: STONE_ID,
+  mgFlags: 0,
+  ttyChar: 41,
+  ttyColor: 7,
+};
+assert.equal(
+  isCellWalkable(itemCorridorCell, fakeMeta, false),
+  true,
+  "An item on placeholder stone bgTile must never block corridors for Auto-Explore or A*"
+);
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
