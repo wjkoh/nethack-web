@@ -51,15 +51,23 @@ import {
   cleanMenuOption,
   extractDeathCause,
   formatLogLine,
+  isAttributesWindow,
   isAutoFloorListWindow,
+  isConductsWindow,
   isDiscoveriesWindow,
   isDoWhatMenuPrompt,
+  isDungeonOverviewWindow,
   isEndgameDisclosurePrompt,
   isEngineNoiseMessage,
   isItemListWindowTitle,
+  isSpellMenuPrompt,
   looksLikeItemLine,
+  parseAttributesWindow,
+  parseConductsWindow,
   parseDiscoveriesLines,
+  parseDungeonOverviewWindow,
   parseItemDescription,
+  parseSpellMenuRow,
   parseTextWindowContent,
   parseYnPromptMeta,
   shouldHideTerminalHint,
@@ -1245,6 +1253,11 @@ function renderParsedItemBlock(item: ParsedItem): HTMLElement {
   };
 
   if (item.statusTag) addPill(item.statusTag, item.isEquipped ? "pill-equipped" : "pill-uncursed");
+  if (item.unpaid) {
+    addPill(item.price !== null ? `Unpaid · ${item.price} Au` : "Unpaid", "pill-shop");
+  } else if (item.price !== null) {
+    addPill(`${item.price} Au`, "pill-shop");
+  }
   if (item.enchant) addPill(item.enchant, "pill-enchant");
   if (item.charges) addPill(`Charges ${item.charges}`, "pill-qty");
   if (item.buc === "blessed") addPill("Blessed", "pill-blessed");
@@ -1764,6 +1777,16 @@ function renderFloorContextBar(): void {
       const sp = document.createElement("span");
       sp.textContent = parsed.qty > 1 ? `${parsed.qty}× ${parsed.name}` : parsed.name;
       chip.appendChild(sp);
+      if (parsed.unpaid || parsed.price !== null) {
+        const pb = document.createElement("span");
+        pb.className = "pill pill-shop";
+        pb.textContent = parsed.unpaid
+          ? parsed.price !== null
+            ? `Unpaid · ${parsed.price} Au`
+            : "Unpaid"
+          : `${parsed.price} Au`;
+        chip.appendChild(pb);
+      }
       if ((fi.flags & WEB_OBJ.BKNOWN) !== 0) {
         const b = document.createElement("span");
         if ((fi.flags & WEB_OBJ.BLESSED) !== 0) {
@@ -2026,6 +2049,103 @@ function hideModal(): void {
   modalCardEl.classList.remove("frameless");
   modalBackdropEl.onclick = null;
   modalCardEl.innerHTML = "";
+}
+
+function renderNativeInfoSheet(
+  el: HTMLElement,
+  h: HTMLElement,
+  rawLines: ReadonlyArray<string>
+): boolean {
+  if (isAttributesWindow(rawLines)) {
+    const attrData = parseAttributesWindow(rawLines);
+    h.textContent = "Hero Attributes";
+    const sheet = document.createElement("div");
+    sheet.className = "stat-sheet";
+    for (const sec of attrData.sections) {
+      const card = document.createElement("div");
+      card.className = "stat-sheet-card";
+      const st = document.createElement("div");
+      st.className = "stat-sheet-hdr";
+      st.textContent = sec.title;
+      card.appendChild(st);
+      const grid = document.createElement("div");
+      grid.className = "stat-trait-list";
+      for (const item of sec.items) {
+        const row = document.createElement("div");
+        row.className = "stat-trait-row";
+        row.textContent = item;
+        grid.appendChild(row);
+      }
+      card.appendChild(grid);
+      sheet.appendChild(card);
+    }
+    el.appendChild(sheet);
+    return true;
+  }
+  if (isConductsWindow(rawLines)) {
+    const conducts = parseConductsWindow(rawLines);
+    h.textContent = "Voluntary Conducts";
+    const list = document.createElement("div");
+    list.className = "stat-trait-list";
+    for (const c of conducts) {
+      const row = document.createElement("div");
+      row.className = "conduct-row";
+      const badge = document.createElement("span");
+      badge.className = /\b(never|not|kept|strict|illiterate|vegetarian|vegan|foodless|atheist|pacifist)\b/i.test(c)
+        ? "pill pill-blessed"
+        : "pill pill-uncursed";
+      badge.textContent = badge.className.includes("blessed") ? "Active" : "Note";
+      const txt = document.createElement("span");
+      txt.textContent = c;
+      row.append(badge, txt);
+      list.appendChild(row);
+    }
+    el.appendChild(list);
+    return true;
+  }
+  if (isDungeonOverviewWindow(rawLines)) {
+    const branches = parseDungeonOverviewWindow(rawLines);
+    h.textContent = "Dungeon Overview";
+    const tree = document.createElement("div");
+    tree.className = "stat-sheet";
+    for (const br of branches) {
+      const card = document.createElement("div");
+      card.className = "stat-sheet-card";
+      const st = document.createElement("div");
+      st.className = "stat-sheet-hdr";
+      st.textContent = br.branch;
+      card.appendChild(st);
+      for (const lv of br.levels) {
+        const row = document.createElement("div");
+        row.className = "overview-level-row";
+        const lvTag = document.createElement("strong");
+        lvTag.textContent = lv.label;
+        row.appendChild(lvTag);
+        if (lv.notes.length > 0) {
+          const notes = document.createElement("div");
+          notes.className = "overview-notes";
+          for (const n of lv.notes) {
+            const chip = document.createElement("span");
+            chip.className = /altar|temple/i.test(n)
+              ? "pill pill-blessed"
+              : /shop|store|emporium/i.test(n)
+              ? "pill pill-shop"
+              : /fountain|sink|throne/i.test(n)
+              ? "pill pill-enchant"
+              : "pill pill-uncursed";
+            chip.textContent = n;
+            notes.appendChild(chip);
+          }
+          row.appendChild(notes);
+        }
+        card.appendChild(row);
+      }
+      tree.appendChild(card);
+    }
+    el.appendChild(tree);
+    return true;
+  }
+  return false;
 }
 
 function renderPromptModal(req: InputRequest): void {
@@ -2385,6 +2505,114 @@ function renderPromptModal(req: InputRequest): void {
         confirmBtn.disabled = n === 0;
       };
 
+      // Native Stat Sheets for PICK_NONE info menus (Attributes Ctrl-X, Conducts #conduct, Overview Ctrl-O)
+      if (how === 0) {
+        const menuRawLines = (menu?.items || []).map((it) => it.text);
+        if (renderNativeInfoSheet(el, h, menuRawLines)) {
+          const actions = document.createElement("div");
+          actions.className = "modal-actions";
+          const closeBtn = document.createElement("button");
+          closeBtn.className = "active";
+          closeBtn.textContent = "Continue";
+          closeBtn.onclick = () => session.sendMenuSelection([]);
+          actions.appendChild(closeBtn);
+          el.appendChild(actions);
+          return;
+        }
+      }
+
+      // Rich Visual Spell Cards for Cast Spell / Known Spells menus (name, school, fail %, Pw cost, memory bar)
+      if (isSpellMenuPrompt(h.textContent || "")) {
+        const [curPw] = session.getPw();
+        const schoolTileMap: Record<string, number> = {
+          attack: 1167,
+          healing: 1165,
+          divination: 1176,
+          enchantment: 1178,
+          clerical: 1189,
+          escape: 1191,
+          matter: 1157,
+        };
+        for (const it of menu?.items || []) {
+          if (it.id === 0) continue;
+          const sp = parseSpellMenuRow(it.text);
+          const btn = document.createElement("button");
+          btn.className = sp ? "menu-item-btn spell-card-btn" : "menu-item-btn";
+          if (it.accel) {
+            btn.appendChild(makeKeycapEl(String.fromCharCode(it.accel), "slot-keycap classic-only"));
+          }
+          if (sp) {
+            const bookTid = schoolTileMap[sp.category.toLowerCase()] ?? 1158;
+            btn.appendChild(makeTileSpriteEl(bookTid, meta));
+            const body = document.createElement("div");
+            body.className = "spell-card-body";
+            const top = document.createElement("div");
+            top.className = "spell-card-top";
+            const nm = document.createElement("strong");
+            nm.textContent = sp.name;
+            top.appendChild(nm);
+
+            const badges = document.createElement("div");
+            badges.className = "item-badges";
+            const catPill = document.createElement("span");
+            catPill.className = "pill pill-uncursed";
+            catPill.textContent = sp.category;
+            badges.appendChild(catPill);
+
+            const costPill = document.createElement("span");
+            costPill.className = curPw < sp.energyCost ? "pill pill-cursed" : "pill pill-enchant";
+            costPill.textContent = `Lv ${sp.level} · ${sp.energyCost} Pw`;
+            badges.appendChild(costPill);
+
+            const failPill = document.createElement("span");
+            failPill.className =
+              sp.failPct === 0 ? "pill pill-blessed" : sp.failPct <= 25 ? "pill pill-shop" : "pill pill-cursed";
+            failPill.textContent = `${sp.failPct}% fail`;
+            badges.appendChild(failPill);
+            top.appendChild(badges);
+            body.appendChild(top);
+
+            const memWrap = document.createElement("div");
+            memWrap.className = "spell-mem-row";
+            const memTrack = document.createElement("div");
+            memTrack.className = "spell-mem-track";
+            const memFill = document.createElement("div");
+            memFill.className =
+              sp.retentionPct === 0
+                ? "spell-mem-fill low"
+                : sp.retentionPct <= 30
+                ? "spell-mem-fill warn"
+                : "spell-mem-fill";
+            memFill.style.width = `${Math.max(0, Math.min(100, sp.retentionPct))}%`;
+            memTrack.appendChild(memFill);
+            const memLbl = document.createElement("span");
+            memLbl.className = "spell-mem-lbl";
+            memLbl.textContent = `Memory ${sp.retentionLabel}`;
+            memWrap.append(memTrack, memLbl);
+            body.appendChild(memWrap);
+            btn.appendChild(body);
+          } else {
+            const body = document.createElement("div");
+            body.className = "menu-opt-body";
+            const title = document.createElement("strong");
+            title.textContent = stripKeyPrefix(it.text).replace(/^\[|\]$/g, "");
+            body.appendChild(title);
+            btn.appendChild(body);
+          }
+          btn.onclick = () => session.sendMenuSelection([{ id: it.id, qty: -1 }]);
+          list.appendChild(btn);
+        }
+        el.appendChild(list);
+        const actions = document.createElement("div");
+        actions.className = "modal-actions";
+        const closeBtn = document.createElement("button");
+        closeBtn.textContent = "Cancel";
+        closeBtn.onclick = () => session.sendMenuCancel();
+        actions.appendChild(closeBtn);
+        el.appendChild(actions);
+        return;
+      }
+
       // Clean, prioritized rendering for verbose NetHack "Do what with ...?" item & container action menus
       if (how === 1 && isDoWhatMenuPrompt(h.textContent || "")) {
         const ranked = (menu?.items || [])
@@ -2688,8 +2916,10 @@ function renderPromptModal(req: InputRequest): void {
         .map((l) => l.trim())
         .filter((l) => l.length > 0 && l.replace(/:$/, "") !== parsed.title);
 
-      // Render Discoveries Codex with categorized sections, 24x24 sprites, and appearance clues!
-      if (isDiscoveriesWindow(parsed.title, rawLines)) {
+      // Structured native stat sheets for Attributes (Ctrl-X), Conducts (#conduct), and Dungeon Overview (Ctrl-O)
+      if (renderNativeInfoSheet(el, h, rawLines)) {
+        // rendered natively
+      } else if (isDiscoveriesWindow(parsed.title, rawLines)) {
         const entries = parseDiscoveriesLines(rawLines);
         h.textContent = "Discoveries Codex";
         const discovered = entries.filter((e) => !e.roleKnown);

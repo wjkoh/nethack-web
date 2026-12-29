@@ -15,6 +15,23 @@ export interface ParsedItem {
   charges: string | null;
   statusTag: string | null;
   isEquipped: boolean;
+  unpaid: boolean;
+  price: number | null;
+}
+
+export interface ParsedSpell {
+  name: string;
+  level: number;
+  energyCost: number;
+  category: string;
+  failPct: number;
+  retentionPct: number;
+  retentionLabel: string;
+}
+
+export interface ParsedOverviewBranch {
+  branch: string;
+  levels: Array<{ label: string; notes: string[] }>;
 }
 
 export interface CleanMenuOption {
@@ -140,17 +157,25 @@ export function parseItemDescription(rawText: string): ParsedItem {
   let charges: string | null = null;
   let statusTag: string | null = null;
   let isEquipped = false;
+  let unpaid = false;
+  let price: number | null = null;
 
-  // Extract parenthetical annotations from the right, e.g. "(being worn)", "(0:5)", "(weapon in right hand)"
+  // Extract parenthetical annotations from the right, e.g. "(being worn)", "(0:5)", "(unpaid, 100 zorkmids)"
   const parenRegex = /\(([^()]+)\)\s*$/;
   let guard = 0;
-  while (parenRegex.test(s) && guard++ < 4) {
+  while (parenRegex.test(s) && guard++ < 5) {
     const m = s.match(parenRegex)!;
     const inner = m[1].trim();
     const low = inner.toLowerCase();
     s = s.slice(0, m.index).trim();
 
-    if (/^\d+:\d+$/.test(inner) || /^no charge/i.test(inner)) {
+    const priceMatch = low.match(/(\d+)\s*zorkmid/i);
+    if (low.includes("unpaid")) {
+      unpaid = true;
+      if (priceMatch) price = parseInt(priceMatch[1], 10);
+    } else if (low.includes("for sale") || (priceMatch && (low.includes("cost") || low.includes("each")))) {
+      if (priceMatch) price = parseInt(priceMatch[1], 10);
+    } else if (/^\d+:\d+$/.test(inner) || /^no charge/i.test(inner)) {
       charges = inner;
     } else if (low.includes("weapon in") || low === "wielded") {
       statusTag = "Wielded";
@@ -210,6 +235,8 @@ export function parseItemDescription(rawText: string): ParsedItem {
     charges,
     statusTag,
     isEquipped,
+    unpaid,
+    price,
   };
 }
 
@@ -944,6 +971,112 @@ export function classifyDoWhatOption(
   }
 
   return { label: stripped, tier: "more", rank: 50 };
+}
+
+export function isSpellMenuPrompt(prompt: string): boolean {
+  return /choose which spell to cast|currently known spells|reordering spells/i.test(prompt.trim());
+}
+
+/**
+ * Parse a NetHack 5.0.1 dospellmenu() row:
+ *   "force bolt            1   attack         0%     100%"
+ *   "healing               1   healing       12%  Forgotten"
+ */
+export function parseSpellMenuRow(rawText: string): ParsedSpell | null {
+  const s = stripKeyPrefix(rawText).trim();
+  if (!s || /^name\s+level\s+category/i.test(s) || /^\[sort spells\]$/i.test(s)) return null;
+  const m = s.match(/^(.+?)\s+(\d+)\s+([a-zA-Z]+)\s+(\d+)%\s+(\d+%|Forgotten)(?:\s|$)/i);
+  if (!m) return null;
+  const level = parseInt(m[2], 10);
+  const failPct = parseInt(m[4], 10);
+  const retRaw = m[5];
+  const retentionPct = /forgotten/i.test(retRaw) ? 0 : parseInt(retRaw, 10);
+  return {
+    name: titleCase(m[1].trim()),
+    level,
+    energyCost: level * 5,
+    category: titleCase(m[3].trim()),
+    failPct,
+    retentionPct,
+    retentionLabel: /forgotten/i.test(retRaw) ? "Forgotten" : `${retentionPct}%`,
+  };
+}
+
+export function isAttributesWindow(lines: ReadonlyArray<string>): boolean {
+  return lines.some((l) =>
+    /(?:'s attributes:|^\s*(?:Base|Final|Current) Attributes:|^\s*Background:\s*$)/i.test(l)
+  );
+}
+
+export function parseAttributesWindow(lines: ReadonlyArray<string>): {
+  sections: Array<{ title: string; items: string[] }>;
+} {
+  const sections: Array<{ title: string; items: string[] }> = [];
+  let cur: { title: string; items: string[] } | null = null;
+  for (const raw of lines) {
+    const t = raw.trim();
+    if (!t || /'s attributes:\s*$/i.test(t)) continue;
+    if (/^[A-Za-z][A-Za-z\s]{2,36}:$/.test(t)) {
+      cur = { title: t.replace(/:$/, ""), items: [] };
+      sections.push(cur);
+    } else {
+      if (!cur) {
+        cur = { title: "Hero Attributes", items: [] };
+        sections.push(cur);
+      }
+      cur.items.push(t);
+    }
+  }
+  return { sections };
+}
+
+export function isConductsWindow(lines: ReadonlyArray<string>): boolean {
+  return lines.some((l) => /^\s*Voluntary challenges:/i.test(l));
+}
+
+export function parseConductsWindow(lines: ReadonlyArray<string>): string[] {
+  return lines
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0 && !/^Voluntary challenges:?$/i.test(l));
+}
+
+export function isDungeonOverviewWindow(lines: ReadonlyArray<string>): boolean {
+  const nonEmpty = lines.map((l) => l.trim()).filter(Boolean);
+  if (nonEmpty.length < 2) return false;
+  return nonEmpty.some((l) =>
+    /^The Dungeons of Doom|^The Gnomish Mines|^Sokoban|^Gehennom|^The Quest/i.test(l)
+  );
+}
+
+export function parseDungeonOverviewWindow(lines: ReadonlyArray<string>): ParsedOverviewBranch[] {
+  const branches: ParsedOverviewBranch[] = [];
+  let curBranch: ParsedOverviewBranch | null = null;
+  let curLevel: { label: string; notes: string[] } | null = null;
+
+  for (const raw of lines) {
+    const t = raw.trim();
+    if (!t) continue;
+    if (!raw.startsWith(" ") && !/^Level\s+\d+/i.test(t) && !t.startsWith("-")) {
+      curBranch = { branch: t.replace(/:$/, ""), levels: [] };
+      branches.push(curBranch);
+      curLevel = null;
+    } else if (/^Level\s+\d+/i.test(t)) {
+      if (!curBranch) {
+        curBranch = { branch: "Dungeon", levels: [] };
+        branches.push(curBranch);
+      }
+      const colonIdx = t.indexOf(":");
+      const label = colonIdx !== -1 ? t.slice(0, colonIdx).trim() : t;
+      const rest = colonIdx !== -1 ? t.slice(colonIdx + 1).trim() : "";
+      curLevel = { label, notes: rest ? [rest] : [] };
+      curBranch.levels.push(curLevel);
+    } else if (curLevel) {
+      curLevel.notes.push(t);
+    } else if (curBranch) {
+      curBranch.levels.push({ label: t, notes: [] });
+    }
+  }
+  return branches;
 }
 
 /**

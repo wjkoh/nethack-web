@@ -26,15 +26,23 @@ import {
   extractDeathCause,
   formatBubbleText,
   formatLogLine,
+  isAttributesWindow,
   isAutoFloorListWindow,
+  isConductsWindow,
   isDiscoveriesWindow,
   isDoWhatMenuPrompt,
+  isDungeonOverviewWindow,
   isEndgameDisclosurePrompt,
   isEngineNoiseMessage,
   isItemListWindowTitle,
+  isSpellMenuPrompt,
   looksLikeItemLine,
+  parseAttributesWindow,
+  parseConductsWindow,
   parseDiscoveriesLines,
+  parseDungeonOverviewWindow,
   parseItemDescription,
+  parseSpellMenuRow,
   parseTextWindowContent,
   parseYnPromptMeta,
   shouldHideTerminalHint,
@@ -662,5 +670,55 @@ const burnedEngrBubble = classifyMessageToWorldBubble(
   fakeMeta
 );
 assert.equal(burnedEngrBubble?.tone, "lore", "Burned floor engraving preamble must be lore, not fire alert");
+
+// 31. Native Spell Cards, Unpaid Shop Tags, Attributes, Conducts, and Dungeon Overview parsers
+assert.equal(isSpellMenuPrompt("Choose which spell to cast"), true);
+assert.equal(isSpellMenuPrompt("Currently known spells"), true);
+const spForce = parseSpellMenuRow("a - force bolt            1   attack         0%     100%");
+assert.ok(spForce);
+assert.equal(spForce.name, "Force Bolt");
+assert.equal(spForce.level, 1);
+assert.equal(spForce.energyCost, 5);
+assert.equal(spForce.category, "Attack");
+assert.equal(spForce.failPct, 0);
+assert.equal(spForce.retentionPct, 100);
+const spForgot = parseSpellMenuRow("b - healing               1   healing       25%  Forgotten");
+assert.ok(spForgot);
+assert.equal(spForgot.retentionPct, 0);
+assert.equal(spForgot.retentionLabel, "Forgotten");
+
+const unpaidPotion = parseItemDescription("a ruby potion (unpaid, 150 zorkmids)");
+assert.equal(unpaidPotion.name, "Ruby Potion");
+assert.equal(unpaidPotion.unpaid, true);
+assert.equal(unpaidPotion.price, 150);
+
+const forSaleScroll = parseItemDescription("a scroll labeled ZELGO MER (for sale, 80 zorkmids)");
+assert.equal(forSaleScroll.unpaid, false);
+assert.equal(forSaleScroll.price, 80);
+
+const attrLines = [
+  "Base Attributes:",
+  "You are piously aligned.",
+  "You are fire resistant.",
+  "You are stealthy.",
+];
+assert.equal(isAttributesWindow(attrLines), true);
+assert.equal(parseAttributesWindow(attrLines).sections[0].items.length, 3);
+
+const conductLines = ["Voluntary challenges:", "You have never eaten anything.", "You have been an atheist."];
+assert.equal(isConductsWindow(conductLines), true);
+assert.equal(parseConductsWindow(conductLines).length, 2);
+
+const overviewLines = [
+  "The Dungeons of Doom",
+  "  Level 1:  stairs up, general store",
+  "  Level 2:  altar (lawful), fountain",
+  "The Gnomish Mines",
+  "  Level 5:  Minetown",
+];
+assert.equal(isDungeonOverviewWindow(overviewLines), true);
+const parsedOv = parseDungeonOverviewWindow(overviewLines);
+assert.equal(parsedOv.length, 2);
+assert.equal(parsedOv[0].levels.length, 2);
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

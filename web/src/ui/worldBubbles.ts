@@ -177,7 +177,7 @@ export function classifyMessageToWorldBubble(
     low === "the door opens." ||
     low === "the door closes." ||
     low.startsWith("velkommen ") ||
-    low.startsWith("welcome to nethack")
+    low.includes("welcome to nethack")
   ) {
     return null;
   }
