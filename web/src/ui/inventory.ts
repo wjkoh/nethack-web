@@ -101,6 +101,9 @@ export function buildVerbsForItem(category: string, text: string, slot: string):
       break;
   }
 
+  if (["Potions", "Scrolls", "Wands", "Spellbooks", "Jewelry", "Tools"].includes(category)) {
+    verbs.push({ label: "Call / Name", hint: "C", keys: `Co${slot}` });
+  }
   verbs.push({ label: "Drop", hint: "d", keys: `d${slot}` });
   return verbs;
 }

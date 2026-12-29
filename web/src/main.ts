@@ -50,11 +50,13 @@ import {
   extractDeathCause,
   formatLogLine,
   isAutoFloorListWindow,
+  isDiscoveriesWindow,
   isDoWhatMenuPrompt,
   isEndgameDisclosurePrompt,
   isEngineNoiseMessage,
   isItemListWindowTitle,
   looksLikeItemLine,
+  parseDiscoveriesLines,
   parseItemDescription,
   parseTextWindowContent,
   parseYnPromptMeta,
@@ -326,7 +328,7 @@ const session = new NetHackBrowserSession({
         }
       }
       worldBubbles.push(bubble);
-      while (worldBubbles.length > 2) {
+      while (worldBubbles.length > 3) {
         const old = worldBubbles.shift()!;
         bubbleDomMap.get(old.id)?.remove();
         bubbleDomMap.delete(old.id);
@@ -2123,7 +2125,84 @@ function renderPromptModal(req: InputRequest): void {
         .map((l) => l.trim())
         .filter((l) => l.length > 0 && l.replace(/:$/, "") !== parsed.title);
 
-      if (isItemListWindowTitle(parsed.title) && nonEmptyBody.length > 0) {
+      // Render Discoveries Codex with categorized sections, 24x24 sprites, and appearance clues!
+      if (isDiscoveriesWindow(parsed.title, rawLines)) {
+        const entries = parseDiscoveriesLines(rawLines);
+        h.textContent = "Discoveries Codex";
+        const discovered = entries.filter((e) => !e.roleKnown);
+        const sub = document.createElement("p");
+        sub.className = "modal-subtitle";
+        sub.textContent = `${discovered.length} identified this run · ${entries.length} total known item types.`;
+        el.appendChild(sub);
+
+        let onlyRunDiscovered = discovered.length > 0;
+        const tabs = document.createElement("div");
+        tabs.className = "preset-chips";
+        const btnRun = document.createElement("button");
+        btnRun.textContent = `This Run (${discovered.length})`;
+        const btnAll = document.createElement("button");
+        btnAll.textContent = `All Known (${entries.length})`;
+        tabs.append(btnRun, btnAll);
+        el.appendChild(tabs);
+
+        const list = document.createElement("div");
+        list.className = "menu-list";
+        el.appendChild(list);
+
+        const renderCodex = () => {
+          btnRun.classList.toggle("active", onlyRunDiscovered);
+          btnAll.classList.toggle("active", !onlyRunDiscovered);
+          list.innerHTML = "";
+          const shown = onlyRunDiscovered ? discovered : entries;
+          let lastCat = "";
+          for (const entry of shown) {
+            if (entry.category !== lastCat) {
+              lastCat = entry.category;
+              const hdr = document.createElement("div");
+              hdr.className = "menu-item-hdr";
+              hdr.textContent = entry.category;
+              list.appendChild(hdr);
+            }
+            const row = document.createElement("div");
+            row.className = "morgue-inv-row";
+            const tid = resolveItemTileId(meta, `${entry.name} ${entry.category}`);
+            if (tid !== null) row.appendChild(makeTileSpriteEl(tid, meta));
+
+            const body = document.createElement("div");
+            body.className = "inv-item-text";
+            const titleRow = document.createElement("div");
+            titleRow.className = "item-title-row";
+            titleRow.textContent = entry.name;
+            body.appendChild(titleRow);
+
+            const badges = document.createElement("div");
+            badges.className = "item-badges";
+            if (entry.appearance) {
+              const ap = document.createElement("span");
+              ap.className = "pill pill-enchant";
+              ap.textContent = entry.appearance;
+              badges.appendChild(ap);
+            }
+            const src = document.createElement("span");
+            src.className = entry.roleKnown ? "pill pill-uncursed" : "pill pill-blessed";
+            src.textContent = entry.roleKnown ? "Role Known" : "Discovered";
+            badges.appendChild(src);
+            body.appendChild(badges);
+            row.appendChild(body);
+            list.appendChild(row);
+          }
+        };
+
+        btnRun.onclick = () => {
+          onlyRunDiscovered = true;
+          renderCodex();
+        };
+        btnAll.onclick = () => {
+          onlyRunDiscovered = false;
+          renderCodex();
+        };
+        renderCodex();
+      } else if (isItemListWindowTitle(parsed.title) && nonEmptyBody.length > 0) {
         const list = document.createElement("div");
         list.className = "menu-list";
         for (const line of nonEmptyBody) {

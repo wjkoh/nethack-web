@@ -14,11 +14,13 @@ import {
   formatBubbleText,
   formatLogLine,
   isAutoFloorListWindow,
+  isDiscoveriesWindow,
   isDoWhatMenuPrompt,
   isEndgameDisclosurePrompt,
   isEngineNoiseMessage,
   isItemListWindowTitle,
   looksLikeItemLine,
+  parseDiscoveriesLines,
   parseItemDescription,
   parseTextWindowContent,
   parseYnPromptMeta,
@@ -475,6 +477,35 @@ assert.equal(classifyDoWhatOption("Wield this item in your hands", "w", "Do what
 assert.equal(classifyDoWhatOption("Take something out", "o", "Do what with the large box?").tier, "primary");
 assert.equal(classifyDoWhatOption("Both; take out, then put in", "b", "Do what with the large box?").tier, "more");
 assert.equal(classifyDoWhatOption("Do nothing", "q", "Do what with the large box?").tier, "hide");
+
+// 26. Visual Discoveries Codex parser & Bag 1-click Call/Name identification verb
+const discoSample = [
+  "Discoveries, by order of discovery within each class",
+  "Weapons",
+  "  * elven arrow (runed arrow)",
+  "Scrolls",
+  "  scroll of light (JUYED AWK YACC)",
+  "Potions",
+  "  potion of speed (black)",
+];
+assert.equal(isDiscoveriesWindow("Discoveries, by order of discovery within each class", discoSample), true);
+const parsedDisco = parseDiscoveriesLines(discoSample);
+assert.equal(parsedDisco.length, 3);
+assert.equal(parsedDisco[0].roleKnown, true);
+assert.equal(parsedDisco[1].category, "Scrolls");
+assert.equal(parsedDisco[1].name, "Scroll of Light");
+assert.equal(parsedDisco[1].appearance, "JUYED AWK YACC");
+assert.equal(parsedDisco[1].roleKnown, false);
+const potionBag = parseInventoryItems([
+  { op: WEB_OP.MENU_ITEM, winid: 2, tileId: 0xffff, id: 0, accel: 0, groupAcc: 0, attr: 0, color: 0, itemFlags: 0, text: "Potions" },
+  { op: WEB_OP.MENU_ITEM, winid: 2, tileId: POTION_ID, id: 9, accel: "g".charCodeAt(0), groupAcc: 0, attr: 0, color: 0, itemFlags: 0, text: "a black potion" },
+]);
+assert.ok(potionBag[0].verbs.some((v) => v.label === "Call / Name" && v.keys === "Cog"));
+assert.equal(
+  buildGetlinAssist("What do you want to burn into the stairs here?").kind,
+  "engrave",
+  "Wand of Fire 'burn into' prompt must show Elbereth & wand-ID engraving presets"
+);
 
 for (const q of [
   "For what do you wish?",

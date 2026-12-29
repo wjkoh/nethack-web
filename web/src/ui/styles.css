@@ -674,9 +674,9 @@ button kbd {
 
 .inv-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 6px 8px;
-  overflow-x: auto;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 

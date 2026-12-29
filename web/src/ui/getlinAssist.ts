@@ -244,19 +244,19 @@ export function searchAllEntities(meta: AtlasMeta | null, query: string, limit =
 }
 
 const CATEGORY_FALLBACK_TILE: ReadonlyArray<[RegExp, string]> = [
-  [/\b(weapon|sword|blade|katana|sabre|scimitar|dagger|knife|spear|lance|axe|mace|hammer|flail|whip|bow|arrow|dart|bolt|club|staff|polearm|halberd|glaive|trident|shuriken)\b/i, "long sword"],
-  [/\b(armor|armour|mail|plate|shield|helm|helmet|hat|cap|cloak|robe|gloves|gauntlets|boots|shoes|shirt|apron|t-shirt|jacket)\b/i, "small shield"],
-  [/\b(potion|booze|water|sickness|healing|fruit juice|acid|oil)\b/i, "ruby potion"],
-  [/\b(scroll|mail|paper)\b/i, "scroll"],
-  [/\b(spellbook|book|novel)\b/i, "spellbook"],
-  [/\b(wand)\b/i, "glass wand"],
-  [/\b(ring)\b/i, "gold ring"],
-  [/\b(amulet)\b/i, "amulet"],
-  [/\b(comestible|food|ration|apple|orange|pear|melon|banana|carrot|clove|lembas|pancake|pie|candy|cookie|egg|tin|meat|lichen|slime mold|tripe|k-ration|c-ration|lump)\b/i, "food ration"],
-  [/\b(gold|coin|zorkmid|unpaid)\b/i, "gold piece"],
-  [/\b(gem|stone|diamond|ruby|emerald|sapphire|opal|garnet|agate|jasper|amethyst|citrine|turquoise|jade|amber|topaz|rock|flint|luckstone|loadstone|touchstone)\b/i, "diamond"],
-  [/\b(chest|box|sack|bag|pack)\b/i, "large box"],
-  [/\b(tool|lamp|lantern|candle|key|lock pick|credit card|whistle|horn|flute|harp|bugle|drum|bell|camera|mirror|towel|stethoscope|blindfold|lenses|leash|saddle|pick-axe|mattock|figurine|marker|tinning|can of grease|crystal ball|orb)\b/i, "brass lantern"],
+  [/\b(weapons?|swords?|blades?|katana|sabre|scimitar|daggers?|knives?|knife|spears?|lance|axes?|mace|hammer|flail|whip|bows?|arrows?|darts?|bolts?|club|staff|polearm|halberd|glaive|trident|shuriken|javelin|ya)\b/i, "long sword"],
+  [/\b(armors?|armours?|mail|plate|shields?|helms?|helmets?|hat|cap|cloaks?|robe|gloves|gauntlets|boots|shoes|shirt|apron|t-shirt|jacket)\b/i, "small shield"],
+  [/\b(potions?|booze|water|sickness|healing|fruit juice|acid|oil)\b/i, "ruby potion"],
+  [/\b(scrolls?|mail|paper)\b/i, "scroll"],
+  [/\b(spellbooks?|books?|novel)\b/i, "spellbook"],
+  [/\b(wands?)\b/i, "glass wand"],
+  [/\b(rings?)\b/i, "gold ring"],
+  [/\b(amulets?)\b/i, "amulet"],
+  [/\b(comestibles?|food|rations?|apple|orange|pear|melon|banana|carrot|clove|lembas|pancake|pie|candy|cookie|egg|tins?|meat|lichen|slime mold|tripe|k-ration|c-ration|lump)\b/i, "food ration"],
+  [/\b(gold|coins?|zorkmid|unpaid)\b/i, "gold piece"],
+  [/\b(gems?|stones?|diamond|ruby|emerald|sapphire|opal|garnet|agate|jasper|amethyst|citrine|turquoise|jade|amber|topaz|rock|flint|luckstone|loadstone|touchstone)\b/i, "diamond"],
+  [/\b(chests?|box|boxes|sacks?|bags?|pack)\b/i, "large box"],
+  [/\b(tools?|lamps?|lanterns?|candles?|keys?|lock pick|credit card|whistles?|horns?|flutes?|harps?|bugles?|drums?|bells?|camera|mirror|towel|stethoscope|blindfold|lenses|leash|saddle|pick-axe|mattock|figurine|marker|tinning|can of grease|crystal ball|orb)\b/i, "brass lantern"],
 ];
 
 function singularizeWord(w: string): string {
@@ -506,15 +506,15 @@ export function buildGetlinAssist(
     };
   }
 
-  if (low.includes("engrave") || low.includes("write")) {
+  if (/\b(engrave|write|burn|frost|melt|carve|inscribe)\b|add to the engraving/.test(low)) {
     return {
       kind: "engrave",
       title: trimmed,
-      subtitle: "Engrave a protective word on the dungeon floor.",
+      subtitle: "Engrave a protective word or run a quick wand-identification test on the dungeon floor.",
       placeholder: "Type engraving text...",
       options: [
         { label: "Elbereth", value: "Elbereth", spriteLookup: "scroll", subtitle: "Wards off most hostile monsters" },
-        { label: "x", value: "x", spriteLookup: "wand", subtitle: "Quick wand / engraving test" },
+        { label: 'Engrave "x" (Wand ID Test)', value: "x", spriteLookup: "wand", subtitle: "Test unknown wands safely by engraving on the floor" },
       ],
       secondaryActions: [],
     };

@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-"""Generate the Day-1 palette-remapped 1,522-slot Bootstrap GPU Atlas (24x24 tiles)
-directly from upstream NetHack 5.0.1 win/share/{monsters,objects,other,decals}.txt.
+"""Generate the Shader-Core 1,522-slot 24x24 GPU Atlas from upstream NetHack 5.0.1
+win/share/{monsters,objects,other,decals}.txt, pairing bespoke native 24x24
+dark-fantasy dungeon architecture (5 wall biomes, flagstones, oak doors, carved
+stairs, marble fountains, alignment-distinct altars, lava, water, pits, portals)
+with edge-shaded, ground-shadowed, emissive-enhanced monster & object sprites.
 
 Outputs:
   web/public/assets/atlas-diffuse.png   (2048x2048 RGBA8 with 2px extruded padding)
@@ -15,8 +18,7 @@ import json
 import math
 import pathlib
 import re
-import sys
-from PIL import Image
+from PIL import Image, ImageDraw
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 UPSTREAM = REPO_ROOT / "upstream" / "nethack" / "win" / "share"
@@ -30,54 +32,63 @@ STRIDE = TILE_SIZE + PAD * 2  # 28 px per cell -> 73 cols fit in 2048
 ATLAS_SIZE = 2048
 COLS = ATLAS_SIZE // STRIDE  # 73 cols -> 73 * 21 = 1533 >= 1522 tiles!
 
-# NetHack's default tile background color (steel teal) treated as transparent
-# on foreground sheets (monsters, objects, decals)
 NH_BG_COLORS = {(71, 108, 108), (72, 108, 108)}
 
-# Curated 32-color dark fantasy master palette matching Style 4A / 4B concepts
+# Rich 36-color dark fantasy Shader-Core master palette
 MASTER_PALETTE = [
-    (8, 10, 15),      # 00 deep obsidian
-    (17, 21, 31),     # 01 dark shadow slate
-    (31, 38, 54),     # 02 shadow stone
-    (52, 64, 85),     # 03 cool dungeon stone
-    (83, 94, 112),    # 04 lit slate gray
-    (128, 138, 152),  # 05 mid steel
-    (184, 194, 206),  # 06 bright silver
-    (240, 232, 214),  # 07 bone / parchment highlight
-    (54, 41, 32),     # 08 dark wood / earth
-    (94, 67, 47),     # 09 warm leather / timber
-    (138, 98, 66),    # 10 light wood / fur
-    (186, 140, 96),   # 11 tan / skin / sand
-    (224, 184, 138),  # 12 warm parchment / pale skin
-    (102, 24, 34),    # 13 dark crimson
-    (178, 38, 56),    # 14 blood red
-    (236, 62, 84),    # 15 ruby glow
-    (255, 118, 136),  # 16 rose highlight
-    (148, 68, 22),    # 17 burnt ember
-    (224, 118, 34),   # 18 flame orange
-    (255, 178, 56),   # 19 amber torch gold
-    (255, 226, 112),  # 20 bright gold
-    (26, 74, 42),     # 21 deep moss
-    (46, 128, 62),    # 22 goblin green
-    (88, 196, 92),    # 23 vibrant leaf / venom
-    (162, 238, 122),  # 24 acid lime
-    (20, 66, 92),     # 25 deep water teal
-    (28, 126, 156),   # 26 dungeon water
-    (44, 218, 236),   # 27 arcane fountain cyan
-    (148, 244, 255),  # 28 frost highlight
-    (42, 48, 118),    # 29 midnight indigo
-    (86, 76, 176),    # 30 arcane violet
-    (168, 92, 224),   # 31 magic magenta
+    (8, 10, 16),      # deep obsidian
+    (17, 22, 34),     # dark shadow slate
+    (32, 40, 58),     # shadow stone
+    (54, 66, 90),     # cool dungeon stone
+    (86, 99, 122),    # lit slate gray
+    (134, 146, 164),  # mid steel
+    (190, 202, 218),  # bright silver
+    (244, 236, 218),  # bone / parchment highlight
+    (56, 40, 30),     # dark wood / earth
+    (98, 69, 46),     # warm leather / timber
+    (144, 102, 66),   # light wood / fur
+    (192, 144, 96),   # tan / skin / sand
+    (232, 192, 144),  # warm parchment / pale skin
+    (108, 22, 36),    # dark crimson
+    (186, 38, 58),    # blood red
+    (244, 66, 90),    # ruby glow
+    (255, 124, 144),  # rose highlight
+    (156, 70, 22),    # burnt ember
+    (232, 122, 34),   # flame orange
+    (255, 184, 58),   # amber torch gold
+    (255, 232, 120),  # bright gold
+    (24, 76, 44),     # deep moss
+    (46, 136, 66),    # goblin green
+    (92, 206, 98),    # vibrant leaf / venom
+    (168, 244, 128),  # acid lime
+    (18, 68, 98),     # deep water teal
+    (28, 134, 168),   # dungeon water
+    (44, 228, 246),   # arcane fountain cyan
+    (160, 248, 255),  # frost highlight
+    (42, 48, 124),    # midnight indigo
+    (90, 80, 188),    # arcane violet
+    (178, 96, 238),   # magic magenta
+    (236, 152, 255),  # astral pink highlight
+    (122, 112, 92),   # warm sandstone
+    (74, 82, 96),     # gunmetal
+    (216, 172, 68),   # brass / antique gold
 ]
 
-OUTLINE_RGB = (11, 13, 20, 255)
+OUTLINE_RGB = (10, 12, 19, 255)
+
+
+def clamp_rgb(r: float, g: float, b: float) -> tuple[int, int, int]:
+    return (
+        max(0, min(255, int(round(r)))),
+        max(0, min(255, int(round(g)))),
+        max(0, min(255, int(round(b)))),
+    )
 
 
 def nearest_palette_rgb(r: int, g: int, b: int) -> tuple[int, int, int]:
     best = MASTER_PALETTE[0]
     best_d = 1e18
     for pr, pg, pb in MASTER_PALETTE:
-        # Weighted perceptual distance
         dr = r - pr
         dg = g - pg
         db = b - pb
@@ -119,86 +130,686 @@ def parse_nh_tile_txt(path: pathlib.Path) -> list[tuple[int, str, list[list[tupl
     return tiles
 
 
+# =========================================================================
+# Native 24x24 Bespoke Dark-Fantasy Dungeon Architecture Painters
+# =========================================================================
+
+WALL_CONN_MAP = {
+    "vertical":   (True, True, False, False),   # N, S, E, W
+    "horizontal": (False, False, True, True),
+    "tlcorn":     (False, True, True, False),
+    "trcorn":     (False, True, False, True),
+    "blcorn":     (True, False, True, False),
+    "brcorn":     (True, False, False, True),
+    "cross wall": (True, True, True, True),
+    "tuwall":     (True, False, True, True),
+    "tdwall":     (False, True, True, True),
+    "tlwall":     (True, True, False, True),
+    "trwall":     (True, True, True, False),
+}
+
+BIOME_WALL_STYLES = {
+    "main": {
+        "void":   (12, 15, 24),
+        "cap_hi": (122, 138, 166),
+        "cap":    (86, 100, 126),
+        "cap_lo": (58, 70, 92),
+        "face_hi": (66, 78, 102),
+        "face":   (48, 58, 78),
+        "face_lo": (32, 40, 56),
+        "mortar": (20, 25, 38),
+        "emis":   None,
+    },
+    "mines": {
+        "void":   (16, 12, 11),
+        "cap_hi": (148, 108, 72),
+        "cap":    (108, 76, 50),
+        "cap_lo": (72, 50, 34),
+        "face_hi": (88, 62, 42),
+        "face":   (64, 44, 30),
+        "face_lo": (42, 29, 20),
+        "mortar": (24, 17, 13),
+        "emis":   None,
+    },
+    "gehennom": {
+        "void":   (14, 9, 13),
+        "cap_hi": (96, 62, 74),
+        "cap":    (64, 42, 52),
+        "cap_lo": (42, 26, 36),
+        "face_hi": (54, 34, 44),
+        "face":   (38, 22, 30),
+        "face_lo": (24, 14, 20),
+        "mortar": (18, 10, 14),
+        "emis":   (210, 68, 34),
+    },
+    "knox": {
+        "void":   (10, 14, 20),
+        "cap_hi": (146, 160, 182),
+        "cap":    (96, 110, 132),
+        "cap_lo": (62, 74, 92),
+        "face_hi": (78, 90, 110),
+        "face":   (56, 66, 84),
+        "face_lo": (36, 44, 58),
+        "mortar": (22, 28, 38),
+        "emis":   None,
+    },
+    "sokoban": {
+        "void":   (16, 14, 12),
+        "cap_hi": (178, 152, 108),
+        "cap":    (138, 114, 78),
+        "cap_lo": (98, 78, 52),
+        "face_hi": (118, 96, 64),
+        "face":   (88, 70, 46),
+        "face_lo": (60, 46, 30),
+        "mortar": (36, 28, 18),
+        "emis":   None,
+    },
+}
+
+
+def paint_flagstone_floor(dark: bool = False, corridor: bool = False, engraved: bool = False) -> tuple[Image.Image, Image.Image]:
+    img = Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (0, 0, 0, 255))
+    emis = Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (0, 0, 0, 0))
+    px = img.load()
+    epx = emis.load()
+
+    if corridor:
+        tone_a = (29, 34, 46) if not dark else (21, 25, 35)
+        tone_b = (25, 30, 41) if not dark else (18, 22, 31)
+        hi = (38, 44, 59) if not dark else (28, 33, 45)
+        seam = (15, 18, 26)
+        chip = (45, 51, 68) if not dark else (33, 38, 50)
+    else:
+        tone_a = (35, 42, 58) if not dark else (22, 27, 39)
+        tone_b = (31, 38, 52) if not dark else (19, 24, 35)
+        hi = (44, 52, 71) if not dark else (29, 35, 50)
+        seam = (18, 23, 34) if not dark else (12, 16, 24)
+        chip = (50, 59, 80) if not dark else (34, 41, 57)
+
+    for y in range(TILE_SIZE):
+        for x in range(TILE_SIZE):
+            # Smooth staggered 12x12 ashlar flagstones with alternating subtle stone shades
+            row = y // 12
+            col_idx = (x + (6 if row % 2 else 0)) // 12
+            sx = (x + (6 if row % 2 else 0)) % 12
+            sy = y % 12
+            base = tone_a if ((row + col_idx) % 2 == 0) else tone_b
+            if sx == 0 or sy == 0:
+                c = seam
+            elif sy == 1 and sx < 10:
+                c = hi
+            elif sx == 1 and sy < 10:
+                c = hi
+            elif sy == 11 or sx == 11:
+                c = clamp_rgb(base[0] - 4, base[1] - 4, base[2] - 5)
+            else:
+                # Sparse organic mineral fleck (non-repeating avalanche hash)
+                h = ((x * 73856093) ^ (y * 19349663) ^ (row * 83492791)) & 63
+                if h == 0:
+                    c = chip
+                elif h == 1:
+                    c = clamp_rgb(base[0] - 5, base[1] - 5, base[2] - 6)
+                else:
+                    c = base
+            px[x, y] = (*c, 255)
+
+    if corridor:
+        for i in range(TILE_SIZE):
+            px[i, 0] = (*seam, 255)
+            px[0, i] = (*seam, 255)
+
+    if engraved:
+        rune_pts = [
+            (6, 9), (7, 9), (8, 9), (6, 10), (6, 11), (7, 11), (6, 12), (6, 13), (7, 13), (8, 13),
+            (11, 9), (11, 10), (11, 11), (11, 12), (12, 13), (13, 13),
+            (16, 9), (17, 10), (16, 11), (17, 12), (16, 13),
+        ]
+        for rx, ry in rune_pts:
+            px[rx, ry] = (232, 188, 96, 255)
+            epx[rx, ry] = (170, 128, 48, 255)
+
+    return img, emis
+
+
+def paint_wall_tile(biome: str, conn_name: str) -> tuple[Image.Image, Image.Image]:
+    st = BIOME_WALL_STYLES[biome]
+    n_c, s_c, e_c, w_c = WALL_CONN_MAP[conn_name]
+
+    img = Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (*st["void"], 255))
+    emis = Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (0, 0, 0, 0))
+    px = img.load()
+    epx = emis.load()
+
+    # Wall core footprint (8..15 centered) plus N/S/E/W arms, with 3/4 south-facing masonry face!
+    # Top cap occupies y in [6..14] horizontally; south face drops down to y=21 for 3D depth.
+    mask_cap = [[False] * TILE_SIZE for _ in range(TILE_SIZE)]
+    mask_face = [[False] * TILE_SIZE for _ in range(TILE_SIZE)]
+
+    def fill_rect(mat, x0, y0, x1, y1):
+        for y in range(max(0, y0), min(TILE_SIZE, y1)):
+            for x in range(max(0, x0), min(TILE_SIZE, x1)):
+                mat[y][x] = True
+
+    # Center pillar cap
+    fill_rect(mask_cap, 5, 4, 19, 14)
+    if n_c:
+        fill_rect(mask_cap, 5, 0, 19, 14)
+    if s_c:
+        fill_rect(mask_cap, 5, 4, 19, 24)
+    if w_c:
+        fill_rect(mask_cap, 0, 4, 19, 14)
+    if e_c:
+        fill_rect(mask_cap, 5, 4, 24, 14)
+
+    # South-facing 3/4 vertical masonry face directly underneath exposed southern cap edges
+    for y in range(TILE_SIZE):
+        for x in range(TILE_SIZE):
+            if mask_cap[y][x]:
+                for dy in range(1, 9):
+                    ny = y + dy
+                    if ny < TILE_SIZE and not mask_cap[ny][x]:
+                        mask_face[ny][x] = True
+
+    # Paint south-facing masonry courses first
+    for y in range(TILE_SIZE):
+        for x in range(TILE_SIZE):
+            if not mask_face[y][x]:
+                continue
+            # Brick courses every 4px vertically, staggered horizontally
+            course = y // 4
+            bx = (x + (5 if course % 2 else 0)) % 10
+            by = y % 4
+            if by == 0 or bx == 0:
+                c = st["mortar"]
+                if st["emis"] and ((x + y) % 5 == 0):
+                    epx[x, y] = (*st["emis"], 255)
+            elif by == 1:
+                c = st["face_hi"]
+            elif y >= 19:
+                c = st["face_lo"]
+            else:
+                c = st["face"]
+            px[x, y] = (*c, 255)
+
+    # Paint crisp beveled top stone cap
+    for y in range(TILE_SIZE):
+        for x in range(TILE_SIZE):
+            if not mask_cap[y][x]:
+                continue
+            top_edge = (y == 0) or (not mask_cap[y - 1][x])
+            left_edge = (x == 0) or (not mask_cap[y][x - 1])
+            bot_edge = (y == TILE_SIZE - 1) or (not mask_cap[y + 1][x])
+            right_edge = (x == TILE_SIZE - 1) or (not mask_cap[y][x + 1])
+
+            if bot_edge or right_edge:
+                c = st["cap_lo"]
+            elif top_edge or left_edge:
+                c = st["cap_hi"]
+            else:
+                # Subtle cut-stone block seams on top cap
+                if (x % 8 == 0 and y % 6 != 0) or (y % 8 == 0 and x % 4 != 0):
+                    c = st["cap_lo"]
+                elif ((x * 19 + y * 31) & 15) == 0:
+                    c = st["cap_hi"]
+                else:
+                    c = st["cap"]
+            px[x, y] = (*c, 255)
+
+    # Subtle 1px dark drop rim at very bottom of south face
+    for y in range(1, TILE_SIZE):
+        for x in range(TILE_SIZE):
+            if not mask_cap[y][x] and not mask_face[y][x] and (mask_face[y - 1][x] or mask_cap[y - 1][x]):
+                px[x, y] = (7, 9, 14, 255)
+
+    return img, emis
+
+
+def paint_door_tile(vertical: bool, is_open: bool, no_door: bool = False) -> tuple[Image.Image, Image.Image]:
+    img, emis = paint_flagstone_floor(dark=False, corridor=False)
+    d = ImageDraw.Draw(img)
+
+    if no_door:
+        # Stone arch lintel jambs on sides
+        d.rectangle([0, 4, 3, 19], fill=(78, 90, 114, 255), outline=(20, 25, 38, 255))
+        d.rectangle([20, 4, 23, 19], fill=(78, 90, 114, 255), outline=(20, 25, 38, 255))
+        return img, emis
+
+    wood_hi = (164, 112, 66, 255)
+    wood = (122, 80, 44, 255)
+    wood_lo = (78, 50, 28, 255)
+    iron = (64, 74, 92, 255)
+    brass = (242, 196, 86, 255)
+    jamb = (84, 98, 122, 255)
+    edge = (16, 20, 30, 255)
+
+    if not is_open:
+        if vertical:
+            d.rectangle([7, 0, 16, 2], fill=jamb, outline=edge)
+            d.rectangle([7, 21, 16, 23], fill=jamb, outline=edge)
+            d.rectangle([8, 2, 15, 21], fill=wood, outline=edge)
+            d.line([(9, 3), (9, 20)], fill=wood_hi)
+            d.line([(12, 3), (12, 20)], fill=wood_lo)
+            d.rectangle([8, 6, 15, 8], fill=iron)
+            d.rectangle([8, 15, 15, 17], fill=iron)
+            d.rectangle([13, 11, 14, 12], fill=brass)
+        else:
+            d.rectangle([0, 6, 2, 17], fill=jamb, outline=edge)
+            d.rectangle([21, 6, 23, 17], fill=jamb, outline=edge)
+            d.rectangle([2, 6, 21, 18], fill=wood, outline=edge)
+            d.line([(3, 7), (20, 7)], fill=wood_hi)
+            for bx in (7, 12, 17):
+                d.line([(bx, 7), (bx, 17)], fill=wood_lo)
+            d.rectangle([3, 10, 20, 11], fill=iron)
+            d.rectangle([3, 15, 20, 16], fill=iron)
+            d.rectangle([16, 12, 18, 13], fill=brass)
+    else:
+        # Open oak door leaf swung neatly to one side leaving clear dark threshold
+        if vertical:
+            d.rectangle([7, 0, 16, 2], fill=jamb, outline=edge)
+            d.rectangle([7, 21, 16, 23], fill=jamb, outline=edge)
+            d.rectangle([14, 2, 22, 6], fill=wood, outline=edge)
+            d.line([(15, 3), (21, 3)], fill=wood_hi)
+            d.rectangle([19, 4, 20, 5], fill=brass)
+        else:
+            d.rectangle([0, 6, 2, 17], fill=jamb, outline=edge)
+            d.rectangle([21, 6, 23, 17], fill=jamb, outline=edge)
+            d.rectangle([2, 14, 6, 23], fill=wood, outline=edge)
+            d.line([(3, 15), (3, 22)], fill=wood_hi)
+            d.rectangle([4, 19, 5, 20], fill=brass)
+
+    return img, emis
+
+
+def paint_stairs_tile(is_up: bool, is_branch: bool = False) -> tuple[Image.Image, Image.Image]:
+    img, emis = paint_flagstone_floor(dark=False)
+    d = ImageDraw.Draw(img)
+    ed = ImageDraw.Draw(emis)
+
+    # Carved stairwell surround
+    d.rectangle([2, 2, 21, 21], fill=(16, 20, 30, 255), outline=(92, 106, 132, 255))
+
+    if is_up:
+        # Ascending steps rising toward warm torchlight/cyan portal glow at top
+        step_cols = (
+            [(182, 222, 240), (132, 178, 204), (92, 128, 156), (62, 86, 112)]
+            if is_branch
+            else [(236, 204, 136), (176, 146, 98), (120, 102, 76), (76, 68, 62)]
+        )
+        for i, col in enumerate(step_cols):
+            y0 = 4 + i * 4
+            d.rectangle([4, y0, 19, y0 + 3], fill=(*col, 255))
+            d.line([(4, y0 + 3), (19, y0 + 3)], fill=(20, 24, 34, 255))
+        # Subtle warm/cyan ascent highlight on top step
+        glow = (90, 210, 240, 255) if is_branch else (210, 156, 64, 255)
+        ed.rectangle([5, 4, 18, 6], fill=glow)
+    else:
+        # Descending steps dropping into dark shadowed depths
+        step_cols = (
+            [(116, 168, 198), (82, 122, 152), (52, 76, 104), (26, 38, 56)]
+            if is_branch
+            else [(138, 148, 168), (94, 104, 124), (58, 66, 84), (28, 34, 48)]
+        )
+        for i, col in enumerate(step_cols):
+            y0 = 4 + i * 4
+            inset = i
+            d.rectangle([4 + inset, y0, 19 - inset, y0 + 3], fill=(*col, 255))
+            d.line([(4 + inset, y0 + 3), (19 - inset, y0 + 3)], fill=(10, 12, 18, 255))
+        if is_branch:
+            ed.rectangle([8, 16, 15, 19], fill=(64, 188, 228, 255))
+
+    return img, emis
+
+
+def paint_fountain_tile() -> tuple[Image.Image, Image.Image]:
+    img, emis = paint_flagstone_floor(dark=False)
+    d = ImageDraw.Draw(img)
+    ed = ImageDraw.Draw(emis)
+
+    # Soft ground shadow
+    d.ellipse([2, 14, 21, 22], fill=(10, 13, 20, 255))
+    # Marble outer basin
+    d.ellipse([2, 6, 21, 20], fill=(142, 158, 182, 255), outline=(22, 28, 42, 255))
+    d.ellipse([4, 8, 19, 18], fill=(24, 118, 154, 255))
+    # Shimmering cyan water pool
+    d.ellipse([5, 9, 18, 16], fill=(44, 216, 238, 255))
+    # Central marble spout & sparkling water plume
+    d.rectangle([10, 8, 13, 13], fill=(186, 200, 218, 255))
+    d.line([(11, 3), (11, 8)], fill=(170, 248, 255, 255))
+    d.line([(12, 3), (12, 8)], fill=(232, 252, 255, 255))
+    d.point([(9, 5), (14, 5), (8, 7), (15, 7), (10, 4), (13, 4)], fill=(192, 250, 255, 255))
+
+    # Emissive arcane aqua glow
+    ed.ellipse([6, 9, 17, 16], fill=(38, 190, 220, 255))
+    ed.rectangle([10, 3, 13, 8], fill=(120, 235, 255, 255))
+    return img, emis
+
+
+def paint_altar_tile(low_name: str) -> tuple[Image.Image, Image.Image]:
+    img, emis = paint_flagstone_floor(dark=False)
+    d = ImageDraw.Draw(img)
+    ed = ImageDraw.Draw(emis)
+
+    if "lawful" in low_name:
+        cloth = (212, 174, 76, 255)
+        rune = (148, 244, 255, 255)
+        glow = (120, 218, 245, 255)
+    elif "chaotic" in low_name:
+        cloth = (164, 34, 58, 255)
+        rune = (255, 110, 128, 255)
+        glow = (232, 68, 92, 255)
+    elif "neutral" in low_name:
+        cloth = (58, 134, 88, 255)
+        rune = (168, 244, 152, 255)
+        glow = (96, 216, 126, 255)
+    elif "other" in low_name:
+        cloth = (142, 74, 206, 255)
+        rune = (255, 222, 136, 255)
+        glow = (218, 138, 255, 255)
+    else:
+        cloth = (98, 108, 128, 255)
+        rune = (206, 214, 228, 255)
+        glow = (128, 148, 180, 255)
+
+    # Shadow + stone plinth
+    d.rectangle([3, 17, 20, 21], fill=(12, 15, 24, 255))
+    d.rectangle([3, 8, 20, 19], fill=(84, 96, 118, 255), outline=(18, 22, 34, 255))
+    d.rectangle([4, 6, 19, 11], fill=(144, 158, 182, 255), outline=(18, 22, 34, 255))
+    # Draped altar cloth & glowing runic sigil
+    d.rectangle([8, 8, 15, 18], fill=cloth)
+    d.rectangle([10, 10, 13, 15], fill=rune)
+    ed.rectangle([9, 9, 14, 15], fill=glow)
+    # Corner candles on high / aligned altars
+    d.rectangle([5, 4, 6, 7], fill=(244, 236, 218, 255))
+    d.rectangle([17, 4, 18, 7], fill=(244, 236, 218, 255))
+    d.point([(5, 3), (6, 3), (17, 3), (18, 3)], fill=(255, 216, 98, 255))
+    ed.point([(5, 3), (6, 3), (17, 3), (18, 3)], fill=(255, 186, 62, 255))
+    return img, emis
+
+
+def paint_lava_tile() -> tuple[Image.Image, Image.Image]:
+    img = Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (68, 22, 16, 255))
+    emis = Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (0, 0, 0, 0))
+    px = img.load()
+    epx = emis.load()
+    for y in range(TILE_SIZE):
+        for x in range(TILE_SIZE):
+            v = math.sin(x * 0.45 + y * 0.25) + math.cos(y * 0.52 - x * 0.22)
+            if v > 1.05:
+                px[x, y] = (255, 222, 92, 255)
+                epx[x, y] = (255, 196, 64, 255)
+            elif v > 0.35:
+                px[x, y] = (236, 116, 30, 255)
+                epx[x, y] = (220, 92, 24, 255)
+            elif v > -0.3:
+                px[x, y] = (168, 44, 22, 255)
+                epx[x, y] = (110, 28, 12, 255)
+            else:
+                px[x, y] = (54, 20, 24, 255)
+    return img, emis
+
+
+def paint_water_tile(is_pool: bool = False) -> tuple[Image.Image, Image.Image]:
+    img = Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (18, 66, 98, 255))
+    emis = Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (0, 0, 0, 0))
+    px = img.load()
+    epx = emis.load()
+    for y in range(TILE_SIZE):
+        for x in range(TILE_SIZE):
+            wave = math.sin(x * 0.55 + (y // 4) * 1.4)
+            if y % 6 == 2 and wave > 0.35:
+                px[x, y] = (116, 214, 236, 255)
+                epx[x, y] = (34, 124, 152, 255)
+            elif y % 6 == 3 and wave > -0.1:
+                px[x, y] = (32, 138, 174, 255)
+            elif is_pool and (x < 2 or x > 21 or y < 2 or y > 21):
+                px[x, y] = (26, 42, 62, 255)
+            else:
+                px[x, y] = (20, 82, 118, 255)
+    return img, emis
+
+
+def paint_pit_tile(spiked: bool = False, hole: bool = False) -> tuple[Image.Image, Image.Image]:
+    img, emis = paint_flagstone_floor(dark=False)
+    d = ImageDraw.Draw(img)
+    d.ellipse([3, 4, 20, 19], fill=(10, 12, 18, 255), outline=(66, 76, 96, 255))
+    d.ellipse([5, 6, 18, 17], fill=(5, 6, 10, 255))
+    if hole:
+        d.ellipse([7, 8, 16, 15], fill=(2, 3, 6, 255))
+    if spiked:
+        for sx in (8, 12, 16):
+            d.polygon([(sx - 2, 16), (sx, 9), (sx + 2, 16)], fill=(192, 204, 220, 255))
+            d.line([(sx, 9), (sx, 15)], fill=(244, 236, 218, 255))
+    return img, emis
+
+
+def paint_portal_tile(is_tele: bool = False) -> tuple[Image.Image, Image.Image]:
+    img, emis = paint_flagstone_floor(dark=False)
+    d = ImageDraw.Draw(img)
+    ed = ImageDraw.Draw(emis)
+    outer = (178, 96, 238, 255) if not is_tele else (44, 228, 246, 255)
+    inner = (242, 178, 255, 255) if not is_tele else (172, 248, 255, 255)
+    d.ellipse([3, 3, 20, 20], outline=outer, width=2)
+    d.ellipse([7, 7, 16, 16], fill=outer, outline=inner)
+    d.ellipse([10, 10, 13, 13], fill=(255, 255, 255, 255))
+    ed.ellipse([4, 4, 19, 19], outline=outer, width=2)
+    ed.ellipse([7, 7, 16, 16], fill=inner)
+    return img, emis
+
+
+def maybe_paint_bespoke_terrain(name: str) -> tuple[Image.Image, Image.Image] | None:
+    low = name.lower().strip()
+    if low in ("unexplored", "nothing"):
+        return Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (8, 10, 16, 255)), Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (0, 0, 0, 0))
+    if low == "stone":
+        return Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (12, 15, 23, 255)), Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (0, 0, 0, 0))
+    if low == "floor of a room":
+        return paint_flagstone_floor(dark=False, corridor=False)
+    if low == "dark part of a room":
+        return paint_flagstone_floor(dark=True, corridor=False)
+    if low == "engraving in a room":
+        return paint_flagstone_floor(dark=False, corridor=False, engraved=True)
+    if low == "corridor":
+        return paint_flagstone_floor(dark=True, corridor=True)
+    if low == "lit corridor":
+        return paint_flagstone_floor(dark=False, corridor=True)
+    if low == "engraving in a corridor":
+        return paint_flagstone_floor(dark=False, corridor=True, engraved=True)
+
+    # All 5 biome wall sets (55 tiles!)
+    for biome in BIOME_WALL_STYLES:
+        prefix = f"{biome} walls "
+        if low.startswith(prefix):
+            conn = low[len(prefix):]
+            if conn in WALL_CONN_MAP:
+                return paint_wall_tile(biome, conn)
+
+    if low == "no door":
+        return paint_door_tile(vertical=False, is_open=True, no_door=True)
+    if low == "vertical open door":
+        return paint_door_tile(vertical=True, is_open=True)
+    if low == "horizontal open door":
+        return paint_door_tile(vertical=False, is_open=True)
+    if low == "vertical closed door":
+        return paint_door_tile(vertical=True, is_open=False)
+    if low == "horizontal closed door":
+        return paint_door_tile(vertical=False, is_open=False)
+
+    if low == "staircase up":
+        return paint_stairs_tile(is_up=True, is_branch=False)
+    if low == "staircase down":
+        return paint_stairs_tile(is_up=False, is_branch=False)
+    if low == "branch staircase up":
+        return paint_stairs_tile(is_up=True, is_branch=True)
+    if low == "branch staircase down":
+        return paint_stairs_tile(is_up=False, is_branch=True)
+
+    if low == "fountain":
+        return paint_fountain_tile()
+    if low.endswith(" altar"):
+        return paint_altar_tile(low)
+    if low in ("molten lava", "wall of lava"):
+        return paint_lava_tile()
+    if low == "water":
+        return paint_water_tile(is_pool=False)
+    if low == "pool":
+        return paint_water_tile(is_pool=True)
+    if low == "pit":
+        return paint_pit_tile(spiked=False, hole=False)
+    if low == "spiked pit":
+        return paint_pit_tile(spiked=True, hole=False)
+    if low == "hole":
+        return paint_pit_tile(spiked=False, hole=True)
+    if low == "magic portal":
+        return paint_portal_tile(is_tele=False)
+    if low in ("teleportation trap", "level teleporter"):
+        return paint_portal_tile(is_tele=True)
+
+    return None
+
+
+# =========================================================================
+# Edge-Shaded, Ground-Shadowed 24x24 Sprite Upscaler (Monsters & Objects)
+# =========================================================================
+
+GLOW_OBJECT_KEYWORDS = (
+    "potion", "scroll", "wand", "ring", "amulet", "gem", "diamond", "ruby",
+    "emerald", "sapphire", "opal", "lantern", "lamp", "candle", "orb",
+    "crystal ball", "candelabrum", "spellbook", "gold", "crown", "dragon scale",
+)
+
+GLOW_MONSTER_KEYWORDS = (
+    "dragon", "lich", "elemental", "vortex", "sphere", "floating eye",
+    "demon", "balrog", "angel", "archon", "priest", "wraith", "ghost",
+    "shade", "light", "flame", "fire", "electric", "djinn", "wizard",
+)
+
+
+def scale2x_epx(img: Image.Image) -> Image.Image:
+    """Clean 2x EPX / Scale2x pixel-art upscaler that preserves sharp edges
+    and eliminates stair-step mixels without blurring colors."""
+    w, h = img.size
+    src = img.load()
+    out = Image.new("RGBA", (w * 2, h * 2), (0, 0, 0, 0))
+    dst = out.load()
+    for y in range(h):
+        for x in range(w):
+            p = src[x, y]
+            a = src[x, y - 1] if y > 0 else (0, 0, 0, 0)
+            b = src[x + 1, y] if x + 1 < w else (0, 0, 0, 0)
+            c = src[x - 1, y] if x > 0 else (0, 0, 0, 0)
+            d = src[x, y + 1] if y + 1 < h else (0, 0, 0, 0)
+            p1 = a if (c == a and c != d and a != b) else p
+            p2 = b if (a == b and a != c and b != d) else p
+            p3 = c if (d == c and d != b and c != a) else p
+            p4 = d if (b == d and b != a and d != c) else p
+            dst[x * 2, y * 2] = p1
+            dst[x * 2 + 1, y * 2] = p2
+            dst[x * 2, y * 2 + 1] = p3
+            dst[x * 2 + 1, y * 2 + 1] = p4
+    return out
+
+
 def build_24x24_tile(
     rows: list[list[tuple[int, int, int]]],
     sheet: str,
     name: str,
     has_emitter: bool,
 ) -> tuple[Image.Image, Image.Image]:
+    low = name.lower()
+
+    # 1. Use bespoke hand-crafted 24x24 pixel-art tiles for core dungeon architecture!
+    if sheet == "other":
+        bespoke = maybe_paint_bespoke_terrain(name)
+        if bespoke is not None:
+            return bespoke
+
     h = len(rows)
     w = len(rows[0]) if h else 16
     src_diff = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     src_emis = Image.new("RGBA", (w, h), (0, 0, 0, 0))
 
-    low = name.lower()
     is_opaque_terrain = sheet == "other" and not any(
         k in low for k in ("zap", "beam", "boom", "shield", "cloud", "explosion", "warning", "valid position", "swallow")
     )
-    is_void = sheet == "other" and low in ("unexplored", "nothing")
+    should_glow = has_emitter or (
+        (sheet == "objects" and any(k in low for k in GLOW_OBJECT_KEYWORDS))
+        or (sheet == "monsters" and any(k in low for k in GLOW_MONSTER_KEYWORDS))
+        or (sheet == "other" and any(k in low for k in ("zap", "explosion", "lava", "fountain", "portal", "flash")))
+    )
 
     for y in range(h):
         for x in range(w):
             r, g, b = rows[y][x]
-            if is_void:
-                src_diff.putpixel((x, y), (8, 10, 15, 255))
-                continue
-
             if not is_opaque_terrain and (r, g, b) in NH_BG_COLORS:
                 continue
-
             if is_opaque_terrain and (r, g, b) in NH_BG_COLORS:
-                # Subtle dark dungeon flagstone tone instead of harsh teal
-                if "dark part" in low or "corridor" in low:
-                    pr, pg, pb = (22, 27, 38)
-                elif "floor" in low:
-                    pr, pg, pb = (38, 43, 54)
-                elif "stone" in low:
-                    pr, pg, pb = (15, 19, 28)
-                else:
-                    pr, pg, pb = (30, 36, 48)
+                pr, pg, pb = (28, 34, 48)
             else:
                 pr, pg, pb = nearest_palette_rgb(r, g, b)
-                # Slightly tone down bright floor grays so foreground pops cleanly
-                if sheet == "other" and ("floor" in low or "corridor" in low) and pr > 110:
-                    pr, pg, pb = (58, 64, 78)
 
             src_diff.putpixel((x, y), (pr, pg, pb, 255))
 
-            # Isolate bright magical/glowing pixels for the emissive bloom mask
             lum = 0.299 * pr + 0.587 * pg + 0.114 * pb
             sat = max(pr, pg, pb) - min(pr, pg, pb)
-            if (has_emitter and sat >= 85 and lum >= 95) or (
-                sheet == "other" and any(k in low for k in ("zap", "explosion", "lava", "fountain", "portal", "flash")) and sat >= 70 and lum >= 90
-            ):
+            if should_glow and sat >= 75 and lum >= 100:
                 src_emis.putpixel((x, y), (pr, pg, pb, 255))
 
     if is_opaque_terrain:
-        # Full-bleed crisp nearest-neighbor scale 16 -> 24
         out_diff = src_diff.resize((TILE_SIZE, TILE_SIZE), Image.Resampling.NEAREST)
         out_emis = src_emis.resize((TILE_SIZE, TILE_SIZE), Image.Resampling.NEAREST)
         return out_diff, out_emis
 
-    # Foreground sprite (monsters, objects, FX, decals): scale to 20x20 centered in 24x24
-    # and add a crisp 1px dark obsidian outline for Style 4A/4B silhouette readability!
+    # Apply subtle top-left directional highlight & bottom-right depth shade on 16x16 source
+    if sheet in ("monsters", "objects"):
+        spx = src_diff.load()
+        shaded = src_diff.copy()
+        dpx = shaded.load()
+        for y in range(h):
+            for x in range(w):
+                r, g, b, a = spx[x, y]
+                if a == 0:
+                    continue
+                top_open = (y == 0) or (spx[x, y - 1][3] == 0)
+                bot_open = (y == h - 1) or (spx[x, y + 1][3] == 0)
+                if top_open:
+                    nr, ng, nb = clamp_rgb(r * 1.14 + 10, g * 1.12 + 8, b * 1.08 + 6)
+                    dpx[x, y] = (nr, ng, nb, 255)
+                elif bot_open:
+                    nr, ng, nb = clamp_rgb(r * 0.78, g * 0.80, b * 0.86)
+                    dpx[x, y] = (nr, ng, nb, 255)
+        src_diff = shaded
+
+    # EPX 2x -> crisp box/nearest resize to 20x20 centered in 24x24 (clean diagonals, zero mud!)
     inner = 20 if sheet != "decals" else 22
-    scaled_d = src_diff.resize((inner, inner), Image.Resampling.NEAREST)
-    scaled_e = src_emis.resize((inner, inner), Image.Resampling.NEAREST)
+    epx_d = scale2x_epx(src_diff)
+    scaled_d = epx_d.resize((inner, inner), Image.Resampling.NEAREST)
+    scaled_e = scale2x_epx(src_emis).resize((inner, inner), Image.Resampling.NEAREST)
 
     out_diff = Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (0, 0, 0, 0))
     out_emis = Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (0, 0, 0, 0))
+
+    # Ground contact shadow ellipse underneath monsters & objects so sprites feel planted on flagstones!
+    if sheet in ("monsters", "objects"):
+        sd = ImageDraw.Draw(out_diff)
+        if sheet == "monsters":
+            sd.ellipse([4, 18, 19, 23], fill=(6, 8, 14, 132))
+        else:
+            sd.ellipse([6, 18, 17, 22], fill=(6, 8, 14, 110))
+
     ox = (TILE_SIZE - inner) // 2
-    oy = (TILE_SIZE - inner) // 2
+    oy = max(1, (TILE_SIZE - inner) // 2 - (1 if sheet == "monsters" else 0))
     out_diff.paste(scaled_d, (ox, oy), scaled_d)
     out_emis.paste(scaled_e, (ox, oy), scaled_e)
 
+    # Crisp 1px dark obsidian silhouette outline (around opaque sprite pixels only, preserving shadow alpha)
     if sheet in ("monsters", "objects"):
         px = out_diff.load()
         outline_pts = []
         for y in range(TILE_SIZE):
             for x in range(TILE_SIZE):
-                if px[x, y][3] == 0:
+                if px[x, y][3] < 200:
                     for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
-                        if 0 <= nx < TILE_SIZE and 0 <= ny < TILE_SIZE and px[nx, ny][3] > 0:
+                        if 0 <= nx < TILE_SIZE and 0 <= ny < TILE_SIZE and px[nx, ny][3] >= 220:
                             outline_pts.append((x, y))
                             break
         for x, y in outline_pts:
@@ -211,7 +822,6 @@ def paste_with_extruded_pad(atlas: Image.Image, tile: Image.Image, gx: int, gy: 
     x0 = gx * STRIDE + PAD
     y0 = gy * STRIDE + PAD
     atlas.paste(tile, (x0, y0))
-    # Extrude 2px border on all 4 edges to prevent WebGL bleed
     top = tile.crop((0, 0, TILE_SIZE, 1))
     bot = tile.crop((0, TILE_SIZE - 1, TILE_SIZE, TILE_SIZE))
     left = tile.crop((0, 0, 1, TILE_SIZE))
@@ -276,7 +886,7 @@ def main() -> int:
     atlas_emis.save(emis_path, optimize=True)
 
     atlas_meta = {
-        "version": "5.0.1-bootstrap-v1",
+        "version": "5.0.1-shadercore-v2",
         "atlasWidth": ATLAS_SIZE,
         "atlasHeight": ATLAS_SIZE,
         "tileSize": TILE_SIZE,
@@ -289,12 +899,12 @@ def main() -> int:
     }
     meta_path.write_text(json.dumps(atlas_meta))
 
-    # Build a crisp 3x zoomed QA contact sheet showing iconic Level 1 tiles
+    # Build a crisp 3x zoomed QA contact sheet showing iconic Shader-Core Level 1 tiles
     sample_ids = [
-        699, 68, 69, 44, 48, 22, 16, 0,       # Valkyrie, little dog, kobold, floating eye, gelatinous cube, giant ant
-        789 + 440, 789 + 299, 789 + 325, 789 + 16, 789 + 152, 789 + 215, 789 + 267, 789 + 412,  # gold, ruby potion, scroll, dagger, shield, amulet, corpse, wand
-        1272 + 1, 1272 + 2, 1272 + 13, 1272 + 15, 1272 + 19, 1272 + 25, 1272 + 26, 1272 + 41,   # walls, doors, floor, stairs, fountain
-        1272 + 34, 1272 + 40, 1272 + 44, 1272 + 63, 1272 + 69, 1272 + 82, 1272 + 173, 1515 + 1, # altar, sink, lava, pit, portal, fire zap, explosion, pet heart
+        699, 68, 69, 44, 48, 22, 16, 0,
+        789 + 440, 789 + 299, 789 + 325, 789 + 16, 789 + 152, 789 + 215, 789 + 267, 789 + 412,
+        1272 + 1, 1272 + 2, 1272 + 13, 1272 + 15, 1272 + 19, 1272 + 25, 1272 + 26, 1272 + 41,
+        1272 + 34, 1272 + 36, 1272 + 44, 1272 + 63, 1272 + 69, 1272 + 82, 1272 + 173, 1515 + 1,
     ]
     qa_cols = 8
     qa_rows = math.ceil(len(sample_ids) / qa_cols)
@@ -310,7 +920,7 @@ def main() -> int:
     qa.save(QA_DIR / "bootstrap-preview.png")
 
     print(
-        f"Built Bootstrap Atlas: {global_id} tiles -> "
+        f"Built Shader-Core Atlas v2: {global_id} tiles -> "
         f"{diff_path.name} ({diff_path.stat().st_size // 1024} KB), "
         f"{emis_path.name} ({emis_path.stat().st_size // 1024} KB), "
         f"{meta_path.name} ({meta_path.stat().st_size // 1024} KB)"

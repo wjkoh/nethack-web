@@ -76,6 +76,7 @@ uniform vec2 uViewTiles;   // viewport width/height in tiles
 uniform float uTime;
 
 out vec2 vUv;
+out vec2 vLocalUv;
 out vec2 vWorldPos;
 out float vFlags;
 out float vAlpha;
@@ -92,6 +93,7 @@ void main() {
   ndc.y = -ndc.y;
   gl_Position = vec4(ndc, 0.0, 1.0);
   vUv = mix(aPosUv0.zw, aUv1Meta.xy, aCorner);
+  vLocalUv = aCorner;
   vWorldPos = world;
   vFlags = aUv1Meta.z;
   vAlpha = aUv1Meta.w;
@@ -103,6 +105,7 @@ void main() {
 const TILE_FRAG = `#version 300 es
 precision highp float;
 in vec2 vUv;
+in vec2 vLocalUv;
 in vec2 vWorldPos;
 in float vFlags;
 in float vAlpha;
@@ -136,6 +139,10 @@ void main() {
   bool isInvis  = (flags & 4u) != 0u;
   bool isDetect = (flags & 8u) != 0u;
   bool isCorpse = (flags & 2u) != 0u;
+  // Wall-cast ambient occlusion bits encoded on floor/corridor tiles (layer 0)
+  bool aoNorth  = (vLayer < 0.5) && ((flags & 1024u) != 0u);
+  bool aoWest   = (vLayer < 0.5) && ((flags & 2048u) != 0u);
+  bool aoEast   = (vLayer < 0.5) && ((flags & 4096u) != 0u);
 
   vec3 col = tex.rgb;
   float alpha = tex.a * vAlpha;
@@ -157,14 +164,26 @@ void main() {
     emis.rgb = max(emis.rgb, vec3(0.55, 0.35, 0.95));
   }
 
-  // Dynamic quantized pixel lighting + cool midnight-blue fog-of-war
-  float distHero = distance(vWorldPos, uHeroPos);
-  float heroTorch = clamp(1.0 - distHero / 8.5, 0.0, 1.0);
-  // 4-step quantized pixel light falloff keeps pixel art crisp
-  float qTorch = floor(heroTorch * 4.0 + 0.35) / 4.0;
+  // Soft 2.5D wall-cast ambient occlusion shadow on floor tiles bordering walls
+  float ao = 1.0;
+  if (aoNorth) {
+    ao *= mix(0.42, 1.0, smoothstep(0.0, 0.34, vLocalUv.y));
+  }
+  if (aoWest) {
+    ao *= mix(0.66, 1.0, smoothstep(0.0, 0.22, vLocalUv.x));
+  }
+  if (aoEast) {
+    ao *= mix(0.72, 1.0, smoothstep(0.0, 0.18, 1.0 - vLocalUv.x));
+  }
 
-  vec3 ambientFog = vec3(0.26, 0.33, 0.50); // midnight-blue explored fog
-  vec3 warmLit = vec3(1.06, 0.95, 0.82);
+  // Dynamic 8-step quantized pixel lighting with gentle warm torch flicker + cool midnight fog
+  float distHero = distance(vWorldPos, uHeroPos);
+  float heroFlick = 0.97 + 0.03 * sin(uTime * 6.4) * cos(uTime * 4.1);
+  float heroTorch = clamp(1.0 - distHero / (8.8 * heroFlick), 0.0, 1.0);
+  float qTorch = floor(heroTorch * 8.0 + 0.4) / 8.0;
+
+  vec3 ambientFog = vec3(0.24, 0.31, 0.49); // midnight-blue explored fog
+  vec3 warmLit = vec3(1.12, 0.98, 0.82);
   vec3 lightAccum = mix(ambientFog, warmLit, qTorch);
 
   for (int i = 0; i < ${MAX_LIGHTS}; i++) {
@@ -174,14 +193,13 @@ void main() {
     float d = distance(vWorldPos, lr.xy);
     if (d < lr.z) {
       float f = 1.0 - (d / lr.z);
-      float flick = lr.w > 0.5 ? (0.90 + 0.10 * sin(uTime * 9.5 + float(i) * 2.7)) : 1.0;
-      float att = floor(f * f * 3.0 + 0.25) / 3.0 * flick * lc.a;
+      float flick = lr.w > 0.5 ? (0.91 + 0.09 * sin(uTime * 8.5 + float(i) * 2.7)) : 1.0;
+      float att = floor(f * f * 5.0 + 0.35) / 5.0 * flick * lc.a;
       lightAccum += lc.rgb * att;
     }
   }
 
-  // Subtle top-down tile edge shading on terrain
-  vec3 finalRgb = col * lightAccum + emis.rgb * 0.55;
+  vec3 finalRgb = col * lightAccum * ao + emis.rgb * 0.65;
   outColor = vec4(finalRgb, alpha);
   outEmissive = vec4(emis.rgb * alpha, alpha);
 }
@@ -222,17 +240,21 @@ void main() {
 
   vec3 base = texture(uScene, uv).rgb;
 
-  // 9-tap phosphor bloom from isolated emissive pass
-  vec2 texel = 2.2 / uResolution;
+  // Dual-radius 13-tap phosphor bloom from isolated emissive pass (tight jewel core + soft halo)
+  vec2 texelTight = 1.6 / uResolution;
+  vec2 texelWide = 4.5 / uResolution;
   vec3 bloom = vec3(0.0);
   for (int x = -1; x <= 1; x++) {
     for (int y = -1; y <= 1; y++) {
-      bloom += texture(uEmissive, uv + vec2(float(x), float(y)) * texel).rgb;
+      bloom += texture(uEmissive, uv + vec2(float(x), float(y)) * texelTight).rgb * 0.085;
     }
   }
-  bloom /= 9.0;
+  bloom += texture(uEmissive, uv + vec2(texelWide.x, 0.0)).rgb * 0.06;
+  bloom += texture(uEmissive, uv - vec2(texelWide.x, 0.0)).rgb * 0.06;
+  bloom += texture(uEmissive, uv + vec2(0.0, texelWide.y)).rgb * 0.06;
+  bloom += texture(uEmissive, uv - vec2(0.0, texelWide.y)).rgb * 0.06;
 
-  vec3 col = base + bloom * (uCrtEnabled == 1 ? 0.85 : 0.45);
+  vec3 col = base + bloom * (uCrtEnabled == 1 ? 0.95 : 0.62);
 
   if (uCrtEnabled == 1) {
     float scan = sin(uv.y * uResolution.y * 1.15) * 0.055;
@@ -601,13 +623,45 @@ export class WebGL2DungeonRenderer {
     const decalPetId = meta.decalOffset + 1;
     const decalPileId = meta.decalOffset + 2;
 
-    // Pass A: Background terrain tiles first
+    const isWallCell = (x: number, y: number): boolean => {
+      const c = session.getCell(x, y);
+      if (!c || !c.seen || c.fgTile === WEB_TILE_NONE) return false;
+      const nm = meta.tiles[c.fgTile]?.name.toLowerCase() || "";
+      return nm.includes("walls ") || nm === "closed door" || nm.includes("closed door");
+    };
+
+    const computeFloorAo = (x: number, y: number, tileId: number): number => {
+      const nm = meta.tiles[tileId]?.name.toLowerCase() || "";
+      if (!nm.includes("floor") && !nm.includes("corridor") && !nm.includes("engraving") && !nm.includes("open door")) {
+        return 0;
+      }
+      let bits = 0;
+      if (isWallCell(x, y - 1)) bits |= 1024;
+      if (isWallCell(x - 1, y)) bits |= 2048;
+      if (isWallCell(x + 1, y)) bits |= 4096;
+      return bits;
+    };
+
+    const defaultFloorTile = meta.tiles.find((t) => t.name.toLowerCase() === "floor of a room")?.id ?? 1291;
+
+    // Pass A: Background terrain tiles first (with 2.5D wall-cast AO!)
+    // Always supply a flagstone floor beneath foreground monsters/objects when bgTile is empty/stone/unexplored
+    // so sprites never float inside solid black square holes!
     for (const cell of session.cells) {
       if (!cell.seen) continue;
-      if (cell.bgTile !== WEB_TILE_NONE && cell.bgTile !== cell.fgTile) {
-        const bgMeta = meta.tiles[cell.bgTile];
+      let bgId = cell.bgTile;
+      const isFgSprite = cell.fgTile !== WEB_TILE_NONE && cell.fgTile < 1272;
+      if (isFgSprite) {
+        const bgNm = bgId !== WEB_TILE_NONE ? (meta.tiles[bgId]?.name.toLowerCase() || "") : "";
+        if (bgId === WEB_TILE_NONE || bgNm === "stone" || bgNm === "unexplored" || bgNm === "nothing") {
+          bgId = defaultFloorTile;
+        }
+      }
+      if (bgId !== WEB_TILE_NONE && bgId !== cell.fgTile) {
+        const bgMeta = meta.tiles[bgId];
         const isLiquid = bgMeta && /lava|water|pool|fountain/.test(bgMeta.name.toLowerCase());
-        pushTile(cell.x, cell.y, cell.bgTile, 0, 1.0, isLiquid ? 2 : 0, 0);
+        const aoBits = computeFloorAo(cell.x, cell.y, bgId);
+        pushTile(cell.x, cell.y, bgId, aoBits, 1.0, isLiquid ? 2 : 0, 0);
       }
     }
 
@@ -619,11 +673,14 @@ export class WebGL2DungeonRenderer {
       const isPile = (cell.mgFlags & MG_FLAGS.OBJPILE) !== 0;
       const tMeta = meta.tiles[cell.fgTile];
       const isLiquid = tMeta && /lava|water|pool|fountain/.test(tMeta.name.toLowerCase());
+      const isPureFloor =
+        cell.bgTile === WEB_TILE_NONE || cell.bgTile === cell.fgTile;
+      const aoBits = isPureFloor ? computeFloorAo(cell.x, cell.y, cell.fgTile) : 0;
 
       const wx = isHero ? interpHeroX : cell.x;
       const wy = isHero ? interpHeroY : cell.y;
       const anim = isHero || isPet ? 1 : isLiquid ? 2 : 0;
-      pushTile(wx, wy, cell.fgTile, cell.mgFlags, 1.0, anim, 1);
+      pushTile(wx, wy, cell.fgTile, cell.mgFlags | aoBits, 1.0, anim, aoBits ? 0 : 1);
 
       if (isPet) {
         pushTile(wx, wy, decalPetId, 0, 0.95, 1, 2);
@@ -773,6 +830,24 @@ export class WebGL2DungeonRenderer {
   ): void {
     const ctx = this.hudCtx;
     if (clear) ctx.clearRect(0, 0, w, h);
+
+    // Subtle atmospheric torchlight dust motes drifting lazily around the Hero
+    if (session.running && this.mode !== "ascii") {
+      const tSec = nowMs * 0.001;
+      for (let m = 0; m < 14; m++) {
+        const angle = m * 2.39996 + tSec * (0.14 + (m % 3) * 0.04);
+        const rad = 1.1 + ((m * 1.37 + tSec * 0.22) % 4.6);
+        const mx = heroDrawX + 0.5 + Math.cos(angle) * rad;
+        const my = heroDrawY + 0.5 + Math.sin(angle) * rad * 0.72 - ((tSec * 0.18 + m * 0.31) % 1.4);
+        const sx = (mx - camLeft) * tilePx;
+        const sy = (my - camTop) * tilePx;
+        if (sx < 0 || sx > w || sy < 0 || sy > h) continue;
+        const alpha = 0.12 + 0.18 * (0.5 + 0.5 * Math.sin(tSec * 2.1 + m * 1.9));
+        ctx.fillStyle = m % 4 === 0 ? `rgba(148, 244, 255, ${alpha.toFixed(2)})` : `rgba(255, 210, 128, ${alpha.toFixed(2)})`;
+        const sz = Math.max(2, Math.floor(tilePx * 0.055));
+        ctx.fillRect(Math.floor(sx), Math.floor(sy), sz, sz);
+      }
+    }
 
     // Live floating HP + Pw (Energy) + Hunger/Condition bars directly above the Hero!
     if (session.running && session.heroTelem) {

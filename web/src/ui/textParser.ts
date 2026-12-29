@@ -625,6 +625,56 @@ export function isAutoFloorListWindow(lines: ReadonlyArray<string>): boolean {
  * "Items you just picked up", "Things that are buried here:") so we can render them with
  * 24x24 sprites and structured BUC/enchant/charge badges instead of raw text!
  */
+export interface DiscoveryEntry {
+  category: string;
+  name: string;
+  appearance: string | null;
+  roleKnown: boolean;
+}
+
+export function isDiscoveriesWindow(title: string, rawLines: ReadonlyArray<string>): boolean {
+  const low = title.trim().toLowerCase();
+  return low.includes("discoveries") || rawLines.some((l) => /discoveries,\s+by order/i.test(l));
+}
+
+/**
+ * Parse NetHack 5.0.1's "Discoveries, by order of discovery within each class" text window
+ * into categorized structured entries (item name, appearance clue, role-known vs player-discovered).
+ */
+export function parseDiscoveriesLines(rawLines: ReadonlyArray<string>): DiscoveryEntry[] {
+  const out: DiscoveryEntry[] = [];
+  let category = "Items";
+  const sectionRe = /^(Weapons|Armor|Comestibles|Scrolls|Spellbooks|Potions|Rings|Wands|Tools|Gems|Amulets|Venoms)$/i;
+
+  for (const raw of rawLines) {
+    const t = raw.trim();
+    if (!t || /^discoveries/i.test(t) || /^\(\*\s*=/i.test(t)) continue;
+    if (sectionRe.test(t)) {
+      category = t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+      continue;
+    }
+    const roleKnown = t.startsWith("*");
+    const body = roleKnown ? t.slice(1).trim() : t;
+    const m = body.match(/^(.+?)\s*\(([^()]+)\)\s*$/);
+    if (m) {
+      out.push({
+        category,
+        name: titleCase(m[1].trim()),
+        appearance: m[2].trim(),
+        roleKnown,
+      });
+    } else if (body.length > 1) {
+      out.push({
+        category,
+        name: titleCase(body),
+        appearance: null,
+        roleKnown,
+      });
+    }
+  }
+  return out;
+}
+
 export function isItemListWindowTitle(title: string): boolean {
   const low = title.trim().toLowerCase();
   return (
