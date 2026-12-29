@@ -1377,6 +1377,17 @@ function renderMinimap(): void {
     minimapCtx.fillStyle = color;
     minimapCtx.fillRect(Math.floor(cell.x * sx), Math.floor(cell.y * sy), Math.ceil(sx), Math.ceil(sy));
   }
+
+  // Always draw Hero marker from authoritative coordinates (stays visible when invisible/blind!)
+  if (session.running) {
+    minimapCtx.fillStyle = "#ffdf6b";
+    minimapCtx.fillRect(
+      Math.floor(session.heroX * sx),
+      Math.floor(session.heroY * sy),
+      Math.max(2, Math.ceil(sx)),
+      Math.max(2, Math.ceil(sy))
+    );
+  }
 }
 
 function showModal(contentFn: (el: HTMLElement) => void, frameless = false): void {
@@ -2480,7 +2491,12 @@ function handleSmartTileClick(tx: number, ty: number): void {
 
   if (!session.currentReq || session.currentReq.reqType !== WEB_REQ.POSKEY) return;
   const cell = session.getCell(tx, ty);
-  if (!cell || !cell.seen) return;
+  const dx = tx - session.heroX;
+  const dy = ty - session.heroY;
+  const dist = Math.max(Math.abs(dx), Math.abs(dy));
+
+  // Allow clicking on Hero or adjacent tiles even when blind (unseen tiles!)
+  if (!cell || (!cell.seen && dist > 1)) return;
 
   // If context bubble was open, dismiss it first
   if (activeContextTile) {
@@ -2489,9 +2505,6 @@ function handleSmartTileClick(tx: number, ty: number): void {
   }
 
   const meta = renderer.getAtlasMeta();
-  const dx = tx - session.heroX;
-  const dy = ty - session.heroY;
-  const dist = Math.max(Math.abs(dx), Math.abs(dy));
 
   // Clicking on Hero tile opens Hero Context Action Bubble (zero keyboard!)
   if (dist === 0) {

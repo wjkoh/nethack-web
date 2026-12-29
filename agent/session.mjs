@@ -94,6 +94,7 @@ export class NetHackAgentSession {
     this.turnMessages = [];
     this.menus = new Map();
     this.inventory = [];
+    this.heroTelem = null;
     this.currentReq = null;
     this.reqWaiters = [];
     this.exited = false;
@@ -195,6 +196,9 @@ export class NetHackAgentSession {
           }
           break;
         }
+        case WEB_OP.HERO_TELEM:
+          this.heroTelem = ev;
+          break;
         default:
           break;
       }
@@ -386,6 +390,9 @@ export class NetHackAgentSession {
         if (g.y < minY) minY = g.y;
         if (g.y > maxY) maxY = g.y;
       }
+    }
+    if (!hero && this.heroTelem) {
+      hero = { x: this.heroTelem.ux, y: this.heroTelem.uy };
     }
 
     if (includeFullMap || minX > maxX) {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { MG_FLAGS, WEB_MON, WEB_TILE_NONE } from "../src/engine/protocol.ts";
-import { diffConditionMask, diffMonsterTelemetry, MAP_COLS, MAP_ROWS, type MapCell } from "../src/engine/session.ts";
+import { MG_FLAGS, WEB_MON, WEB_OP, WEB_TILE_NONE } from "../src/engine/protocol.ts";
+import { diffConditionMask, diffMonsterTelemetry, MAP_COLS, MAP_ROWS, NetHackBrowserSession, type MapCell } from "../src/engine/session.ts";
 import { findPathAStar, findAutoExploreTarget } from "../src/engine/pathfinding.ts";
 import { buildTileContextActions } from "../src/ui/contextBubble.ts";
 import { parseInventoryItems } from "../src/ui/inventory.ts";
@@ -374,5 +374,46 @@ for (const hazardMsg of [
 const condAlerts = diffConditionMask(0, 0x04000000 | 0x00000080, 10, 5);
 assert.ok(condAlerts.some((c) => c.text === "TRAPPED!"), "BL_CONDITION Trapped bit must fire TRAPPED! callout");
 assert.ok(condAlerts.some((c) => c.text === "FOOD POISON!"), "BL_CONDITION FoodPois bit must fire FOOD POISON! callout");
+
+// 21. Invisible / blind / hidden hero tracking via HERO_TELEM (no MG_FLAGS.HERO glyph!) + pre-PUTSTR sync
+let bubbleHeroX = -1;
+const testSess = new NetHackBrowserSession({
+  onUpdate() {},
+  onMessage() {
+    bubbleHeroX = testSess.heroX;
+  },
+  onPrompt() {},
+  onCallout() {},
+  onHeroStep() {},
+  onExit() {},
+  onError() {},
+});
+// First move via HERO_TELEM without any MG_FLAGS.HERO glyph (simulates invisible hero!)
+testSess.applyEvents([
+  { op: WEB_OP.PUTSTR, winid: 1, attr: 0, text: "You bump into a wall." },
+  {
+    op: WEB_OP.HERO_TELEM,
+    ux: 25,
+    uy: 11,
+    uhs: 1,
+    cap: 0,
+    hp: 18,
+    hpmax: 18,
+    pw: 2,
+    pwmax: 2,
+    ac: 6,
+    ulevel: 1,
+    uhunger: 880,
+    terrainTyp: 25,
+    terrainFlags: 0,
+    gold: 0,
+    moves: 4,
+  },
+]);
+assert.equal(testSess.heroX, 25, "Invisible hero X must update from HERO_TELEM even without MG_FLAGS.HERO");
+assert.equal(testSess.heroY, 11, "Invisible hero Y must update from HERO_TELEM even without MG_FLAGS.HERO");
+assert.equal(bubbleHeroX, 25, "PUTSTR bubble in the same flush must see updated heroX (25), not stale position");
+// Teleport jump > 2 tiles snaps prevHeroX cleanly (no cross-map sliding)
+assert.equal(testSess.prevHeroX, 25, "Large jump must snap prevHeroX to prevent sliding across map");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

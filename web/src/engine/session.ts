@@ -174,6 +174,7 @@ export class NetHackBrowserSession {
   private mapWinId: number | null = null;
   private invWinId: number | null = null;
   private calloutId = 1;
+  private levelJustCleared = false;
   private readonly cb: SessionCallbacks;
 
   constructor(cb: SessionCallbacks) {
@@ -281,7 +282,37 @@ export class NetHackBrowserSession {
     this.running = false;
   }
 
-  private applyEvents(events: ReturnType<typeof decodeCommandBatch>): void {
+  private updateHeroPosition(nx: number, ny: number, forceSnap = false): void {
+    if (nx < 1 || nx >= MAP_COLS || ny < 0 || ny >= MAP_ROWS) return;
+    if (this.heroX === nx && this.heroY === ny) return;
+    const oldX = this.heroX;
+    const oldY = this.heroY;
+    const dist = Math.max(Math.abs(nx - oldX), Math.abs(ny - oldY));
+    const snap = forceSnap || this.levelJustCleared || dist > 2;
+    this.levelJustCleared = false;
+    this.prevHeroX = snap ? nx : oldX;
+    this.prevHeroY = snap ? ny : oldY;
+    this.heroX = nx;
+    this.heroY = ny;
+    this.heroStepAt = performance.now();
+    this.cb.onHeroStep(oldX, oldY, nx, ny);
+  }
+
+  public applyEvents(events: ReturnType<typeof decodeCommandBatch>): void {
+    // Pre-sync authoritative C u.ux/u.uy from HERO_TELEM before processing PUTSTR / STATUS_COND
+    // so bubbles and callouts anchor to the hero's NEW tile even when invisible, blind, or hidden!
+    let latestHeroTelem: HeroTelemEvent | null = null;
+    for (const ev of events) {
+      if (ev.op === WEB_OP.CLEAR_WIN && ev.winid === this.mapWinId) {
+        this.levelJustCleared = true;
+      } else if (ev.op === WEB_OP.HERO_TELEM) {
+        latestHeroTelem = ev;
+      }
+    }
+    if (latestHeroTelem) {
+      this.updateHeroPosition(latestHeroTelem.ux, latestHeroTelem.uy);
+    }
+
     for (const ev of events) {
       switch (ev.op) {
         case WEB_OP.CREATE_WIN:
@@ -297,6 +328,7 @@ export class NetHackBrowserSession {
         case WEB_OP.CLEAR_WIN:
           if (ev.winid === this.mapWinId) {
             this.resetGrid();
+            this.levelJustCleared = true;
           } else {
             const tw = this.textWindows.get(ev.winid);
             if (tw) tw.lines.length = 0;
@@ -379,6 +411,7 @@ export class NetHackBrowserSession {
         case WEB_OP.HERO_TELEM: {
           const prev = this.heroTelem;
           this.heroTelem = ev;
+          this.updateHeroPosition(ev.ux, ev.uy);
           if (prev) {
             const hpDelta = ev.hp - prev.hp;
             if (hpDelta < 0) {
@@ -450,14 +483,7 @@ export class NetHackBrowserSession {
     cell.seen = !isVoid;
 
     if ((ev.mgFlags & MG_FLAGS.HERO) !== 0) {
-      if (this.heroX !== ev.x || this.heroY !== ev.y) {
-        this.prevHeroX = this.heroX;
-        this.prevHeroY = this.heroY;
-        this.heroX = ev.x;
-        this.heroY = ev.y;
-        this.heroStepAt = performance.now();
-        this.cb.onHeroStep(this.prevHeroX, this.prevHeroY, ev.x, ev.y);
-      }
+      this.updateHeroPosition(ev.x, ev.y);
     }
   }
 

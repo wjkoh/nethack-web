@@ -775,6 +775,28 @@ export class WebGL2DungeonRenderer {
       const [pw, pwMax] = session.getPw();
       const hsx = (heroDrawX - camLeft) * tilePx;
       const hsy = (heroDrawY - camTop) * tilePx;
+
+      // When Hero is invisible, blind, hidden, or engulfed (no MG_FLAGS.HERO sprite rendered),
+      // draw a subtle shimmering cyan phantom ring so the player always sees their exact tile!
+      const heroCell = session.getCell(session.heroX, session.heroY);
+      const heroSpriteVisible = Boolean(heroCell && (heroCell.mgFlags & MG_FLAGS.HERO) !== 0);
+      if (!heroSpriteVisible) {
+        const pulse = 0.48 + 0.24 * Math.sin(nowMs * 0.007);
+        const cx = hsx + tilePx * 0.5;
+        const cy = hsy + tilePx * 0.5;
+        const rad = tilePx * 0.36;
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = "rgba(44, 232, 245, 0.18)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#78f4ff";
+        ctx.lineWidth = Math.max(2, tilePx * 0.06);
+        ctx.setLineDash([Math.max(3, tilePx * 0.12), Math.max(2, tilePx * 0.08)]);
+        ctx.stroke();
+        ctx.restore();
+      }
       const barW = Math.max(26, Math.floor(tilePx * 0.92));
       const hpH = Math.max(5, Math.floor(tilePx * 0.14));
       const pwH = pwMax > 0 ? Math.max(3, Math.floor(tilePx * 0.08)) : 0;
