@@ -286,6 +286,8 @@ export class NetHackBrowserSession {
           if (tw) {
             tw.lines.push(ev.text);
           } else if (ev.text.trim()) {
+            const low = ev.text.trim().toLowerCase();
+            if (low.includes("maxplayers") || low.includes("sysconf")) break;
             this.messages.push(ev.text);
             if (this.messages.length > 80) this.messages.shift();
             this.maybeEmitCallout(ev.text);
