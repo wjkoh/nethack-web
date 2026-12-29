@@ -29,9 +29,18 @@ import { DungeonAudio } from "./render/audio";
 import { WebGL2DungeonRenderer, type RenderMode } from "./render/webgl2";
 import {
   buildTileContextActions,
+  classifyFloorContainers,
   describeAltar,
+  findAdjacentDisarmableTrap,
   findAdjacentKnownLockedDoor,
+  findAdjacentStuckBoulder,
+  findBoulderBreakerSlot,
+  findLightSourceSlot,
+  findStashBagSlot,
+  findStatusCureAction,
   findUnlockToolSlot,
+  hasNearbyShopkeeper,
+  summarizeUnpaidItems,
   type ContextAction,
   type TileContextMenuModel,
 } from "./ui/contextBubble";
@@ -327,6 +336,53 @@ function initDialogKeyboardFocus(container: HTMLElement): void {
 }
 
 const knownLockedDoors = new Set<string>();
+const knownLockedContainers = new Set<string>();
+let recentShopDebtAlert = false;
+let faceDirty = false;
+let stuckBoulder: { levelEpoch: number; x: number; y: number } | null = null;
+let deadEndSearchPos: { levelEpoch: number; x: number; y: number } | null = null;
+let lastTileWasDark = false;
+let offerExtinguishPos: { levelEpoch: number; x: number; y: number } | null = null;
+
+function resetContextHints(): void {
+  knownLockedDoors.clear();
+  knownLockedContainers.clear();
+  recentShopDebtAlert = false;
+  faceDirty = false;
+  stuckBoulder = null;
+  deadEndSearchPos = null;
+  lastTileWasDark = false;
+  offerExtinguishPos = null;
+}
+
+function recordStuckBoulderNearHero(): void {
+  const meta = renderer.getAtlasMeta();
+  const isBoulder = (x: number, y: number): boolean => {
+    const cell = session.getCell(x, y);
+    if (!cell || cell.fgTile === WEB_TILE_NONE) return false;
+    return meta?.tiles[cell.fgTile]?.name.toLowerCase().includes("boulder") ?? false;
+  };
+  if (
+    lastInteractedTile &&
+    Math.max(Math.abs(lastInteractedTile.x - session.heroX), Math.abs(lastInteractedTile.y - session.heroY)) === 1 &&
+    isBoulder(lastInteractedTile.x, lastInteractedTile.y)
+  ) {
+    stuckBoulder = { levelEpoch: session.levelEpoch, x: lastInteractedTile.x, y: lastInteractedTile.y };
+    return;
+  }
+  const deltas: ReadonlyArray<[number, number]> = [
+    [0, -1], [0, 1], [-1, 0], [1, 0],
+    [-1, -1], [1, -1], [-1, 1], [1, 1],
+  ];
+  for (const [dx, dy] of deltas) {
+    const tx = session.heroX + dx;
+    const ty = session.heroY + dy;
+    if (isBoulder(tx, ty)) {
+      stuckBoulder = { levelEpoch: session.levelEpoch, x: tx, y: ty };
+      return;
+    }
+  }
+}
 
 function isTileClosedDoor(x: number, y: number): boolean {
   const cell = session.getCell(x, y);
@@ -563,6 +619,27 @@ const session = new NetHackBrowserSession({
     } else if (/\bdoor is locked\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
       recordDiscoveredLockedDoor();
       renderFloorContextBar();
+    } else if (/\b(chest|box|it) is locked\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
+      knownLockedContainers.add(`${session.levelEpoch}:${session.heroX},${session.heroY}`);
+      renderFloorContextBar();
+    } else if (/\b(unlock the (chest|box)|lid flies open|breaks the lock|contents of)\b/.test(lowSfx)) {
+      knownLockedContainers.delete(`${session.levelEpoch}:${session.heroX},${session.heroY}`);
+      renderFloorContextBar();
+    } else if (/\b(unpaid items|you owe|please pay)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
+      recentShopDebtAlert = true;
+      renderFloorContextBar();
+    } else if (/\b(cream pie|venom|grease)\b/.test(lowSfx) && /\b(face|eyes|blind|splash)\b/.test(lowSfx)) {
+      faceDirty = true;
+      renderFloorContextBar();
+    } else if (/\b(wipe|can see again|no longer blind|vision clears)\b/.test(lowSfx)) {
+      faceDirty = false;
+      renderFloorContextBar();
+    } else if (/\bmove the boulder, but in vain\b/.test(lowSfx)) {
+      recordStuckBoulderNearHero();
+      renderFloorContextBar();
+    } else if (/\bboulder (shatters|breaks|crumbles|disintegrates)\b/.test(lowSfx)) {
+      stuckBoulder = null;
+      renderFloorContextBar();
     } else if (/\b(fountain|water|splash|sink)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
       audio.playFountain();
     } else if (/\b(tastes |drink|quaff)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
@@ -707,7 +784,7 @@ const session = new NetHackBrowserSession({
   onExit(code, savedFiles) {
     clearActionQueue();
     clearAllWorldBubbles();
-    knownLockedDoors.clear();
+    resetContextHints();
     hideContextBubble();
     hideDirectionPad();
     floorBarEl.classList.add("hidden");
@@ -1012,6 +1089,7 @@ function executeContextAction(act: ContextAction): void {
       renderer.getAtlasMeta()
     );
     if (!target) {
+      deadEndSearchPos = { levelEpoch: session.levelEpoch, x: session.heroX, y: session.heroY };
       worldBubbles.push({
         id: Date.now(),
         wx: session.heroX,
@@ -1023,6 +1101,7 @@ function executeContextAction(act: ContextAction): void {
         bornAt: performance.now(),
         durationMs: 3200,
       });
+      renderFloorContextBar();
       return;
     }
     const cell = session.getCell(target.x, target.y);
@@ -1606,6 +1685,30 @@ function renderFloorContextBar(): void {
   let featureLabel = "";
   const featureButtons: Array<{ label: string; primary?: boolean; act: ContextAction }> = [];
 
+  const invItems = parseInventoryItems(session.inventory);
+  const containerInfo = classifyFloorContainers(items);
+  const meta = renderer.getAtlasMeta();
+
+  // Clear one-shot positional hints once hero moves away or changes level
+  if (
+    deadEndSearchPos &&
+    (deadEndSearchPos.levelEpoch !== session.levelEpoch ||
+      deadEndSearchPos.x !== session.heroX ||
+      deadEndSearchPos.y !== session.heroY)
+  ) {
+    deadEndSearchPos = null;
+  }
+  if (
+    offerExtinguishPos &&
+    (offerExtinguishPos.levelEpoch !== session.levelEpoch ||
+      offerExtinguishPos.x !== session.heroX ||
+      offerExtinguishPos.y !== session.heroY)
+  ) {
+    offerExtinguishPos = null;
+  }
+
+  let prioritizeFeatureFirst = false;
+
   if (ttyp === TERRAIN_TYP.STAIRS || ttyp === TERRAIN_TYP.LADDER) {
     const isUp = (tflags & LADDER_FLAG.UP) !== 0;
     const isDown = (tflags & LADDER_FLAG.DOWN) !== 0;
@@ -1644,10 +1747,30 @@ function renderFloorContextBar(): void {
     );
   } else if (ttyp === TERRAIN_TYP.ALTAR) {
     featureLabel = describeAltar(tflags);
-    featureButtons.push(
-      { label: "Pray", primary: true, act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } },
-      { label: "Offer", act: { id: "aoffer", label: "Offer", icon: "O", kind: "extcmd", extcmd: "offer" } }
-    );
+    // 3. Altar Sacrifice Priority: promote Offer Corpse ahead of Pray when a corpse lies on the altar
+    if (containerInfo.hasCorpse) {
+      prioritizeFeatureFirst = true;
+      featureButtons.push(
+        {
+          label: "Offer Corpse",
+          primary: true,
+          act: {
+            id: "aoffer_corpse",
+            label: "Offer Corpse",
+            icon: "O",
+            kind: "extcmd",
+            extcmd: "offer",
+            ynAuto: { match: /sacrifice|offer.*corpse/i, key: "y" },
+          },
+        },
+        { label: "Pray", act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } }
+      );
+    } else {
+      featureButtons.push(
+        { label: "Pray", primary: true, act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } },
+        { label: "Offer", act: { id: "aoffer", label: "Offer", icon: "O", kind: "extcmd", extcmd: "offer" } }
+      );
+    }
   } else if (ttyp === TERRAIN_TYP.SINK) {
     featureLabel = "Sink";
     featureButtons.push({
@@ -1679,7 +1802,7 @@ function renderFloorContextBar(): void {
   }
 
   // If caught in a trap (bear trap, pit, web, lava), surface a 1-click "Struggle Free" pill right below Hero!
-  const trapHint = describeMovementRestriction(session, renderer.getAtlasMeta(), false);
+  const trapHint = describeMovementRestriction(session, meta, false);
   const isTrapped =
     (session.condMask & (0x04000000 | 0x00002000)) !== 0 ||
     Boolean(trapHint && /bear trap|pit|web|lava|stuck in place/i.test(trapHint));
@@ -1693,7 +1816,29 @@ function renderFloorContextBar(): void {
     });
   }
 
+  // 5. Status Cure Shortcut (Wipe Face when blinded by cream/venom, or Apply Unicorn Horn)
+  const cureOption = findStatusCureAction(session.condMask, faceDirty, invItems);
+  if (cureOption) {
+    prioritizeFeatureFirst = true;
+    if (!featureLabel) featureLabel = cureOption.id === "wipe_face" ? "Blinded Face" : "Afflicted";
+    featureButtons.unshift({ label: cureOption.label, primary: true, act: cureOption.act });
+  }
+
+  // 1. Shopkeeper Pay Bill when carrying unpaid items near a shopkeeper or blocked at shop exit
+  const unpaid = summarizeUnpaidItems(invItems);
+  if (unpaid.count === 0) {
+    recentShopDebtAlert = false;
+  } else if (recentShopDebtAlert || hasNearbyShopkeeper(session.heroX, session.heroY, session.monsters.values())) {
+    if (!featureLabel) featureLabel = "Shop";
+    featureButtons.push({
+      label: unpaid.totalGold > 0 ? `Pay Bill (${unpaid.totalGold} Au)` : "Pay Bill",
+      primary: recentShopDebtAlert,
+      act: { id: "shop_pay", label: "Pay Bill", icon: "p", kind: "keys", keys: "p" },
+    });
+  }
+
   // Context-aware Locked Door actions (only after hero has discovered an adjacent door is locked)
+  let hasAdjacentLockedDoor = false;
   if (!isTrapped) {
     const lockedDoor = findAdjacentKnownLockedDoor(
       session.heroX,
@@ -1701,10 +1846,11 @@ function renderFloorContextBar(): void {
       session.levelEpoch,
       knownLockedDoors,
       (x, y) => session.getCell(x, y),
-      renderer.getAtlasMeta()
+      meta
     );
     if (lockedDoor) {
-      const unlockTool = findUnlockToolSlot(parseInventoryItems(session.inventory));
+      hasAdjacentLockedDoor = true;
+      const unlockTool = findUnlockToolSlot(invItems);
       if (!featureLabel) featureLabel = "Locked Door";
       if (unlockTool) {
         featureButtons.push({
@@ -1734,6 +1880,129 @@ function renderFloorContextBar(): void {
     }
   }
 
+  // 6. Stuck Boulder Breaker (after failing to push a boulder while holding pick-axe, mattock, or wand of striking)
+  if (!isTrapped && !hasAdjacentLockedDoor) {
+    const boulderTarget = findAdjacentStuckBoulder(
+      session.heroX,
+      session.heroY,
+      session.levelEpoch,
+      stuckBoulder,
+      (x, y) => session.getCell(x, y),
+      meta
+    );
+    if (boulderTarget) {
+      const breaker = findBoulderBreakerSlot(invItems);
+      if (breaker) {
+        if (!featureLabel) featureLabel = "Stuck Boulder";
+        featureButtons.push({
+          label: "Break Boulder",
+          primary: true,
+          act: {
+            id: `break_boulder_${boulderTarget.x}_${boulderTarget.y}`,
+            label: "Break Boulder",
+            icon: breaker.commandKey,
+            kind: "keys",
+            keys: `${breaker.commandKey}${breaker.slot}${boulderTarget.dirKey}`,
+          },
+        });
+      }
+    }
+  }
+
+  // 7. Adjacent Disarmable Trap (pre-aimed Untrap skipping the compass picker)
+  if (!isTrapped && !hasAdjacentLockedDoor && featureButtons.length === 0) {
+    const adjTrap = findAdjacentDisarmableTrap(
+      session.heroX,
+      session.heroY,
+      (x, y) => session.getCell(x, y),
+      meta
+    );
+    if (adjTrap) {
+      if (!featureLabel) featureLabel = adjTrap.name;
+      featureButtons.push({
+        label: "Untrap",
+        primary: true,
+        act: {
+          id: `untrap_${adjTrap.x}_${adjTrap.y}`,
+          label: "Untrap",
+          icon: "U",
+          kind: "extcmd",
+          extcmd: "untrap",
+          dirKey: adjTrap.dirKey,
+        },
+      });
+    }
+  }
+
+  // 4. Unlit Room Lamp Toggle (Light Lamp in dark rooms/Mines; Extinguish Lamp when stepping back into lit rooms)
+  const heroCell = session.getCell(session.heroX, session.heroY);
+  const heroBgName =
+    heroCell && heroCell.bgTile !== WEB_TILE_NONE
+      ? (meta?.tiles[heroCell.bgTile]?.name.toLowerCase() || "")
+      : "";
+  const isDarkGround = heroBgName.includes("dark part of a room") || heroBgName === "corridor";
+  const isLitRoom = heroBgName === "floor of a room";
+  const lightSource = findLightSourceSlot(invItems);
+  if (isDarkGround) {
+    lastTileWasDark = true;
+    if (lightSource && !lightSource.lit && featureButtons.length === 0 && items.length === 0) {
+      if (!featureLabel) featureLabel = "Dark Area";
+      featureButtons.push({
+        label: "Light Lamp",
+        primary: true,
+        act: { id: "light_lamp", label: "Light Lamp", icon: "a", kind: "keys", keys: `a${lightSource.slot}` },
+      });
+    }
+  } else if (isLitRoom) {
+    if (lastTileWasDark && lightSource && lightSource.lit && !lightSource.isMagic) {
+      offerExtinguishPos = { levelEpoch: session.levelEpoch, x: session.heroX, y: session.heroY };
+    }
+    lastTileWasDark = false;
+    if (
+      offerExtinguishPos &&
+      lightSource &&
+      lightSource.lit &&
+      !lightSource.isMagic &&
+      featureButtons.length === 0 &&
+      items.length === 0
+    ) {
+      if (!featureLabel) featureLabel = "Lit Room";
+      featureButtons.push({
+        label: "Extinguish Lamp",
+        act: { id: "extinguish_lamp", label: "Extinguish Lamp", icon: "a", kind: "keys", keys: `a${lightSource.slot}` },
+      });
+    }
+  }
+
+  // 8a. Dead-End Search Burst (after Auto-Explore finds no reachable unseen floor)
+  if (deadEndSearchPos && featureButtons.length === 0 && items.length === 0) {
+    if (!featureLabel) featureLabel = "Dead End";
+    featureButtons.push({
+      label: "Search Walls (5×)",
+      primary: true,
+      act: { id: "search_burst_5", label: "Search Walls (5×)", icon: "s", kind: "keys", keys: "sssss" },
+    });
+  }
+
+  // 8b. Encumbrance Relief (when Strained / Overtaxed / Overloaded: cap >= 3)
+  if ((telem?.cap ?? 0) >= 3 && featureButtons.length === 0) {
+    const capLbl = CAPACITY_STATES[telem?.cap ?? 0] || "Encumbered";
+    if (!featureLabel) featureLabel = capLbl;
+    const bag = findStashBagSlot(invItems);
+    if (bag) {
+      featureButtons.push({
+        label: "Stash in Bag",
+        primary: true,
+        act: { id: "enc_stash", label: "Stash in Bag", icon: "a", kind: "keys", keys: `a${bag.slot}` },
+      });
+    }
+    featureButtons.push({
+      label: "Drop Items",
+      primary: !bag,
+      act: { id: "enc_drop", label: "Drop Items", icon: "d", kind: "keys", keys: "d" },
+    });
+  }
+
   if (items.length === 0 && featureButtons.length === 0) {
     floorActionsList = [];
     lastFloorSignature = "";
@@ -1743,19 +2012,49 @@ function renderFloorContextBar(): void {
   }
 
   floorBarEl.innerHTML = "";
-  const meta = renderer.getAtlasMeta();
 
-  const nextList: Array<{ id: string; label: string; act: ContextAction }> = [];
+  const itemActions: Array<{ id: string; label: string; act: ContextAction }> = [];
   if (items.length > 0) {
-    const hasContainer = items.some((it) => /\b(chest|box|sack|bag)\b/i.test(it.name));
-    if (hasContainer) {
-      nextList.push(
-        { id: "floor_loot", label: "Open / Loot", act: { id: "floor_loot", label: "Open / Loot", icon: "L", kind: "extcmd", extcmd: "loot" } },
-        { id: "floor_untrap", label: "Untrap", act: { id: "floor_untrap", label: "Untrap", icon: "U", kind: "extcmd", extcmd: "untrap" } },
-        { id: "floor_force", label: "Force Lock", act: { id: "floor_force", label: "Force Lock", icon: "F", kind: "extcmd", extcmd: "force" } }
-      );
+    // 2. Smart Containers & Locked Chests
+    if (containerInfo.hasRigidContainer) {
+      const containerKey = `${session.levelEpoch}:${session.heroX},${session.heroY}`;
+      const isKnownLockedBox = knownLockedContainers.has(containerKey);
+      if (isKnownLockedBox) {
+        const unlockTool = findUnlockToolSlot(invItems);
+        if (unlockTool) {
+          itemActions.push({
+            id: "floor_unlock_box",
+            label: "Unlock Box",
+            act: {
+              id: "floor_unlock_box",
+              label: "Unlock Box",
+              icon: "a",
+              kind: "keys",
+              keys: `a${unlockTool.slot}.`,
+              ynAuto: { match: /unlock it/i, key: "y" },
+            },
+          });
+        }
+        itemActions.push({
+          id: "floor_force",
+          label: "Force Lock",
+          act: { id: "floor_force", label: "Force Lock", icon: "F", kind: "extcmd", extcmd: "force" },
+        });
+      } else {
+        itemActions.push(
+          { id: "floor_loot", label: "Open / Loot", act: { id: "floor_loot", label: "Open / Loot", icon: "L", kind: "extcmd", extcmd: "loot" } },
+          { id: "floor_untrap", label: "Untrap", act: { id: "floor_untrap", label: "Untrap", icon: "U", kind: "extcmd", extcmd: "untrap" } }
+        );
+      }
+    } else if (containerInfo.hasSoftBag) {
+      // Soft sacks and bags cannot be locked or trapped: show Open / Loot only
+      itemActions.push({
+        id: "floor_loot",
+        label: "Open / Loot",
+        act: { id: "floor_loot", label: "Open / Loot", icon: "L", kind: "extcmd", extcmd: "loot" },
+      });
     }
-    nextList.push({
+    itemActions.push({
       id: "floor_pick",
       label: items.length > 1 ? `Pick Up (${items.length})` : "Pick Up",
       act: { id: "floor_pick", label: "Pick Up", icon: ",", kind: "keys", keys: "," },
@@ -1766,16 +2065,18 @@ function renderFloorContextBar(): void {
       )
     );
     if (hasEdible) {
-      nextList.push({
+      itemActions.push({
         id: "floor_eat",
         label: "Eat",
         act: { id: "floor_eat", label: "Eat", icon: "e", kind: "keys", keys: "e" },
       });
     }
   }
-  for (const fb of featureButtons) {
-    nextList.push({ id: fb.act.id, label: fb.label, act: fb.act });
-  }
+
+  const featureActionEntries = featureButtons.map((fb) => ({ id: fb.act.id, label: fb.label, act: fb.act }));
+  const nextList = prioritizeFeatureFirst
+    ? [...featureActionEntries, ...itemActions]
+    : [...itemActions, ...featureActionEntries];
 
   const sig = `${session.heroX},${session.heroY}:${nextList.map((a) => a.id).join(",")}`;
   if (sig !== lastFloorSignature) {
@@ -3351,7 +3652,7 @@ function showSaveExportModal(savedFiles: Record<string, Uint8Array>): void {
 
 function showStartModal(notice?: string): void {
   clearAllWorldBubbles();
-  knownLockedDoors.clear();
+  resetContextHints();
   floorBarEl.classList.add("hidden");
   if (!self.crossOriginIsolated) {
     showModal((el) => {
@@ -3542,7 +3843,7 @@ document.getElementById("btn-save")!.onclick = () => {
   clearPersistentBubbles();
   session.sendKey("S");
 };
-const ZOOM_STEPS = [0.75, 1.0, 1.35, 1.75, 2.25];
+const ZOOM_STEPS = [1, 2, 3, 4];
 function stepZoom(delta: number): void {
   let nearest = 0;
   let bestD = Infinity;
@@ -4271,7 +4572,7 @@ glCanvas.addEventListener(
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
       const ratio = Math.hypot(dx, dy) / pinchStartDist;
-      renderer.zoom = Math.max(0.75, Math.min(2.25, Number((pinchStartZoom * ratio).toFixed(2))));
+      renderer.zoom = Math.max(1, Math.min(4, Math.round(pinchStartZoom * ratio)));
     }
   },
   { passive: true }

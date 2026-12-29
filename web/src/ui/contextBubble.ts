@@ -94,6 +94,267 @@ export interface AdjacentLockedDoor {
   key: string;
 }
 
+export interface UnpaidSummary {
+  count: number;
+  totalGold: number;
+}
+
+export interface FloorContainerInfo {
+  hasRigidContainer: boolean;
+  hasSoftBag: boolean;
+  hasCorpse: boolean;
+}
+
+export interface LightSourceMatch {
+  slot: string;
+  name: string;
+  lit: boolean;
+  isMagic: boolean;
+}
+
+export interface BoulderBreakerMatch {
+  slot: string;
+  name: string;
+  commandKey: "a" | "z";
+}
+
+export interface AdjacentTileTarget {
+  x: number;
+  y: number;
+  dirKey: string;
+  name: string;
+}
+
+export const UNIHORN_CURABLE_MASK =
+  0x00000002 | // Blind
+  0x00000008 | // Confused
+  0x00000080 | // FoodPois
+  0x00000400 | // Hallucinating
+  0x00400000 | // Stunned
+  0x01000000;  // TermIll
+
+/**
+ * 1. Summarize unpaid shop items carried in inventory.
+ */
+export function summarizeUnpaidItems(
+  items: ReadonlyArray<{ parsed?: { unpaid?: boolean; price?: number | null }; text?: string }>
+): UnpaidSummary {
+  let count = 0;
+  let totalGold = 0;
+  for (const it of items) {
+    const isUnpaid = it.parsed?.unpaid ?? /\bunpaid\b/i.test(it.text || "");
+    if (!isUnpaid) continue;
+    count++;
+    if (typeof it.parsed?.price === "number" && it.parsed.price > 0) {
+      totalGold += it.parsed.price;
+    } else {
+      const m = (it.text || "").match(/(\d+)\s*zorkmids?/i);
+      if (m) totalGold += parseInt(m[1], 10);
+    }
+  }
+  return { count, totalGold };
+}
+
+export function hasNearbyShopkeeper(
+  heroX: number,
+  heroY: number,
+  monsters: Iterable<{ x: number; y: number; name: string }>,
+  radius = 5
+): boolean {
+  for (const m of monsters) {
+    if (!/shopkeeper/i.test(m.name)) continue;
+    const d = Math.max(Math.abs(m.x - heroX), Math.abs(m.y - heroY));
+    if (d <= radius) return true;
+  }
+  return false;
+}
+
+/**
+ * 2 & 3. Distinguish rigid lockable containers (chests/boxes), soft bags (sacks), and corpses on the floor.
+ */
+export function classifyFloorContainers(
+  floorItems: ReadonlyArray<{ name: string }>
+): FloorContainerInfo {
+  let hasRigidContainer = false;
+  let hasSoftBag = false;
+  let hasCorpse = false;
+  for (const fi of floorItems) {
+    if (/\b(chest|large box|ice box)\b/i.test(fi.name)) hasRigidContainer = true;
+    else if (/\b(sack|bag)\b/i.test(fi.name)) hasSoftBag = true;
+    if (/\bcorpse\b/i.test(fi.name)) hasCorpse = true;
+  }
+  return { hasRigidContainer, hasSoftBag, hasCorpse };
+}
+
+/**
+ * 4. Find a carried lamp or lantern (prefers already-lit lamp if looking to extinguish, else magic > brass > oil).
+ */
+export function findLightSourceSlot(
+  items: ReadonlyArray<{ slot: string; name?: string; text?: string }>
+): LightSourceMatch | null {
+  const candidates: LightSourceMatch[] = [];
+  for (const it of items) {
+    if (!it.slot) continue;
+    const raw = it.text || it.name || "";
+    if (!/\b(brass lantern|oil lamp|magic lamp)\b/i.test(raw)) continue;
+    if (/\bcursed\b/i.test(raw)) continue;
+    candidates.push({
+      slot: it.slot,
+      name: it.name || raw,
+      lit: /\(lit\b/i.test(raw),
+      isMagic: /\bmagic lamp\b/i.test(raw),
+    });
+  }
+  if (candidates.length === 0) return null;
+  const lit = candidates.find((c) => c.lit);
+  if (lit) return lit;
+  return (
+    candidates.find((c) => c.isMagic) ||
+    candidates.find((c) => /\bbrass lantern\b/i.test(c.name)) ||
+    candidates[0]
+  );
+}
+
+/**
+ * 5. Find a one-press status cure (Wipe Face when blinded by cream/venom, or Apply Unicorn Horn).
+ */
+export function findStatusCureAction(
+  condMask: number,
+  faceDirty: boolean,
+  items: ReadonlyArray<{ slot: string; name?: string; text?: string }>
+): { id: string; label: string; act: ContextAction } | null {
+  if (faceDirty) {
+    return {
+      id: "wipe_face",
+      label: "Wipe Face",
+      act: { id: "wipe_face", label: "Wipe Face", icon: "W", kind: "extcmd", extcmd: "wipe" },
+    };
+  }
+  if ((condMask & UNIHORN_CURABLE_MASK) !== 0) {
+    const horn = items.find((it) => {
+      const raw = it.text || it.name || "";
+      return Boolean(it.slot) && /\bunicorn horn\b/i.test(raw) && !/\bcursed\b/i.test(raw);
+    });
+    if (horn) {
+      return {
+        id: "apply_unihorn",
+        label: "Apply Unicorn Horn",
+        act: { id: "apply_unihorn", label: "Apply Unicorn Horn", icon: "a", kind: "keys", keys: `a${horn.slot}` },
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * 6. Find a carried tool or identified wand capable of breaking a stuck boulder.
+ */
+export function findBoulderBreakerSlot(
+  items: ReadonlyArray<{ slot: string; name?: string; text?: string }>
+): BoulderBreakerMatch | null {
+  for (const it of items) {
+    const raw = it.text || it.name || "";
+    if (it.slot && /\b(dwarvish mattock|pick-axe)\b/i.test(raw)) {
+      return { slot: it.slot, name: it.name || raw, commandKey: "a" };
+    }
+  }
+  for (const it of items) {
+    const raw = it.text || it.name || "";
+    if (it.slot && /\bwand of striking\b/i.test(raw) && !/:\s*0\)/.test(raw)) {
+      return { slot: it.slot, name: it.name || raw, commandKey: "z" };
+    }
+  }
+  return null;
+}
+
+export function findAdjacentStuckBoulder(
+  heroX: number,
+  heroY: number,
+  levelEpoch: number,
+  stuckBoulder: { levelEpoch: number; x: number; y: number } | null,
+  getCell: (x: number, y: number) => MapCell | null,
+  meta: AtlasMeta | null
+): AdjacentTileTarget | null {
+  if (!stuckBoulder || stuckBoulder.levelEpoch !== levelEpoch) return null;
+  const dx = stuckBoulder.x - heroX;
+  const dy = stuckBoulder.y - heroY;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) !== 1) return null;
+  const cell = getCell(stuckBoulder.x, stuckBoulder.y);
+  const fgName =
+    cell && cell.fgTile !== WEB_TILE_NONE
+      ? meta?.tiles[cell.fgTile]?.name.toLowerCase() || ""
+      : "";
+  if (!fgName.includes("boulder")) return null;
+  const dirKey = deltaToDirKey(dx, dy);
+  if (!dirKey) return null;
+  return { x: stuckBoulder.x, y: stuckBoulder.y, dirKey, name: "Boulder" };
+}
+
+/**
+ * 7. Find an adjacent visible disarmable trap so hero can Untrap it without the compass picker.
+ */
+const DISARMABLE_TRAP_RE =
+  /\b(bear ?trap|dart trap|arrow trap|land mine|squeaky board|rolling boulder trap|rust trap|falling rock trap|sleeping gas trap|fire trap)\b/i;
+
+export function findAdjacentDisarmableTrap(
+  heroX: number,
+  heroY: number,
+  getCell: (x: number, y: number) => MapCell | null,
+  meta: AtlasMeta | null
+): AdjacentTileTarget | null {
+  const deltas: ReadonlyArray<[number, number]> = [
+    [0, -1], [0, 1], [-1, 0], [1, 0],
+    [-1, -1], [1, -1], [-1, 1], [1, 1],
+  ];
+  for (const [dx, dy] of deltas) {
+    const tx = heroX + dx;
+    const ty = heroY + dy;
+    const cell = getCell(tx, ty);
+    if (!cell || !cell.seen) continue;
+    const fgName =
+      cell.fgTile !== WEB_TILE_NONE ? meta?.tiles[cell.fgTile]?.name || "" : "";
+    const bgName =
+      cell.bgTile !== WEB_TILE_NONE ? meta?.tiles[cell.bgTile]?.name || "" : "";
+    const matchName = DISARMABLE_TRAP_RE.test(fgName)
+      ? fgName
+      : DISARMABLE_TRAP_RE.test(bgName)
+      ? bgName
+      : "";
+    if (!matchName) continue;
+    const dirKey = deltaToDirKey(dx, dy);
+    if (dirKey) {
+      return {
+        x: tx,
+        y: ty,
+        dirKey,
+        name: matchName.replace(/\b\w/g, (c) => c.toUpperCase()),
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * 8. Find a carried bag (preferring bag of holding > oilskin sack > sack) to stash weight when encumbered.
+ */
+export function findStashBagSlot(
+  items: ReadonlyArray<{ slot: string; name?: string; text?: string }>
+): UnlockToolMatch | null {
+  const priorities: RegExp[] = [
+    /\bbag of holding\b/i,
+    /\boilskin sack\b/i,
+    /\bsack\b/i,
+  ];
+  for (const re of priorities) {
+    const hit = items.find((it) => {
+      const raw = it.text || it.name || "";
+      return Boolean(it.slot) && re.test(raw) && !/\bcursed\b/i.test(raw);
+    });
+    if (hit) return { slot: hit.slot, name: hit.name || hit.text || "" };
+  }
+  return null;
+}
+
 /**
  * Find an adjacent closed door that the player has already discovered is locked on this floor.
  * Automatically prunes doors from `knownLockedDoors` once they are opened or broken down.

@@ -14,9 +14,18 @@ import {
 import { findPathAStar, findAutoExploreTarget } from "../src/engine/pathfinding.ts";
 import {
   buildTileContextActions,
+  classifyFloorContainers,
   describeAltar,
+  findAdjacentDisarmableTrap,
   findAdjacentKnownLockedDoor,
+  findAdjacentStuckBoulder,
+  findBoulderBreakerSlot,
+  findLightSourceSlot,
+  findStashBagSlot,
+  findStatusCureAction,
   findUnlockToolSlot,
+  hasNearbyShopkeeper,
+  summarizeUnpaidItems,
 } from "../src/ui/contextBubble.ts";
 import { classifyItemCategory, parseInventoryItems } from "../src/ui/inventory.ts";
 import {
@@ -843,5 +852,106 @@ assert.equal(
   null
 );
 assert.equal(lockedSet.size, 0, "Resolved locked door must be pruned automatically");
+
+// 34. All eight context-aware hero actions unit tests
+// 34.1 Shopkeeper Pay Bill
+const unpaidSum = summarizeUnpaidItems([
+  { parsed: { unpaid: true, price: 150 }, text: "a ruby potion (unpaid, 150 zorkmids)" },
+  { parsed: { unpaid: true, price: 80 }, text: "a scroll labeled ZELGO MER (unpaid, 80 zorkmids)" },
+  { parsed: { unpaid: false, price: null }, text: "a food ration" },
+]);
+assert.equal(unpaidSum.count, 2);
+assert.equal(unpaidSum.totalGold, 230);
+assert.equal(hasNearbyShopkeeper(10, 10, [{ x: 12, y: 11, name: "shopkeeper Izchak" }]), true);
+assert.equal(hasNearbyShopkeeper(10, 10, [{ x: 25, y: 10, name: "shopkeeper Izchak" }]), false);
+
+// 34.2 & 34.3 Smart Containers & Altar Corpse Detection
+const sackInfo = classifyFloorContainers([{ name: "an uncursed sack" }]);
+assert.equal(sackInfo.hasSoftBag, true);
+assert.equal(sackInfo.hasRigidContainer, false);
+const chestCorpseInfo = classifyFloorContainers([{ name: "a large box" }, { name: "a kobold corpse" }]);
+assert.equal(chestCorpseInfo.hasRigidContainer, true);
+assert.equal(chestCorpseInfo.hasCorpse, true);
+
+// 34.4 Unlit Room Lamp Toggle
+assert.equal(
+  findLightSourceSlot([
+    { slot: "c", text: "c - an oil lamp" },
+    { slot: "d", text: "d - a brass lantern" },
+  ])?.slot,
+  "d",
+  "Brass lantern should take priority over oil lamp when unlit"
+);
+assert.equal(
+  findLightSourceSlot([
+    { slot: "c", text: "c - an oil lamp (lit)" },
+    { slot: "d", text: "d - a magic lamp" },
+  ])?.lit,
+  true,
+  "Already lit lamp should be returned first"
+);
+assert.equal(findLightSourceSlot([{ slot: "c", text: "c - a cursed oil lamp" }]), null);
+
+// 34.5 Status Cure Shortcut (Wipe Face & Unicorn Horn)
+assert.equal(findStatusCureAction(0x00000002, true, [])?.id, "wipe_face");
+assert.equal(
+  findStatusCureAction(0x00000008, false, [{ slot: "h", text: "h - an uncursed unicorn horn" }])?.id,
+  "apply_unihorn"
+);
+assert.equal(
+  findStatusCureAction(0x00000008, false, [{ slot: "h", text: "h - a cursed unicorn horn" }]),
+  null,
+  "Must never auto-suggest applying a cursed unicorn horn"
+);
+assert.equal(findStatusCureAction(0, false, [{ slot: "h", text: "h - a blessed unicorn horn" }]), null);
+
+// 34.6 Stuck Boulder Breaker
+assert.equal(
+  findBoulderBreakerSlot([{ slot: "p", text: "p - a +0 pick-axe" }])?.commandKey,
+  "a"
+);
+assert.equal(
+  findBoulderBreakerSlot([{ slot: "z", text: "z - a wand of striking (0:5)" }])?.commandKey,
+  "z"
+);
+assert.equal(
+  findBoulderBreakerSlot([{ slot: "z", text: "z - a wand of striking (0:0)" }]),
+  null,
+  "Empty wand of striking must not be suggested"
+);
+const DART_TRAP_ID = 1351;
+fakeMeta.tiles[DART_TRAP_ID] = { id: DART_TRAP_ID, x: 0, y: 0, sheet: "other", name: "dart trap", light: null };
+setTile(12, 5, BOULDER_ID);
+const stuckB = findAdjacentStuckBoulder(
+  13,
+  5,
+  1,
+  { levelEpoch: 1, x: 12, y: 5 },
+  (x, y) => cells[y * MAP_COLS + x] || null,
+  fakeMeta
+);
+assert.ok(stuckB && stuckB.dirKey === "h");
+setTile(12, 5, FLOOR_ID);
+assert.equal(
+  findAdjacentStuckBoulder(13, 5, 1, { levelEpoch: 1, x: 12, y: 5 }, (x, y) => cells[y * MAP_COLS + x] || null, fakeMeta),
+  null
+);
+
+// 34.7 Adjacent Disarmable Trap
+setTile(13, 4, DART_TRAP_ID);
+const adjTrap = findAdjacentDisarmableTrap(13, 5, (x, y) => cells[y * MAP_COLS + x] || null, fakeMeta);
+assert.ok(adjTrap && adjTrap.dirKey === "k" && /dart trap/i.test(adjTrap.name));
+setTile(13, 4, FLOOR_ID);
+
+// 34.8 Encumbrance Relief Bag Priority
+assert.equal(
+  findStashBagSlot([
+    { slot: "b", text: "b - a sack" },
+    { slot: "c", text: "c - an uncursed bag of holding" },
+  ])?.slot,
+  "c",
+  "Bag of holding must take priority over plain sack"
+);
+assert.equal(findStashBagSlot([{ slot: "b", text: "b - a cursed bag of holding" }]), null);
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

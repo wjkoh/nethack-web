@@ -21,7 +21,6 @@ import re
 from PIL import Image, ImageDraw
 
 from bespoke_sprites import maybe_paint_bespoke_sprite
-from illustrated_sheets import IllustratedSheetBank
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 UPSTREAM = REPO_ROOT / "upstream" / "nethack" / "win" / "share"
@@ -29,11 +28,11 @@ MANIFEST_PATH = REPO_ROOT / "assets" / "manifest" / "nethack-5.0.1-catalog.json"
 WEB_ASSETS = REPO_ROOT / "web" / "public" / "assets"
 QA_DIR = REPO_ROOT / "assets" / "qa"
 
-TILE_SIZE = 48
-PAD = 1
-STRIDE = TILE_SIZE + PAD * 2  # 50 px per cell -> 40 cols x 40 rows = 1,600 slots in 2048x2048!
+TILE_SIZE = 24
+PAD = 2
+STRIDE = TILE_SIZE + PAD * 2  # 28 px per cell -> 73 cols x 21 rows = 1,533 slots in 2048x2048!
 ATLAS_SIZE = 2048
-COLS = ATLAS_SIZE // STRIDE  # 40 cols -> 40 * 40 = 1600 >= 1522 + 7 variant tiles!
+COLS = ATLAS_SIZE // STRIDE  # 73 cols -> 73 * 21 = 1533 >= 1522 + 7 native variant tiles!
 
 NH_BG_COLORS = {(71, 108, 108), (72, 108, 108)}
 
@@ -271,6 +270,121 @@ def paint_flagstone_floor(dark: bool = False, corridor: bool = False, engraved: 
             px[rx, ry] = (232, 188, 96, 255)
             epx[rx, ry] = (170, 128, 48, 255)
 
+    return img, emis
+
+
+def paint_flagstone_variant(kind: str) -> tuple[Image.Image, Image.Image]:
+    """Native 24x24 weathered floor variants (cracked, mossy, pebbly) matching paint_flagstone_floor."""
+    img, emis = paint_flagstone_floor(dark=False, corridor=False, engraved=False)
+    px = img.load()
+    if kind == "cracked":
+        crack = (14, 18, 28, 255)
+        edge = (48, 56, 76, 255)
+        for cx, cy in [
+            (4, 3), (5, 4), (6, 4), (7, 5), (7, 6), (8, 7),
+            (15, 14), (16, 15), (16, 16), (17, 17), (18, 17), (19, 18),
+            (14, 15), (13, 16),
+        ]:
+            px[cx, cy] = crack
+            if cy + 1 < TILE_SIZE and px[cx, cy + 1] != crack:
+                px[cx, cy + 1] = edge
+    elif kind == "mossy":
+        moss_dark = (24, 62, 38, 255)
+        moss_mid = (36, 92, 50, 255)
+        moss_hi = (54, 124, 64, 255)
+        for mx, my, col in [
+            (1, 0, moss_dark), (2, 0, moss_mid), (2, 1, moss_hi), (3, 1, moss_dark),
+            (12, 11, moss_dark), (13, 11, moss_mid), (13, 12, moss_hi), (14, 12, moss_dark),
+            (11, 12, moss_mid), (12, 13, moss_dark),
+            (18, 0, moss_dark), (19, 0, moss_mid), (19, 1, moss_dark),
+            (6, 12, moss_dark), (7, 12, moss_mid), (7, 13, moss_hi),
+        ]:
+            px[mx, my] = col
+    elif kind == "pebbly":
+        peb_hi = (66, 74, 92, 255)
+        peb_lo = (20, 25, 36, 255)
+        for gx, gy in [(4, 6), (16, 4), (10, 17), (20, 15), (5, 19), (14, 9)]:
+            px[gx, gy] = peb_hi
+            if gy + 1 < TILE_SIZE:
+                px[gx, gy + 1] = peb_lo
+            if gx + 1 < TILE_SIZE:
+                px[gx + 1, gy] = (52, 60, 78, 255)
+    return img, emis
+
+
+def paint_north_wall_variant(kind: str) -> tuple[Image.Image, Image.Image]:
+    """Native 24x24 connected north-wall variants (cracked, iron grate, flickering amber torch)."""
+    img, emis = paint_wall_tile("main", "horizontal")
+    px = img.load()
+    epx = emis.load()
+    if kind == "cracked":
+        crack = (16, 20, 30, 255)
+        moss = (34, 86, 48, 255)
+        for cx, cy in [(6, 15), (7, 16), (7, 17), (8, 18), (9, 19), (16, 14), (16, 15), (17, 16)]:
+            px[cx, cy] = crack
+        for mx, my in [(6, 20), (7, 20), (8, 21), (17, 19)]:
+            px[mx, my] = moss
+    elif kind == "grate":
+        # Recessed dark iron barred wall grate on the 3/4 masonry face
+        for y in range(14, 21):
+            for x in range(7, 17):
+                if y == 14 or y == 20 or x == 7 or x == 16:
+                    px[x, y] = (34, 40, 52, 255)
+                elif x in (9, 11, 13, 15):
+                    px[x, y] = (82, 92, 110, 255) if y < 19 else (52, 60, 74, 255)
+                else:
+                    px[x, y] = (10, 12, 18, 255)
+        # Subtle highlight on grate frame top
+        for x in range(8, 16):
+            px[x, 14] = (108, 118, 136, 255)
+    elif kind == "torch":
+        # Warm amber glow wash on nearby bricks around the sconce
+        for y in range(8, 22):
+            for x in range(5, 19):
+                d = math.hypot(x - 11.5, y - 13.0)
+                if d < 6.5:
+                    r, g, b, a = px[x, y]
+                    w = (1.0 - d / 6.5) * 0.58
+                    px[x, y] = (
+                        min(255, int(r + (235 - r) * w)),
+                        min(255, int(g + (148 - g) * w)),
+                        min(255, int(b + (52 - b) * w * 0.45)),
+                        a,
+                    )
+        # Forged iron sconce bracket & handle
+        iron_hi = (108, 116, 132, 255)
+        iron_lo = (34, 38, 48, 255)
+        for bx, by, col in [
+            (10, 15, iron_hi), (11, 15, iron_hi), (12, 15, iron_hi), (13, 15, iron_hi),
+            (10, 16, iron_lo), (11, 16, iron_hi), (12, 16, iron_hi), (13, 16, iron_lo),
+            (11, 17, iron_hi), (12, 17, iron_lo),
+            (11, 18, iron_lo), (12, 18, iron_lo),
+            (11, 19, iron_hi), (12, 19, iron_lo),
+            (11, 20, iron_lo), (12, 20, iron_lo),
+        ]:
+            px[bx, by] = col
+        # 3-tone crisp pixel flame + strong emissive mask for WebGL2 bloom
+        flame_pts = [
+            (11, 10, (232, 116, 32), (210, 96, 20)),
+            (12, 10, (255, 168, 48), (235, 140, 32)),
+            (10, 11, (224, 102, 24), (200, 82, 18)),
+            (11, 11, (255, 196, 68), (245, 172, 42)),
+            (12, 11, (255, 220, 104), (255, 196, 64)),
+            (13, 11, (224, 102, 24), (200, 82, 18)),
+            (10, 12, (232, 122, 34), (215, 104, 24)),
+            (11, 12, (255, 240, 168), (255, 226, 120)),
+            (12, 12, (255, 246, 192), (255, 232, 140)),
+            (13, 12, (232, 122, 34), (215, 104, 24)),
+            (10, 13, (204, 86, 22), (185, 72, 16)),
+            (11, 13, (255, 212, 92), (255, 192, 58)),
+            (12, 13, (255, 212, 92), (255, 192, 58)),
+            (13, 13, (204, 86, 22), (185, 72, 16)),
+            (11, 14, (232, 134, 38), (215, 116, 24)),
+            (12, 14, (232, 134, 38), (215, 116, 24)),
+        ]
+        for fx, fy, col, ecol in flame_pts:
+            px[fx, fy] = (*col, 255)
+            epx[fx, fy] = (*ecol, 240)
     return img, emis
 
 
@@ -862,12 +976,10 @@ def main() -> int:
 
     atlas_diff = Image.new("RGBA", (ATLAS_SIZE, ATLAS_SIZE), (0, 0, 0, 0))
     atlas_emis = Image.new("RGBA", (ATLAS_SIZE, ATLAS_SIZE), (0, 0, 0, 0))
-    sheet_bank = IllustratedSheetBank()
 
     tile_entries = []
     global_id = 0
     bespoke_counts = {"monsters": 0, "objects": 0, "other": 0, "decals": 0}
-    illustrated_count = 0
     for sheet_name, txt_path in sheets:
         parsed = parse_nh_tile_txt(txt_path)
         for _local_idx, name, rows in parsed:
@@ -875,17 +987,9 @@ def main() -> int:
             gy = global_id // COLS
             emitter = emitters_by_id.get(global_id)
             canonical_name = names_by_id.get(global_id, name)
-            ill = sheet_bank.lookup(sheet_name, canonical_name, global_id) or sheet_bank.lookup(sheet_name, name, global_id)
-            if ill is not None:
-                t_diff, t_emis = ill
+            t_diff, t_emis, is_bespoke = build_24x24_tile(global_id, rows, sheet_name, name, emitter is not None)
+            if is_bespoke:
                 bespoke_counts[sheet_name] += 1
-                illustrated_count += 1
-            else:
-                t24_diff, t24_emis, is_bespoke = build_24x24_tile(global_id, rows, sheet_name, name, emitter is not None)
-                if is_bespoke:
-                    bespoke_counts[sheet_name] += 1
-                t_diff = t24_diff.resize((TILE_SIZE, TILE_SIZE), Image.Resampling.NEAREST)
-                t_emis = t24_emis.resize((TILE_SIZE, TILE_SIZE), Image.Resampling.NEAREST)
             paste_with_extruded_pad(atlas_diff, t_diff, gx, gy)
             paste_with_extruded_pad(atlas_emis, t_emis, gx, gy)
             tile_entries.append(
@@ -900,48 +1004,46 @@ def main() -> int:
             )
             global_id += 1
 
-    # Pack extra Style 4A/4B architectural variant tiles (floors, cracked/grated walls, flickering wall torch)
-    # into slots global_id..global_id+N inside the same 2048x2048 atlas without altering tileCount (1522).
-    variants_meta: dict[str, object] = {}
-    if sheet_bank.available:
-        extra_slot = global_id
+    # Pack native 24x24 architectural variants (cracked/mossy/pebbly flagstones, cracked/grated/torch walls)
+    # into slots global_id..global_id+6 inside the same 2048x2048 atlas without altering tileCount (1522).
+    extra_slot = global_id
 
-        def pack_extra(diff_img: Image.Image, emis_img: Image.Image) -> dict[str, int]:
-            nonlocal extra_slot
-            gx = extra_slot % COLS
-            gy = extra_slot // COLS
-            paste_with_extruded_pad(atlas_diff, diff_img, gx, gy)
-            paste_with_extruded_pad(atlas_emis, emis_img, gx, gy)
-            pos = {"x": gx * STRIDE + PAD, "y": gy * STRIDE + PAD}
-            extra_slot += 1
-            return pos
+    def pack_extra(diff_img: Image.Image, emis_img: Image.Image) -> dict[str, int]:
+        nonlocal extra_slot
+        gx = extra_slot % COLS
+        gy = extra_slot // COLS
+        paste_with_extruded_pad(atlas_diff, diff_img, gx, gy)
+        paste_with_extruded_pad(atlas_emis, emis_img, gx, gy)
+        pos = {"x": gx * STRIDE + PAD, "y": gy * STRIDE + PAD}
+        extra_slot += 1
+        return pos
 
-        floor_clean_entry = next((t for t in tile_entries if t["name"].lower() == "floor of a room"), None)
-        wall_horiz_entry = next((t for t in tile_entries if t["name"].lower() == "main walls horizontal"), None)
-        floor_clean_pos = (
-            {"x": floor_clean_entry["x"], "y": floor_clean_entry["y"]}
-            if floor_clean_entry
-            else pack_extra(*sheet_bank.tiles["floor_clean"])
-        )
-        wall_plain_pos = (
-            {"x": wall_horiz_entry["x"], "y": wall_horiz_entry["y"]}
-            if wall_horiz_entry
-            else pack_extra(*sheet_bank.tiles["wall_plain"])
-        )
-        variants_meta = {
-            "floors": [
-                floor_clean_pos,
-                pack_extra(*sheet_bank.tiles["floor_cracked"]),
-                pack_extra(*sheet_bank.tiles["floor_mossy"]),
-                pack_extra(*sheet_bank.tiles["floor_pebbly"]),
-            ],
-            "walls": [
-                wall_plain_pos,
-                pack_extra(*sheet_bank.tiles["wall_cracked"]),
-                pack_extra(*sheet_bank.tiles["wall_grate"]),
-            ],
-            "wallTorch": pack_extra(*sheet_bank.tiles["wall_torch"]),
-        }
+    floor_clean_entry = next((t for t in tile_entries if t["name"].lower() == "floor of a room"), None)
+    wall_horiz_entry = next((t for t in tile_entries if t["name"].lower() == "main walls horizontal"), None)
+    floor_clean_pos = (
+        {"x": floor_clean_entry["x"], "y": floor_clean_entry["y"]}
+        if floor_clean_entry
+        else pack_extra(*paint_flagstone_floor())
+    )
+    wall_plain_pos = (
+        {"x": wall_horiz_entry["x"], "y": wall_horiz_entry["y"]}
+        if wall_horiz_entry
+        else pack_extra(*paint_wall_tile("main", "horizontal"))
+    )
+    variants_meta = {
+        "floors": [
+            floor_clean_pos,
+            pack_extra(*paint_flagstone_variant("cracked")),
+            pack_extra(*paint_flagstone_variant("mossy")),
+            pack_extra(*paint_flagstone_variant("pebbly")),
+        ],
+        "walls": [
+            wall_plain_pos,
+            pack_extra(*paint_north_wall_variant("cracked")),
+            pack_extra(*paint_north_wall_variant("grate")),
+        ],
+        "wallTorch": pack_extra(*paint_north_wall_variant("torch")),
+    }
 
     WEB_ASSETS.mkdir(parents=True, exist_ok=True)
     QA_DIR.mkdir(parents=True, exist_ok=True)
@@ -954,7 +1056,7 @@ def main() -> int:
     atlas_emis.save(emis_path, optimize=True)
 
     atlas_meta = {
-        "version": "5.0.1-shadercore-v4-48px",
+        "version": "5.0.1-shadercore-v4-24px",
         "atlasWidth": ATLAS_SIZE,
         "atlasHeight": ATLAS_SIZE,
         "tileSize": TILE_SIZE,
@@ -964,13 +1066,12 @@ def main() -> int:
         "tileCount": global_id,
         "decalOffset": 789 + 483 + 243,
         "bespokeCounts": bespoke_counts,
-        "illustratedCount": illustrated_count,
         "variants": variants_meta,
         "tiles": tile_entries,
     }
     meta_path.write_text(json.dumps(atlas_meta))
 
-    # Build a crisp 2x zoomed QA contact sheet showing Style 4A/4B illustrated 48x48 sprites
+    # Build a crisp 3x zoomed QA contact sheet showing native 24x24 heroes, pets, monsters, items, and terrain
     sample_ids = [
         699, 700, 684, 692, 694, 678, 32, 68,
         122, 20, 58, 92, 130, 132, 1088, 1094,
@@ -979,12 +1080,12 @@ def main() -> int:
     ]
     qa_cols = 8
     qa_rows = math.ceil(len(sample_ids) / qa_cols)
-    cell = TILE_SIZE * 2 + 8
-    qa = Image.new("RGBA", (qa_cols * cell + 8, qa_rows * cell + 8), (44, 43, 39, 255))
+    cell = TILE_SIZE * 3 + 8
+    qa = Image.new("RGBA", (qa_cols * cell + 8, qa_rows * cell + 8), (18, 22, 32, 255))
     for i, tid in enumerate(sample_ids):
         t = tile_entries[tid]
         crop = atlas_diff.crop((t["x"], t["y"], t["x"] + TILE_SIZE, t["y"] + TILE_SIZE))
-        big = crop.resize((TILE_SIZE * 2, TILE_SIZE * 2), Image.Resampling.NEAREST)
+        big = crop.resize((TILE_SIZE * 3, TILE_SIZE * 3), Image.Resampling.NEAREST)
         cx = (i % qa_cols) * cell + 8
         cy = (i // qa_cols) * cell + 8
         qa.paste(big, (cx, cy), big)
@@ -992,8 +1093,7 @@ def main() -> int:
 
     total_bespoke = sum(bespoke_counts.values())
     print(
-        f"Built Shader-Core Atlas v4 (48x48): {global_id} tiles ({illustrated_count} illustrated 48x48 + "
-        f"{total_bespoke - illustrated_count} bespoke 2x; "
+        f"Built Native 24x24 Shader-Core Atlas v4: {global_id} tiles ({total_bespoke} bespoke 24x24 + 6 architectural variants: "
         f"monsters={bespoke_counts['monsters']}, objects={bespoke_counts['objects']}, other={bespoke_counts['other']}) -> "
         f"{diff_path.name} ({diff_path.stat().st_size // 1024} KB), "
         f"{emis_path.name} ({emis_path.stat().st_size // 1024} KB), "

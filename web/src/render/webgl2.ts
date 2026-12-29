@@ -328,7 +328,7 @@ interface EmberParticle {
 
 export class WebGL2DungeonRenderer {
   public mode: RenderMode = "crt";
-  public zoom = typeof window !== "undefined" && window.innerWidth < 768 ? 1.0 : 1.35; // 64.8px heroic desktop / 48px mobile with 48px atlas
+  public zoom = 2; // crisp exact integer pixel scale (1..4) for native 24x24 pixel art
   public camX = 40;
   public camY = 10;
   public hoverTile: { x: number; y: number } | null = null;
