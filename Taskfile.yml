@@ -15,10 +15,9 @@ tasks:
       - python3 scripts/audit_upstream.py
 
   wasm:build:
-    desc: Cross-compile NetHack 5.0.1 core and web bridge to WebAssembly (Phase 1)
+    desc: Cross-compile NetHack 5.0.1 core, Lua, tile.c, and winweb bridge to WebAssembly
     cmds:
-      - echo "Phase 1 WASM build script not yet wired. See docs/PLAN.md."
-      - exit 1
+      - bash engine/build-wasm.sh
 
   web:dev:
     desc: Start Vite development server for the WebGL2 client (Phase 2)
@@ -33,9 +32,11 @@ tasks:
       - pnpm build
 
   test:
-    desc: Run catalog verification, engine tests, unit tests, and Playwright E2E suite
+    desc: Run catalog verification, protocol unit tests, and WASM integration suite
     cmds:
       - python3 scripts/audit_upstream.py --check
+      - node engine/test/protocol.test.mjs
+      - node engine/test/integration.mjs
 
   fmt:
     desc: Format project scripts, configuration, and TypeScript sources
