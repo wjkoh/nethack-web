@@ -334,7 +334,7 @@ function cycleContainerFocus(
   return nextBtn;
 }
 
-function initDialogKeyboardFocus(container: HTMLElement, keyLabel: "Space" | "Enter" = "Space"): void {
+function initDialogKeyboardFocus(container: HTMLElement, keyLabel: "Space" | "Enter" = "Enter"): void {
   const btns = getFocusableButtons(container);
   if (btns.length === 0) return;
   const preferred =
@@ -346,14 +346,29 @@ function initDialogKeyboardFocus(container: HTMLElement, keyLabel: "Space" | "En
     btns[0];
   setContainerFocusedButton(container, preferred, keyLabel);
 
-  // Add a subtle "Tab ⇄" hint on the left of multi-button modal footers
+  // Add subtle keyboard hints on the left of modal footers (Tab switch + Esc close when cancelable)
   const actionsBar = container.querySelector<HTMLElement>(".modal-actions");
-  if (actionsBar && btns.length > 1 && !actionsBar.querySelector(".modal-kbd-hint")) {
-    const hint = document.createElement("span");
-    hint.className = "modal-kbd-hint";
-    hint.appendChild(makeKeycapEl("Tab"));
-    hint.appendChild(document.createTextNode("switch"));
-    actionsBar.prepend(hint);
+  if (actionsBar && !actionsBar.querySelector(".modal-kbd-hint")) {
+    const hasCancel = btns.some((b) => /\b(cancel|close|never mind)\b/i.test(b.textContent || ""));
+    if (btns.length > 1 || hasCancel) {
+      const hint = document.createElement("span");
+      hint.className = "modal-kbd-hint";
+      if (btns.length > 1) {
+        const pair = document.createElement("span");
+        pair.className = "kbd-hint-pair";
+        pair.appendChild(makeKeycapEl("Tab"));
+        pair.appendChild(document.createTextNode("switch"));
+        hint.appendChild(pair);
+      }
+      if (hasCancel) {
+        const pair = document.createElement("span");
+        pair.className = "kbd-hint-pair";
+        pair.appendChild(makeKeycapEl("Esc"));
+        pair.appendChild(document.createTextNode("close"));
+        hint.appendChild(pair);
+      }
+      actionsBar.prepend(hint);
+    }
   }
 }
 
@@ -1249,10 +1264,20 @@ function showDirectionPad(promptText = "Tap a direction or any target tile"): vo
   banner.className = "dir-banner";
   const cleanPrompt = promptText.replace(/\s*\[[^\]]+\]\s*$/, "").trim();
   const labelSpan = document.createElement("span");
-  labelSpan.textContent = `${cleanPrompt} — tap an arrow or tile`;
+  labelSpan.textContent = cleanPrompt;
   banner.appendChild(labelSpan);
+
+  const hintChip = document.createElement("span");
+  hintChip.className = "dir-hint-chip";
+  hintChip.textContent =
+    controlMode === "modern"
+      ? "WASD / Arrows / Click · . self"
+      : "h j k l y u b n / Click · . self";
+  banner.appendChild(hintChip);
+
   const cancel = document.createElement("button");
-  cancel.textContent = "Cancel";
+  cancel.appendChild(document.createTextNode("Cancel"));
+  cancel.appendChild(makeKeycapEl("Esc"));
   cancel.onclick = () => {
     pendingZapAttempt = null;
     session.sendKey("\x1b");
@@ -1470,6 +1495,20 @@ function buildActionsDeck(): void {
   }
   if (firstBtn) {
     setContainerFocusedButton(actionsGridEl, firstBtn, "Enter");
+  }
+
+  const footer = document.getElementById("actions-footer");
+  if (footer && footer.childElementCount === 0) {
+    const addHint = (key: string, label: string) => {
+      const pair = document.createElement("span");
+      pair.className = "kbd-hint-pair";
+      pair.appendChild(makeKeycapEl(key));
+      pair.appendChild(document.createTextNode(label));
+      footer.appendChild(pair);
+    };
+    addHint("Tab", "switch");
+    addHint("Enter", "run");
+    addHint("Esc", "close");
   }
 }
 
@@ -1929,8 +1968,7 @@ function showModal(contentFn: (el: HTMLElement) => void, frameless = false): voi
   modalBackdropEl.onclick = null;
   contentFn(modalCardEl);
   modalBackdropEl.classList.remove("hidden");
-  const hasTextInput = Boolean(modalCardEl.querySelector("input.modal-input"));
-  initDialogKeyboardFocus(modalCardEl, hasTextInput ? "Enter" : "Space");
+  initDialogKeyboardFocus(modalCardEl, "Enter");
 }
 
 function hideModal(): void {
@@ -3124,6 +3162,14 @@ document.getElementById("btn-mute")!.onclick = (e) => {
 };
 document.getElementById("btn-actions")!.onclick = () => toggleActionsDeck();
 document.getElementById("btn-actions-close")!.onclick = () => closeActionsDeck();
+// Blur HUD / dock buttons immediately after mouse click so Space/Enter never re-triggers them
+for (const containerId of ["dock-panel", "top-left-bar", "minimap-panel"]) {
+  document.getElementById(containerId)?.addEventListener("click", (e) => {
+    const btn = (e.target as HTMLElement | null)?.closest("button");
+    if (btn) btn.blur();
+  });
+}
+
 document.addEventListener("mousedown", (e) => {
   if (actionsDeckEl.classList.contains("hidden")) return;
   const target = e.target as Node | null;
@@ -3211,12 +3257,11 @@ window.addEventListener("keydown", (e) => {
   const modalOpen = !modalBackdropEl.classList.contains("hidden");
   const req = session.currentReq;
   if (modalOpen && !req) {
-    const keyLbl = modalCardEl.querySelector("input.modal-input") ? "Enter" : "Space";
     if (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
       const delta =
         e.key === "ArrowUp" || e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
-      cycleContainerFocus(modalCardEl, delta, keyLbl);
+      cycleContainerFocus(modalCardEl, delta, "Enter");
       return;
     }
     if (e.key === " " || e.key === "Enter") {
@@ -3263,7 +3308,7 @@ window.addEventListener("keydown", (e) => {
       e.preventDefault();
       const delta =
         e.key === "ArrowUp" || e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
-      cycleContainerFocus(modalCardEl, delta, "Space");
+      cycleContainerFocus(modalCardEl, delta, "Enter");
       return;
     }
     if (e.key === "Escape") {
@@ -3290,7 +3335,7 @@ window.addEventListener("keydown", (e) => {
       e.preventDefault();
       const delta =
         e.key === "ArrowUp" || e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
-      cycleContainerFocus(modalCardEl, delta, "Space");
+      cycleContainerFocus(modalCardEl, delta, "Enter");
       return;
     }
     if (e.key === " " || e.key === "Enter") {
@@ -3354,7 +3399,7 @@ window.addEventListener("keydown", (e) => {
       e.preventDefault();
       const delta =
         e.key === "ArrowLeft" || e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
-      cycleContainerFocus(modalCardEl, delta, "Space");
+      cycleContainerFocus(modalCardEl, delta, "Enter");
       return;
     }
     if ((e.key === "Enter" || e.key === " ") && ynAllBtns.length > 0) {

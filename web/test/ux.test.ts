@@ -578,6 +578,11 @@ for (const q of [
   }
 }
 
+assert.equal(
+  translateModernTutorialText('You read: "Use \'s\' to search for secret doors".'),
+  'You read: "Press R (or click Search) a few times to search for secret doors".'
+);
+
 // 29. Wand zap feedback: action sounds unblocked, ambient chatter filtered, zap tiles & silent outcomes classified
 const clickBubble = classifyMessageToWorldBubble("You hear a click.", fakeSession, 1000, fakeMeta);
 assert.ok(clickBubble && /click/i.test(clickBubble.text), "Wand of opening/locking 'You hear a click.' must render a bubble");
