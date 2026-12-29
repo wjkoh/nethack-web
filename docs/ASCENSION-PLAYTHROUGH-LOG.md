@@ -10,7 +10,7 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 | Milestone | Status | Deepest Floor / Event | Verified `.nhsav` Checkpoint |
 | --- | --- | --- | --- |
 | 1. Early Dungeon (Dlvl 1 to 5) | Done | Dlvl 5 reached, XP Lv 3, AC 2, HP 34/34 | `dlvl05_entry.nhsav` |
-| 2. Gnomish Mines and Minetown | In progress | Cleared Minetown (bought Brass Lantern from Izchak, verified Temple & shops), descended to **Dlvl 8** toward Mine's End | `mines_below_entry.nhsav` |
+| 2. Gnomish Mines and Minetown | In progress | Cleared Minetown (bought Brass Lantern from Izchak, verified Temple & shops), descended to **Dlvl 8** toward Mine's End, claimed **Magic Marker** on Mines 3, climbing back to Main Dungeon for Excalibur + Sokoban before returning for Mine's End Luckstone | `mines01_climbing_out.nhsav` |
 | 3. Oracle, Excalibur, and Sokoban | Pending | — | — |
 | 4. Mid-Game, Valkyrie Quest, and Medusa | Pending | — | — |
 | 5. Castle and Valley of the Dead | Pending | — | — |
@@ -49,9 +49,12 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 10. **Shop Pay Bill modal mangled `"16 zm, a brass lantern"` into `"16× Zm, a Brass Lantern"`** (Turn 2231 in Izchak's lighting store in Minetown, screenshot `izchak_pay_bill.png`, commit `4fbc077`):
    - **Symptom**: Opening `Pay Bill (16 Au)` displayed NetHack's itemized shop bill row `"16 zm, a brass lantern"` as quantity `16×` of an item named `"Zm, a Brass Lantern"` because `parseItemDescription` parsed any leading digits as quantity.
    - **Fix**: Added leading shop bill prefix parsing (`/^(\d+)\s+(?:zm|zorkmids?),?\s+(.+)$/i`) in `parseItemDescription` inside `web/src/ui/textParser.ts`, setting `price` and `unpaid` cleanly while keeping the real item name and quantity; added regression tests in `web/test/ux.test.ts`.
-11. **Reinforcing an existing engraving lost the Elbereth quick-button and NetHack 5.0.1 blocked Wait/Search next to hostiles on Elbereth** (Turns 2535 to 2536 on Mines 3, screenshots `m3_ef_yes.png`, `m3_eh1.png`, and `m3_search_heal.png`):
+11. **Reinforcing an existing engraving lost the Elbereth quick-button and NetHack 5.0.1 blocked Wait/Search next to hostiles on Elbereth** (Turns 2535 to 2536 on Mines 3, screenshots `m3_ef_yes.png`, `m3_eh1.png`, and `m3_search_heal.png`, commit `dfc8504`):
    - **Symptom**: When reinforcing an existing dust engraving (`"What do you want to add to the writing in the dust here?"`), `buildGetlinAssist` missed the word `"writing"`, hiding the one-click `Elbereth` button. Worse, once standing on `Elbereth` adjacent to a hostile monster, clicking `Wait` (`.`) or `Search` (`R`) was blocked by NetHack 5.0.1 (`"Are you waiting to get hit? Use 'm' prefix to force a no-op (to rest)."`), leaving Modern-mode players with no way to rest on Elbereth.
    - **Fix**: Expanded engraving detection in `web/src/ui/getlinAssist.ts` to match `"writing"` and `"add to the writing/graffiti"`; added `buildWaitOrSearchKeys` in `web/src/engine/pathfinding.ts` and wired `#btn-wait`, `#btn-search`, `.`, and `r` in `web/src/main.ts` to automatically send `m.` / `ms` when a live hostile is adjacent; added regression tests in `web/test/ux.test.ts`.
+12. **A* pathfinding and Auto-Explore attempted illegal diagonal wall-squeezing** (Turn 2836 on Gnomish Mines 1, screenshots `m1_arrived_up.png` and `m1_hover_blocker.png`):
+   - **Symptom**: Clicking `Go to Stairs Up` on Mines 1 walked Astrid up to a wall corner where both `(x-1, y)` and `(x, y-1)` were solid Mines walls and stalled silently because `findPathAStar` only guarded doorway diagonals, not solid corner squeezes that NetHack forbids.
+   - **Fix**: Added `isSolidCornerCell` in `web/src/engine/pathfinding.ts` and blocked diagonal transitions whenever both orthogonal corner neighbors are solid walls, stone, unseen rock, closed doors, boulders, iron bars, trees, or closed drawbridges inside both `findPathAStar` and `findAutoExploreTarget`; added regression tests in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 

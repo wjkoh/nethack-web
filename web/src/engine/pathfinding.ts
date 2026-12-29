@@ -222,9 +222,50 @@ export function isDoorCell(
 }
 
 /**
+ * Returns true if the cell is a solid obstacle (wall, stone, unseen rock, closed door,
+ * boulder, iron bars, tree, or closed drawbridge) that participates in NetHack's
+ * diagonal corner-squeeze block when BOTH orthogonal neighbors of a diagonal step are solid.
+ */
+export function isSolidCornerCell(
+  cells: ReadonlyArray<MapCell>,
+  x: number,
+  y: number,
+  meta: AtlasMeta | null
+): boolean {
+  if (x < 1 || x >= MAP_COLS || y < 0 || y >= MAP_ROWS) return true;
+  const c = cells[y * MAP_COLS + x];
+  if (!c.seen) return true;
+  const fgName = c.fgTile !== WEB_TILE_NONE ? meta?.tiles[c.fgTile]?.name.toLowerCase() || "" : "";
+  if (fgName === "boulder") return true;
+  let tid = c.fgTile;
+  if (c.fgTile < 1272 && c.bgTile !== WEB_TILE_NONE) {
+    const bgName = meta?.tiles[c.bgTile]?.name.toLowerCase() || "";
+    if (bgName && bgName !== "stone" && bgName !== "unexplored" && bgName !== "nothing") {
+      tid = c.bgTile;
+    }
+  }
+  const tMeta = tid !== WEB_TILE_NONE ? meta?.tiles[tid] : null;
+  if (tMeta) {
+    const n = tMeta.name.toLowerCase();
+    return (
+      n === "stone" ||
+      n === "unexplored" ||
+      n === "nothing" ||
+      n.includes("wall") ||
+      n.includes("closed door") ||
+      n.includes("iron bars") ||
+      n === "tree" ||
+      n.includes("closed drawbridge")
+    );
+  }
+  const ch = c.ttyChar;
+  return ch === 32 || ch === 45 || ch === 124 || ch === 43;
+}
+
+/**
  * 8-way A* pathfinder across explored NetHack cells.
- * Prohibits illegal diagonal squeezing through open/closed doorway corners
- * (matching NetHack's real doorway movement rule!).
+ * Prohibits illegal diagonal squeezing through doorway corners or between two
+ * orthogonal solid walls/boulders (matching NetHack's real movement rules).
  */
 export function findPathAStar(
   cells: ReadonlyArray<MapCell>,
@@ -298,9 +339,15 @@ export function findPathAStar(
       const isGoal = nIdx === gIdx;
       if (!isCellWalkable(cells[nIdx], meta, isGoal)) continue;
 
-      // NetHack forbids diagonal movement into or out of doorways!
+      // NetHack forbids diagonal movement into/out of doorways and diagonal squeezing between two solid walls/boulders!
       if (d.dx !== 0 && d.dy !== 0) {
         if (isDoor(cx, cy) || isDoor(nx, ny)) continue;
+        if (
+          isSolidCornerCell(cells, cx + d.dx, cy, meta) &&
+          isSolidCornerCell(cells, cx, cy + d.dy, meta)
+        ) {
+          continue;
+        }
       }
 
       const stepCost = d.dx !== 0 && d.dy !== 0 ? 1.05 : 1.0;
@@ -347,7 +394,15 @@ export function findAutoExploreTarget(
       const ny = cur.y + d.dy;
       if (!inBounds(nx, ny)) continue;
       const isDiag = d.dx !== 0 && d.dy !== 0;
-      if (isDiag && (curIsDoor || isDoor(nx, ny))) continue;
+      if (isDiag) {
+        if (curIsDoor || isDoor(nx, ny)) continue;
+        if (
+          isSolidCornerCell(cells, cur.x + d.dx, cur.y, meta) &&
+          isSolidCornerCell(cells, cur.x, cur.y + d.dy, meta)
+        ) {
+          continue;
+        }
+      }
       const nIdx = idx(nx, ny);
       const nCell = cells[nIdx];
       // If current walkable cell touches an unseen cell, it is an exploration frontier!

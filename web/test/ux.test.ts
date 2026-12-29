@@ -1245,4 +1245,46 @@ assert.equal(buildWaitOrSearchKeys(".", true), "m.");
 assert.equal(buildWaitOrSearchKeys("s", false), "s");
 assert.equal(buildWaitOrSearchKeys("s", true), "ms");
 
+// 48. A* and Auto-Explore must not squeeze diagonally between two orthogonal walls or boulders
+const cornerGrid: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) => ({
+  x: i % MAP_COLS,
+  y: Math.floor(i / MAP_COLS),
+  seen: false,
+  fgTile: WEB_TILE_NONE,
+  bgTile: WEB_TILE_NONE,
+  mgFlags: 0,
+  ttyChar: 32,
+  ttyColor: 7,
+}));
+const setCG = (x: number, y: number, tile: number) => {
+  const c = cornerGrid[y * MAP_COLS + x];
+  c.seen = true;
+  c.fgTile = tile;
+  c.bgTile = tile;
+};
+// Layout:
+//   (9,4)=floor  (10,4)=WALL
+//   (9,5)=WALL   (10,5)=start
+//   Detour south via (10,6)->(9,6)->(8,6)->(8,5)->(8,4)->(9,4)
+setCG(10, 5, FLOOR_ID);
+setCG(9, 4, FLOOR_ID);
+setCG(9, 5, WALL_ID);
+setCG(10, 4, WALL_ID);
+assert.equal(
+  findPathAStar(cornerGrid, { x: 10, y: 5 }, { x: 9, y: 4 }, fakeMeta).length,
+  0,
+  "A* must not squeeze diagonally between two orthogonal walls"
+);
+setCG(10, 6, FLOOR_ID);
+setCG(9, 6, FLOOR_ID);
+setCG(8, 6, FLOOR_ID);
+setCG(8, 5, FLOOR_ID);
+setCG(8, 4, FLOOR_ID);
+const detourPath = findPathAStar(cornerGrid, { x: 10, y: 5 }, { x: 9, y: 4 }, fakeMeta);
+assert.equal(detourPath.length, 3, "A* must legally round the corner in 3 steps instead of squeezing diagonally");
+assert.ok(
+  !(detourPath[0].x === 9 && detourPath[0].y === 4),
+  "First step must not jump diagonally across the blocked corner"
+);
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
