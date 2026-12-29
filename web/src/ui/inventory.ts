@@ -214,21 +214,36 @@ export interface QuickBeltPick {
 }
 
 const BLANK_SCROLL_RE = /\b(unlabeled|blank paper)\b/i;
+const AVOID_QUICK_FOOD_RE = /\b(tripe rations?|corpses?|eggs?|globs?)\b/i;
 const THROWABLE_ITEM_RE = /\b(shuriken|darts?|daggers?|knife|knives|spears?|boomerangs?|athame|scalpel)\b/i;
 const PRIORITY_TOOL_RE = /\b(unicorn horn|stethoscope|camera)\b/i;
 const UTILITY_TOOL_RE =
   /\b(pick-axe|dwarvish mattock|brass lantern|oil lamp|magic lamp|skeleton key|lock pick|tin whistle|magic whistle)\b/i;
 
 /**
- * Pick up to 4 high-utility Quick-Belt slots. Skips blank/unlabeled scrolls (which do
- * nothing when read and are meant for Magic Markers) and promotes explicitly quivered
- * ammo and throwables so ranged combat stays one key away.
+ * Pick up to 4 high-utility Quick-Belt slots. Prefers safe ready-to-eat food over
+ * tripe rations or corpses, skips blank/unlabeled scrolls (meant for Magic Markers),
+ * and promotes explicitly quivered ammo and throwables so ranged combat stays one key away.
  */
 export function selectQuickBeltItems(items: ReadonlyArray<InventoryItemModel>): QuickBeltPick[] {
   const picks: QuickBeltPick[] = [];
   const hasSlot = (slot: string) => picks.some((p) => p.item.slot === slot);
 
-  const food = items.find((it) => it.category === "Food");
+  const food =
+    items.find(
+      (it) =>
+        it.category === "Food" &&
+        !AVOID_QUICK_FOOD_RE.test(it.text) &&
+        !/\b(cursed|unpaid|tin)\b/i.test(it.text)
+    ) ||
+    items.find(
+      (it) =>
+        it.category === "Food" &&
+        !AVOID_QUICK_FOOD_RE.test(it.text) &&
+        !/\bcursed\b/i.test(it.text)
+    ) ||
+    items.find((it) => it.category === "Food" && !isPetrifyingCorpseName(it.text)) ||
+    items.find((it) => it.category === "Food");
   if (food) {
     picks.push({ item: food, tag: "Eat", id: "belt_eat", icon: "e", keys: `e${food.slot}` });
   }

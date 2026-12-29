@@ -10,7 +10,7 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 | Milestone | Status | Deepest Floor / Event | Verified `.nhsav` Checkpoint |
 | --- | --- | --- | --- |
 | 1. Early Dungeon (Dlvl 1 to 5) | Done | Dlvl 5 reached, XP Lv 3, AC 2, HP 34/34 | `dlvl05_entry.nhsav` |
-| 2. Gnomish Mines and Minetown | In progress | Cleared Minetown (bought Brass Lantern from Izchak, verified Temple & shops), descended to **Dlvl 8** toward Mine's End, claimed **Magic Marker** on Mines 3, hit **XP Level 5** (Excalibur-eligible!) on Mines 1, returning for Mine's End Luckstone after Excalibur + Sokoban | `main_dlvl03_xp5_return.nhsav` |
+| 2. Gnomish Mines and Minetown | In progress | Returned to **Minetown (`Dlvl:7`, Turn 8951, XP Lv 9, 98/106 HP, 3068 Au in Bag of Holding)** post-Sokoban; heading down to **Mine's End** for Luckstone + Dwarvish Mithril-Coat + 532+ Au to buy Odin's Temple AC protection and Izchak's 7 candles | `minetown_post_sokoban.nhsav` |
 | 3. Oracle, Excalibur, and Sokoban | In progress | Reached **Oracle of Delphi on Main Dungeon Dlvl 7** (`oracle_reached.nhsav`); solved **all 4 Sokoban levels (Levels 1, 2, 3, and all 16 holes of Level 4 `soko4-1.des`)**; **claimed Bag of Holding + Unicorn Horn + Elven Cloak + Intrinsic Fire Resistance + 3068 Au** at XP Level 8 (`93 Max HP`, Spear Expert), exited Sokoban cleanly back to **Main Dungeon Dlvl 8** (`main_dlvl08_post_sokoban.nhsav`). Heading to Minetown Temple (AC protection) + Mine's End (Luckstone) + Excalibur forge. | `main_dlvl08_post_sokoban.nhsav` |
 | 4. Mid-Game, Valkyrie Quest, and Medusa | Pending | — | — |
 | 5. Castle and Valley of the Dead | Pending | — | — |
@@ -112,12 +112,15 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 31. **Quivered throwables (`at the ready`) missed Quick-Belt promotion and `Do what?` showed duplicate `"Throw"` rows** (Turn 8269 on Sokoban Level 3, screenshot `soko3_throw1.png`, commit `8004797`):
    - **Symptom**: Quivered daggers (`y - 4 elven daggers (at the ready)`) failed to appear on the Quick-Belt because `selectQuickBeltItems` only matched `(in quiver)` and missed NetHack's `(at the ready)` tag. Opening `Do what with the elven daggers?` also rendered two identical `"Throw"` buttons for accelerators `f` and `t`.
    - **Fix**: Updated `selectQuickBeltItems` in `web/src/ui/inventory.ts` to match both `(in quiver)` and `(at the ready)`, updated `classifyDoWhatOption` in `web/src/ui/textParser.ts` to distinguish `f` as `"Fire Quivered"` from `t` as `"Throw"`, and added regression tests in `web/test/ux.test.ts`.
-32. **Off-screen tile-anchored bubbles clamped and squished into vertical strips along viewport edges** (Turn 8606 on Main Dungeon Dlvl 7, screenshot `dlvl07_arrived_up.png`):
+32. **Off-screen tile-anchored bubbles clamped and squished into vertical strips along viewport edges** (Turn 8606 on Main Dungeon Dlvl 7, screenshot `dlvl07_arrived_up.png`, commit `5fe7617`):
    - **Symptom**: After auto-traveling 30+ tiles away from a doorway on Dlvl 7, the tile-anchored `"There is a broken door here."` bubble remained alive, clamped to `x=1201` on the right edge of the screen, and wrapped into a narrow `67×95` vertical column beneath the minimap.
    - **Fix**: Added `isWorldBubbleOutOfView` in `web/src/ui/worldBubbles.ts` and wired it into `syncWorldBubbles` in `web/src/main.ts` so non-hero tile bubbles scrolled off-screen or farther than 12 tiles from the hero are dismissed cleanly; added regression tests in `web/test/ux.test.ts`.
-33. **`"You are carrying too much to get through."` did not abort queued A* auto-travel** (Turn 8765 on Main Dungeon Dlvl 4):
+33. **`"You are carrying too much to get through."` did not abort queued A* auto-travel** (Turn 8765 on Main Dungeon Dlvl 4, commit `5fe7617`):
    - **Symptom**: When `Go to Stairs Up` routed across a 1-tile diagonal stone squeeze while Astrid carried heavy unbagged loot, NetHack rejected the diagonal squeeze 5 times in a row instead of halting queued movement on the first failure.
    - **Fix**: Added `classifyTravelBlockMessage` in `web/src/engine/pathfinding.ts` and wired it into `web/src/main.ts` to immediately clear `actionQueue` on `"carrying too much to get through"` without permanently locking out the squeeze once weight is stashed; added regression tests in `web/test/ux.test.ts`.
+34. **Quick-Belt Food slot selected nausea-inducing `Tripe Rations` ahead of safe food (`Slime Mold` / rations)** (Turn 8966 in Minetown, screenshot `minetown_resume.png`):
+   - **Symptom**: Carrying `u - 5 tripe rations`, `z - a lizard corpse`, and `C - a slime mold` put `1 Tripe Rations ×5` on the Quick-Belt Eat hotkey even though eating tripe nauseates dwarven/human heroes and lizard corpses are reserved for anti-stoning.
+   - **Fix**: Updated `selectQuickBeltItems` in `web/src/ui/inventory.ts` to prefer safe, uncursed, paid ready-to-eat food ahead of tins, tripe rations, corpses, eggs, and globs; added regression tests in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 

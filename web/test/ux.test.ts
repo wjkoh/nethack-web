@@ -1640,4 +1640,20 @@ assert.equal(classifyTravelBlockMessage("You cannot pass that way."), "strict_di
 assert.equal(classifyTravelBlockMessage("You are carrying too much to get through."), "abort");
 assert.equal(classifyTravelBlockMessage("You see here a gold piece."), null);
 
+// 67. Quick-Belt Food slot prefers safe ready-to-eat food over tripe rations and emergency corpses
+const tripeInv = parseInventoryItems([
+  { id: 1, accel: "u".charCodeAt(0), tileId: 0, text: "5 tripe rations", groupAccel: 0, attr: 0 },
+  { id: 2, accel: "z".charCodeAt(0), tileId: 0, text: "a lizard corpse", groupAccel: 0, attr: 0 },
+  { id: 3, accel: "C".charCodeAt(0), tileId: 0, text: "a slime mold", groupAccel: 0, attr: 0 },
+]);
+const tripeBelt = selectQuickBeltItems(tripeInv);
+assert.equal(tripeBelt[0]?.item.slot, "C", "Quick-Belt Food slot must pick Slime Mold over Tripe Rations and Lizard Corpse");
+
+const tinOnlyInv = parseInventoryItems([
+  { id: 1, accel: "u".charCodeAt(0), tileId: 0, text: "a tripe ration", groupAccel: 0, attr: 0 },
+  { id: 2, accel: "v".charCodeAt(0), tileId: 0, text: "a tin of spinach", groupAccel: 0, attr: 0 },
+]);
+const tinBelt = selectQuickBeltItems(tinOnlyInv);
+assert.equal(tinBelt[0]?.item.slot, "v", "Quick-Belt Food slot must prefer a tin over a tripe ration");
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
