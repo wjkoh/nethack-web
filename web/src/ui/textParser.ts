@@ -314,10 +314,58 @@ export function parseYnPromptMeta(rawQuery: string, rawResp: string): ParsedYnPr
 }
 
 /**
+ * Detect NetHack 5.0.1 end.c post-death / post-run disclosure prompts
+ * (which fire BEFORE exit_nhwindows, so the player otherwise sees "Do you want
+ * your possessions identified?" with zero death banner!).
+ */
+export function isEndgameDisclosurePrompt(question: string): boolean {
+  const low = question.toLowerCase();
+  return (
+    low.includes("possessions identified") ||
+    low.includes("what you had when you died") ||
+    low.includes("what you had when you quit") ||
+    low.includes("see your attributes") ||
+    low.includes("vanquished creatures") ||
+    low.includes("genocided species") ||
+    low.includes("see your conduct") ||
+    low.includes("dungeon overview")
+  );
+}
+
+/**
+ * Extract the best human-readable cause-of-death summary from recent NetHack messages.
+ */
+export function extractDeathCause(messages: ReadonlyArray<string>, exitBanner = ""): string {
+  if (exitBanner.trim()) return exitBanner.trim();
+  const recent = messages.slice(-6).filter((m) => m.trim().length > 0);
+  const fatal = [...recent]
+    .reverse()
+    .find((m) =>
+      /die|dead|killed|slain|starv|drown|petrif|turn to stone|genocid|quit|ascend|escaped|poison|lava|choked|disintegrat/i.test(
+        m
+      )
+    );
+  if (fatal) {
+    // Include the preceding cause line when the final line is just "You die..."
+    const idx = recent.lastIndexOf(fatal);
+    if (/^you die/i.test(fatal.trim()) && idx > 0) {
+      return `${recent[idx - 1].trim()} ${fatal.trim()}`;
+    }
+    return fatal.trim();
+  }
+  return recent[recent.length - 1] || "Perished in the Dungeons of Doom.";
+}
+
+/**
  * Turn raw NetHack YN character choices into proper human button labels (zero key prefixes).
  */
 export function ynChoiceLabel(ch: string, question: string): string {
   const q = question.toLowerCase();
+  if (isEndgameDisclosurePrompt(question)) {
+    if (ch === "y") return "Inspect";
+    if (ch === "n") return "Skip This";
+    if (ch === "q") return "Open Full Morgue";
+  }
   switch (ch) {
     case "y":
       if (q.includes("save")) return "Save & Exit";

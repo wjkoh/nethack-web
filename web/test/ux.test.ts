@@ -7,7 +7,9 @@ import { parseInventoryItems } from "../src/ui/inventory.ts";
 import { classifyMessageToWorldBubble, resolveBubbleCollisions } from "../src/ui/worldBubbles.ts";
 import {
   cleanMenuOption,
+  extractDeathCause,
   formatBubbleText,
+  isEndgameDisclosurePrompt,
   isEngineNoiseMessage,
   parseItemDescription,
   parseTextWindowContent,
@@ -261,4 +263,13 @@ const wishAssist = buildGetlinAssist("For what do you wish?", "dwarf Valkyrie");
 assert.equal(wishAssist.kind, "wish");
 assert.ok(wishAssist.options.some((o) => o.value.includes("silver dragon scale mail")));
 
-console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, genocide/wish assist, and inventory unit tests passed.");
+// 14. Post-death disclosure banner & cause-of-death extraction
+assert.equal(isEndgameDisclosurePrompt("Do you want your possessions identified?"), true);
+assert.equal(isEndgameDisclosurePrompt("Do you want to see your attributes?"), true);
+assert.equal(ynChoiceLabel("q", "Do you want your possessions identified?"), "Open Full Morgue");
+assert.equal(
+  extractDeathCause(["You feel dead inside.", "You die..."]),
+  "You feel dead inside. You die..."
+);
+
+console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, genocide/wish assist, death disclosure, and inventory unit tests passed.");

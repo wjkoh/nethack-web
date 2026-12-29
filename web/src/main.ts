@@ -45,6 +45,8 @@ import {
 import {
   classifyLogCategory,
   cleanMenuOption,
+  extractDeathCause,
+  isEndgameDisclosurePrompt,
   isEngineNoiseMessage,
   parseItemDescription,
   parseTextWindowContent,
@@ -1284,12 +1286,41 @@ function renderPromptModal(req: InputRequest): void {
         return;
       }
 
+      const isDisclosure = isEndgameDisclosurePrompt(metaYn.title);
+      if (isDisclosure) {
+        const cause = extractDeathCause(session.messages, session.exitBanner);
+        const ascended = /ascend/i.test(cause);
+        const quit = /when you quit/i.test(metaYn.title) || /\bquit\b/i.test(cause);
+        h.textContent = ascended
+          ? "Victory! You Ascended!"
+          : quit
+          ? "Run Ended"
+          : "You Have Perished";
+
+        const heroTitle = session.getStatusStr(BL_FIELD.TITLE, activeHeroName);
+        const dlvl = session.getStatusStr(BL_FIELD.LEVELDESC, "Dlvl:1");
+        const turns = session.heroTelem?.moves ?? session.getStatusNum(BL_FIELD.TIME, 1);
+        const gold = session.heroTelem?.gold ?? session.getStatusNum(BL_FIELD.GOLD, 0);
+
+        const banner = document.createElement("div");
+        banner.className = ascended ? "morgue-banner ascended" : "morgue-banner";
+        banner.innerHTML =
+          `<div><strong>${heroTitle}</strong> · ${dlvl} · Turn ${turns} · ${gold} Au</div>` +
+          `<div class="morgue-cause">${cause}</div>`;
+        el.appendChild(banner);
+
+        const qSub = document.createElement("p");
+        qSub.className = "modal-subtitle";
+        qSub.textContent = metaYn.title;
+        el.appendChild(qSub);
+      }
+
       const actions = document.createElement("div");
       actions.className = "modal-actions";
       for (const ch of metaYn.choices) {
         const b = document.createElement("button");
         b.textContent = ynChoiceLabel(ch, metaYn.title);
-        if (ch === defChar) b.classList.add("active");
+        if (isDisclosure ? ch === "q" : ch === defChar) b.classList.add("active");
         b.onclick = () => session.sendKey(ch);
         actions.appendChild(b);
       }
@@ -1644,14 +1675,8 @@ function showDeathSummaryModal(_exitCode: number): void {
   ].join(" ");
 
   const ripBlock = session.capturedDisclosures.find((d) => d.includes("REST") || d.includes("IN PEACE"));
-  const recentMsgs = session.messages.slice(-8);
-  const deathMsg =
-    session.exitBanner ||
-    [...recentMsgs]
-      .reverse()
-      .find((m) => /die|killed|slain|quit|ascend|escaped|starved|drowned|petrif/i.test(m)) ||
-    recentMsgs[recentMsgs.length - 1] ||
-    "Perished in the Dungeons of Doom.";
+  const recentMsgs = session.messages.filter((m) => !isEngineNoiseMessage(m)).slice(-8);
+  const deathMsg = extractDeathCause(recentMsgs, session.exitBanner);
   const ascended = /ascend/i.test(deathMsg);
 
   const hof = recordHallOfFame({
