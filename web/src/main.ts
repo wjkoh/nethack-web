@@ -510,6 +510,16 @@ let pendingYnAuto: { match: RegExp; key: string } | null = null;
 let queueTimer: number | null = null;
 let hpAtQueueStart = 999;
 
+function clearAllWorldBubbles(): void {
+  for (const b of worldBubbles) {
+    bubbleDomMap.get(b.id)?.remove();
+    bubbleDomMap.delete(b.id);
+  }
+  worldBubbles.length = 0;
+  pendingMoveAttempt = null;
+  pendingZapAttempt = null;
+}
+
 function clearPersistentBubbles(): void {
   for (let i = worldBubbles.length - 1; i >= 0; i--) {
     if (worldBubbles[i].persistent) {
@@ -699,8 +709,10 @@ const session = new NetHackBrowserSession({
   },
   onExit(code, savedFiles) {
     clearActionQueue();
+    clearAllWorldBubbles();
     hideContextBubble();
     hideDirectionPad();
+    floorBarEl.classList.add("hidden");
     const keys = Object.keys(savedFiles);
     const recentMsgs = session.messages.filter((m) => !isEngineNoiseMessage(m)).slice(-14);
     const endedInSave = recentMsgs.some((m) => /^(saving\.\.\.|be seeing you)/i.test(m.trim()));
@@ -3328,6 +3340,8 @@ function showSaveExportModal(savedFiles: Record<string, Uint8Array>): void {
 }
 
 function showStartModal(notice?: string): void {
+  clearAllWorldBubbles();
+  floorBarEl.classList.add("hidden");
   if (!self.crossOriginIsolated) {
     showModal((el) => {
       const h = document.createElement("h3");

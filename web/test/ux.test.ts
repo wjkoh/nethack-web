@@ -729,4 +729,43 @@ assert.match(
   /You cast the spell: nothing obvious happens/i
 );
 
+// 32. Exhaustive audit of EVERY floor engraving in upstream/nethack/dat/tut-1.lua & tut-2.lua
+const tutDir = nodePath.resolve(process.cwd(), "upstream/nethack/dat");
+const tutFiles = ["tut-1.lua", "tut-2.lua"].map((f) => fs.readFileSync(nodePath.join(tutDir, f), "utf8"));
+const sampleKeyForCmd: Record<string, string> = {
+  jump: "#jump", close: "c", kick: "Ctrl-D", glance: ";", search: "s", untrap: "#untrap",
+  pickup: ",", wear: "W", wield: "w", takeoff: "T", read: "r", drop: "d", droptype: "D",
+  throw: "t", fire: "f", quiver: "Q", wait: ".", loot: "#loot", tip: "#tip", zap: "z",
+  run: "g", travel: "_", eat: "e", twoweapon: "#twoweapon", swap: "x", puton: "P",
+  remove: "R", down: ">", up: "<", showspells: "+", cast: "Z", quaff: "q",
+};
+const extractedEngravings: string[] = [];
+for (const src of tutFiles) {
+  for (const m of src.matchAll(/des\.engraving\(\{[\s\S]*?text\s*=\s*([^\n]+?),\s*degrade/g)) {
+    let expr = m[1].trim();
+    expr = expr
+      .replace(/"\s*\.\.\s*movekeys/g, 'h j k l"')
+      .replace(/"\s*\.\.\s*diagmovekeys/g, 'y u b n"')
+      .replace(/"\s*\.\.\s*(?:tut_key|nh\.eckey)\("([^"]+)"\)\s*\.\.\s*"/g, (_, k) => sampleKeyForCmd[k] || k)
+      .replace(/"\s*\.\.\s*tut_ctrl_key\s*\.\.\s*"/g, "D")
+      .replace(/\\"/g, '"');
+    if (expr.startsWith('"') && expr.endsWith('"')) expr = expr.slice(1, -1);
+    if (expr.length >= 3) extractedEngravings.push(expr);
+  }
+}
+assert.ok(extractedEngravings.length >= 40, `Expected >=40 upstream tutorial engravings, found ${extractedEngravings.length}`);
+for (const rawEngr of extractedEngravings) {
+  const fullLine = `You read: "${rawEngr}".`;
+  const modern = translateModernTutorialText(fullLine);
+  const bubble = classifyMessageToWorldBubble(modern, fakeSession, 1000, fakeMeta);
+  assert.ok(bubble, `Tutorial engraving dropped: ${modern}`);
+  assert.equal(bubble.tone, "lore", `Tutorial engraving misrouted as ${bubble.tone}: ${modern}`);
+  assert.equal(bubble.text, modern, `Tutorial engraving was unexpectedly truncated: ${modern} -> ${bubble.text}`);
+  assert.doesNotMatch(
+    modern,
+    /'(?:Ctrl-D|\^D|,|#loot|#tip|#untrap|#jump|#twoweapon|h j k l|[cswWrtdDfQzg_exPR><+Zq])'/,
+    `Modern tutorial engraving leaked raw TTY keystroke: ${modern}`
+  );
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
