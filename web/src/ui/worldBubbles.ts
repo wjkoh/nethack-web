@@ -2,6 +2,7 @@ import { MG_FLAGS, WEB_TILE_NONE } from "../engine/protocol";
 import type { NetHackBrowserSession } from "../engine/session";
 import { isCellHostile, isCellMonster } from "../engine/pathfinding";
 import type { AtlasMeta } from "../render/webgl2";
+import { formatBubbleText } from "./textParser";
 
 export type BubbleTone = "combat" | "loot" | "pet" | "alert" | "lore" | "speech";
 
@@ -172,7 +173,7 @@ export function classifyMessageToWorldBubble(
     wy,
     anchorKey: `${wx},${wy}`,
     priority,
-    text,
+    text: formatBubbleText(text),
     tone,
     bornAt: nowMs,
     durationMs,
@@ -211,7 +212,7 @@ export function classifyMessageToWorldBubble(
     return make(
       session.heroX,
       session.heroY,
-      trimmed.replace(/^You see here\s+/i, ""),
+      trimmed,
       "loot",
       2,
       3600,

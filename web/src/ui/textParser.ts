@@ -1,0 +1,273 @@
+/**
+ * Structured parser that transforms raw NetHack 5.0.1 terminal strings
+ * (inventory lines, menu choices, YN prompts, and dungeon messages)
+ * into clean, structured models for native web UI components.
+ */
+
+export type BucStatus = "blessed" | "uncursed" | "cursed" | null;
+
+export interface ParsedItem {
+  raw: string;
+  name: string;
+  qty: number;
+  buc: BucStatus;
+  enchant: string | null;
+  charges: string | null;
+  statusTag: string | null;
+  isEquipped: boolean;
+}
+
+export interface CleanMenuOption {
+  label: string;
+  sublabel: string | null;
+  parsedItem: ParsedItem | null;
+}
+
+const KNOWN_SKIP_LINES = [
+  /\.nethackrc/i,
+  /^OPTIONS=/i,
+  /put "options=/i,
+];
+
+function titleCase(str: string): string {
+  const minor = new Set(["of", "the", "a", "an", "in", "on", "to", "with", "for", "and"]);
+  return str
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word, idx) => {
+      const low = word.toLowerCase();
+      if (idx > 0 && minor.has(low)) return low;
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .join(" ");
+}
+
+/**
+ * Strip leading NetHack menu accelerator prefixes like "a - ", "y - ", "12 - ".
+ */
+export function stripKeyPrefix(text: string): string {
+  return text.replace(/^\s*[A-Za-z0-9$#?]\s*[-+)]\s+/, "").trim();
+}
+
+export function shouldHideTerminalHint(text: string): boolean {
+  const t = text.trim();
+  if (!t) return true;
+  return KNOWN_SKIP_LINES.some((re) => re.test(t));
+}
+
+/**
+ * Parse a raw NetHack item string like:
+ *   "an uncursed +3 small shield (being worn)"
+ *   "a +1 dwarvish spear (weapon in right hand)"
+ *   "3 blessed food rations"
+ *   "a wand of striking (0:5)"
+ */
+export function parseItemDescription(rawText: string): ParsedItem {
+  let s = stripKeyPrefix(rawText);
+  let qty = 1;
+  let buc: BucStatus = null;
+  let enchant: string | null = null;
+  let charges: string | null = null;
+  let statusTag: string | null = null;
+  let isEquipped = false;
+
+  // Extract parenthetical annotations from the right, e.g. "(being worn)", "(0:5)", "(weapon in right hand)"
+  const parenRegex = /\(([^()]+)\)\s*$/;
+  let guard = 0;
+  while (parenRegex.test(s) && guard++ < 4) {
+    const m = s.match(parenRegex)!;
+    const inner = m[1].trim();
+    const low = inner.toLowerCase();
+    s = s.slice(0, m.index).trim();
+
+    if (/^\d+:\d+$/.test(inner) || /^no charge/i.test(inner)) {
+      charges = inner;
+    } else if (low.includes("weapon in") || low === "wielded") {
+      statusTag = "Wielded";
+      isEquipped = true;
+    } else if (low.includes("alternate weapon")) {
+      statusTag = "Offhand";
+    } else if (low.includes("being worn")) {
+      statusTag = "Worn";
+      isEquipped = true;
+    } else if (low.includes("on left") || low.includes("on right")) {
+      statusTag = "Equipped";
+      isEquipped = true;
+    } else if (low.includes("lit")) {
+      statusTag = "Lit";
+      isEquipped = true;
+    } else if (!statusTag && inner.length <= 24) {
+      statusTag = titleCase(inner);
+    }
+  }
+
+  // Leading article or quantity ("a ", "an ", "the ", "3 ")
+  const qtyMatch = s.match(/^(\d+)\s+(.*)$/);
+  if (qtyMatch) {
+    qty = parseInt(qtyMatch[1], 10);
+    s = qtyMatch[2].trim();
+  } else {
+    s = s.replace(/^(?:a|an|the)\s+/i, "").trim();
+  }
+
+  // BUC status ("blessed ", "uncursed ", "cursed ")
+  const bucMatch = s.match(/^(blessed|uncursed|cursed)\s+(.*)$/i);
+  if (bucMatch) {
+    buc = bucMatch[1].toLowerCase() as BucStatus;
+    s = bucMatch[2].trim();
+  }
+
+  // Enchantment ("+1 ", "-2 ", "+0 ")
+  const enchMatch = s.match(/^([+-]\d+)\s+(.*)$/);
+  if (enchMatch) {
+    enchant = enchMatch[1];
+    s = enchMatch[2].trim();
+  }
+
+  // Strip "called ..." or "named ..." cleanly into statusTag if helpful
+  const namedMatch = s.match(/^(.*?)\s+(?:named|called)\s+(.+)$/i);
+  if (namedMatch) {
+    s = namedMatch[1].trim();
+    if (!statusTag) statusTag = namedMatch[2].trim();
+  }
+
+  return {
+    raw: rawText,
+    name: titleCase(s || rawText),
+    qty,
+    buc,
+    enchant,
+    charges,
+    statusTag,
+    isEquipped,
+  };
+}
+
+/**
+ * Clean up general NetHack menu items (tutorial prompts, role picks, extended commands, or items).
+ */
+export function cleanMenuOption(rawText: string, hasItemTile: boolean): CleanMenuOption {
+  const stripped = stripKeyPrefix(rawText);
+  const low = stripped.toLowerCase();
+
+  if (low === "yes, do a tutorial") {
+    return {
+      label: "Interactive Tutorial",
+      sublabel: "Guided walkthrough of movement, combat, and items",
+      parsedItem: null,
+    };
+  }
+  if (low === "no, just start play") {
+    return {
+      label: "Enter the Dungeons of Doom",
+      sublabel: "Begin standard Dungeon Level 1 run immediately",
+      parsedItem: null,
+    };
+  }
+
+  if (hasItemTile) {
+    const item = parseItemDescription(stripped);
+    return {
+      label: item.name,
+      sublabel: null,
+      parsedItem: item,
+    };
+  }
+
+  return {
+    label: stripped.charAt(0).toUpperCase() + stripped.slice(1),
+    sublabel: null,
+    parsedItem: null,
+  };
+}
+
+/**
+ * Turn raw NetHack YN character choices into proper human button labels (zero key prefixes).
+ */
+export function ynChoiceLabel(ch: string, question: string): string {
+  const q = question.toLowerCase();
+  switch (ch) {
+    case "y":
+      if (q.includes("save")) return "Save & Exit";
+      if (q.includes("quit")) return "Quit Run";
+      if (q.includes("attack")) return "Attack";
+      if (q.includes("drink")) return "Drink";
+      if (q.includes("eat")) return "Eat";
+      return "Yes";
+    case "n":
+      return "No";
+    case "q":
+      return "Cancel";
+    case "a":
+      return "All";
+    case "#":
+      return "Amount";
+    default:
+      return ch.toUpperCase();
+  }
+}
+
+/**
+ * Reconstruct verbose NetHack 1980s terminal sentences into crisp, modern
+ * game-native overlay bubble phrasing while preserving full detail in the log.
+ */
+export function formatBubbleText(rawMsg: string): string {
+  const t = rawMsg.trim();
+  const low = t.toLowerCase();
+
+  if (low.includes("try to move the boulder") && low.includes("in vain")) {
+    return "Boulder won't budge";
+  }
+  if (low.includes("faint from lack of food")) {
+    return "Fainted — starving!";
+  }
+  if (low.includes("regain consciousness")) {
+    return "Regained consciousness";
+  }
+  if (low.startsWith("you see here ")) {
+    const item = parseItemDescription(t.replace(/^You see here\s+/i, "").replace(/\.$/, ""));
+    return item.qty > 1 ? `${item.qty}× ${item.name}` : item.name;
+  }
+  if (low.startsWith("there are several objects")) {
+    return "Several items here";
+  }
+  if (low.startsWith("there are many objects")) {
+    return "Pile of items here";
+  }
+
+  const missMatch = t.match(/^The (.+?) misses(?: you)?[.!]?$/i);
+  if (missMatch) {
+    return `${titleCase(missMatch[1])} missed`;
+  }
+  const hitMatch = t.match(/^You hit the (.+?)[.!]?$/i);
+  if (hitMatch) {
+    return `Hit ${titleCase(hitMatch[1])}!`;
+  }
+  const killMatch = t.match(/^You kill the (.+?)[.!]?$/i);
+  if (killMatch) {
+    return `Slain ${titleCase(killMatch[1])}!`;
+  }
+  const enemyHitMatch = t.match(/^The (.+?) (hits|bites|claws|stings)(?: you)?[.!]?$/i);
+  if (enemyHitMatch) {
+    return `${titleCase(enemyHitMatch[1])} ${enemyHitMatch[2]} you!`;
+  }
+  if (low.includes("the door resists")) {
+    return "Door sticks";
+  }
+  if (low.includes("door is locked")) {
+    return "Door is locked";
+  }
+
+  return t;
+}
+
+/**
+ * Classify a log message into a semantic visual category for the styled web message feed.
+ */
+export function classifyLogCategory(rawMsg: string): "combat" | "loot" | "warn" | "system" {
+  const low = rawMsg.toLowerCase();
+  if (/(hit|kill|miss|bite|claw|sting|slain|damage|die)/.test(low)) return "combat";
+  if (/(see here|pick up|gold|potion|scroll|wand|ring|amulet|chest|weapon|armor)/.test(low)) return "loot";
+  if (/(hungry|weak|faint|starv|poison|trap|locked|vain|cursed|blind|stun|confus|petrif)/.test(low)) return "warn";
+  return "system";
+}

@@ -36,6 +36,13 @@ import {
   type BubbleBox,
   type WorldOverlayBubble,
 } from "./ui/worldBubbles";
+import {
+  classifyLogCategory,
+  cleanMenuOption,
+  shouldHideTerminalHint,
+  ynChoiceLabel,
+  type ParsedItem,
+} from "./ui/textParser";
 
 const glCanvas = document.getElementById("gl-canvas") as HTMLCanvasElement;
 const hudCanvas = document.getElementById("hud-canvas") as HTMLCanvasElement;
@@ -607,6 +614,35 @@ function syncWorldBubbles(nowMs: number): void {
   }
 }
 
+function renderParsedItemBlock(item: ParsedItem): HTMLElement {
+  const wrap = document.createElement("div");
+  wrap.className = "inv-item-text";
+
+  const titleRow = document.createElement("div");
+  titleRow.className = "item-title-row";
+  titleRow.textContent = item.qty > 1 ? `${item.qty}× ${item.name}` : item.name;
+  wrap.appendChild(titleRow);
+
+  const badges = document.createElement("div");
+  badges.className = "item-badges";
+  const addPill = (text: string, cls: string) => {
+    const sp = document.createElement("span");
+    sp.className = `pill ${cls}`;
+    sp.textContent = text;
+    badges.appendChild(sp);
+  };
+
+  if (item.statusTag) addPill(item.statusTag, item.isEquipped ? "pill-equipped" : "pill-uncursed");
+  if (item.enchant) addPill(item.enchant, "pill-enchant");
+  if (item.charges) addPill(`Charges ${item.charges}`, "pill-qty");
+  if (item.buc === "blessed") addPill("Blessed", "pill-blessed");
+  else if (item.buc === "cursed") addPill("Cursed", "pill-cursed");
+  else if (item.buc === "uncursed") addPill("Uncursed", "pill-uncursed");
+
+  if (badges.childElementCount > 0) wrap.appendChild(badges);
+  return wrap;
+}
+
 function showContextBubble(model: TileContextMenuModel): void {
   activeContextTile = { x: model.x, y: model.y };
   contextBubbleEl.innerHTML = "";
@@ -621,7 +657,7 @@ function showContextBubble(model: TileContextMenuModel): void {
   for (const act of model.actions) {
     const btn = document.createElement("button");
     btn.className = act.primary ? "ctx-btn primary" : "ctx-btn";
-    btn.innerHTML = `<span>${act.label}</span>${act.hint ? `<kbd>${act.hint}</kbd>` : ""}`;
+    btn.textContent = act.label;
     btn.onclick = (e) => {
       e.stopPropagation();
       executeContextAction(act);
@@ -737,11 +773,7 @@ function renderInventoryDrawer(): void {
     const top = document.createElement("div");
     top.className = "inv-item-top";
     top.appendChild(makeTileSpriteEl(item.tileId, meta));
-
-    const label = document.createElement("div");
-    label.className = "inv-item-text";
-    label.innerHTML = `<span class="inv-item-slot">${item.slot}</span>${item.text}`;
-    top.appendChild(label);
+    top.appendChild(renderParsedItemBlock(item.parsed));
     card.appendChild(top);
 
     card.onclick = () => {
@@ -755,7 +787,7 @@ function renderInventoryDrawer(): void {
       for (const v of item.verbs) {
         const vb = document.createElement("button");
         if (v.primary) vb.classList.add("active");
-        vb.innerHTML = `${v.label} <kbd>${v.hint}</kbd>`;
+        vb.textContent = v.label;
         vb.onclick = (e) => {
           e.stopPropagation();
           invDrawerEl.classList.add("hidden");
@@ -783,7 +815,7 @@ function buildActionsDeck(): void {
   for (const entry of DECK_ACTIONS) {
     const b = document.createElement("button");
     b.className = "action-deck-btn";
-    b.innerHTML = `<span>${entry.label}</span><kbd>${entry.hint}</kbd>`;
+    b.textContent = entry.label;
     b.onclick = () => executeContextAction(entry.action);
     actionsGridEl.appendChild(b);
   }
@@ -798,7 +830,8 @@ function renderHud(): void {
   msgLogEl.innerHTML = "";
   recent.forEach((line, idx) => {
     const div = document.createElement("div");
-    div.className = idx === recent.length - 1 ? "msg-line latest" : "msg-line";
+    const cat = classifyLogCategory(line);
+    div.className = `msg-line cat-${cat}${idx === recent.length - 1 ? " latest" : ""}`;
     div.textContent = line;
     msgLogEl.appendChild(div);
   });
@@ -879,7 +912,7 @@ function renderPromptModal(req: InputRequest): void {
       const choices = (req.str1 || "yn").split("").filter((c) => c >= " " && c !== "\x1b");
       for (const ch of choices) {
         const b = document.createElement("button");
-        b.textContent = ch === "y" ? "Yes (y)" : ch === "n" ? "No (n)" : ch === "q" ? "Quit (q)" : ch;
+        b.textContent = ynChoiceLabel(ch, req.str0 || "");
         if (ch === defChar) b.classList.add("active");
         b.onclick = () => session.sendKey(ch);
         actions.appendChild(b);
@@ -956,20 +989,35 @@ function renderPromptModal(req: InputRequest): void {
       list.className = "menu-list";
       for (const it of menu?.items || []) {
         if (it.id === 0 || how === 0) {
+          if (shouldHideTerminalHint(it.text)) continue;
           const hdr = document.createElement("div");
           hdr.className = "menu-item-hdr";
-          hdr.textContent = it.text;
+          hdr.textContent = it.text.trim();
           list.appendChild(hdr);
         } else {
           const btn = document.createElement("button");
           btn.className = "menu-item-btn";
-          if (it.tileId !== WEB_TILE_NONE) {
+          const hasTile = it.tileId !== WEB_TILE_NONE;
+          if (hasTile) {
             btn.appendChild(makeTileSpriteEl(it.tileId, meta));
           }
-          const span = document.createElement("span");
-          const acc = it.accel ? `${String.fromCharCode(it.accel)} - ` : "";
-          span.textContent = `${acc}${it.text}`;
-          btn.appendChild(span);
+          const opt = cleanMenuOption(it.text, hasTile);
+          if (opt.parsedItem) {
+            btn.appendChild(renderParsedItemBlock(opt.parsedItem));
+          } else {
+            const body = document.createElement("div");
+            body.className = "menu-opt-body";
+            const title = document.createElement("strong");
+            title.textContent = opt.label;
+            body.appendChild(title);
+            if (opt.sublabel) {
+              const sub = document.createElement("span");
+              sub.className = "menu-opt-sub";
+              sub.textContent = opt.sublabel;
+              body.appendChild(sub);
+            }
+            btn.appendChild(body);
+          }
           btn.onclick = () => session.sendMenuSelection([{ id: it.id, qty: -1 }]);
           list.appendChild(btn);
         }
@@ -1162,9 +1210,7 @@ function showDeathSummaryModal(_exitCode: number): void {
         const row = document.createElement("div");
         row.className = "morgue-inv-row";
         row.appendChild(makeTileSpriteEl(it.tileId, meta));
-        const sp = document.createElement("span");
-        sp.textContent = `${it.slot} - ${it.text}`;
-        row.appendChild(sp);
+        row.appendChild(renderParsedItemBlock(it.parsed));
         invBox.appendChild(row);
       }
       el.appendChild(invBox);

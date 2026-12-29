@@ -1,6 +1,7 @@
 import type { MenuItemEvent } from "../engine/protocol";
 import { WEB_TILE_NONE } from "../engine/protocol";
 import type { AtlasMeta } from "../render/webgl2";
+import { parseItemDescription, type ParsedItem } from "./textParser";
 
 export interface ItemVerb {
   label: string;
@@ -14,6 +15,7 @@ export interface ItemVerb {
 export interface InventoryItemModel {
   slot: string;
   text: string;
+  parsed: ParsedItem;
   tileId: number;
   category: string;
   equipped: boolean;
@@ -106,18 +108,14 @@ export function parseInventoryItems(rawItems: ReadonlyArray<MenuItemEvent>): Inv
     const slot = it.accel ? String.fromCharCode(it.accel) : "";
     if (!slot) continue;
     const category = classifyItemCategory(currentHeader, it.text);
-    const low = it.text.toLowerCase();
-    const equipped =
-      low.includes("weapon in") ||
-      low.includes("being worn") ||
-      low.includes("on left") ||
-      low.includes("on right");
+    const parsed = parseItemDescription(it.text);
     out.push({
       slot,
       text: it.text,
+      parsed,
       tileId: it.tileId,
       category,
-      equipped,
+      equipped: parsed.isEquipped,
       verbs: buildVerbsForItem(category, it.text, slot),
     });
   }

@@ -5,6 +5,14 @@ import { findPathAStar, findAutoExploreTarget } from "../src/engine/pathfinding.
 import { buildTileContextActions } from "../src/ui/contextBubble.ts";
 import { parseInventoryItems } from "../src/ui/inventory.ts";
 import { classifyMessageToWorldBubble, resolveBubbleCollisions } from "../src/ui/worldBubbles.ts";
+import {
+  cleanMenuOption,
+  formatBubbleText,
+  parseItemDescription,
+  shouldHideTerminalHint,
+  stripKeyPrefix,
+  ynChoiceLabel,
+} from "../src/ui/textParser.ts";
 import type { AtlasMeta } from "../src/render/webgl2.ts";
 
 function makeGrid(): MapCell[] {
@@ -168,5 +176,23 @@ const faintBubble = classifyMessageToWorldBubble("You faint from lack of food.",
 assert.ok(faintBubble, "Expected world bubble for hunger fainting");
 assert.equal(faintBubble.priority, 3);
 assert.equal(faintBubble.tone, "alert");
+assert.equal(faintBubble.text, "Fainted — starving!");
 
-console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, and inventory unit tests passed.");
+// 9. Structured item & menu parser removes key prefixes and extracts BUC/enchant/charges/equipped
+assert.equal(stripKeyPrefix("y - Yes, do a tutorial"), "Yes, do a tutorial");
+assert.equal(shouldHideTerminalHint('Put "OPTIONS=!tutorial" in .nethackrc to skip this query.'), true);
+const spear = parseItemDescription("a - a +1 dwarvish spear (weapon in right hand)");
+assert.equal(spear.name, "Dwarvish Spear");
+assert.equal(spear.enchant, "+1");
+assert.equal(spear.statusTag, "Wielded");
+assert.equal(spear.isEquipped, true);
+const wand = parseItemDescription("c - an uncursed wand of striking (0:5)");
+assert.equal(wand.name, "Wand of Striking");
+assert.equal(wand.buc, "uncursed");
+assert.equal(wand.charges, "0:5");
+const tutOpt = cleanMenuOption("y - Yes, do a tutorial", false);
+assert.equal(tutOpt.label, "Interactive Tutorial");
+assert.equal(ynChoiceLabel("y", "Really save?"), "Save & Exit");
+assert.equal(formatBubbleText("You try to move the boulder, but in vain."), "Boulder won't budge");
+
+console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, and inventory unit tests passed.");
