@@ -51,11 +51,66 @@ export function stripKeyPrefix(text: string): string {
 
 const PRINV_RE = /^\s*[A-Za-z$]\s*-\s+(.+?)\.?$/;
 
+const MODERN_TUTORIAL_RULES: ReadonlyArray<[RegExp, string]> = [
+  [/Move around with [^\"]+/i, "Move around with WASD, Arrow keys, or click any tile"],
+  [/Move diagonally with [^\"]+/i, "Move diagonally by clicking any corner tile or Home/PgUp/End/PgDn"],
+  [/Knights can jump with '[^']+'/i, "Knights can jump via Actions (Q) → Jump"],
+  [/Close the door with '[^']+'/i, "Close doors by right-clicking the door → Close Door"],
+  [/This door is locked\.\s*Kick it with '[^']+'/i, "This door is locked — right-click it → Kick Door"],
+  [/Note:\s*Outside the tutorial,\s*Ctrl-key combinations[^"]+/i, "Tip: Press Space to run the highlighted floor action, and Tab to switch actions"],
+  [/Look around the map with '[^']+',\s*press ESC when you're done/i, "Hover over any tile or monster to inspect it, or use Actions (Q) → Inspect Tile"],
+  [/Use '[^']+' to search for secret doors/i, "Press R (or click Search) to search for secret doors"],
+  [/Some traps can be disabled with '[^']+'/i, "Right-click a trap → Untrap (or use Actions Q → Untrap)"],
+  [/Pick up items with '[^']+'/i, "Pick up items with Space (or click Pick Up below your hero)"],
+  [/Pick up the spellbook with '[^']+'/i, "Pick up the spellbook with Space (or click Pick Up)"],
+  [/Wear armor with '[^']+'/i, "Open Bag (E), pick the armor, and choose Wear Armor"],
+  [/Wield weapons with '[^']+'/i, "Open Bag (E), pick a weapon, and choose Wield Weapon"],
+  [/Take off armor with '[^']+'/i, "Open Bag (E), pick worn armor, and choose Take Off Armor"],
+  [/Pick up this scroll,\s*read it with '[^']+',\s*and try to remove the armor again/i, "Pick up this scroll with Space, read it from Quick-Belt or Bag (E), then take off the armor"],
+  [/Drop items with '[^']+'/i, "Open Bag (E), pick an item, and choose Drop"],
+  [/Drop multiple items with '[^']+'/i, "Open Actions (Q) → Drop Items to drop multiple items at once"],
+  [/You can drop partial stacks by prefixing[^"]+/i, "Use Actions (Q) → Drop Items to manage multiple items"],
+  [/Throw items with '[^']+'/i, "Open Bag (E) → Throw (or Actions Q → Throw), then aim with WASD, Arrows, or click"],
+  [/Use '[^']+' to fire missiles with the wielded launcher/i, "Open Actions (Q) → Fire Quiver to shoot with your wielded launcher"],
+  [/Firing launches items from your quiver;\s*Use '[^']+' to put items in it/i, "Open Actions (Q) → Quiver Ammo to ready missiles for firing"],
+  [/You can wait a turn with '[^']+'/i, "Press . or Space on empty floor (or click Wait) to wait a turn"],
+  [/You loot containers with '[^']+'/i, "Stand on a box or chest and press Space (Open / Loot)"],
+  [/Containers can also be emptied with '[^']+'/i, "Open Bag (E) → Empty Container (or Actions Q → Empty Container)"],
+  [/Magic wands are used with '[^']+'/i, "Open Bag (E), pick a wand, and choose Zap Wand"],
+  [/You can run by prefixing a movement key with '[^']+'/i, "Click any distant tile or press F to Auto-Explore quickly"],
+  [/Travel across the level with '[^']+'/i, "Click any room on the map or minimap to auto-travel there"],
+  [/Use '[^']+' to eat edible things/i, "Press 2 on Quick-Belt or open Bag (E) → Eat"],
+  [/Use '[^']+' to use two weapons at once/i, "Open Actions (Q) → Two-Weapon Mode to fight with two weapons"],
+  [/Swap weapons quickly with '[^']+'/i, "Open Actions (Q) → Swap Weapons to swap main and offhand weapons"],
+  [/Put on accessories with '[^']+'/i, "Open Bag (E), pick a ring or amulet, and choose Put On"],
+  [/Remove accessories with '[^']+'/i, "Open Bag (E), pick a worn accessory, and choose Remove"],
+  [/Use '[^']+' to go down the stairs/i, "Stand on Stairs Down and press Space (Descend)"],
+  [/Use '[^']+' to go up the stairs/i, "Stand on Stairs Up and press Space (Ascend)"],
+  [/Use '[^']+' to see what spells you know\.?/i, "Open Actions (Q) → Cast Spell to view and cast your spells"],
+  [/Read the spellbook with '[^']+'/i, "Open Bag (E), pick the spellbook, and choose Study Spellbook"],
+  [/Use '[^']+' to cast a spell/i, "Open Actions (Q) → Cast Spell to cast a learned spell"],
+  [/You "quaff" potions with '[^']+'/i, "Click Drink on Quick-Belt or open Bag (E) → Drink Potion"],
+];
+
+/**
+ * Translate NetHack 5.0.1's tutorial floor engravings (tut-1.lua / tut-2.lua) from 1985 TTY
+ * keystrokes (hjkl, ',', '#loot') into Modern Web controls when Modern mode is active.
+ */
+export function translateModernTutorialText(rawMsg: string): string {
+  let out = rawMsg;
+  for (const [re, repl] of MODERN_TUTORIAL_RULES) {
+    if (re.test(out)) {
+      out = out.replace(re, repl);
+    }
+  }
+  return out;
+}
+
 /**
  * Format a raw Chronicle Log line into clean human text without terminal inventory slot prefixes.
  */
-export function formatLogLine(rawMsg: string): string {
-  const t = rawMsg.trim();
+export function formatLogLine(rawMsg: string, modernMode = false): string {
+  const t = modernMode ? translateModernTutorialText(rawMsg.trim()) : rawMsg.trim();
   const m = t.match(PRINV_RE);
   if (m) {
     const item = parseItemDescription(m[1]);

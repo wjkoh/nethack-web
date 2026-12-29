@@ -30,6 +30,7 @@ import {
   parseYnPromptMeta,
   shouldHideTerminalHint,
   stripKeyPrefix,
+  translateModernTutorialText,
   ynChoiceLabel,
 } from "../src/ui/textParser.ts";
 import { buildGetlinAssist, findTileIdByName, resolveItemTileId, searchAllMonsters } from "../src/ui/getlinAssist.ts";
@@ -529,6 +530,24 @@ const overloadedSession = {
 } as unknown as NetHackBrowserSession;
 const overReason = describeMovementRestriction(overloadedSession, fakeMeta);
 assert.ok(overReason && /overloaded/i.test(overReason), "Overloaded hero must explain why movement failed");
+
+// 28. Modern-mode tutorial floor engraving translation (tut-1.lua / tut-2.lua)
+assert.equal(
+  translateModernTutorialText('You read: "Move around with h j k l".'),
+  'You read: "Move around with WASD, Arrow keys, or click any tile".'
+);
+assert.equal(
+  translateModernTutorialText('You read: "Pick up items with \',\'".'),
+  'You read: "Pick up items with Space (or click Pick Up below your hero)".'
+);
+assert.equal(
+  translateModernTutorialText('You read: "Use \'>\' to go down the stairs".'),
+  'You read: "Stand on Stairs Down and press Space (Descend)".'
+);
+assert.equal(
+  translateModernTutorialText('You read: "You loot containers with \'#loot\'".'),
+  'You read: "Stand on a box or chest and press Space (Open / Loot)".'
+);
 
 for (const q of [
   "For what do you wish?",

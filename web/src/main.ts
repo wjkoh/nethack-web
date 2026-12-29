@@ -63,6 +63,7 @@ import {
   parseYnPromptMeta,
   shouldHideTerminalHint,
   stripKeyPrefix,
+  translateModernTutorialText,
   ynChoiceLabel,
   type ParsedItem,
 } from "./ui/textParser";
@@ -470,8 +471,9 @@ const session = new NetHackBrowserSession({
       logUnreadEl.classList.remove("hidden");
     }
     const now = performance.now();
+    const displayMsg = controlMode === "modern" ? translateModernTutorialText(text) : text;
     const bubble = classifyMessageToWorldBubble(
-      text,
+      displayMsg,
       session,
       now,
       renderer.getAtlasMeta(),
@@ -1640,7 +1642,7 @@ function renderHud(): void {
     const div = document.createElement("div");
     const cat = classifyLogCategory(line);
     div.className = `msg-line cat-${cat}${idx === recent.length - 1 ? " latest" : ""}`;
-    div.textContent = formatLogLine(line);
+    div.textContent = formatLogLine(line, controlMode === "modern");
     msgLogEl.appendChild(div);
   });
   msgLogEl.scrollTop = msgLogEl.scrollHeight;
