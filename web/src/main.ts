@@ -3124,6 +3124,14 @@ document.getElementById("btn-mute")!.onclick = (e) => {
 };
 document.getElementById("btn-actions")!.onclick = () => toggleActionsDeck();
 document.getElementById("btn-actions-close")!.onclick = () => closeActionsDeck();
+document.addEventListener("mousedown", (e) => {
+  if (actionsDeckEl.classList.contains("hidden")) return;
+  const target = e.target as Node | null;
+  if (!target) return;
+  if (!actionsDeckEl.contains(target) && target !== document.getElementById("btn-actions") && !document.getElementById("btn-actions")!.contains(target)) {
+    closeActionsDeck();
+  }
+});
 document.getElementById("btn-explore")!.onclick = () =>
   executeContextAction({ id: "exp", label: "Explore", icon: "*", kind: "auto_explore" });
 document.getElementById("btn-inv")!.onclick = () => openCenteredInventory();
