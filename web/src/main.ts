@@ -58,6 +58,7 @@ import {
 import {
   buildGetlinAssist,
   findTileIdByName,
+  searchAllEntities,
   searchAllMonsters,
   type AssistOption,
 } from "./ui/getlinAssist";
@@ -96,6 +97,8 @@ const invDrawerEl = document.getElementById("inv-drawer")!;
 const invTabsEl = document.getElementById("inv-tabs")!;
 const invListEl = document.getElementById("inv-list")!;
 const actionsDeckEl = document.getElementById("actions-deck")!;
+const actionsTabsEl = document.getElementById("actions-tabs")!;
+const actionsFilterEl = document.getElementById("actions-filter") as HTMLInputElement;
 const actionsGridEl = document.getElementById("actions-grid")!;
 const modalBackdropEl = document.getElementById("modal-backdrop")!;
 const modalCardEl = document.getElementById("modal-card")!;
@@ -112,30 +115,78 @@ const STARTER_ROLES = [
   { role: "Archeologist", race: "dwarf", gender: "male", align: "lawful", tag: "Pick-axe + whip" },
 ];
 
+type DeckCategory = "Combat" | "Items" | "Dungeon" | "Hero";
+
 const DECK_ACTIONS: ReadonlyArray<{
+  category: DeckCategory;
   label: string;
-  hint: string;
   action: ContextAction;
 }> = [
-  { label: "Auto-Explore", hint: "*", action: { id: "exp", label: "Auto-Explore", icon: "*", kind: "auto_explore" } },
-  { label: "Pick Up Loot", hint: ",", action: { id: "pick", label: "Pick Up", icon: ",", kind: "keys", keys: "," } },
-  { label: "Eat Food", hint: "e", action: { id: "eat", label: "Eat", icon: "e", kind: "keys", keys: "e" } },
-  { label: "Drink / Quaff", hint: "q", action: { id: "quaff", label: "Drink", icon: "q", kind: "keys", keys: "q" } },
-  { label: "Read Scroll", hint: "r", action: { id: "read", label: "Read", icon: "r", kind: "keys", keys: "r" } },
-  { label: "Zap Wand", hint: "z", action: { id: "zap", label: "Zap", icon: "z", kind: "keys", keys: "z" } },
-  { label: "Cast Spell", hint: "Z", action: { id: "cast", label: "Cast", icon: "Z", kind: "keys", keys: "Z" } },
-  { label: "Apply Tool", hint: "a", action: { id: "app", label: "Apply", icon: "a", kind: "keys", keys: "a" } },
-  { label: "Open Door", hint: "o", action: { id: "open", label: "Open", icon: "o", kind: "keys", keys: "o" } },
-  { label: "Close Door", hint: "c", action: { id: "close", label: "Close", icon: "c", kind: "keys", keys: "c" } },
-  { label: "Kick", hint: "^D", action: { id: "kick", label: "Kick", icon: "K", kind: "keys", keys: "\x04" } },
-  { label: "Pray to God", hint: "#pray", action: { id: "pray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } },
-  { label: "Dip Item", hint: "#dip", action: { id: "dip", label: "Dip", icon: "!", kind: "extcmd", extcmd: "dip" } },
-  { label: "Loot Container", hint: "#loot", action: { id: "loot", label: "Loot", icon: "L", kind: "extcmd", extcmd: "loot" } },
-  { label: "Untrap", hint: "#untrap", action: { id: "untrap", label: "Untrap", icon: "U", kind: "extcmd", extcmd: "untrap" } },
-  { label: "Engrave Floor", hint: "E", action: { id: "eng", label: "Engrave", icon: "E", kind: "keys", keys: "E" } },
-  { label: "Rest 15 Turns", hint: "15.", action: { id: "rest", label: "Rest", icon: "z", kind: "rest" } },
-  { label: "Help / Guide", hint: "?", action: { id: "help", label: "Help", icon: "?", kind: "keys", keys: "?" } },
+  // Combat & Movement
+  { category: "Combat", label: "Auto-Explore", action: { id: "exp", label: "Auto-Explore", icon: "*", kind: "auto_explore" } },
+  { category: "Combat", label: "Fire Quiver", action: { id: "fire", label: "Fire", icon: "f", kind: "keys", keys: "f" } },
+  { category: "Combat", label: "Throw Item", action: { id: "throw", label: "Throw", icon: "t", kind: "keys", keys: "t" } },
+  { category: "Combat", label: "Cast Spell", action: { id: "cast", label: "Cast", icon: "Z", kind: "keys", keys: "Z" } },
+  { category: "Combat", label: "Zap Wand", action: { id: "zap", label: "Zap", icon: "z", kind: "keys", keys: "z" } },
+  { category: "Combat", label: "Swap Weapons", action: { id: "swap", label: "Swap", icon: "x", kind: "keys", keys: "x" } },
+  { category: "Combat", label: "Two-Weapon Mode", action: { id: "twowep", label: "Two-Weapon", icon: "X", kind: "keys", keys: "X" } },
+  { category: "Combat", label: "Kick", action: { id: "kick", label: "Kick", icon: "K", kind: "keys", keys: "\x04" } },
+  { category: "Combat", label: "Jump", action: { id: "jump", label: "Jump", icon: "J", kind: "extcmd", extcmd: "jump" } },
+  { category: "Combat", label: "Teleport", action: { id: "tele", label: "Teleport", icon: "T", kind: "keys", keys: "\x14" } },
+  { category: "Combat", label: "Turn Undead", action: { id: "turn", label: "Turn Undead", icon: "U", kind: "extcmd", extcmd: "turn" } },
+  { category: "Combat", label: "Monster Ability", action: { id: "mabil", label: "Monster Ability", icon: "M", kind: "extcmd", extcmd: "monster" } },
+  { category: "Combat", label: "Mount / Ride", action: { id: "ride", label: "Ride", icon: "R", kind: "extcmd", extcmd: "ride" } },
+  { category: "Combat", label: "Rest 15 Turns", action: { id: "rest", label: "Rest", icon: "z", kind: "rest" } },
+
+  // Items & Gear
+  { category: "Items", label: "Pick Up Loot", action: { id: "pick", label: "Pick Up", icon: ",", kind: "keys", keys: "," } },
+  { category: "Items", label: "Eat Food", action: { id: "eat", label: "Eat", icon: "e", kind: "keys", keys: "e" } },
+  { category: "Items", label: "Drink / Quaff", action: { id: "quaff", label: "Drink", icon: "q", kind: "keys", keys: "q" } },
+  { category: "Items", label: "Read Scroll / Book", action: { id: "read", label: "Read", icon: "r", kind: "keys", keys: "r" } },
+  { category: "Items", label: "Apply Tool", action: { id: "app", label: "Apply", icon: "a", kind: "keys", keys: "a" } },
+  { category: "Items", label: "Dip Item", action: { id: "dip", label: "Dip", icon: "!", kind: "extcmd", extcmd: "dip" } },
+  { category: "Items", label: "Wield Weapon", action: { id: "wield", label: "Wield", icon: "w", kind: "keys", keys: "w" } },
+  { category: "Items", label: "Wear Armor", action: { id: "wear", label: "Wear", icon: "W", kind: "keys", keys: "W" } },
+  { category: "Items", label: "Take Off Armor", action: { id: "takeoff", label: "Take Off", icon: "T", kind: "keys", keys: "T" } },
+  { category: "Items", label: "Put On Ring/Amulet", action: { id: "puton", label: "Put On", icon: "P", kind: "keys", keys: "P" } },
+  { category: "Items", label: "Remove Accessory", action: { id: "remacc", label: "Remove", icon: "R", kind: "keys", keys: "R" } },
+  { category: "Items", label: "Quiver Ammo", action: { id: "quiv", label: "Quiver", icon: "Q", kind: "keys", keys: "Q" } },
+  { category: "Items", label: "Rub Lamp / Stone", action: { id: "rub", label: "Rub", icon: "r", kind: "extcmd", extcmd: "rub" } },
+  { category: "Items", label: "Invoke Artifact", action: { id: "invoke", label: "Invoke", icon: "I", kind: "extcmd", extcmd: "invoke" } },
+  { category: "Items", label: "Loot Container", action: { id: "loot", label: "Loot", icon: "L", kind: "extcmd", extcmd: "loot" } },
+  { category: "Items", label: "Empty Container", action: { id: "tip", label: "Tip", icon: "T", kind: "extcmd", extcmd: "tip" } },
+  { category: "Items", label: "Drop Items", action: { id: "drop", label: "Drop", icon: "D", kind: "keys", keys: "D" } },
+  { category: "Items", label: "Name / Call", action: { id: "call", label: "Call", icon: "C", kind: "keys", keys: "C" } },
+
+  // Dungeon & Gods
+  { category: "Dungeon", label: "Open Door", action: { id: "open", label: "Open", icon: "o", kind: "keys", keys: "o" } },
+  { category: "Dungeon", label: "Close Door", action: { id: "close", label: "Close", icon: "c", kind: "keys", keys: "c" } },
+  { category: "Dungeon", label: "Force Lock", action: { id: "force", label: "Force", icon: "F", kind: "extcmd", extcmd: "force" } },
+  { category: "Dungeon", label: "Untrap", action: { id: "untrap", label: "Untrap", icon: "U", kind: "extcmd", extcmd: "untrap" } },
+  { category: "Dungeon", label: "Pray to God", action: { id: "pray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } },
+  { category: "Dungeon", label: "Offer Sacrifice", action: { id: "offer", label: "Offer", icon: "O", kind: "extcmd", extcmd: "offer" } },
+  { category: "Dungeon", label: "Pay Shopkeeper", action: { id: "pay", label: "Pay", icon: "p", kind: "keys", keys: "p" } },
+  { category: "Dungeon", label: "Chat / Talk", action: { id: "chat", label: "Chat", icon: "c", kind: "extcmd", extcmd: "chat" } },
+  { category: "Dungeon", label: "Engrave Floor", action: { id: "eng", label: "Engrave", icon: "E", kind: "keys", keys: "E" } },
+  { category: "Dungeon", label: "Sit Down", action: { id: "sit", label: "Sit", icon: "S", kind: "extcmd", extcmd: "sit" } },
+  { category: "Dungeon", label: "Wipe Face", action: { id: "wipe", label: "Wipe", icon: "w", kind: "extcmd", extcmd: "wipe" } },
+  { category: "Dungeon", label: "Inspect Tile", action: { id: "glance", label: "Inspect", icon: ";", kind: "keys", keys: ";" } },
+
+  // Hero & Journal
+  { category: "Hero", label: "Skills / Enhance", action: { id: "enh", label: "Skills", icon: "E", kind: "extcmd", extcmd: "enhance" } },
+  { category: "Hero", label: "Attributes", action: { id: "attrs", label: "Attributes", icon: "A", kind: "keys", keys: "\x18" } },
+  { category: "Hero", label: "Discoveries", action: { id: "disc", label: "Discoveries", icon: "\\", kind: "keys", keys: "\\" } },
+  { category: "Hero", label: "Dungeon Overview", action: { id: "over", label: "Overview", icon: "O", kind: "keys", keys: "\x0f" } },
+  { category: "Hero", label: "Conducts", action: { id: "cond", label: "Conducts", icon: "C", kind: "extcmd", extcmd: "conduct" } },
+  { category: "Hero", label: "Vanquished", action: { id: "vanq", label: "Vanquished", icon: "V", kind: "extcmd", extcmd: "vanquished" } },
+  { category: "Hero", label: "Event Journal", action: { id: "chron", label: "Chronicle", icon: "v", kind: "keys", keys: "v" } },
+  { category: "Hero", label: "Encyclopedia", action: { id: "enc", label: "Encyclopedia", icon: "/", kind: "keys", keys: "/" } },
+  { category: "Hero", label: "Toggle Autopickup", action: { id: "auto", label: "Autopickup", icon: "@", kind: "keys", keys: "@" } },
+  { category: "Hero", label: "Help Guide", action: { id: "help", label: "Help", icon: "?", kind: "keys", keys: "?" } },
+  { category: "Hero", label: "Quit Run", action: { id: "quit", label: "Quit", icon: "Q", kind: "extcmd", extcmd: "quit" } },
 ];
+
+let selectedDeckCategory: DeckCategory = "Combat";
 
 let pendingImportFiles: Record<string, Uint8Array> | undefined;
 let activeHeroName = "Astrid";
@@ -152,8 +203,9 @@ const bubbleDomMap = new Map<number, HTMLElement>();
 let activeContextTile: { x: number; y: number } | null = null;
 let lastInteractedTile: { x: number; y: number } | null = null;
 
-// Direction Targeting Mode state (when NetHack asks "In what direction?")
+// Direction Targeting Mode state ("In what direction?") & Tile Targeting Mode state (getpos())
 let directionPromptActive = false;
+let tileTargetMode = false;
 
 // Automated step / compound macro queue
 type QueuedStep =
@@ -296,10 +348,22 @@ function isDirectionQuery(): boolean {
 
 function handlePromptState(req: InputRequest | null): void {
   directionPromptActive = false;
+  tileTargetMode = false;
+  glCanvas.classList.remove("target-mode");
   hideDirectionPad();
 
   if (!req) {
     hideModal();
+    return;
+  }
+
+  // Native getpos() Map-Tile Targeting Mode (Teleport Control, Jump, Polearm, Name Monster, Far-Look ';', Pay!)
+  if (req.reqType === WEB_REQ.POSKEY && req.arg0 === 1) {
+    hideModal();
+    clearActionQueue();
+    tileTargetMode = true;
+    glCanvas.classList.add("target-mode");
+    showTileTargetBanner();
     return;
   }
 
@@ -783,6 +847,32 @@ function hideDirectionPad(): void {
   dirPadEl.innerHTML = "";
 }
 
+function showTileTargetBanner(): void {
+  dirPadEl.innerHTML = "";
+  const banner = document.createElement("div");
+  banner.className = "dir-banner";
+  const latest = (session.messages[session.messages.length - 1] || "").trim();
+  const goalText = /move cursor to /i.test(latest)
+    ? latest.replace(/move cursor to /i, "Click tile for ").replace(/:$/, "")
+    : "Click any tile on the map to target";
+  const span = document.createElement("span");
+  span.textContent = goalText;
+  banner.appendChild(span);
+
+  const heroBtn = document.createElement("button");
+  heroBtn.textContent = "Here";
+  heroBtn.onclick = () => session.sendPosClick(session.heroX, session.heroY, 1);
+  banner.appendChild(heroBtn);
+
+  const cancel = document.createElement("button");
+  cancel.textContent = "Cancel";
+  cancel.onclick = () => session.sendKey("\x1b");
+  banner.appendChild(cancel);
+
+  dirPadEl.appendChild(banner);
+  dirPadEl.classList.remove("hidden");
+}
+
 // =========================================================================
 // Visual Categorized Inventory & Actions Deck
 // =========================================================================
@@ -865,8 +955,30 @@ function renderInventoryDrawer(): void {
 }
 
 function buildActionsDeck(): void {
+  const categories: DeckCategory[] = ["Combat", "Items", "Dungeon", "Hero"];
+  const filter = actionsFilterEl.value.trim().toLowerCase();
+
+  actionsTabsEl.innerHTML = "";
+  for (const cat of categories) {
+    const t = document.createElement("button");
+    t.className = cat === selectedDeckCategory && !filter ? "inv-tab active" : "inv-tab";
+    t.textContent = cat;
+    t.onclick = () => {
+      selectedDeckCategory = cat;
+      actionsFilterEl.value = "";
+      buildActionsDeck();
+    };
+    actionsTabsEl.appendChild(t);
+  }
+
   actionsGridEl.innerHTML = "";
-  for (const entry of DECK_ACTIONS) {
+  const rows = filter
+    ? DECK_ACTIONS.filter(
+        (e) => e.label.toLowerCase().includes(filter) || e.category.toLowerCase().includes(filter)
+      )
+    : DECK_ACTIONS.filter((e) => e.category === selectedDeckCategory);
+
+  for (const entry of rows) {
     const b = document.createElement("button");
     b.className = "action-deck-btn";
     b.textContent = entry.label;
@@ -874,6 +986,8 @@ function buildActionsDeck(): void {
     actionsGridEl.appendChild(b);
   }
 }
+
+actionsFilterEl.addEventListener("input", () => buildActionsDeck());
 
 // =========================================================================
 // Core HUD, Minimap, and Modals
@@ -1353,6 +1467,28 @@ function renderPromptModal(req: InputRequest): void {
       inp.placeholder = assist.placeholder;
       el.appendChild(inp);
 
+      if (assist.kind === "music_tune") {
+        const piano = document.createElement("div");
+        piano.className = "piano-keys";
+        for (const note of ["A", "B", "C", "D", "E", "F", "G"]) {
+          const k = document.createElement("button");
+          k.className = "piano-key";
+          k.textContent = note;
+          k.onclick = () => {
+            if (inp.value.length < 5) inp.value += note;
+          };
+          piano.appendChild(k);
+        }
+        const bk = document.createElement("button");
+        bk.textContent = "⌫";
+        bk.title = "Delete last note";
+        bk.onclick = () => {
+          inp.value = inp.value.slice(0, -1);
+        };
+        piano.appendChild(bk);
+        el.appendChild(piano);
+      }
+
       const listEl = document.createElement("div");
       listEl.className = "menu-list";
 
@@ -1369,11 +1505,13 @@ function renderPromptModal(req: InputRequest): void {
               o.subtitle.toLowerCase().includes(q) ||
               (o.badge && o.badge.toLowerCase() === q)
           );
-          if (assist.kind === "genocide_species") {
+          if (assist.kind === "genocide_species" || assist.kind === "polyself") {
             const existing = new Set(rows.map((r) => r.value.toLowerCase()));
             for (const m of searchAllMonsters(atlas, q, 20)) {
               if (!existing.has(m.value.toLowerCase())) rows.push(m);
             }
+          } else if (assist.kind === "encyclopedia") {
+            rows = searchAllEntities(atlas, q, 20);
           }
         }
 
@@ -1427,7 +1565,12 @@ function renderPromptModal(req: InputRequest): void {
         }
       };
 
-      if (assist.options.length > 0 || assist.kind === "genocide_species") {
+      if (
+        assist.options.length > 0 ||
+        assist.kind === "genocide_species" ||
+        assist.kind === "polyself" ||
+        assist.kind === "encyclopedia"
+      ) {
         renderOptions("");
         el.appendChild(listEl);
         inp.oninput = () => renderOptions(inp.value);
@@ -1470,7 +1613,8 @@ function renderPromptModal(req: InputRequest): void {
     showModal((el) => {
       const h = document.createElement("h3");
       h.className = "modal-title";
-      h.textContent = menu?.prompt || "Choose an Option";
+      const firstLine = (menu?.items || []).find((it) => it.text.trim().length > 0)?.text.trim();
+      h.textContent = menu?.prompt || (how === 0 ? firstLine || "Dungeon Info" : "Choose an Option");
       el.appendChild(h);
 
       const list = document.createElement("div");
@@ -1489,10 +1633,18 @@ function renderPromptModal(req: InputRequest): void {
       for (const it of menu?.items || []) {
         if (it.id === 0 || how === 0) {
           if (shouldHideTerminalHint(it.text)) continue;
-          const hdr = document.createElement("div");
-          hdr.className = "menu-item-hdr";
-          hdr.textContent = it.text.trim();
-          list.appendChild(hdr);
+          if (how === 0 && !menu?.prompt && it.text.trim() === firstLine) continue;
+          const row = document.createElement("div");
+          const isHeading = it.attr !== 0 || it.text.trim().endsWith(":");
+          row.className = how === 0 && !isHeading ? "menu-info-line" : "menu-item-hdr";
+          if (it.tileId !== WEB_TILE_NONE) {
+            row.className = "morgue-inv-row";
+            row.appendChild(makeTileSpriteEl(it.tileId, meta));
+            row.appendChild(renderParsedItemBlock(parseItemDescription(it.text)));
+          } else {
+            row.textContent = it.text.trim();
+          }
+          list.appendChild(row);
         } else {
           selectableIds.push(it.id);
           const btn = document.createElement("button");
@@ -2147,6 +2299,11 @@ window.addEventListener("keydown", (e) => {
 
 function handleSmartTileClick(tx: number, ty: number): void {
   lastInteractedTile = { x: tx, y: ty };
+  // Native getpos() map-tile targeting mode (Teleport Control, Jump, Polearm, Name Monster, Far-Look ';', Pay!)
+  if (tileTargetMode) {
+    session.sendPosClick(tx, ty, 1);
+    return;
+  }
   // If NetHack is waiting for a direction ("In what direction?"), clicking ANY tile aims along that vector!
   if (directionPromptActive) {
     const dir = tx === session.heroX && ty === session.heroY

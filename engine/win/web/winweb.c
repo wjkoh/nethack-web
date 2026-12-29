@@ -196,6 +196,7 @@ web_init_nhwindows(int *argcp UNUSED, char **argv UNUSED)
     iflags.perm_invent = TRUE;
     iflags.force_invmenu = TRUE;
     flags.menu_style = MENU_FULL;
+    flags.tips = FALSE;
     flags.time = TRUE;
     (void) web_emit_begin(WEB_OP_INIT, 0, 0);
     web_flush();
@@ -742,10 +743,11 @@ web_nh_poskey(coordxy *x, coordxy *y, int *mod)
 {
     int n;
     int32_t ch;
+    int in_getpos = (gg.getposx > 0) ? 1 : 0;
 
     web_emit_telemetry();
     web_flush();
-    n = web_js_wait_input(WEB_REQ_POSKEY, 0, 0, NULL, NULL, web_reply_buf, 32);
+    n = web_js_wait_input(WEB_REQ_POSKEY, in_getpos, 0, NULL, NULL, web_reply_buf, 32);
     if (n < 4) {
         return '\033';
     }

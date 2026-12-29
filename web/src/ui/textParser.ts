@@ -245,7 +245,14 @@ export function parseYnPromptMeta(rawQuery: string, rawResp: string): ParsedYnPr
   const title = bracketMatch ? trimmed.slice(0, bracketMatch.index).trim() : trimmed;
   const low = title.toLowerCase();
 
-  const respChoices = (rawResp || "").split("").filter((c) => c >= " " && c !== "\x1b");
+  // NetHack appends hidden/disabled response keys AFTER '\x1b' (ESC) and may include " or " separators!
+  const visibleResp = (rawResp || "").split("\x1b")[0].replace(/\s+or\s+/gi, " ");
+  const respChoices: string[] = [];
+  for (const ch of visibleResp) {
+    if (ch > " " && !respChoices.includes(ch)) {
+      respChoices.push(ch);
+    }
+  }
   if (respChoices.length > 0) {
     return {
       title,
@@ -356,6 +363,24 @@ export function extractDeathCause(messages: ReadonlyArray<string>, exitBanner = 
   return recent[recent.length - 1] || "Perished in the Dungeons of Doom.";
 }
 
+const OBJ_CLASS_LABELS: Record<string, string> = {
+  ")": "Weapons",
+  "[": "Armor",
+  "(": "Tools",
+  "%": "Food",
+  "!": "Potions",
+  "?": "Scrolls",
+  "/": "Wands",
+  "=": "Rings",
+  "+": "Spellbooks",
+  "*": "Gems",
+  '"': "Amulets",
+  "$": "Gold",
+  "0": "Iron Ball",
+  "`": "Rocks & Statues",
+  "_": "Iron Chain",
+};
+
 /**
  * Turn raw NetHack YN character choices into proper human button labels (zero key prefixes).
  */
@@ -366,6 +391,57 @@ export function ynChoiceLabel(ch: string, question: string): string {
     if (ch === "n") return "Skip This";
     if (ch === "q") return "Open Full Morgue";
   }
+
+  // Ring finger selection (do_wear.c: rightleftchars "rl")
+  if (q.includes("ring-finger") || q.includes("which finger") || q.includes("right or left")) {
+    if (ch === "r") return "Right Hand";
+    if (ch === "l") return "Left Hand";
+  }
+
+  // Hide or spin web (cmd.c: hidespinchars "hs")
+  if (q.includes("spin a web") || q.includes("hide")) {
+    if (ch === "h") return "Hide";
+    if (ch === "s") return "Spin Web";
+    if (ch === "q") return "Cancel";
+  }
+
+  // Container looting (pickup.c: ":oibrs nq")
+  if (
+    q.includes("do with") ||
+    q.includes("sack") ||
+    q.includes("bag") ||
+    q.includes("chest") ||
+    q.includes("box") ||
+    q.includes("container") ||
+    q.includes("ice box")
+  ) {
+    if (ch === ":") return "Look Inside";
+    if (ch === "o") return "Take Out";
+    if (ch === "i") return "Put In";
+    if (ch === "b") return "Take Out & Put In";
+    if (ch === "r") return "Put In & Take Out";
+    if (ch === "s") return "Quick Stash";
+    if (ch === "n") return "Next Container";
+    if (ch === "q") return "Done";
+    if (ch === "?") return "Help";
+  }
+
+  // Shopkeeper itemized billing (shk.c: "ynq m")
+  if (q.includes("itemized") || q.includes("billing")) {
+    if (ch === "m") return "Show Menu";
+  }
+
+  // Object class symbol picker (invent.c / o_init.c)
+  if (OBJ_CLASS_LABELS[ch] && (q.includes("type") || q.includes("class") || q.includes("discover") || q.includes("drop") || q.includes("list"))) {
+    return OBJ_CLASS_LABELS[ch];
+  }
+  if (ch === "a" && (q.includes("type") || q.includes("class") || q.includes("drop"))) {
+    return "All Types";
+  }
+  if (ch === "u" && q.includes("drop")) {
+    return "Unpaid Items";
+  }
+
   switch (ch) {
     case "y":
       if (q.includes("save")) return "Save & Exit";
@@ -381,9 +457,13 @@ export function ynChoiceLabel(ch: string, question: string): string {
     case "a":
       return "All";
     case "#":
-      return "Amount";
+      return "Choose Count";
+    case "*":
+      return "All";
+    case "?":
+      return "Help";
     default:
-      return ch.toUpperCase();
+      return OBJ_CLASS_LABELS[ch] ?? ch.toUpperCase();
   }
 }
 
@@ -507,7 +587,8 @@ export function isEngineNoiseMessage(rawMsg: string): boolean {
     low.includes("maxplayers") ||
     low.includes("sysconf") ||
     low.includes(".nethackrc") ||
-    low.startsWith("options=")
+    low.startsWith("options=") ||
+    low.startsWith("(for instructions type")
   );
 }
 

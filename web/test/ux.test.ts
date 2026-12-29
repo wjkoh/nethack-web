@@ -272,4 +272,22 @@ assert.equal(
   "You feel dead inside. You die..."
 );
 
-console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, genocide/wish assist, death disclosure, and inventory unit tests passed.");
+// 15. Complete audit coverage: ESC-hidden YN stripping, container/ring/class labels, polymorph/music/write/vault/teleport/encyclopedia
+const bagPrompt = parseYnPromptMeta("What do you want to do with the sack?", ":oibrs nq or ?\x1bx");
+assert.equal(bagPrompt.kind, "choices");
+assert.ok(!bagPrompt.choices.includes("x"), "Must strip hidden disabled keys after ESC (\\x1b)");
+assert.ok(!bagPrompt.choices.includes(" "), "Must strip whitespace separators");
+assert.equal(ynChoiceLabel("o", "What do you want to do with the sack?"), "Take Out");
+assert.equal(ynChoiceLabel("i", "What do you want to do with the sack?"), "Put In");
+assert.equal(ynChoiceLabel("r", "Which ring-finger, Right or Left?"), "Right Hand");
+assert.equal(ynChoiceLabel("l", "Which ring-finger, Right or Left?"), "Left Hand");
+assert.equal(ynChoiceLabel(")", "What type of object do you want to drop?"), "Weapons");
+assert.equal(ynChoiceLabel("!", "What type of object do you want to drop?"), "Potions");
+assert.equal(buildGetlinAssist("What tune are you playing? [5 notes, A-G]").kind, "music_tune");
+assert.equal(buildGetlinAssist("Become what kind of monster? [type the name]").kind, "polyself");
+assert.equal(buildGetlinAssist("What type of scroll do you want to write?").kind, "write_scroll");
+assert.equal(buildGetlinAssist("To what level do you want to teleport?").kind, "level_teleport");
+assert.equal(buildGetlinAssist('"Hello stranger, who are you?" -', "dwarf Valkyrie").kind, "vault_guard");
+assert.equal(buildGetlinAssist("Specify what? (type the word)").kind, "encyclopedia");
+
+console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

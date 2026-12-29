@@ -1,6 +1,19 @@
 import type { AtlasMeta } from "../render/webgl2";
 
-export type GetlinAssistKind = "genocide_class" | "genocide_species" | "wish" | "engrave" | "name" | "plain";
+export type GetlinAssistKind =
+  | "genocide_class"
+  | "genocide_species"
+  | "polyself"
+  | "write_scroll"
+  | "write_book"
+  | "music_tune"
+  | "level_teleport"
+  | "vault_guard"
+  | "encyclopedia"
+  | "wish"
+  | "engrave"
+  | "name"
+  | "plain";
 
 export interface AssistOption {
   label: string;
@@ -157,6 +170,78 @@ const WISH_OPTIONS: ReadonlyArray<AssistOption> = [
   { label: "Cloak of Magic Resistance", value: "blessed greased +2 cloak of magic resistance", spriteLookup: "cloak of magic resistance", subtitle: "Protects against spells & traps" },
 ];
 
+const POLYMORPH_OPTIONS: ReadonlyArray<AssistOption> = [
+  { label: "Master Mind Flayer", value: "master mind flayer", spriteLookup: "master mind flayer", subtitle: "Telepathy, psychic blast, tentacles" },
+  { label: "Silver Dragon", value: "silver dragon", spriteLookup: "silver dragon", subtitle: "Reflection, flight, frost breath, lays silver scales" },
+  { label: "Gray Dragon", value: "gray dragon", spriteLookup: "gray dragon", subtitle: "Magic resistance, flight, magic missile breath" },
+  { label: "Vampire Lord", value: "vampire lord", spriteLookup: "vampire lord", subtitle: "Flight, regeneration, level-drain bite, can wear armor" },
+  { label: "Xorn", value: "xorn", spriteLookup: "xorn", subtitle: "Phases freely through solid dungeon rock walls" },
+  { label: "Umber Hulk", value: "umber hulk", spriteLookup: "umber hulk", subtitle: "Digs tunnels through rock and confuses enemies" },
+  { label: "Rust Monster", value: "rust monster", spriteLookup: "rust monster", subtitle: "Eats iron items to gain nutrition and intrinsics" },
+  { label: "Archon", value: "archon", spriteLookup: "archon", subtitle: "Flying powerhouse with blinding light and high AC" },
+  { label: "Wood Nymph", value: "wood nymph", spriteLookup: "wood nymph", subtitle: "Steals items cleanly from shopkeepers and monsters" },
+  { label: "Fire Elemental", value: "fire elemental", spriteLookup: "fire elemental", subtitle: "Immune to fire and moves rapidly" },
+];
+
+const SCROLL_WRITE_OPTIONS: ReadonlyArray<AssistOption> = [
+  { label: "Scroll of Genocide", value: "genocide", spriteLookup: "scroll", subtitle: "Erase a monster species or class" },
+  { label: "Scroll of Charging", value: "charging", spriteLookup: "scroll", subtitle: "Recharge wands, rings, and tools" },
+  { label: "Scroll of Enchant Armor", value: "enchant armor", spriteLookup: "scroll", subtitle: "Boost armor AC and fireproof gear" },
+  { label: "Scroll of Enchant Weapon", value: "enchant weapon", spriteLookup: "scroll", subtitle: "Upgrade wielded weapon bonus" },
+  { label: "Scroll of Identify", value: "identify", spriteLookup: "scroll", subtitle: "Reveal item types, BUC, and charges" },
+  { label: "Scroll of Remove Curse", value: "remove curse", spriteLookup: "scroll", subtitle: "Uncurse stuck gear and inventory" },
+  { label: "Scroll of Magic Mapping", value: "magic mapping", spriteLookup: "scroll", subtitle: "Reveal the entire current dungeon level" },
+  { label: "Scroll of Teleportation", value: "teleportation", spriteLookup: "scroll", subtitle: "Escape danger or level-teleport when confused" },
+  { label: "Scroll of Scare Monster", value: "scare monster", spriteLookup: "scroll", subtitle: "Protective sanctuary tile on the floor" },
+  { label: "Scroll of Taming", value: "taming", spriteLookup: "scroll", subtitle: "Turn adjacent monsters into loyal pets" },
+  { label: "Scroll of Gold Detection", value: "gold detection", spriteLookup: "scroll", subtitle: "Detect gold or portals when confused" },
+  { label: "Scroll of Earth", value: "earth", spriteLookup: "scroll", subtitle: "Drop boulders to build bridges or block paths" },
+];
+
+const SPELLBOOK_WRITE_OPTIONS: ReadonlyArray<AssistOption> = [
+  { label: "Spellbook of Identify", value: "identify", spriteLookup: "spellbook", subtitle: "Cast Identify anytime with energy" },
+  { label: "Spellbook of Magic Missile", value: "magic missile", spriteLookup: "spellbook", subtitle: "Reliable scaling attack spell" },
+  { label: "Spellbook of Extra Healing", value: "extra healing", spriteLookup: "spellbook", subtitle: "Restore large HP and cure blindness" },
+  { label: "Spellbook of Remove Curse", value: "remove curse", spriteLookup: "spellbook", subtitle: "Uncurse items on demand" },
+  { label: "Spellbook of Charm Monster", value: "charm monster", spriteLookup: "spellbook", subtitle: "Tame powerful dungeon monsters" },
+  { label: "Spellbook of Magic Mapping", value: "magic mapping", spriteLookup: "spellbook", subtitle: "Map entire Gehennom mazes" },
+  { label: "Spellbook of Teleport Away", value: "teleport away", spriteLookup: "spellbook", subtitle: "Banish tough enemies across the floor" },
+  { label: "Spellbook of Finger of Death", value: "finger of death", spriteLookup: "spellbook", subtitle: "Instant-kill beam against non-resistant foes" },
+];
+
+const LEVEL_TELEPORT_OPTIONS: ReadonlyArray<AssistOption> = [
+  { label: "Dungeon Level 1", value: "1", spriteLookup: "staircase up", subtitle: "Return to the top entrance floor" },
+  { label: "Up 1 Level", value: "-1", spriteLookup: "staircase up", subtitle: "Ascend one floor immediately" },
+  { label: "Down 1 Level", value: "+1", spriteLookup: "staircase down", subtitle: "Descend one floor immediately" },
+  { label: "Down 3 Levels", value: "+3", spriteLookup: "staircase down", subtitle: "Jump three floors deeper" },
+  { label: "Down 5 Levels", value: "+5", spriteLookup: "staircase down", subtitle: "Jump five floors deeper" },
+];
+
+export function searchAllEntities(meta: AtlasMeta | null, query: string, limit = 20): AssistOption[] {
+  if (!meta) return [];
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const seen = new Set<string>();
+  const out: AssistOption[] = [];
+  for (const t of meta.tiles) {
+    if (t.sheet !== "monsters" && t.sheet !== "objects") continue;
+    const clean = t.name.replace(/,(male|female|nogender)$/i, "").trim();
+    const low = clean.toLowerCase();
+    if (seen.has(low)) continue;
+    if (low.includes(q)) {
+      seen.add(low);
+      out.push({
+        label: clean.replace(/\b\w/g, (c) => c.toUpperCase()),
+        value: low,
+        spriteLookup: clean,
+        subtitle: t.sheet === "monsters" ? "Monster entry" : "Item entry",
+      });
+      if (out.length >= limit) break;
+    }
+  }
+  return out;
+}
+
 export function findTileIdByName(meta: AtlasMeta | null, name: string): number | null {
   if (!meta) return null;
   const low = name.toLowerCase();
@@ -246,6 +331,87 @@ export function buildGetlinAssist(
       subtitle: "Click a classic NetHack wish below or type any custom item, artifact, or enchantment.",
       placeholder: "e.g. blessed greased +2 silver dragon scale mail",
       options: [...WISH_OPTIONS],
+      secondaryActions: [],
+    };
+  }
+
+  if (low.includes("become what kind of monster")) {
+    return {
+      kind: "polyself",
+      title: "Polymorph Control — Choose Monster Form",
+      subtitle: "Pick a popular form below or search all 392 NetHack monsters by name.",
+      placeholder: "Search any monster form (e.g. silver dragon, xorn, vampire lord)...",
+      options: [...POLYMORPH_OPTIONS],
+      secondaryActions: [],
+    };
+  }
+
+  if (low.includes("what type of scroll") && low.includes("write")) {
+    return {
+      kind: "write_scroll",
+      title: "Magic Marker — Write Scroll",
+      subtitle: "Select the scroll you want to inscribe on blank paper.",
+      placeholder: "Filter or type scroll name...",
+      options: [...SCROLL_WRITE_OPTIONS],
+      secondaryActions: [],
+    };
+  }
+
+  if (low.includes("what type of spellbook") && low.includes("write")) {
+    return {
+      kind: "write_book",
+      title: "Magic Marker — Write Spellbook",
+      subtitle: "Select the spellbook you want to inscribe.",
+      placeholder: "Filter or type spellbook name...",
+      options: [...SPELLBOOK_WRITE_OPTIONS],
+      secondaryActions: [],
+    };
+  }
+
+  if (low.includes("what tune are you playing") || low.includes("5 notes")) {
+    return {
+      kind: "music_tune",
+      title: "Play Musical Instrument",
+      subtitle: "Tap 5 musical notes below to play a tune, such as the Castle drawbridge pass tune.",
+      placeholder: "5 notes (A through G), e.g. CDEFG",
+      options: [],
+      secondaryActions: [],
+    };
+  }
+
+  if (low.includes("to what level") && low.includes("teleport")) {
+    return {
+      kind: "level_teleport",
+      title: "Level Teleport — Choose Destination",
+      subtitle: "Pick a quick jump or enter a specific dungeon depth number.",
+      placeholder: "Enter dungeon level number (e.g. 1, 10, -1, +3)...",
+      options: [...LEVEL_TELEPORT_OPTIONS],
+      secondaryActions: [],
+    };
+  }
+
+  if (low.includes("hello stranger, who are you") || low.includes("supply your name")) {
+    const cleanHero = heroRaceOrRole.split(" ").pop() || "Astrid";
+    return {
+      kind: "vault_guard",
+      title: "Vault Guard Challenge",
+      subtitle: "The vault guard demands your identity. Giving your own name lets him escort you out safely.",
+      placeholder: "Enter name...",
+      options: [
+        { label: `Give Your Name (${cleanHero})`, value: cleanHero, spriteLookup: "guard", subtitle: "Drop gold if carrying any and leave peacefully" },
+        { label: "Claim to be Croesus", value: "Croesus", spriteLookup: "king", subtitle: "Bluff the guard to remain inside the vault" },
+      ],
+      secondaryActions: [],
+    };
+  }
+
+  if (low.includes("specify what")) {
+    return {
+      kind: "encyclopedia",
+      title: "Dungeon Encyclopedia",
+      subtitle: "Search any NetHack monster, artifact, potion, scroll, or dungeon feature.",
+      placeholder: "Type any monster or item name (e.g. cockatrice, excalibur)...",
+      options: [],
       secondaryActions: [],
     };
   }

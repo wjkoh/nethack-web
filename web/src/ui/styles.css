@@ -40,6 +40,10 @@ html, body, #app {
   display: block;
 }
 
+#gl-canvas.target-mode {
+  cursor: crosshair;
+}
+
 #hud-canvas {
   pointer-events: none;
 }
@@ -764,8 +768,26 @@ button kbd {
   position: absolute;
   bottom: 62px;
   right: 12px;
-  width: min(360px, calc(100vw - 24px));
+  width: min(390px, calc(100vw - 24px));
+  max-height: min(460px, calc(100vh - 110px));
+  display: flex;
+  flex-direction: column;
   z-index: 19;
+}
+
+.actions-filter-wrap {
+  padding: 6px 8px 0;
+}
+
+.actions-filter {
+  width: 100%;
+  background: #0b0e17;
+  color: var(--text-main);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-family: var(--mono);
+  font-size: 12px;
 }
 
 .actions-grid {
@@ -773,6 +795,28 @@ button kbd {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   padding: 8px;
+  overflow-y: auto;
+}
+
+.piano-keys {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.piano-key {
+  flex: 1 1 40px;
+  min-height: 46px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--accent-gold);
+  background: linear-gradient(180deg, rgba(44, 52, 74, 0.94), rgba(22, 26, 40, 0.96));
+  border: 1px solid var(--panel-border-hi);
+}
+
+.piano-key:hover {
+  background: rgba(255, 190, 85, 0.22);
 }
 
 .action-deck-btn {
@@ -888,6 +932,13 @@ button:disabled {
   font-weight: 700;
   padding: 6px 4px 2px;
   font-size: 12px;
+}
+
+.menu-info-line {
+  color: var(--text-main);
+  padding: 3px 6px;
+  font-size: 12.5px;
+  line-height: 1.45;
 }
 
 .preset-chips {
