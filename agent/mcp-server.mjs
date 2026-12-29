@@ -9,6 +9,7 @@
 
 import readline from "node:readline";
 import { SessionRegistry } from "./session.mjs";
+import { SpectatorBridge } from "./spectator.mjs";
 
 const SERVER_INFO = {
   name: "nethack-web-mcp",
@@ -111,6 +112,17 @@ const TOOLS = [
 ];
 
 const registry = new SessionRegistry();
+let spectator = null;
+if (process.env.NETHACK_SPECTATOR_PORT !== undefined && process.env.NETHACK_SPECTATOR_PORT !== "") {
+  const reqPort = Number(process.env.NETHACK_SPECTATOR_PORT);
+  if (Number.isFinite(reqPort) && reqPort >= 0) {
+    spectator = new SpectatorBridge();
+    spectator
+      .start(reqPort)
+      .then((url) => process.stderr.write(`SPECTATOR_URL=${url}\n`))
+      .catch((err) => process.stderr.write(`Spectator failed: ${err.message}\n`));
+  }
+}
 
 function send(obj) {
   process.stdout.write(JSON.stringify(obj) + "\n");
@@ -126,14 +138,26 @@ function sendError(id, code, message) {
 
 async function handleToolCall(name, args = {}) {
   switch (name) {
-    case "new_game":
-      return await registry.create(args);
-    case "get_state":
-      return registry.get(args.session_id).getObservation(Boolean(args.include_full_map));
-    case "act":
-      return await registry.get(args.session_id).sendKeys(String(args.keys ?? ""));
-    case "respond_prompt":
-      return await registry.get(args.session_id).respondPrompt(args);
+    case "new_game": {
+      const obs = await registry.create(args);
+      spectator?.broadcast("new_game", obs);
+      return obs;
+    }
+    case "get_state": {
+      const obs = registry.get(args.session_id).getObservation(Boolean(args.include_full_map));
+      spectator?.broadcast("get_state", obs);
+      return obs;
+    }
+    case "act": {
+      const res = await registry.get(args.session_id).sendKeys(String(args.keys ?? ""));
+      spectator?.broadcast("act", res.observation);
+      return res;
+    }
+    case "respond_prompt": {
+      const obs = await registry.get(args.session_id).respondPrompt(args);
+      spectator?.broadcast("respond_prompt", obs);
+      return obs;
+    }
     case "save_export":
       return await registry.get(args.session_id).saveAndExport();
     case "list_sessions":
@@ -200,5 +224,6 @@ rl.on("line", (line) => {
 
 rl.on("close", async () => {
   await registry.closeAll();
+  if (spectator) await spectator.close();
   process.exit(0);
 });

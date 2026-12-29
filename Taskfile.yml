@@ -42,19 +42,30 @@ tasks:
     cmds:
       - pnpm build
 
+  web:compress:
+    desc: Pre-compress production web/dist bundle and WASM with Brotli-11 and verify SHA-256 round-trip
+    cmds:
+      - node scripts/compress_dist.mjs
+
   mcp:serve:
     desc: Run the NetHack 5.0.1 MCP stdio server for AI agent apps
     cmds:
       - node agent/mcp-server.mjs
 
+  mcp:spectate:
+    desc: Run the MCP stdio server with the Live AI Spectator dashboard on http://127.0.0.1:4175/
+    cmds:
+      - NETHACK_SPECTATOR_PORT=4175 node agent/mcp-server.mjs
+
   test:
-    desc: Run catalog verification, protocol/UX unit tests, WASM integration, and MCP stdio E2E tests
+    desc: Run catalog verification, protocol/UX unit tests, WASM integration, MCP stdio, and Live AI Spectator E2E tests
     cmds:
       - python3 scripts/audit_upstream.py --check
       - node engine/test/protocol.test.mjs
       - bash -euo pipefail -c 'ESBUILD=$(echo web/node_modules/.pnpm/esbuild@*/node_modules/esbuild/bin/esbuild | awk "{print \$1}"); "$ESBUILD" web/test/ux.test.ts --bundle --platform=node --format=esm | node --input-type=module'
       - node engine/test/integration.mjs
       - node agent/test/mcp.test.mjs
+      - node agent/test/spectator.test.mjs
 
   fmt:
     desc: Format project scripts, configuration, and TypeScript sources
