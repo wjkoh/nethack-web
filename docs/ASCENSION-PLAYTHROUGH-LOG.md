@@ -19,12 +19,16 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 
 ## Bugs and UX Issues Found and Fixed
 
-1. **Single-step Auto-Explore, boulder auto-shove, and peaceful-monster stops** (Turn 2 on Dlvl 1, screenshot `dlvl01_explore1.png`):
+1. **Single-step Auto-Explore, boulder auto-shove, and peaceful-monster stops** (Turn 2 on Dlvl 1, screenshot `dlvl01_explore1.png`, commit `cf982f9`):
    - **Symptom**: Pressing `F` for Auto-Explore walked only one tile into an unexplored corridor and stopped immediately. In addition, `isCellWalkable` treated boulders as walkable floor during auto-travel, `hasNearbyHostile` treated peaceful monsters like dwarves and shopkeepers as hostile, and queued `Rest` turns lacked a danger abort.
    - **Fix**: Added continuous frontier chaining in `web/src/main.ts` up to 60 steps per press with clean pauses on loot, features, doors, hostiles, damage, low HP, or hunger; added `isMonsterHostileAt`, `isExploreInterestingCell`, and boulder avoidance in `web/src/engine/pathfinding.ts`; added danger abort on queued rest turns; added regression tests in `web/test/ux.test.ts`.
+2. **Chest Untrap required 3 steps and Locked Chest failed to show Force Lock** (Turns 95 to 96 on Dlvl 1, screenshots `dlvl01_chest_untrap_tabspace.png` and `dlvl01_chest_loot2.png`):
+   - **Symptom**: Clicking `Untrap` on a floor chest opened the 9-direction compass instead of targeting the chest beneath the hero, and the follow-up trap-check prompt defaulted focus to `Done` instead of `Yes`. After NetHack reported `"Hmmm, the chest turns out to be locked."`, the floor bar chip updated to `Locked Chest` while the buttons stayed `Open / Loot | Untrap | Pick Up` instead of offering `Force Lock`.
+   - **Fix**: Pre-aimed container `Untrap` with `dirKey: "."` and `ynAuto` for `"Check it for traps?"` in `web/src/main.ts` and `web/src/ui/contextBubble.ts`; added `hasLockedRigidContainer` detection in `classifyFloorContainers` plus `"turns out to be locked"` matching so locked chests immediately expose `Unlock Box` or `Force Lock` even across save/reload boundaries; added regression tests in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 
 - **05:08 AM PST**: Initialized normal-mode playthrough log and browser harness.
 - **05:10 AM PST**: Started normal-mode Dwarven Lawful Valkyrie Astrid on Dlvl 1 and saved `dlvl01_start.nhsav` via the web UI Save and Download flow.
-- **05:12 AM PST**: Found Bug 1 on Turn 2 when Auto-Explore halted after one corridor step; implemented continuous Auto-Explore, peaceful-monster awareness, and boulder safety.
+- **05:12 AM PST**: Found Bug 1 on Turn 2 when Auto-Explore halted after one corridor step; implemented continuous Auto-Explore, peaceful-monster awareness, and boulder safety (commit `cf982f9`).
+- **05:44 AM PST**: Explored Dlvl 1 eastern and southern rooms, slew a grid bug on Turn 66 (18/18 HP), discovered a locked chest on Turn 96, saved `dlvl01_locked_chest.nhsav`, and fixed Bug 2 (one-click container Untrap and locked chest Force Lock promotion).

@@ -101,6 +101,7 @@ export interface UnpaidSummary {
 
 export interface FloorContainerInfo {
   hasRigidContainer: boolean;
+  hasLockedRigidContainer: boolean;
   hasSoftBag: boolean;
   hasCorpse: boolean;
 }
@@ -176,14 +177,19 @@ export function classifyFloorContainers(
   floorItems: ReadonlyArray<{ name: string }>
 ): FloorContainerInfo {
   let hasRigidContainer = false;
+  let hasLockedRigidContainer = false;
   let hasSoftBag = false;
   let hasCorpse = false;
   for (const fi of floorItems) {
-    if (/\b(chest|large box|ice box)\b/i.test(fi.name)) hasRigidContainer = true;
-    else if (/\b(sack|bag)\b/i.test(fi.name)) hasSoftBag = true;
+    if (/\b(chest|large box|ice box)\b/i.test(fi.name)) {
+      hasRigidContainer = true;
+      if (/\blocked\b/i.test(fi.name)) hasLockedRigidContainer = true;
+    } else if (/\b(sack|bag)\b/i.test(fi.name)) {
+      hasSoftBag = true;
+    }
     if (/\bcorpse\b/i.test(fi.name)) hasCorpse = true;
   }
-  return { hasRigidContainer, hasSoftBag, hasCorpse };
+  return { hasRigidContainer, hasLockedRigidContainer, hasSoftBag, hasCorpse };
 }
 
 /**
@@ -739,7 +745,15 @@ export function buildTileContextActions(
           kind: "walk",
           targetX: cell.x,
           targetY: cell.y,
-          onArrive: { id: "do_untrap", label: "Untrap", icon: "U", kind: "extcmd", extcmd: "untrap" },
+          onArrive: {
+            id: "do_untrap",
+            label: "Untrap",
+            icon: "U",
+            kind: "extcmd",
+            extcmd: "untrap",
+            dirKey: ".",
+            ynAuto: { match: /check it for traps/i, key: "y" },
+          },
         },
         {
           id: "force_container",

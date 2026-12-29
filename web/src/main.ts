@@ -664,7 +664,7 @@ const session = new NetHackBrowserSession({
       stuckDoor = null;
       recordDiscoveredLockedDoor();
       renderFloorContextBar();
-    } else if (/\b(chest|box|it) is locked\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
+    } else if (/\b(chest|box|it)\s+(is|turns out to be)\s+locked\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
       knownLockedContainers.add(`${session.levelEpoch}:${session.heroX},${session.heroY}`);
       renderFloorContextBar();
     } else if (/\b(unlock the (chest|box)|lid flies open|breaks the lock|contents of)\b/.test(lowSfx)) {
@@ -913,18 +913,6 @@ function handlePromptState(req: InputRequest | null): void {
     return;
   }
 
-  // Auto-answer explicit 1-click terrain prompts (e.g. Fountain/Sink "Drink" -> "Drink from the fountain?" = 'y')
-  if (req.reqType === WEB_REQ.YN && pendingYnAuto) {
-    const auto = pendingYnAuto;
-    pendingYnAuto = null;
-    if (auto.match.test(req.str0 || "")) {
-      session.sendKey(auto.key);
-      return;
-    }
-  } else if (req.reqType !== WEB_REQ.POSKEY && req.reqType !== WEB_REQ.GETCH) {
-    pendingYnAuto = null;
-  }
-
   // Auto-select matching extended command when triggered via bubble/deck!
   if (req.reqType === WEB_REQ.SELECT_MENU && pendingExtCmdName) {
     const target = pendingExtCmdName.toLowerCase();
@@ -966,6 +954,18 @@ function handlePromptState(req: InputRequest | null): void {
     directionPromptActive = true;
     showDirectionPad(req.str0 || "Choose a direction");
     return;
+  }
+
+  // Auto-answer explicit 1-click prompts (e.g. Fountain "Drink" -> 'y', Container "Untrap" -> "Check it for traps?" = 'y')
+  if (req.reqType === WEB_REQ.YN && pendingYnAuto) {
+    const auto = pendingYnAuto;
+    pendingYnAuto = null;
+    if (auto.match.test(req.str0 || "")) {
+      session.sendKey(auto.key);
+      return;
+    }
+  } else if (req.reqType !== WEB_REQ.POSKEY && req.reqType !== WEB_REQ.GETCH) {
+    pendingYnAuto = null;
   }
 
   // If queued steps exist and NetHack is ready at POSKEY or GETCH, pump next step
@@ -2191,7 +2191,21 @@ function renderFloorContextBar(): void {
     // 2. Smart Containers & Locked Chests
     if (containerInfo.hasRigidContainer) {
       const containerKey = `${session.levelEpoch}:${session.heroX},${session.heroY}`;
-      const isKnownLockedBox = knownLockedContainers.has(containerKey);
+      const isKnownLockedBox =
+        containerInfo.hasLockedRigidContainer || knownLockedContainers.has(containerKey);
+      const untrapSelfAction = {
+        id: "floor_untrap",
+        label: "Untrap",
+        act: {
+          id: "floor_untrap",
+          label: "Untrap",
+          icon: "U",
+          kind: "extcmd" as const,
+          extcmd: "untrap",
+          dirKey: ".",
+          ynAuto: { match: /check it for traps/i, key: "y" },
+        },
+      };
       if (isKnownLockedBox) {
         const unlockTool = findUnlockToolSlot(invItems);
         if (unlockTool) {
@@ -2213,10 +2227,11 @@ function renderFloorContextBar(): void {
           label: "Force Lock",
           act: { id: "floor_force", label: "Force Lock", icon: "F", kind: "extcmd", extcmd: "force" },
         });
+        itemActions.push(untrapSelfAction);
       } else {
         itemActions.push(
           { id: "floor_loot", label: "Open / Loot", act: { id: "floor_loot", label: "Open / Loot", icon: "L", kind: "extcmd", extcmd: "loot" } },
-          { id: "floor_untrap", label: "Untrap", act: { id: "floor_untrap", label: "Untrap", icon: "U", kind: "extcmd", extcmd: "untrap" } }
+          untrapSelfAction
         );
       }
     } else if (containerInfo.hasSoftBag) {

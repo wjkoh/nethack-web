@@ -1036,4 +1036,20 @@ setTile(12, 5, FLOOR_ID);
 assert.equal(isExploreInterestingCell(cells[5 * MAP_COLS + 12], fakeMeta, 0), false, "Continuous explore continues across plain floor");
 assert.equal(isExploreInterestingCell(cells[5 * MAP_COLS + 12], fakeMeta, 1), true, "Continuous explore pauses on floor loot");
 
+// 37. Locked chest detection via item name and one-click self Untrap
+const lockedChestInfo = classifyFloorContainers([{ name: "a locked chest" }]);
+assert.equal(lockedChestInfo.hasRigidContainer, true);
+assert.equal(lockedChestInfo.hasLockedRigidContainer, true, "Locked chest name must trigger Unlock / Force Lock even across save reloads");
+const unlockedChestInfo = classifyFloorContainers([{ name: "a chest" }]);
+assert.equal(unlockedChestInfo.hasLockedRigidContainer, false);
+
+const CHEST_TILE_ID = 1090;
+fakeMeta.tiles[CHEST_TILE_ID] = { id: CHEST_TILE_ID, x: 0, y: 0, sheet: "objects", name: "chest", light: null };
+setTile(14, 5, CHEST_TILE_ID);
+const chestTileMenu = buildTileContextActions(cells[5 * MAP_COLS + 14], 13, 5, fakeMeta);
+const untrapAct = chestTileMenu.actions.find((a) => a.id === "untrap_container");
+assert.equal(untrapAct?.onArrive?.dirKey, ".", "Container Untrap must pre-aim self '.' without opening compass");
+assert.ok(untrapAct?.onArrive?.ynAuto?.match.test("There is a chest here.  Check it for traps?"), "Container Untrap must auto-confirm trap check");
+setTile(14, 5, FLOOR_ID);
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
