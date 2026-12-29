@@ -323,19 +323,31 @@ html, body, #app {
   overflow-y: auto;
 }
 
-/* Bottom-center Native Context Floor & Feature Bar */
+/* Hero-Anchored Context Floor & Feature Pill (directly below Hero tile) */
 #floor-bar {
   position: absolute;
-  bottom: 92px;
-  left: 50%;
+  top: 0;
+  left: 0;
   transform: translateX(-50%);
   z-index: 15;
-  padding: 7px 12px;
+  padding: 5px 10px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  max-width: min(620px, calc(100vw - 24px));
+  gap: 8px;
+  max-width: min(520px, calc(100vw - 24px));
   border-color: var(--panel-border-hi);
+  background: rgba(12, 16, 26, 0.94);
+}
+
+#floor-bar::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  transform: translateX(-50%);
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 6px solid var(--panel-border-hi);
 }
 
 .floor-items-strip {
@@ -1102,9 +1114,6 @@ button:disabled {
     max-height: 180px;
     top: 48px;
     left: 12px;
-  }
-  #floor-bar {
-    bottom: 128px;
   }
   #minimap-panel {
     display: none;

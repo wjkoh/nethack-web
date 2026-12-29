@@ -729,6 +729,22 @@ function syncWorldBubbles(nowMs: number): void {
   if (directionPromptActive && !dirPadEl.classList.contains("hidden")) {
     positionDirectionPad();
   }
+
+  // Anchor Floor/Tile Action Pill ("Pick Up", "Ascend", "Drink", "Pray") directly below the Hero tile!
+  if (!floorBarEl.classList.contains("hidden")) {
+    const blockedByOverlay = directionPromptActive || tileTargetMode || activeContextTile !== null;
+    floorBarEl.style.visibility = blockedByOverlay ? "hidden" : "visible";
+    if (!blockedByOverlay) {
+      const pos = renderer.tileToScreen(session.heroX, session.heroY);
+      const bw = floorBarEl.offsetWidth || 200;
+      const bh = floorBarEl.offsetHeight || 38;
+      const bottomSafe = window.innerWidth < 768 ? 136 : 92;
+      const left = Math.max(bw / 2 + 12, Math.min(window.innerWidth - bw / 2 - 12, pos.x));
+      const top = Math.max(56, Math.min(window.innerHeight - bh - bottomSafe, pos.y + pos.tilePx * 0.65));
+      floorBarEl.style.left = `${left}px`;
+      floorBarEl.style.top = `${top}px`;
+    }
+  }
 }
 
 function renderParsedItemBlock(item: ParsedItem): HTMLElement {
