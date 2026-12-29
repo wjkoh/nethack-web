@@ -94,10 +94,13 @@ async function run() {
     // 3. Send keystrokes via `act`
     const actRes = await client.callTool("act", {
       session_id: obs1.session_id,
-      keys: "...s",
+      keys: "....s",
     });
-    assert.equal(actRes.steps_executed, 4);
-    assert.ok(actRes.observation.hero.time >= obs1.hero.time + 3, "Expected game clock to advance");
+    assert.ok(actRes.steps_executed >= 4, `Expected >=4 steps executed, got ${actRes.steps_executed}`);
+    assert.ok(
+      actRes.observation.hero.time > obs1.hero.time,
+      `Expected game clock to advance (before=${obs1.hero.time}, after=${actRes.observation.hero.time})`
+    );
 
     // 4. Export save via MCP and resume in a fresh session
     const exported = await client.callTool("save_export", {

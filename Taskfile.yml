@@ -19,14 +19,25 @@ tasks:
     cmds:
       - bash engine/build-wasm.sh
 
+  atlas:build:
+    desc: Build the 1,522-slot palette-remapped 24x24 Bootstrap GPU Atlas
+    cmds:
+      - python3 scripts/build_bootstrap_atlas.py
+
+  web:sync-wasm:
+    desc: Copy compiled NetHack 5.0.1 WASM binaries into web/public/wasm/
+    cmds:
+      - mkdir -p web/public/wasm
+      - cp engine/out/nethack.js engine/out/nethack.wasm web/public/wasm/
+
   web:dev:
-    desc: Start Vite development server for the WebGL2 client (Phase 2)
+    desc: Start Vite development server for the WebGL2 client with COOP/COEP headers
     dir: web
     cmds:
       - pnpm dev
 
   web:build:
-    desc: Build production static bundle for web deployment (Phase 2)
+    desc: Typecheck and build production static bundle for web deployment
     dir: web
     cmds:
       - pnpm build

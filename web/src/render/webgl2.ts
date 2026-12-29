@@ -1,0 +1,813 @@
+import {
+  MG_FLAGS,
+  WEB_TILE_NONE,
+} from "../engine/protocol";
+import {
+  MAP_COLS,
+  MAP_ROWS,
+  type FloatingCallout,
+  type NetHackBrowserSession,
+} from "../engine/session";
+
+export type RenderMode = "crt" | "clean" | "ascii";
+
+export interface LightEmitterMeta {
+  color: string;
+  radius: number;
+  flicker: boolean;
+}
+
+export interface AtlasTileMeta {
+  id: number;
+  x: number;
+  y: number;
+  sheet: string;
+  name: string;
+  light: LightEmitterMeta | null;
+}
+
+export interface AtlasMeta {
+  version: string;
+  atlasWidth: number;
+  atlasHeight: number;
+  tileSize: number;
+  pad: number;
+  stride: number;
+  cols: number;
+  tileCount: number;
+  decalOffset: number;
+  tiles: AtlasTileMeta[];
+}
+
+const MAX_INSTANCES = MAP_COLS * MAP_ROWS * 4;
+const FLOATS_PER_INST = 10; // wx, wy, u0, v0, u1, v1, flags, alpha, anim, layer
+const MAX_LIGHTS = 24;
+
+// NetHack 16-color terminal palette mapped to Style 4A/4B jewel hues
+const NH_COLORS: string[] = [
+  "#4c566a", // 0 CLR_BLACK (dark gray readable)
+  "#e83b52", // 1 CLR_RED
+  "#4cd964", // 2 CLR_GREEN
+  "#c68642", // 3 CLR_BROWN
+  "#4b83f2", // 4 CLR_BLUE
+  "#c864e8", // 5 CLR_MAGENTA
+  "#2ce8f5", // 6 CLR_CYAN
+  "#b8c2ce", // 7 CLR_GRAY
+  "#637085", // 8 NO_COLOR
+  "#ff8c38", // 9 CLR_ORANGE
+  "#8df26b", // 10 CLR_BRIGHT_GREEN
+  "#ffe270", // 11 CLR_YELLOW
+  "#78b4ff", // 12 CLR_BRIGHT_BLUE
+  "#f28cff", // 13 CLR_BRIGHT_MAGENTA
+  "#94f4ff", // 14 CLR_BRIGHT_CYAN
+  "#f4efe6", // 15 CLR_WHITE
+];
+
+const TILE_VERT = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aCorner;
+layout(location = 1) in vec4 aPosUv0;   // wx, wy, u0, v0
+layout(location = 2) in vec4 aUv1Meta;  // u1, v1, mgFlags, alpha
+layout(location = 3) in vec2 aAnimLayer;// animKind, layer
+
+uniform vec2 uCamOrigin;   // world tile offset (top-left)
+uniform vec2 uViewTiles;   // viewport width/height in tiles
+uniform float uTime;
+
+out vec2 vUv;
+out vec2 vWorldPos;
+out float vFlags;
+out float vAlpha;
+out float vAnim;
+out float vLayer;
+
+void main() {
+  vec2 world = aPosUv0.xy + aCorner;
+  if (aAnimLayer.x > 0.5 && aAnimLayer.x < 1.5) {
+    // Subtle idle breathing on hero/pets
+    world.y += sin(uTime * 4.2 + aPosUv0.x) * 0.03 * (1.0 - aCorner.y);
+  }
+  vec2 ndc = ((world - uCamOrigin) / uViewTiles) * 2.0 - 1.0;
+  ndc.y = -ndc.y;
+  gl_Position = vec4(ndc, 0.0, 1.0);
+  vUv = mix(aPosUv0.zw, aUv1Meta.xy, aCorner);
+  vWorldPos = world;
+  vFlags = aUv1Meta.z;
+  vAlpha = aUv1Meta.w;
+  vAnim = aAnimLayer.x;
+  vLayer = aAnimLayer.y;
+}
+`;
+
+const TILE_FRAG = `#version 300 es
+precision highp float;
+in vec2 vUv;
+in vec2 vWorldPos;
+in float vFlags;
+in float vAlpha;
+in float vAnim;
+in float vLayer;
+
+uniform sampler2D uDiffuse;
+uniform sampler2D uEmissive;
+uniform float uTime;
+uniform vec2 uHeroPos;
+uniform int uLightCount;
+uniform vec4 uLightPosRad[${MAX_LIGHTS}]; // x, y, radius, flicker
+uniform vec4 uLightCol[${MAX_LIGHTS}];    // r, g, b, intensity
+
+layout(location = 0) out vec4 outColor;
+layout(location = 1) out vec4 outEmissive;
+
+void main() {
+  vec2 uv = vUv;
+  if (vAnim > 1.5) {
+    // Subtle liquid/lava ripple
+    uv.x += sin(uTime * 3.5 + vWorldPos.y * 12.0) * 0.0005;
+  }
+
+  vec4 tex = texture(uDiffuse, uv);
+  if (tex.a < 0.05) discard;
+  vec4 emis = texture(uEmissive, uv);
+
+  uint flags = uint(vFlags + 0.5);
+  bool isStatue = (flags & 64u) != 0u;
+  bool isInvis  = (flags & 4u) != 0u;
+  bool isDetect = (flags & 8u) != 0u;
+  bool isCorpse = (flags & 2u) != 0u;
+
+  vec3 col = tex.rgb;
+  float alpha = tex.a * vAlpha;
+
+  if (isStatue) {
+    float g = dot(col, vec3(0.30, 0.59, 0.11));
+    col = vec3(g * 0.92, g * 0.94, g * 1.02) + vec3(0.06);
+  }
+  if (isCorpse) {
+    float g = dot(col, vec3(0.3, 0.59, 0.11));
+    col = mix(col, vec3(g), 0.55) * 0.78;
+  }
+  if (isInvis) {
+    col = mix(col, vec3(0.55, 0.85, 1.0), 0.65);
+    alpha *= 0.42 + 0.14 * sin(uTime * 6.0 + vWorldPos.x * 4.0);
+  }
+  if (isDetect) {
+    col = mix(col, vec3(0.65, 0.45, 1.0), 0.55);
+    emis.rgb = max(emis.rgb, vec3(0.55, 0.35, 0.95));
+  }
+
+  // Dynamic quantized pixel lighting + cool midnight-blue fog-of-war
+  float distHero = distance(vWorldPos, uHeroPos);
+  float heroTorch = clamp(1.0 - distHero / 8.5, 0.0, 1.0);
+  // 4-step quantized pixel light falloff keeps pixel art crisp
+  float qTorch = floor(heroTorch * 4.0 + 0.35) / 4.0;
+
+  vec3 ambientFog = vec3(0.26, 0.33, 0.50); // midnight-blue explored fog
+  vec3 warmLit = vec3(1.06, 0.95, 0.82);
+  vec3 lightAccum = mix(ambientFog, warmLit, qTorch);
+
+  for (int i = 0; i < ${MAX_LIGHTS}; i++) {
+    if (i >= uLightCount) break;
+    vec4 lr = uLightPosRad[i];
+    vec4 lc = uLightCol[i];
+    float d = distance(vWorldPos, lr.xy);
+    if (d < lr.z) {
+      float f = 1.0 - (d / lr.z);
+      float flick = lr.w > 0.5 ? (0.90 + 0.10 * sin(uTime * 9.5 + float(i) * 2.7)) : 1.0;
+      float att = floor(f * f * 3.0 + 0.25) / 3.0 * flick * lc.a;
+      lightAccum += lc.rgb * att;
+    }
+  }
+
+  // Subtle top-down tile edge shading on terrain
+  vec3 finalRgb = col * lightAccum + emis.rgb * 0.55;
+  outColor = vec4(finalRgb, alpha);
+  outEmissive = vec4(emis.rgb * alpha, alpha);
+}
+`;
+
+const POST_VERT = `#version 300 es
+precision highp float;
+const vec2 POS[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+out vec2 vUv;
+void main() {
+  gl_Position = vec4(POS[gl_VertexID], 0.0, 1.0);
+  vUv = POS[gl_VertexID] * 0.5 + 0.5;
+}
+`;
+
+const POST_FRAG = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform sampler2D uScene;
+uniform sampler2D uEmissive;
+uniform vec2 uResolution;
+uniform int uCrtEnabled;
+uniform float uTime;
+out vec4 outFrag;
+
+void main() {
+  vec2 uv = vUv;
+  if (uCrtEnabled == 1) {
+    // Subtle gentle CRT barrel curvature
+    vec2 cc = uv - 0.5;
+    float r2 = dot(cc, cc);
+    uv = 0.5 + cc * (1.0 + r2 * 0.045);
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+      outFrag = vec4(0.02, 0.025, 0.04, 1.0);
+      return;
+    }
+  }
+
+  vec3 base = texture(uScene, uv).rgb;
+
+  // 9-tap phosphor bloom from isolated emissive pass
+  vec2 texel = 2.2 / uResolution;
+  vec3 bloom = vec3(0.0);
+  for (int x = -1; x <= 1; x++) {
+    for (int y = -1; y <= 1; y++) {
+      bloom += texture(uEmissive, uv + vec2(float(x), float(y)) * texel).rgb;
+    }
+  }
+  bloom /= 9.0;
+
+  vec3 col = base + bloom * (uCrtEnabled == 1 ? 0.85 : 0.45);
+
+  if (uCrtEnabled == 1) {
+    float scan = sin(uv.y * uResolution.y * 1.15) * 0.055;
+    col *= (1.0 - scan);
+    // Warm phosphor vignette
+    vec2 vig = uv * (1.0 - uv);
+    float v = pow(clamp(vig.x * vig.y * 16.0, 0.0, 1.0), 0.18);
+    col *= mix(0.68, 1.04, v);
+  }
+
+  outFrag = vec4(col, 1.0);
+}
+`;
+
+function hexToRgb01(hex: string): [number, number, number] {
+  const n = parseInt(hex.replace("#", ""), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+function compileShader(gl: WebGL2RenderingContext, type: number, src: string): WebGLShader {
+  const s = gl.createShader(type)!;
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(s);
+    gl.deleteShader(s);
+    throw new Error(`Shader compile error: ${log}`);
+  }
+  return s;
+}
+
+function linkProgram(gl: WebGL2RenderingContext, vsSrc: string, fsSrc: string): WebGLProgram {
+  const vs = compileShader(gl, gl.VERTEX_SHADER, vsSrc);
+  const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSrc);
+  const prog = gl.createProgram()!;
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    const log = gl.getProgramInfoLog(prog);
+    gl.deleteProgram(prog);
+    throw new Error(`Program link error: ${log}`);
+  }
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  return prog;
+}
+
+interface EmberParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  color: string;
+}
+
+export class WebGL2DungeonRenderer {
+  public mode: RenderMode = "crt";
+  public zoom = 2; // integer pixel scale (1..4)
+  public camX = 40;
+  public camY = 10;
+  public hoverTile: { x: number; y: number } | null = null;
+  public readonly callouts: FloatingCallout[] = [];
+
+  private readonly glCanvas: HTMLCanvasElement;
+  private readonly hudCanvas: HTMLCanvasElement;
+  private readonly hudCtx: CanvasRenderingContext2D;
+  private gl: WebGL2RenderingContext | null = null;
+  private atlasMeta: AtlasMeta | null = null;
+  private diffuseBitmap: ImageBitmap | null = null;
+  private emissiveBitmap: ImageBitmap | null = null;
+
+  private tileProg: WebGLProgram | null = null;
+  private postProg: WebGLProgram | null = null;
+  private vao: WebGLVertexArrayObject | null = null;
+  private postVao: WebGLVertexArrayObject | null = null;
+  private instVbo: WebGLBuffer | null = null;
+  private diffTex: WebGLTexture | null = null;
+  private emisTex: WebGLTexture | null = null;
+
+  private fbo: WebGLFramebuffer | null = null;
+  private fboSceneTex: WebGLTexture | null = null;
+  private fboEmisTex: WebGLTexture | null = null;
+  private fboW = 0;
+  private fboH = 0;
+
+  private readonly instData = new Float32Array(MAX_INSTANCES * FLOATS_PER_INST);
+  private readonly lightPosRad = new Float32Array(MAX_LIGHTS * 4);
+  private readonly lightCol = new Float32Array(MAX_LIGHTS * 4);
+  private readonly particles: EmberParticle[] = [];
+
+  constructor(glCanvas: HTMLCanvasElement, hudCanvas: HTMLCanvasElement) {
+    this.glCanvas = glCanvas;
+    this.hudCanvas = hudCanvas;
+    this.hudCtx = hudCanvas.getContext("2d")!;
+
+    glCanvas.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      this.gl = null;
+    });
+    glCanvas.addEventListener("webglcontextrestored", () => {
+      this.initGL();
+    });
+  }
+
+  public async loadAssets(): Promise<AtlasMeta> {
+    const [metaRes, diffBlob, emisBlob] = await Promise.all([
+      fetch("/assets/atlas.json").then((r) => r.json() as Promise<AtlasMeta>),
+      fetch("/assets/atlas-diffuse.png").then((r) => r.blob()),
+      fetch("/assets/atlas-emissive.png").then((r) => r.blob()),
+    ]);
+    this.atlasMeta = metaRes;
+    this.diffuseBitmap = await createImageBitmap(diffBlob);
+    this.emissiveBitmap = await createImageBitmap(emisBlob);
+    this.initGL();
+    return metaRes;
+  }
+
+  public getAtlasMeta(): AtlasMeta | null {
+    return this.atlasMeta;
+  }
+
+  private initGL(): void {
+    const gl = this.glCanvas.getContext("webgl2", {
+      alpha: false,
+      antialias: false,
+      powerPreference: "high-performance",
+    });
+    if (!gl) {
+      throw new Error("WebGL2 is required for nethack-web.");
+    }
+    this.gl = gl;
+
+    this.tileProg = linkProgram(gl, TILE_VERT, TILE_FRAG);
+    this.postProg = linkProgram(gl, POST_VERT, POST_FRAG);
+
+    // Quad geometry + instanced attribute VAO
+    this.vao = gl.createVertexArray();
+    gl.bindVertexArray(this.vao);
+
+    const quadVbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]),
+      gl.STATIC_DRAW
+    );
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+    this.instVbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.instVbo);
+    gl.bufferData(gl.ARRAY_BUFFER, this.instData.byteLength, gl.DYNAMIC_DRAW);
+
+    const stride = FLOATS_PER_INST * 4;
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, stride, 0);
+    gl.vertexAttribDivisor(1, 1);
+
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 4, gl.FLOAT, false, stride, 16);
+    gl.vertexAttribDivisor(2, 1);
+
+    gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3, 2, gl.FLOAT, false, stride, 32);
+    gl.vertexAttribDivisor(3, 1);
+
+    gl.bindVertexArray(null);
+    this.postVao = gl.createVertexArray();
+
+    if (this.diffuseBitmap && this.emissiveBitmap) {
+      this.diffTex = this.uploadTexture(gl, this.diffuseBitmap);
+      this.emisTex = this.uploadTexture(gl, this.emissiveBitmap);
+    }
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  }
+
+  private uploadTexture(gl: WebGL2RenderingContext, bmp: ImageBitmap): WebGLTexture {
+    const tex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+    return tex;
+  }
+
+  private ensureFbo(gl: WebGL2RenderingContext, w: number, h: number): void {
+    if (this.fbo && this.fboW === w && this.fboH === h) return;
+    if (this.fbo) gl.deleteFramebuffer(this.fbo);
+    if (this.fboSceneTex) gl.deleteTexture(this.fboSceneTex);
+    if (this.fboEmisTex) gl.deleteTexture(this.fboEmisTex);
+
+    const makeTarget = () => {
+      const t = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    };
+
+    this.fboSceneTex = makeTarget();
+    this.fboEmisTex = makeTarget();
+    this.fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.fboSceneTex, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, this.fboEmisTex, 0);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    this.fboW = w;
+    this.fboH = h;
+  }
+
+  public screenToTile(clientX: number, clientY: number): { x: number; y: number } {
+    const rect = this.glCanvas.getBoundingClientRect();
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    const tilePx = (this.atlasMeta?.tileSize || 24) * this.zoom;
+    const viewW = rect.width / tilePx;
+    const viewH = rect.height / tilePx;
+    const camLeft = this.camX - viewW / 2 + 0.5;
+    const camTop = this.camY - viewH / 2 + 0.5;
+    return {
+      x: Math.floor(camLeft + px / tilePx),
+      y: Math.floor(camTop + py / tilePx),
+    };
+  }
+
+  public addCallout(c: FloatingCallout): void {
+    this.callouts.push(c);
+    if (this.callouts.length > 16) this.callouts.shift();
+  }
+
+  public spawnBurst(wx: number, wy: number, color: string, count = 8): void {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 0.8 + Math.random() * 1.8;
+      this.particles.push({
+        x: wx + 0.5,
+        y: wy + 0.5,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 0.5,
+        life: 0,
+        maxLife: 0.35 + Math.random() * 0.25,
+        color,
+      });
+    }
+  }
+
+  public render(session: NetHackBrowserSession, nowMs: number): void {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = this.glCanvas.getBoundingClientRect();
+    const w = Math.max(1, Math.floor(rect.width * dpr));
+    const h = Math.max(1, Math.floor(rect.height * dpr));
+    if (this.glCanvas.width !== w || this.glCanvas.height !== h) {
+      this.glCanvas.width = w;
+      this.glCanvas.height = h;
+      this.hudCanvas.width = w;
+      this.hudCanvas.height = h;
+    }
+
+    // Smooth camera follow toward hero
+    this.camX += (session.heroX - this.camX) * 0.18;
+    this.camY += (session.heroY - this.camY) * 0.18;
+
+    const tileSize = this.atlasMeta?.tileSize || 24;
+    const tilePx = tileSize * this.zoom * dpr;
+    const viewTilesX = w / tilePx;
+    const viewTilesY = h / tilePx;
+    const camLeft = this.camX - viewTilesX / 2 + 0.5;
+    const camTop = this.camY - viewTilesY / 2 + 0.5;
+
+    if (this.mode === "ascii" || !this.gl || !this.atlasMeta) {
+      this.renderAscii(session, w, h, tilePx, camLeft, camTop, nowMs);
+      return;
+    }
+
+    const gl = this.gl;
+    const meta = this.atlasMeta;
+    this.ensureFbo(gl, w, h);
+
+    // Smooth 85 ms hero movement interpolation
+    const stepT = Math.min(1, (nowMs - session.heroStepAt) / 85);
+    const ease = 1 - Math.pow(1 - stepT, 3);
+    const interpHeroX = session.prevHeroX + (session.heroX - session.prevHeroX) * ease;
+    const interpHeroY = session.prevHeroY + (session.heroY - session.prevHeroY) * ease;
+
+    let count = 0;
+    const pushTile = (
+      wx: number,
+      wy: number,
+      tileId: number,
+      mgFlags: number,
+      alpha: number,
+      anim: number,
+      layer: number
+    ) => {
+      if (count >= MAX_INSTANCES || tileId >= meta.tileCount) return;
+      const t = meta.tiles[tileId];
+      if (!t) return;
+      const base = count * FLOATS_PER_INST;
+      this.instData[base + 0] = wx;
+      this.instData[base + 1] = wy;
+      this.instData[base + 2] = t.x / meta.atlasWidth;
+      this.instData[base + 3] = t.y / meta.atlasHeight;
+      this.instData[base + 4] = (t.x + meta.tileSize) / meta.atlasWidth;
+      this.instData[base + 5] = (t.y + meta.tileSize) / meta.atlasHeight;
+      this.instData[base + 6] = mgFlags;
+      this.instData[base + 7] = alpha;
+      this.instData[base + 8] = anim;
+      this.instData[base + 9] = layer;
+      count++;
+    };
+
+    const candidateLights: Array<{
+      x: number;
+      y: number;
+      r: number;
+      g: number;
+      b: number;
+      rad: number;
+      flicker: boolean;
+      dist: number;
+    }> = [];
+
+    // Hero warm amber lantern always light #0
+    candidateLights.push({
+      x: interpHeroX + 0.5,
+      y: interpHeroY + 0.5,
+      r: 1.0,
+      g: 0.72,
+      b: 0.32,
+      rad: 5.5,
+      flicker: true,
+      dist: 0,
+    });
+
+    const decalPetId = meta.decalOffset + 1;
+    const decalPileId = meta.decalOffset + 2;
+
+    // Pass A: Background terrain tiles first
+    for (const cell of session.cells) {
+      if (!cell.seen) continue;
+      if (cell.bgTile !== WEB_TILE_NONE && cell.bgTile !== cell.fgTile) {
+        const bgMeta = meta.tiles[cell.bgTile];
+        const isLiquid = bgMeta && /lava|water|pool|fountain/.test(bgMeta.name.toLowerCase());
+        pushTile(cell.x, cell.y, cell.bgTile, 0, 1.0, isLiquid ? 2 : 0, 0);
+      }
+    }
+
+    // Pass B: Foreground tiles + decals + dynamic light emitter scan
+    for (const cell of session.cells) {
+      if (!cell.seen || cell.fgTile === WEB_TILE_NONE) continue;
+      const isHero = (cell.mgFlags & MG_FLAGS.HERO) !== 0;
+      const isPet = (cell.mgFlags & MG_FLAGS.PET) !== 0;
+      const isPile = (cell.mgFlags & MG_FLAGS.OBJPILE) !== 0;
+      const tMeta = meta.tiles[cell.fgTile];
+      const isLiquid = tMeta && /lava|water|pool|fountain/.test(tMeta.name.toLowerCase());
+
+      const wx = isHero ? interpHeroX : cell.x;
+      const wy = isHero ? interpHeroY : cell.y;
+      const anim = isHero || isPet ? 1 : isLiquid ? 2 : 0;
+      pushTile(wx, wy, cell.fgTile, cell.mgFlags, 1.0, anim, 1);
+
+      if (isPet) {
+        pushTile(wx, wy, decalPetId, 0, 0.95, 1, 2);
+      }
+      if (isPile) {
+        pushTile(wx, wy, decalPileId, 0, 0.9, 0, 2);
+      }
+
+      if (tMeta?.light) {
+        const dx = cell.x - session.heroX;
+        const dy = cell.y - session.heroY;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 18) {
+          const [r, g, b] = hexToRgb01(tMeta.light.color);
+          candidateLights.push({
+            x: cell.x + 0.5,
+            y: cell.y + 0.5,
+            r,
+            g,
+            b,
+            rad: tMeta.light.radius,
+            flicker: tMeta.light.flicker,
+            dist,
+          });
+        }
+      }
+    }
+
+    // Cap active lights to nearest MAX_LIGHTS = 24
+    candidateLights.sort((a, b) => a.dist - b.dist);
+    const lightCount = Math.min(MAX_LIGHTS, candidateLights.length);
+    for (let i = 0; i < lightCount; i++) {
+      const L = candidateLights[i];
+      this.lightPosRad[i * 4 + 0] = L.x;
+      this.lightPosRad[i * 4 + 1] = L.y;
+      this.lightPosRad[i * 4 + 2] = L.rad;
+      this.lightPosRad[i * 4 + 3] = L.flicker ? 1 : 0;
+      this.lightCol[i * 4 + 0] = L.r;
+      this.lightCol[i * 4 + 1] = L.g;
+      this.lightCol[i * 4 + 2] = L.b;
+      this.lightCol[i * 4 + 3] = i === 0 ? 0.55 : 0.72;
+    }
+
+    // Render Pass 1 + 2 into dual-attachment FBO (scene + emissive)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0.031, 0.039, 0.059, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+
+    if (count > 0 && this.tileProg && this.vao && this.instVbo && this.diffTex && this.emisTex) {
+      gl.useProgram(this.tileProg);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.diffTex);
+      gl.uniform1i(gl.getUniformLocation(this.tileProg, "uDiffuse"), 0);
+
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.emisTex);
+      gl.uniform1i(gl.getUniformLocation(this.tileProg, "uEmissive"), 1);
+
+      gl.uniform2f(gl.getUniformLocation(this.tileProg, "uCamOrigin"), camLeft, camTop);
+      gl.uniform2f(gl.getUniformLocation(this.tileProg, "uViewTiles"), viewTilesX, viewTilesY);
+      gl.uniform1f(gl.getUniformLocation(this.tileProg, "uTime"), nowMs * 0.001);
+      gl.uniform2f(
+        gl.getUniformLocation(this.tileProg, "uHeroPos"),
+        interpHeroX + 0.5,
+        interpHeroY + 0.5
+      );
+      gl.uniform1i(gl.getUniformLocation(this.tileProg, "uLightCount"), lightCount);
+      gl.uniform4fv(gl.getUniformLocation(this.tileProg, "uLightPosRad"), this.lightPosRad);
+      gl.uniform4fv(gl.getUniformLocation(this.tileProg, "uLightCol"), this.lightCol);
+
+      gl.bindVertexArray(this.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.instVbo);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.instData.subarray(0, count * FLOATS_PER_INST));
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
+      gl.bindVertexArray(null);
+    }
+
+    // Pass 4: Post-process bloom + optional CRT to default framebuffer
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, w, h);
+    if (this.postProg && this.postVao && this.fboSceneTex && this.fboEmisTex) {
+      gl.useProgram(this.postProg);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.fboSceneTex);
+      gl.uniform1i(gl.getUniformLocation(this.postProg, "uScene"), 0);
+
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.fboEmisTex);
+      gl.uniform1i(gl.getUniformLocation(this.postProg, "uEmissive"), 1);
+
+      gl.uniform2f(gl.getUniformLocation(this.postProg, "uResolution"), w, h);
+      gl.uniform1i(gl.getUniformLocation(this.postProg, "uCrtEnabled"), this.mode === "crt" ? 1 : 0);
+      gl.uniform1f(gl.getUniformLocation(this.postProg, "uTime"), nowMs * 0.001);
+
+      gl.bindVertexArray(this.postVao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindVertexArray(null);
+    }
+
+    this.renderOverlay(w, h, tilePx, camLeft, camTop, nowMs);
+  }
+
+  private renderAscii(
+    session: NetHackBrowserSession,
+    w: number,
+    h: number,
+    tilePx: number,
+    camLeft: number,
+    camTop: number,
+    nowMs: number
+  ): void {
+    const ctx = this.hudCtx;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = "#080a0f";
+    ctx.fillRect(0, 0, w, h);
+    ctx.font = `bold ${Math.floor(tilePx * 0.8)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    for (const cell of session.cells) {
+      if (!cell.seen) continue;
+      const sx = (cell.x - camLeft + 0.5) * tilePx;
+      const sy = (cell.y - camTop + 0.5) * tilePx;
+      if (sx < -tilePx || sx > w + tilePx || sy < -tilePx || sy > h + tilePx) continue;
+      const ch = cell.ttyChar >= 32 && cell.ttyChar < 127 ? String.fromCharCode(cell.ttyChar) : " ";
+      ctx.fillStyle = NH_COLORS[cell.color & 15] || "#b8c2ce";
+      if ((cell.mgFlags & MG_FLAGS.PET) !== 0) {
+        ctx.fillStyle = "#4cd964";
+      }
+      ctx.fillText(ch, sx, sy);
+    }
+    this.renderOverlay(w, h, tilePx, camLeft, camTop, nowMs, false);
+  }
+
+  private renderOverlay(
+    w: number,
+    h: number,
+    tilePx: number,
+    camLeft: number,
+    camTop: number,
+    nowMs: number,
+    clear = true
+  ): void {
+    const ctx = this.hudCtx;
+    if (clear) ctx.clearRect(0, 0, w, h);
+
+    // Animated corner-bracket hover cursor
+    if (this.hoverTile) {
+      const sx = (this.hoverTile.x - camLeft) * tilePx;
+      const sy = (this.hoverTile.y - camTop) * tilePx;
+      const b = Math.max(4, tilePx * 0.22);
+      ctx.strokeStyle = "rgba(255, 214, 102, 0.85)";
+      ctx.lineWidth = Math.max(2, tilePx * 0.06);
+      ctx.beginPath();
+      // Top-left
+      ctx.moveTo(sx, sy + b); ctx.lineTo(sx, sy); ctx.lineTo(sx + b, sy);
+      // Top-right
+      ctx.moveTo(sx + tilePx - b, sy); ctx.lineTo(sx + tilePx, sy); ctx.lineTo(sx + tilePx, sy + b);
+      // Bottom-left
+      ctx.moveTo(sx, sy + tilePx - b); ctx.lineTo(sx, sy + tilePx); ctx.lineTo(sx + b, sy + tilePx);
+      // Bottom-right
+      ctx.moveTo(sx + tilePx - b, sy + tilePx); ctx.lineTo(sx + tilePx, sy + tilePx); ctx.lineTo(sx + tilePx, sy + tilePx - b);
+      ctx.stroke();
+    }
+
+    // Update & render pixel particles
+    const dt = 0.016;
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      const alpha = 1 - p.life / p.maxLife;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      const px = (p.x - camLeft) * tilePx;
+      const py = (p.y - camTop) * tilePx;
+      const sz = Math.max(3, tilePx * 0.12);
+      ctx.fillRect(px - sz / 2, py - sz / 2, sz, sz);
+    }
+    ctx.globalAlpha = 1;
+
+    // Floating combat callouts (MISS!, HIT!, SLAIN!, LEVEL UP!)
+    ctx.font = `900 ${Math.max(14, Math.floor(tilePx * 0.42))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    ctx.textAlign = "center";
+    for (let i = this.callouts.length - 1; i >= 0; i--) {
+      const c = this.callouts[i];
+      const age = (nowMs - c.bornAt) / 900;
+      if (age >= 1) {
+        this.callouts.splice(i, 1);
+        continue;
+      }
+      const sx = (c.x - camLeft + 0.5) * tilePx;
+      const sy = (c.y - camTop - age * 0.9) * tilePx;
+      ctx.globalAlpha = 1 - age * age;
+      ctx.fillStyle = "#080a0f";
+      ctx.fillText(c.text, sx + 2, sy + 2);
+      ctx.fillStyle = c.color;
+      ctx.fillText(c.text, sx, sy);
+    }
+    ctx.globalAlpha = 1;
+  }
+}

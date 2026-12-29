@@ -1,0 +1,383 @@
+import {
+  WEB_OP,
+  WEB_REQ,
+  MG_FLAGS,
+  BL_FIELD,
+  WEB_TILE_NONE,
+  SAB_STATE_IDX,
+  SAB_LEN_IDX,
+  SAB_PAYLOAD_BYTE_OFFSET,
+  SAB_STATE,
+  decodeCommandBatch,
+  type GlyphEvent,
+  type InputRequest,
+  type MenuItemEvent,
+} from "./protocol";
+
+export interface MapCell {
+  x: number;
+  y: number;
+  fgTile: number;
+  bgTile: number;
+  ttyChar: number;
+  color: number;
+  mgFlags: number;
+  seen: boolean;
+  visible: boolean;
+}
+
+export interface MenuState {
+  winid: number;
+  prompt: string;
+  items: MenuItemEvent[];
+}
+
+export interface TextWindowState {
+  winid: number;
+  lines: string[];
+}
+
+export interface FloatingCallout {
+  id: number;
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  bornAt: number;
+}
+
+export interface SessionCallbacks {
+  onUpdate: () => void;
+  onPrompt: (req: InputRequest | null) => void;
+  onCallout: (callout: FloatingCallout) => void;
+  onHeroStep: (fromX: number, fromY: number, toX: number, toY: number) => void;
+  onExit: (code: number, savedFiles: Record<string, Uint8Array>) => void;
+  onError: (msg: string) => void;
+}
+
+export const MAP_COLS = 80;
+export const MAP_ROWS = 21;
+
+export class NetHackBrowserSession {
+  public readonly cells: MapCell[] = [];
+  public readonly status = new Map<number, string>();
+  public condMask = 0;
+  public readonly messages: string[] = [];
+  public readonly menus = new Map<number, MenuState>();
+  public readonly textWindows = new Map<number, TextWindowState>();
+  public inventory: MenuItemEvent[] = [];
+  public heroX = 40;
+  public heroY = 10;
+  public prevHeroX = 40;
+  public prevHeroY = 10;
+  public heroStepAt = 0;
+  public currentReq: InputRequest | null = null;
+  public running = false;
+
+  private worker: Worker | null = null;
+  private sab: SharedArrayBuffer;
+  private sabI32: Int32Array;
+  private sabU8: Uint8Array;
+  private mapWinId: number | null = null;
+  private invWinId: number | null = null;
+  private calloutId = 1;
+  private readonly cb: SessionCallbacks;
+
+  constructor(cb: SessionCallbacks) {
+    this.cb = cb;
+    this.sab = new SharedArrayBuffer(64 * 1024);
+    this.sabI32 = new Int32Array(this.sab);
+    this.sabU8 = new Uint8Array(this.sab);
+    this.resetGrid();
+  }
+
+  private resetGrid(): void {
+    this.cells.length = 0;
+    for (let y = 0; y < MAP_ROWS; y++) {
+      for (let x = 0; x < MAP_COLS; x++) {
+        this.cells.push({
+          x,
+          y,
+          fgTile: WEB_TILE_NONE,
+          bgTile: WEB_TILE_NONE,
+          ttyChar: 32,
+          color: 7,
+          mgFlags: MG_FLAGS.UNEXPL,
+          seen: false,
+          visible: false,
+        });
+      }
+    }
+  }
+
+  public getCell(x: number, y: number): MapCell | null {
+    if (x < 0 || x >= MAP_COLS || y < 0 || y >= MAP_ROWS) return null;
+    return this.cells[y * MAP_COLS + x];
+  }
+
+  public start(argv: string[], importedFiles?: Record<string, Uint8Array>): void {
+    this.stop();
+    this.resetGrid();
+    this.status.clear();
+    this.messages.length = 0;
+    this.menus.clear();
+    this.textWindows.clear();
+    this.inventory = [];
+    this.condMask = 0;
+    this.mapWinId = null;
+    this.invWinId = null;
+    this.currentReq = null;
+    this.running = true;
+
+    this.sab = new SharedArrayBuffer(64 * 1024);
+    this.sabI32 = new Int32Array(this.sab);
+    this.sabU8 = new Uint8Array(this.sab);
+
+    this.worker = new Worker(new URL("./nethack.worker.ts", import.meta.url), {
+      type: "module",
+    });
+
+    this.worker.onmessage = (ev: MessageEvent) => {
+      const msg = ev.data;
+      if (msg.type === "flush") {
+        const events = decodeCommandBatch(msg.bytes as Uint8Array);
+        this.applyEvents(events);
+        this.cb.onUpdate();
+      } else if (msg.type === "input_req") {
+        this.currentReq = {
+          reqType: msg.reqType,
+          arg0: msg.arg0,
+          arg1: msg.arg1,
+          str0: msg.str0,
+          str1: msg.str1,
+        };
+        this.cb.onPrompt(this.currentReq);
+      } else if (msg.type === "exit") {
+        this.running = false;
+        this.currentReq = null;
+        this.cb.onPrompt(null);
+        this.cb.onExit(msg.code, msg.savedFiles || {});
+      } else if (msg.type === "error") {
+        this.running = false;
+        this.currentReq = null;
+        this.cb.onError(msg.message);
+      }
+    };
+
+    this.worker.onerror = (err) => {
+      this.running = false;
+      this.cb.onError(err.message || "Worker crashed");
+    };
+
+    this.worker.postMessage({ type: "boot", sab: this.sab, argv, importedFiles });
+  }
+
+  public stop(): void {
+    if (this.worker) {
+      Atomics.store(this.sabI32, SAB_STATE_IDX, SAB_STATE.ABORT);
+      Atomics.notify(this.sabI32, SAB_STATE_IDX, 1);
+      this.worker.terminate();
+      this.worker = null;
+    }
+    this.running = false;
+  }
+
+  private applyEvents(events: ReturnType<typeof decodeCommandBatch>): void {
+    for (const ev of events) {
+      switch (ev.op) {
+        case WEB_OP.CREATE_WIN:
+          if (ev.type === 3) this.mapWinId = ev.winid;
+          if (ev.type === 4 && this.mapWinId !== null && this.invWinId === null) {
+            this.invWinId = ev.winid;
+          }
+          if (ev.type === 5) {
+            this.textWindows.set(ev.winid, { winid: ev.winid, lines: [] });
+          }
+          break;
+        case WEB_OP.CLEAR_WIN:
+          if (ev.winid === this.mapWinId) {
+            this.resetGrid();
+          } else {
+            const tw = this.textWindows.get(ev.winid);
+            if (tw) tw.lines.length = 0;
+          }
+          break;
+        case WEB_OP.DESTROY_WIN:
+          this.menus.delete(ev.winid);
+          this.textWindows.delete(ev.winid);
+          break;
+        case WEB_OP.PRINT_GLYPH:
+          this.applyGlyph(ev);
+          break;
+        case WEB_OP.PUTSTR: {
+          const tw = this.textWindows.get(ev.winid);
+          if (tw) {
+            tw.lines.push(ev.text);
+          } else if (ev.text.trim()) {
+            this.messages.push(ev.text);
+            if (this.messages.length > 80) this.messages.shift();
+            this.maybeEmitCallout(ev.text);
+          }
+          break;
+        }
+        case WEB_OP.STATUS_FIELD:
+          this.status.set(ev.fldIdx, ev.value.trim());
+          break;
+        case WEB_OP.STATUS_COND:
+          this.condMask = ev.mask >>> 0;
+          break;
+        case WEB_OP.MENU_START:
+          this.menus.set(ev.winid, { winid: ev.winid, prompt: "", items: [] });
+          break;
+        case WEB_OP.MENU_ITEM: {
+          const m = this.menus.get(ev.winid);
+          if (m) m.items.push(ev);
+          break;
+        }
+        case WEB_OP.MENU_END: {
+          const m = this.menus.get(ev.winid);
+          if (m) {
+            m.prompt = ev.prompt;
+            if (ev.winid === this.invWinId) {
+              this.inventory = m.items.filter((it) => it.text.trim().length > 0);
+            }
+          }
+          break;
+        }
+        default:
+          break;
+      }
+    }
+  }
+
+  private applyGlyph(ev: GlyphEvent): void {
+    const cell = this.getCell(ev.x, ev.y);
+    if (!cell) return;
+    cell.fgTile = ev.fgTile;
+    cell.bgTile = ev.bgTile;
+    cell.ttyChar = ev.ttyChar;
+    cell.color = ev.color;
+    cell.mgFlags = ev.mgFlags;
+
+    const isVoid =
+      (ev.mgFlags & (MG_FLAGS.UNEXPL | MG_FLAGS.NOTHING)) !== 0 ||
+      ev.fgTile === 1272 + 197 ||
+      ev.fgTile === 1272 + 198;
+    cell.seen = !isVoid;
+
+    if ((ev.mgFlags & MG_FLAGS.HERO) !== 0) {
+      if (this.heroX !== ev.x || this.heroY !== ev.y) {
+        this.prevHeroX = this.heroX;
+        this.prevHeroY = this.heroY;
+        this.heroX = ev.x;
+        this.heroY = ev.y;
+        this.heroStepAt = performance.now();
+        this.cb.onHeroStep(this.prevHeroX, this.prevHeroY, ev.x, ev.y);
+      }
+    }
+  }
+
+  private maybeEmitCallout(msg: string): void {
+    const low = msg.toLowerCase();
+    if (low.includes("misses") || low.includes("miss ")) {
+      this.cb.onCallout({
+        id: this.calloutId++,
+        x: this.heroX,
+        y: this.heroY - 0.6,
+        text: "MISS!",
+        color: "#ffcf56",
+        bornAt: performance.now(),
+      });
+    } else if (low.includes("you hit") || low.includes("you kill")) {
+      this.cb.onCallout({
+        id: this.calloutId++,
+        x: this.heroX,
+        y: this.heroY - 0.6,
+        text: low.includes("kill") ? "SLAIN!" : "HIT!",
+        color: "#ff5a6e",
+        bornAt: performance.now(),
+      });
+    } else if (low.includes("welcome to experience level")) {
+      this.cb.onCallout({
+        id: this.calloutId++,
+        x: this.heroX,
+        y: this.heroY - 0.8,
+        text: "LEVEL UP!",
+        color: "#2ce8f5",
+        bornAt: performance.now(),
+      });
+    }
+  }
+
+  private sendRawReply(bytes: Uint8Array): void {
+    if (!this.currentReq) return;
+    this.currentReq = null;
+    this.cb.onPrompt(null);
+    this.sabU8.set(bytes, SAB_PAYLOAD_BYTE_OFFSET);
+    Atomics.store(this.sabI32, SAB_LEN_IDX, bytes.byteLength);
+    Atomics.store(this.sabI32, SAB_STATE_IDX, SAB_STATE.READY);
+    Atomics.notify(this.sabI32, SAB_STATE_IDX, 1);
+  }
+
+  public sendKey(codeOrChar: number | string): void {
+    const code = typeof codeOrChar === "string" ? codeOrChar.charCodeAt(0) : codeOrChar;
+    const buf = new ArrayBuffer(4);
+    new DataView(buf).setInt32(0, code, true);
+    this.sendRawReply(new Uint8Array(buf));
+  }
+
+  public sendPosClick(x: number, y: number, mod = 1): void {
+    if (!this.currentReq || this.currentReq.reqType !== WEB_REQ.POSKEY) return;
+    const buf = new ArrayBuffer(16);
+    const dv = new DataView(buf);
+    dv.setInt32(0, 0, true);
+    dv.setInt32(4, x, true);
+    dv.setInt32(8, y, true);
+    dv.setInt32(12, mod, true);
+    this.sendRawReply(new Uint8Array(buf));
+  }
+
+  public sendLine(text: string): void {
+    this.sendRawReply(new TextEncoder().encode(text));
+  }
+
+  public sendMenuSelection(items: Array<{ id: number; qty?: number }>): void {
+    if (items.length === 0) {
+      const buf = new ArrayBuffer(4);
+      new DataView(buf).setInt32(0, 0, true);
+      this.sendRawReply(new Uint8Array(buf));
+      return;
+    }
+    const buf = new ArrayBuffer(4 + items.length * 8);
+    const dv = new DataView(buf);
+    dv.setInt32(0, items.length, true);
+    for (let i = 0; i < items.length; i++) {
+      dv.setUint32(4 + i * 8, items[i].id >>> 0, true);
+      dv.setInt32(8 + i * 8, items[i].qty ?? -1, true);
+    }
+    this.sendRawReply(new Uint8Array(buf));
+  }
+
+  public sendMenuCancel(): void {
+    const buf = new ArrayBuffer(4);
+    new DataView(buf).setInt32(0, -1, true);
+    this.sendRawReply(new Uint8Array(buf));
+  }
+
+  public getStatusNum(field: number, fallback = 0): number {
+    const v = this.status.get(field);
+    return v ? Number(v) || fallback : fallback;
+  }
+
+  public getStatusStr(field: number, fallback = ""): string {
+    return this.status.get(field) ?? fallback;
+  }
+
+  public getHP(): [number, number] {
+    return [this.getStatusNum(BL_FIELD.HP, 16), this.getStatusNum(BL_FIELD.HPMAX, 16)];
+  }
+
+  public getPw(): [number, number] {
+    return [this.getStatusNum(BL_FIELD.ENE, 1), this.getStatusNum(BL_FIELD.ENEMAX, 1)];
+  }
+}
