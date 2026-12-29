@@ -353,10 +353,17 @@ export class WebGL2DungeonRenderer {
     x: number;
     y: number;
     color: string;
-    kind: "beam" | "explosion" | "shield";
+    kind: "beam" | "explosion" | "shield" | "projectile";
     startAt: number;
     durationMs: number;
   }> = [];
+  private readonly hitFlashes: Array<{ x: number; y: number; bornAt: number; durationMs: number }> = [];
+  private readonly searchPulses: Array<{ x: number; y: number; bornAt: number; durationMs: number }> = [];
+  private lungeDx = 0;
+  private lungeDy = 0;
+  private lungeStartAt = 0;
+  private shakeIntensity = 0;
+  private shakeEndAt = 0;
 
   constructor(glCanvas: HTMLCanvasElement, hudCanvas: HTMLCanvasElement) {
     this.glCanvas = glCanvas;
@@ -528,9 +535,30 @@ export class WebGL2DungeonRenderer {
       color: fx.color,
       kind: fx.kind,
       startAt: performance.now() + delayMs,
-      durationMs: fx.kind === "explosion" ? 460 : 380,
+      durationMs: fx.kind === "explosion" ? 460 : fx.kind === "projectile" ? 260 : 380,
     });
     if (this.zapEffects.length > 96) this.zapEffects.shift();
+  }
+
+  public triggerHeroLunge(dx: number, dy: number): void {
+    this.lungeDx = Math.max(-1, Math.min(1, dx));
+    this.lungeDy = Math.max(-1, Math.min(1, dy));
+    this.lungeStartAt = performance.now();
+  }
+
+  public triggerHitFlash(x: number, y: number): void {
+    this.hitFlashes.push({ x, y, bornAt: performance.now(), durationMs: 140 });
+    if (this.hitFlashes.length > 16) this.hitFlashes.shift();
+  }
+
+  public triggerShake(intensityTiles = 0.16, durationMs = 170): void {
+    this.shakeIntensity = Math.max(this.shakeIntensity, intensityTiles);
+    this.shakeEndAt = Math.max(this.shakeEndAt, performance.now() + durationMs);
+  }
+
+  public triggerSearchPulse(x: number, y: number): void {
+    this.searchPulses.push({ x, y, bornAt: performance.now(), durationMs: 420 });
+    if (this.searchPulses.length > 6) this.searchPulses.shift();
   }
 
   public spawnBurst(wx: number, wy: number, color: string, count = 8): void {
@@ -574,8 +602,18 @@ export class WebGL2DungeonRenderer {
     const tilePx = tileSize * this.zoom * dpr;
     const viewTilesX = w / tilePx;
     const viewTilesY = h / tilePx;
-    const camLeft = this.camX - viewTilesX / 2 + 0.5;
-    const camTop = this.camY - viewTilesY / 2 + 0.5;
+    let shakeOffX = 0;
+    let shakeOffY = 0;
+    if (nowMs < this.shakeEndAt) {
+      const rem = Math.min(1, (this.shakeEndAt - nowMs) / 180);
+      const amp = this.shakeIntensity * rem;
+      shakeOffX = (Math.sin(nowMs * 0.085) * 0.7 + Math.cos(nowMs * 0.13) * 0.3) * amp;
+      shakeOffY = (Math.cos(nowMs * 0.095) * 0.7 - Math.sin(nowMs * 0.12) * 0.3) * amp;
+    } else {
+      this.shakeIntensity = 0;
+    }
+    const camLeft = this.camX - viewTilesX / 2 + 0.5 + shakeOffX;
+    const camTop = this.camY - viewTilesY / 2 + 0.5 + shakeOffY;
 
     if (this.mode === "ascii" || !this.gl || !this.atlasMeta) {
       this.renderAscii(session, w, h, tilePx, camLeft, camTop, nowMs);
@@ -586,11 +624,13 @@ export class WebGL2DungeonRenderer {
     const meta = this.atlasMeta;
     this.ensureFbo(gl, w, h);
 
-    // Smooth 85 ms hero movement interpolation
+    // Smooth 85 ms hero movement interpolation + 125 ms directional melee lunge!
     const stepT = Math.min(1, (nowMs - session.heroStepAt) / 85);
     const ease = 1 - Math.pow(1 - stepT, 3);
-    const interpHeroX = session.prevHeroX + (session.heroX - session.prevHeroX) * ease;
-    const interpHeroY = session.prevHeroY + (session.heroY - session.prevHeroY) * ease;
+    const lungeElapsed = nowMs - this.lungeStartAt;
+    const lungeAmt = lungeElapsed >= 0 && lungeElapsed < 125 ? Math.sin((lungeElapsed / 125) * Math.PI) * 0.28 : 0;
+    const interpHeroX = session.prevHeroX + (session.heroX - session.prevHeroX) * ease + this.lungeDx * lungeAmt;
+    const interpHeroY = session.prevHeroY + (session.heroY - session.prevHeroY) * ease + this.lungeDy * lungeAmt;
 
     let count = 0;
     const pushTile = (
@@ -1078,6 +1118,14 @@ export class WebGL2DungeonRenderer {
         ctx.beginPath();
         ctx.arc(cx, cy, rad, 0, Math.PI * 2);
         ctx.stroke();
+      } else if (fx.kind === "projectile") {
+        // Crisp thrown weapon / arrow flight glinting trail
+        const r = tilePx * (0.24 - age * 0.1);
+        ctx.globalAlpha = alpha * 0.72;
+        ctx.fillStyle = fx.color;
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(2, r), 0, Math.PI * 2);
+        ctx.fill();
       } else {
         // Energy beam bolt with luminous outer halo + incandescent white core
         const outerR = tilePx * (0.36 - age * 0.14);
@@ -1092,6 +1140,47 @@ export class WebGL2DungeonRenderer {
         ctx.arc(cx, cy, Math.max(2, outerR * 0.44), 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.restore();
+    }
+
+    // Crisp white hit-flash impact flares over damaged monsters
+    for (let i = this.hitFlashes.length - 1; i >= 0; i--) {
+      const hf = this.hitFlashes[i];
+      const age = (nowMs - hf.bornAt) / hf.durationMs;
+      if (age >= 1) {
+        this.hitFlashes.splice(i, 1);
+        continue;
+      }
+      const cx = (hf.x - camLeft + 0.5) * tilePx;
+      const cy = (hf.y - camTop + 0.5) * tilePx;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = (1 - age) * 0.82;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(cx, cy, tilePx * (0.36 + age * 0.12), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Expanding cyan radar sonar pulse on r / Search
+    for (let i = this.searchPulses.length - 1; i >= 0; i--) {
+      const sp = this.searchPulses[i];
+      const age = (nowMs - sp.bornAt) / sp.durationMs;
+      if (age >= 1) {
+        this.searchPulses.splice(i, 1);
+        continue;
+      }
+      const cx = (sp.x - camLeft + 0.5) * tilePx;
+      const cy = (sp.y - camTop + 0.5) * tilePx;
+      const rad = tilePx * (0.35 + age * 1.85);
+      ctx.save();
+      ctx.globalAlpha = (1 - age) * 0.72;
+      ctx.strokeStyle = "#4cecff";
+      ctx.lineWidth = Math.max(2, tilePx * 0.065 * (1 - age * 0.5));
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
     }
 

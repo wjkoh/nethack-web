@@ -54,7 +54,7 @@ export interface ZapEffectEvent {
   x: number;
   y: number;
   tileId: number;
-  kind: "beam" | "explosion" | "shield";
+  kind: "beam" | "explosion" | "shield" | "projectile";
   label: string;
   color: string;
   seq: number;
@@ -216,6 +216,7 @@ export class NetHackBrowserSession {
   private invWinId: number | null = null;
   private calloutId = 1;
   private zapEffectSeq = 0;
+  private batchTransientCoords = new Map<string, number>();
   private levelJustCleared = false;
   private readonly cb: SessionCallbacks;
 
@@ -343,6 +344,15 @@ export class NetHackBrowserSession {
 
   public applyEvents(events: ReturnType<typeof decodeCommandBatch>): void {
     this.zapEffectSeq = 0;
+    // Detect transient projectile flights (thrown daggers/arrows/darts written then erased in the same flush)
+    const glyphCounts = new Map<string, number>();
+    for (const ev of events) {
+      if (ev.op === WEB_OP.PRINT_GLYPH) {
+        const k = `${ev.x},${ev.y}`;
+        glyphCounts.set(k, (glyphCounts.get(k) || 0) + 1);
+      }
+    }
+    this.batchTransientCoords = glyphCounts;
     // Pre-sync authoritative C u.ux/u.uy from HERO_TELEM before processing PUTSTR / STATUS_COND
     // so bubbles and callouts anchor to the hero's NEW tile even when invisible, blind, or hidden!
     let latestHeroTelem: HeroTelemEvent | null = null;
@@ -538,6 +548,20 @@ export class NetHackBrowserSession {
         y: ev.y,
         tileId: ev.fgTile,
         ...zapFx,
+        seq: this.zapEffectSeq++,
+      });
+    } else if (
+      ev.fgTile >= 789 &&
+      ev.fgTile < 1272 &&
+      (this.batchTransientCoords.get(`${ev.x},${ev.y}`) || 0) >= 2
+    ) {
+      this.cb.onZapEffect?.({
+        x: ev.x,
+        y: ev.y,
+        tileId: ev.fgTile,
+        kind: "projectile",
+        label: "projectile",
+        color: "#ffe270",
         seq: this.zapEffectSeq++,
       });
     }

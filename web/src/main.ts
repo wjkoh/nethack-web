@@ -538,6 +538,25 @@ const session = new NetHackBrowserSession({
   },
   onMessage(text) {
     if (isEngineNoiseMessage(text)) return;
+    // Contextual layered SFX triggered by dungeon events
+    const lowSfx = text.toLowerCase();
+    if (/\b(crash|shatter|splinter|breaks down)\b/.test(lowSfx)) {
+      audio.playDoor(true);
+      renderer.triggerShake(0.16, 160);
+    } else if (lowSfx === "the door opens." || lowSfx === "the door closes.") {
+      audio.playDoor(false);
+    } else if (/\b(fountain|water|splash|sink)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
+      audio.playFountain();
+    } else if (/\b(tastes |drink|quaff)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
+      audio.playPotion();
+    } else if (/\b(as you read the scroll|scroll vanishes|scroll turns)\b/.test(lowSfx)) {
+      audio.playScroll();
+    } else if (/\b(pray|altar|pleased|reconciled|smiles upon|sacrifice)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
+      audio.playAltar();
+    } else if (/\b(bear trap|falling rock|pit|dart|arrow hits|land mine|trap closes)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
+      audio.playTrap();
+      renderer.triggerShake(0.18, 170);
+    }
     if (msgPanelEl.classList.contains("hidden")) {
       unreadLogCount = Math.min(99, unreadLogCount + 1);
       logUnreadEl.textContent = String(unreadLogCount);
@@ -618,10 +637,16 @@ const session = new NetHackBrowserSession({
   },
   onZapEffect(fx) {
     renderer.addZapEffect(fx);
+    if (fx.seq === 0 && (fx.kind === "beam" || fx.kind === "explosion")) {
+      audio.playWand();
+    }
+    if (fx.kind === "explosion") {
+      renderer.triggerShake(0.24, 220);
+    }
     if (fx.kind === "beam" || fx.kind === "explosion") {
       renderer.spawnBurst(fx.x, fx.y, fx.color, fx.kind === "explosion" ? 8 : 3);
     }
-    if (pendingZapAttempt) {
+    if (pendingZapAttempt && fx.kind !== "projectile") {
       pendingZapAttempt.hadBeam = true;
       if (!pendingZapAttempt.beamLabel || fx.kind === "beam") {
         pendingZapAttempt.beamLabel = fx.label;
@@ -637,7 +662,21 @@ const session = new NetHackBrowserSession({
       audio.playMiss();
     } else if (c.text === "HIT!" || c.text === "SLAIN!") {
       audio.playHit(c.text === "SLAIN!");
-      renderer.spawnBurst(session.heroX, session.heroY, "#ff5a6e", 10);
+      renderer.spawnBurst(c.x, c.y, "#ff5a6e", 10);
+    } else if (/^-\d+$/.test(c.text)) {
+      const dmg = Math.abs(Number(c.text));
+      const hitHero = Math.round(c.x) === session.heroX && Math.round(c.y + 0.55) === session.heroY;
+      if (hitHero) {
+        audio.playDamage(dmg >= 4);
+        renderer.triggerShake(dmg >= 6 ? 0.24 : 0.14, dmg >= 6 ? 200 : 140);
+      } else {
+        audio.playHit(false);
+        renderer.triggerHitFlash(c.x, c.y + 0.55);
+        renderer.spawnBurst(c.x, c.y + 0.55, "#ff5a6e", 7);
+      }
+    } else if (c.text === "TRAPPED!" || c.text === "IN LAVA!") {
+      audio.playTrap();
+      renderer.triggerShake(0.2, 180);
     } else if (c.text === "LEVEL UP!") {
       audio.playChime();
       renderer.spawnBurst(session.heroX, session.heroY, "#2ce8f5", 16);
@@ -791,6 +830,7 @@ function handlePromptState(req: InputRequest | null): void {
         const outcome = describeSilentZapOutcome(attempt, session);
         pushSyntheticHeroBubble(outcome.text, outcome.tone);
         if (!attempt.hadBeam) {
+          audio.playWand();
           const delta = attempt.dirKey ? DIR_KEY_TO_DELTA[attempt.dirKey] : null;
           const bx = delta ? session.heroX + delta[0] : session.heroX;
           const by = delta ? session.heroY + delta[1] : session.heroY;
@@ -1874,7 +1914,16 @@ function renderHud(): void {
   msgLogEl.scrollTop = msgLogEl.scrollHeight;
 
   heroTitleEl.textContent = session.getStatusStr(BL_FIELD.TITLE, activeHeroName);
-  dlvlBadgeEl.textContent = session.getStatusStr(BL_FIELD.LEVELDESC, "Dlvl:1");
+  const dlvl = session.getStatusStr(BL_FIELD.LEVELDESC, "Dlvl:1");
+  dlvlBadgeEl.textContent = dlvl;
+  const lowDlvl = dlvl.toLowerCase();
+  audio.setBiome(
+    /gehennom|valley|orcus|vlad|asmodeus|baalz|juiblex|sanctum/.test(lowDlvl)
+      ? "gehennom"
+      : /mine|soko/.test(lowDlvl)
+      ? "mines"
+      : "main"
+  );
 
   const [hp, hpMax] = session.getHP();
   hpTextEl.textContent = `${hp}/${hpMax}`;
@@ -3157,7 +3206,7 @@ document.getElementById("btn-mode-ascii")!.onclick = () => setMode("ascii");
 document.getElementById("btn-keys-mode")!.onclick = () =>
   applyControlMode(controlMode === "modern" ? "classic" : "modern");
 document.getElementById("btn-mute")!.onclick = (e) => {
-  audio.muted = !audio.muted;
+  audio.setMuted(!audio.muted);
   (e.currentTarget as HTMLButtonElement).textContent = audio.muted ? "Muted" : "SFX";
 };
 document.getElementById("btn-actions")!.onclick = () => toggleActionsDeck();
@@ -3184,6 +3233,8 @@ document.getElementById("btn-inv")!.onclick = () => openCenteredInventory();
 document.getElementById("btn-inv-close")!.onclick = () => invDrawerEl.classList.add("hidden");
 document.getElementById("btn-search")!.onclick = () => {
   clearPersistentBubbles();
+  audio.playSearch();
+  renderer.triggerSearchPulse(session.heroX, session.heroY);
   session.sendKey("s");
 };
 document.getElementById("btn-wait")!.onclick = () => {
@@ -3458,7 +3509,11 @@ window.addEventListener("keydown", (e) => {
     clearPersistentBubbles();
     markMoveAttempt();
     const d = keyToDelta[arrowMap[e.key]];
-    if (d) lastInteractedTile = { x: session.heroX + d[0], y: session.heroY + d[1] };
+    if (d) {
+      lastInteractedTile = { x: session.heroX + d[0], y: session.heroY + d[1] };
+      const tgt = session.getCell(lastInteractedTile.x, lastInteractedTile.y);
+      if (tgt && isCellHostile(tgt)) renderer.triggerHeroLunge(d[0], d[1]);
+    }
     session.sendKey(arrowMap[e.key]);
     return;
   }
@@ -3523,7 +3578,11 @@ window.addEventListener("keydown", (e) => {
       clearPersistentBubbles();
       markMoveAttempt();
       const d = keyToDelta[wasdMap[low]];
-      if (d) lastInteractedTile = { x: session.heroX + d[0], y: session.heroY + d[1] };
+      if (d) {
+        lastInteractedTile = { x: session.heroX + d[0], y: session.heroY + d[1] };
+        const tgt = session.getCell(lastInteractedTile.x, lastInteractedTile.y);
+        if (tgt && isCellHostile(tgt)) renderer.triggerHeroLunge(d[0], d[1]);
+      }
       session.sendKey(wasdMap[low]);
       return;
     }
@@ -3545,6 +3604,8 @@ window.addEventListener("keydown", (e) => {
     if (low === "r") {
       e.preventDefault();
       clearPersistentBubbles();
+      audio.playSearch();
+      renderer.triggerSearchPulse(session.heroX, session.heroY);
       session.sendKey("s");
       return;
     }
@@ -3572,6 +3633,11 @@ window.addEventListener("keydown", (e) => {
     if (d) {
       markMoveAttempt();
       lastInteractedTile = { x: session.heroX + d[0], y: session.heroY + d[1] };
+      const tgt = session.getCell(lastInteractedTile.x, lastInteractedTile.y);
+      if (tgt && isCellHostile(tgt)) renderer.triggerHeroLunge(d[0], d[1]);
+    } else if (e.key === "s") {
+      audio.playSearch();
+      renderer.triggerSearchPulse(session.heroX, session.heroY);
     }
     session.sendKey(e.key);
   }
