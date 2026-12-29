@@ -294,7 +294,7 @@ export function findAdjacentStuckBoulder(
  * 7. Find an adjacent visible disarmable trap so hero can Untrap it without the compass picker.
  */
 const DISARMABLE_TRAP_RE =
-  /\b(bear ?trap|dart trap|arrow trap|land mine|squeaky board|rolling boulder trap|rust trap|falling rock trap|sleeping gas trap|fire trap)\b/i;
+  /\b(bear ?trap|dart trap|arrow trap|land mine|squeaky board|rolling boulder trap|rust trap|falling rock trap|sleeping gas trap|fire trap|spider web|web)\b/i;
 
 export function findAdjacentDisarmableTrap(
   heroX: number,

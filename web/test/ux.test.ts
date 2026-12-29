@@ -27,7 +27,7 @@ import {
   hasNearbyShopkeeper,
   summarizeUnpaidItems,
 } from "../src/ui/contextBubble.ts";
-import { classifyItemCategory, parseInventoryItems } from "../src/ui/inventory.ts";
+import { buildVerbsForItem, classifyItemCategory, parseInventoryItems } from "../src/ui/inventory.ts";
 import {
   classifyMessageToWorldBubble,
   describeMovementRestriction,
@@ -953,5 +953,50 @@ assert.equal(
   "Bag of holding must take priority over plain sack"
 );
 assert.equal(findStashBagSlot([{ slot: "b", text: "b - a cursed bag of holding" }]), null);
+
+// 35. Regression tests for full Tutorial 1/2 & 13-Class Ascension QA findings
+// 35.1 Spider web must trigger adjacent disarmable trap Untrap
+const WEB_TRAP_ID = 1352;
+fakeMeta.tiles[WEB_TRAP_ID] = { id: WEB_TRAP_ID, x: 0, y: 0, sheet: "other", name: "web", light: null };
+setTile(13, 6, WEB_TRAP_ID);
+const adjWeb = findAdjacentDisarmableTrap(13, 5, (x, y) => cells[y * MAP_COLS + x] || null, fakeMeta);
+assert.ok(adjWeb && adjWeb.dirKey === "j" && /web/i.test(adjWeb.name), "Spider web must surface pre-aimed Untrap");
+setTile(13, 6, FLOOR_ID);
+
+// 35.2 extractDeathCause must filter wizard-mode score boilerplate & capture Ascension / Astral survival
+assert.equal(
+  extractDeathCause([
+    "You offer the Amulet of Yendor to Anhur...",
+    "You ascend to the status of Demigod...",
+    "Since you were in wizard mode, the score list will not be checked.",
+  ]),
+  "You ascend to the status of Demigod..."
+);
+assert.match(
+  extractDeathCause([
+    "Manannan Mac Lir accepts your gift, and gains dominion over Lugh...",
+    "Fortunately, Manannan Mac Lir permits you to live...",
+    "Since you were in wizard mode, the score list will not be checked.",
+  ]),
+  /permits you to live/i
+);
+
+// 35.3 Container menu raw NetHack strings cleaned
+assert.equal(
+  classifyDoWhatOption("r - both reversed; put in, then take out", "r", "Do what with the large box?").label,
+  "Put In, Then Take Out"
+);
+assert.equal(
+  classifyDoWhatOption("s - stash one item into the large box", "s", "Do what with the large box?").label,
+  "Stash One Item"
+);
+
+// 35.4 Spellbook verb & missile Quiver verb in Bag
+const bookVerbs = buildVerbsForItem("Spellbooks", "a spellbook of light", "c");
+assert.equal(bookVerbs[0].label, "Read Spellbook");
+const arrowVerbs = buildVerbsForItem("Weapons", "12 +0 arrows", "d");
+assert.ok(arrowVerbs.some((v) => v.label === "Quiver" && v.keys === "Qd"), "Missiles must offer Quiver verb");
+const rockVerbs = buildVerbsForItem("Other", "15 rocks", "e");
+assert.ok(rockVerbs.some((v) => v.label === "Quiver" && v.keys === "Qe"), "Rocks must offer Quiver verb");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

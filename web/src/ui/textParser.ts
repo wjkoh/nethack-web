@@ -441,23 +441,28 @@ export function isEndgameDisclosurePrompt(question: string): boolean {
  */
 export function extractDeathCause(messages: ReadonlyArray<string>, exitBanner = ""): string {
   if (exitBanner.trim()) return exitBanner.trim();
+  const isBoilerplate = (m: string): boolean =>
+    /^(velkommen|welcome to nethack|since you were in (wizard|explore) mode|the score list will not be checked|be seeing you|goodbye|farwell|farewell|you may wish to|press space|continue)/i.test(
+      m.trim()
+    );
   const recent = messages
-    .slice(-6)
-    .filter((m) => m.trim().length > 0 && !/^(velkommen|welcome to nethack)/i.test(m.trim()));
+    .slice(-14)
+    .map((m) => m.trim())
+    .filter((m) => m.length > 0 && !isBoilerplate(m));
   const fatal = [...recent]
     .reverse()
     .find((m) =>
-      /die|dead|killed|slain|starv|drown|petrif|turn to stone|genocid|quit|ascend|escaped|poison|lava|choked|disintegrat/i.test(
+      /ascend to the status|demigod|gift of immortality|permits you to live|gains dominion|escaped the dungeon|went to your reward|die|dead|killed|slain|starv|drown|petrif|turn to stone|genocid|quit|poison|lava|choked|disintegrat/i.test(
         m
       )
     );
   if (fatal) {
     // Include the preceding cause line when the final line is just "You die..."
     const idx = recent.lastIndexOf(fatal);
-    if (/^you die/i.test(fatal.trim()) && idx > 0) {
-      return `${recent[idx - 1].trim()} ${fatal.trim()}`;
+    if (/^you die/i.test(fatal) && idx > 0) {
+      return `${recent[idx - 1]} ${fatal}`;
     }
-    return fatal.trim();
+    return fatal;
   }
   return recent[recent.length - 1] || "Perished in the Dungeons of Doom.";
 }
@@ -826,8 +831,9 @@ export function classifyDoWhatOption(
     low.includes("take something out") ||
     low.includes("put something in") ||
     low.includes("both; take out") ||
+    low.includes("both reversed") ||
     low.includes("reverse; put in") ||
-    low.includes("stash items") ||
+    low.includes("stash ") ||
     low.includes("look inside") ||
     low === "do nothing" ||
     low === "next container";
@@ -838,7 +844,10 @@ export function classifyDoWhatOption(
     if (low.includes("look inside")) return { label: "Look Inside", tier: "secondary", rank: 3 };
     if (low === "do nothing" || low === "help") return { label: stripped, tier: "hide", rank: 99 };
     if (low.includes("both; take out")) return { label: "Take Out, Then Put In", tier: "more", rank: 20 };
-    if (low.includes("reverse; put in")) return { label: "Put In, Then Take Out", tier: "more", rank: 21 };
+    if (low.includes("both reversed") || low.includes("reverse; put in")) {
+      return { label: "Put In, Then Take Out", tier: "more", rank: 21 };
+    }
+    if (low.includes("stash one item")) return { label: "Stash One Item", tier: "more", rank: 22 };
     if (low.includes("stash")) return { label: "Quick Stash Matching Items", tier: "more", rank: 22 };
     if (low.includes("next container")) return { label: "Next Container", tier: "more", rank: 23 };
     return { label: stripped, tier: "more", rank: 30 };

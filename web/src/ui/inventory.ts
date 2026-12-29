@@ -63,6 +63,9 @@ export function buildVerbsForItem(category: string, text: string, slot: string):
     case "Weapons":
       if (!equipped) verbs.push({ label: "Wield", hint: "w", keys: `w${slot}`, primary: true });
       else verbs.push({ label: "Unwield", hint: "w-", keys: "w-" });
+      if (/\b(arrows?|bolts?|darts?|daggers?|knife|knives|spears?|shuriken|boomerangs?|javelins?)\b/.test(low)) {
+        verbs.push({ label: "Quiver", hint: "Q", keys: `Q${slot}` });
+      }
       verbs.push({ label: "Throw", hint: "t", keys: `t${slot}` });
       break;
     case "Armor":
@@ -80,7 +83,7 @@ export function buildVerbsForItem(category: string, text: string, slot: string):
       verbs.push({ label: "Read", hint: "r", keys: `r${slot}`, primary: true });
       break;
     case "Spellbooks":
-      verbs.push({ label: "Study", hint: "r", keys: `r${slot}`, primary: true });
+      verbs.push({ label: "Read Spellbook", hint: "r", keys: `r${slot}`, primary: true });
       break;
     case "Wands":
       verbs.push({ label: "Zap", hint: "z", keys: `z${slot}`, primary: true });
@@ -97,7 +100,12 @@ export function buildVerbsForItem(category: string, text: string, slot: string):
       }
       break;
     default:
-      verbs.push({ label: "Use", hint: "a", keys: `a${slot}` });
+      if (/\b(rocks?|flint|sling bullets?|stones?)\b/.test(low)) {
+        verbs.push({ label: "Quiver", hint: "Q", keys: `Q${slot}`, primary: true });
+        verbs.push({ label: "Throw", hint: "t", keys: `t${slot}` });
+      } else {
+        verbs.push({ label: "Use", hint: "a", keys: `a${slot}` });
+      }
       break;
   }
 

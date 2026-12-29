@@ -149,13 +149,27 @@ const modalCardEl = document.getElementById("modal-card")!;
 const audio = new DungeonAudio();
 const renderer = new WebGL2DungeonRenderer(glCanvas, hudCanvas);
 
-const STARTER_ROLES = [
+const STARTER_ROLES: ReadonlyArray<{
+  role: string;
+  race: string;
+  gender: string;
+  align: string;
+  tag: string;
+  spriteLookup?: string;
+}> = [
   { role: "Valkyrie", race: "dwarf", gender: "female", align: "lawful", tag: "Best starter" },
   { role: "Barbarian", race: "human", gender: "male", align: "neutral", tag: "High HP melee" },
   { role: "Samurai", race: "human", gender: "male", align: "lawful", tag: "Katana + bow" },
   { role: "Wizard", race: "elf", gender: "female", align: "chaotic", tag: "Spells + cloak" },
   { role: "Rogue", race: "human", gender: "male", align: "chaotic", tag: "Daggers + stealth" },
   { role: "Archeologist", race: "dwarf", gender: "male", align: "lawful", tag: "Pick-axe + whip" },
+  { role: "Knight", race: "human", gender: "male", align: "lawful", tag: "Lance + jump" },
+  { role: "Monk", race: "human", gender: "female", align: "lawful", tag: "Martial arts + spells" },
+  { role: "Priest", race: "human", gender: "male", align: "neutral", tag: "BUC sense + mace" },
+  { role: "Healer", race: "gnome", gender: "female", align: "neutral", tag: "Healing + stethoscope" },
+  { role: "Ranger", race: "elf", gender: "female", align: "chaotic", tag: "Bow + cloak" },
+  { role: "Caveman", race: "human", gender: "male", align: "lawful", tag: "Club + sling", spriteLookup: "cave dweller" },
+  { role: "Tourist", race: "human", gender: "male", align: "neutral", tag: "Camera + gold" },
 ];
 
 type DeckCategory = "Combat" | "Items" | "Dungeon" | "Hero";
@@ -296,12 +310,15 @@ function getFocusableButtons(container: HTMLElement): HTMLButtonElement[] {
 
 function setContainerFocusedButton(
   container: HTMLElement,
-  targetBtn: HTMLButtonElement | null
+  targetBtn: HTMLButtonElement | null,
+  autoScroll = true
 ): void {
   container.querySelectorAll("button.kbd-focus").forEach((el) => el.classList.remove("kbd-focus"));
   if (!targetBtn) return;
   targetBtn.classList.add("kbd-focus");
-  targetBtn.scrollIntoView({ block: "nearest" });
+  if (autoScroll) {
+    targetBtn.scrollIntoView({ block: "nearest" });
+  }
 }
 
 function cycleContainerFocus(
@@ -318,7 +335,7 @@ function cycleContainerFocus(
         : btns.length - 1
       : (cur + delta + btns.length) % btns.length;
   const nextBtn = btns[nextIdx];
-  setContainerFocusedButton(container, nextBtn);
+  setContainerFocusedButton(container, nextBtn, true);
   return nextBtn;
 }
 
@@ -332,7 +349,8 @@ function initDialogKeyboardFocus(container: HTMLElement): void {
     btns.find((b) => b.classList.contains("primary")) ||
     btns.find((b) => b.classList.contains("prologue-cta")) ||
     btns[0];
-  setContainerFocusedButton(container, preferred);
+  setContainerFocusedButton(container, preferred, false);
+  container.scrollTop = 0;
 }
 
 const knownLockedDoors = new Set<string>();
@@ -340,6 +358,7 @@ const knownLockedContainers = new Set<string>();
 let recentShopDebtAlert = false;
 let faceDirty = false;
 let stuckBoulder: { levelEpoch: number; x: number; y: number } | null = null;
+let stuckDoor: { levelEpoch: number; x: number; y: number } | null = null;
 let deadEndSearchPos: { levelEpoch: number; x: number; y: number } | null = null;
 let lastTileWasDark = false;
 let offerExtinguishPos: { levelEpoch: number; x: number; y: number } | null = null;
@@ -350,6 +369,7 @@ function resetContextHints(): void {
   recentShopDebtAlert = false;
   faceDirty = false;
   stuckBoulder = null;
+  stuckDoor = null;
   deadEndSearchPos = null;
   lastTileWasDark = false;
   offerExtinguishPos = null;
@@ -608,15 +628,30 @@ const session = new NetHackBrowserSession({
     if (/\b(crash|shatter|splinter|breaks down)\b/.test(lowSfx)) {
       audio.playDoor(true);
       renderer.triggerShake(0.16, 160);
+      stuckDoor = null;
       clearResolvedLockedDoorsNearHero();
       renderFloorContextBar();
     } else if (lowSfx === "the door opens." || lowSfx === "the door closes." || /\b(unlock the door|succeed in unlocking)\b/.test(lowSfx)) {
       audio.playDoor(false);
       if (!lowSfx.includes("closes")) {
+        stuckDoor = null;
         clearResolvedLockedDoorsNearHero();
         renderFloorContextBar();
       }
+    } else if (/\bthe door resists\b/.test(lowSfx)) {
+      if (
+        lastInteractedTile &&
+        Math.max(Math.abs(lastInteractedTile.x - session.heroX), Math.abs(lastInteractedTile.y - session.heroY)) === 1 &&
+        isTileClosedDoor(lastInteractedTile.x, lastInteractedTile.y)
+      ) {
+        stuckDoor = { levelEpoch: session.levelEpoch, x: lastInteractedTile.x, y: lastInteractedTile.y };
+        renderFloorContextBar();
+      }
+    } else if (/\b(find a hidden|secret door|secret corridor|hidden passage)\b/.test(lowSfx)) {
+      deadEndSearchPos = null;
+      renderFloorContextBar();
     } else if (/\bdoor is locked\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
+      stuckDoor = null;
       recordDiscoveredLockedDoor();
       renderFloorContextBar();
     } else if (/\b(chest|box|it) is locked\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
@@ -698,7 +733,11 @@ const session = new NetHackBrowserSession({
             return;
           }
           const lines = prev.text.split("\n");
-          if (lines.length < 3) {
+          const sameContext =
+            !bubble.text.trim().endsWith("?") &&
+            !prev.text.trim().endsWith("?") &&
+            !(prev.tone === "loot" && bubble.tone !== "loot");
+          if (sameContext && lines.length < 3) {
             prev.text = `${prev.text}\n${bubble.text}`;
             if (bubble.priority > prev.priority || prev.tone === "lore") {
               prev.tone = bubble.tone;
@@ -794,7 +833,7 @@ const session = new NetHackBrowserSession({
     const endedInOutcome =
       isAscensionNarration(recentMsgs) ||
       recentMsgs.some((m) =>
-        /\b(you die|ascend to the status of|demigod|gift of immortality|went to your reward|escaped the dungeon)\b/i.test(
+        /\b(you die|ascend to the status of|demigod|gift of immortality|went to your reward|escaped the dungeon|permits you to live|gains dominion)\b/i.test(
           m
         )
       );
@@ -1552,6 +1591,7 @@ function renderInventoryDrawer(): void {
         vb.textContent = v.label;
         vb.onclick = (e) => {
           e.stopPropagation();
+          expandedInvSlot = null;
           invDrawerEl.classList.add("hidden");
           if (v.keys) {
             executeContextAction({
@@ -1877,6 +1917,35 @@ function renderFloorContextBar(): void {
           keys: `\x04${lockedDoor.dirKey}`,
         },
       });
+    }
+  }
+
+  // Context-aware Stuck Door retry (after "The door resists!" so one Space tap retries opening it)
+  if (!isTrapped && !hasAdjacentLockedDoor && stuckDoor) {
+    const dx = stuckDoor.x - session.heroX;
+    const dy = stuckDoor.y - session.heroY;
+    if (
+      stuckDoor.levelEpoch !== session.levelEpoch ||
+      Math.max(Math.abs(dx), Math.abs(dy)) !== 1 ||
+      !isTileClosedDoor(stuckDoor.x, stuckDoor.y)
+    ) {
+      stuckDoor = null;
+    } else {
+      const dirKey = deltaToDirKey(dx, dy);
+      if (dirKey) {
+        if (!featureLabel) featureLabel = "Stuck Door";
+        featureButtons.push({
+          label: "Open Door",
+          primary: true,
+          act: {
+            id: `retry_open_${stuckDoor.x}_${stuckDoor.y}`,
+            label: "Open Door",
+            icon: "o",
+            kind: "keys",
+            keys: `o${dirKey}`,
+          },
+        });
+      }
     }
   }
 
@@ -2562,9 +2631,14 @@ function renderPromptModal(req: InputRequest): void {
         const ascended =
           isAscensionNarration(session.messages.slice(-16)) ||
           /ascend to the status|demigod|immortality|went to your reward/i.test(cause);
+        const escaped =
+          !ascended &&
+          /escaped the dungeon|permits you to live|gains dominion/i.test(cause);
         const quit = /when you quit/i.test(metaYn.title) || /\bquit\b/i.test(cause);
         h.textContent = ascended
           ? "Victory! You Ascended!"
+          : escaped
+          ? "Escaped the Dungeon!"
           : quit
           ? "Run Ended"
           : "You Have Perished";
@@ -2810,10 +2884,13 @@ function renderPromptModal(req: InputRequest): void {
             firstHeaderItem.text.trim()
           )
       );
+      const cleanPrompt = (menu?.prompt || "").replace(/\s*\[[a-zA-Z0-9#?*-]+\]\s*$/, "").trim();
       const promotedTitle =
-        !menu?.prompt && firstHeaderItem && !isInvCategoryHdr ? firstHeaderItem.text.trim() : null;
+        !cleanPrompt && firstHeaderItem && !isInvCategoryHdr
+          ? firstHeaderItem.text.trim().replace(/\s*\[[a-zA-Z0-9#?*-]+\]\s*$/, "").trim()
+          : null;
       h.textContent =
-        menu?.prompt ||
+        cleanPrompt ||
         (isInvCategoryHdr ? "Inventory" : promotedTitle || (how === 0 ? "Dungeon Info" : "Choose an Option"));
       el.appendChild(h);
 
@@ -3428,11 +3505,14 @@ function showDeathSummaryModal(_exitCode: number): void {
   ].join(" ");
 
   const ripBlock = session.capturedDisclosures.find((d) => d.includes("REST") || d.includes("IN PEACE"));
-  const recentMsgs = session.messages.filter((m) => !isEngineNoiseMessage(m)).slice(-12);
+  const recentMsgs = session.messages.filter((m) => !isEngineNoiseMessage(m)).slice(-14);
   const deathMsg = extractDeathCause(recentMsgs, session.exitBanner);
   const ascended =
     isAscensionNarration(recentMsgs) ||
     /ascend to the status|demigod|gift of immortality|went to your reward/i.test(deathMsg);
+  const escaped =
+    !ascended &&
+    /escaped the dungeon|permits you to live|gains dominion/i.test(deathMsg);
 
   const hof = recordHallOfFame({
     hero: title,
@@ -3448,7 +3528,11 @@ function showDeathSummaryModal(_exitCode: number): void {
   const meta = renderer.getAtlasMeta();
 
   const morgueText = [
-    `=== NetHack 5.0.1 Run Morgue ===`,
+    ascended
+      ? "=== NetHack 5.0.1 Ascension Record ==="
+      : escaped
+      ? "=== NetHack 5.0.1 Dungeon Escape Record ==="
+      : "=== NetHack 5.0.1 Run Morgue ===",
     `Hero:   ${title} (${align})`,
     `Outcome: ${deathMsg}`,
     `Depth:  ${dlvl} | Turns: ${turns} | XP: ${xp} | Gold: ${gold} Au`,
@@ -3466,12 +3550,20 @@ function showDeathSummaryModal(_exitCode: number): void {
   showModal((el) => {
     const h = document.createElement("h3");
     h.className = "modal-title";
-    h.textContent = ascended ? "Victory! You Ascended!" : "You Have Perished";
+    h.textContent = ascended
+      ? "Victory! You Ascended!"
+      : escaped
+      ? "Escaped the Dungeon!"
+      : "You Have Perished";
     el.appendChild(h);
 
     const banner = document.createElement("div");
-    banner.className = ascended ? "morgue-banner ascended" : "morgue-banner";
-    const modeTag = ascended ? "Ascended to Demigodhood" : "Pure Permadeath";
+    banner.className = ascended || escaped ? "morgue-banner ascended" : "morgue-banner";
+    const modeTag = ascended
+      ? "Ascended to Demigodhood"
+      : escaped
+      ? "Survived & Escaped"
+      : "Pure Permadeath";
     banner.innerHTML = `<div><strong>${title}</strong> · ${dlvl} · ${modeTag}</div><div class="morgue-cause">${deathMsg}</div>`;
     el.appendChild(banner);
 
@@ -3500,7 +3592,7 @@ function showDeathSummaryModal(_exitCode: number): void {
     attrLine.textContent = `Attributes: ${attrs}`;
     const heroSplit = document.createElement("div");
     heroSplit.className = "morgue-memorial-row";
-    if (ascended) {
+    if (ascended || escaped) {
       heroSplit.appendChild(
         buildAscensionCrestSvg({
           name: title,
@@ -3690,10 +3782,18 @@ function showStartModal(notice?: string): void {
 
     const grid = document.createElement("div");
     grid.className = "role-grid";
+    const atlas = renderer.getAtlasMeta();
     for (const r of STARTER_ROLES) {
       const btn = document.createElement("button");
       btn.className = "role-btn";
-      btn.innerHTML = `<strong>${r.role}</strong><span>${r.race} ${r.gender} · ${r.tag}</span>`;
+      const roleTid = findTileIdByName(atlas, r.spriteLookup || r.role);
+      if (roleTid !== null) {
+        btn.appendChild(makeTileSpriteEl(roleTid, atlas));
+      }
+      const txt = document.createElement("div");
+      txt.className = "role-btn-text";
+      txt.innerHTML = `<strong>${r.role}</strong><span>${r.race} · ${r.tag}</span>`;
+      btn.appendChild(txt);
       btn.onclick = () => {
         const isWizardQA = new URLSearchParams(window.location.search).get("wizard") === "1";
         activeHeroName = isWizardQA ? "root" : nameInput.value.trim() || "Astrid";
@@ -3701,8 +3801,8 @@ function showStartModal(notice?: string): void {
         skipEndgameMessagePause = false;
         hideModal();
         const argv = isWizardQA
-          ? ["-D", "-u", "root", "-p", r.role, "-r", r.race, "-g", r.gender, "-a", r.align]
-          : ["-u", activeHeroName, "-p", r.role, "-r", r.race, "-g", r.gender, "-a", r.align];
+          ? ["-D", "-u", "root", "-p", r.role, "-r", r.race, "-@"]
+          : ["-u", activeHeroName, "-p", r.role, "-r", r.race, "-@"];
         session.start(argv, pendingImportFiles);
         pendingImportFiles = undefined;
       };
@@ -3794,7 +3894,10 @@ document.addEventListener("mousedown", (e) => {
 document.getElementById("btn-explore")!.onclick = () =>
   executeContextAction({ id: "exp", label: "Explore", icon: "*", kind: "auto_explore" });
 document.getElementById("btn-inv")!.onclick = () => openCenteredInventory();
-document.getElementById("btn-inv-close")!.onclick = () => invDrawerEl.classList.add("hidden");
+document.getElementById("btn-inv-close")!.onclick = () => {
+  expandedInvSlot = null;
+  invDrawerEl.classList.add("hidden");
+};
 document.getElementById("btn-search")!.onclick = () => {
   clearPersistentBubbles();
   audio.playSearch();
@@ -4165,6 +4268,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     e.preventDefault();
     if (!invDrawerEl.classList.contains("hidden")) {
+      expandedInvSlot = null;
       invDrawerEl.classList.add("hidden");
       return;
     }
