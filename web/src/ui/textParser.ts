@@ -196,6 +196,14 @@ export function parseItemDescription(rawText: string): ParsedItem {
     }
   }
 
+  // Shop bill prefix ("16 zm, a brass lantern", "200 zorkmids, 2 scrolls of identify")
+  const billPrefix = s.match(/^(\d+)\s+(?:zm|zorkmids?),?\s+(.+)$/i);
+  if (billPrefix) {
+    price = parseInt(billPrefix[1], 10);
+    unpaid = true;
+    s = billPrefix[2].trim();
+  }
+
   // Leading article or quantity ("a ", "an ", "the ", "3 ")
   const qtyMatch = s.match(/^(\d+)\s+(.*)$/);
   if (qtyMatch) {

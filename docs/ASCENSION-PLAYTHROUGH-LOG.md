@@ -10,7 +10,7 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 | Milestone | Status | Deepest Floor / Event | Verified `.nhsav` Checkpoint |
 | --- | --- | --- | --- |
 | 1. Early Dungeon (Dlvl 1 to 5) | Done | Dlvl 5 reached, XP Lv 3, AC 2, HP 34/34 | `dlvl05_entry.nhsav` |
-| 2. Gnomish Mines and Minetown | In progress | Reached **Minetown** (Dlvl 7), XP Lv 4, HP 46/46, Towel + Bag + Oak Wand | `minetown_entry.nhsav` |
+| 2. Gnomish Mines and Minetown | In progress | Cleared Minetown (bought Brass Lantern from Izchak, verified Temple & shops), descended to **Dlvl 8** toward Mine's End | `mines_below_entry.nhsav` |
 | 3. Oracle, Excalibur, and Sokoban | Pending | — | — |
 | 4. Mid-Game, Valkyrie Quest, and Medusa | Pending | — | — |
 | 5. Castle and Valley of the Dead | Pending | — | — |
@@ -43,9 +43,12 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 8. **Orange gems and tin tools offered Eat in floor bar, Force Lock needed 2 clicks, and Go to Stairs paused silently on hostiles** (Turns 1207 to 1385 on Gnomish Mines 1, screenshots `mines1_box_force.png` and `mines1_e1.png`, commit `e809783`):
    - **Symptom**: Stepping on `an orange gem` rendered `Orange Gem | Pick Up | Eat` because the floor edible regex matched `/\b(orange|tin)\b/i` without excluding non-edible nouns (gems, potions, whistles, kits). Clicking `Force Lock` on a locked box opened a secondary confirmation modal focused on `Done` instead of `Yes`, and `Go to Stairs Down` cancelled silently when a hostile was within 7 tiles.
    - **Fix**: Added `isEdibleItemName` in `web/src/ui/inventory.ts` and shared it with `web/src/main.ts`; pre-armed `ynAuto` (`force its lock?` -> `y`) on `#floor-bar` `Force Lock`; added a clear `"Hostile monster nearby — travel paused."` bubble in `goto_feature`; added regression tests in `web/test/ux.test.ts`.
-9. **Auto-Explore looped back to known locked doors in Minetown and stepped into vapor clouds** (Turns 1606 and 1891 on Mines 2 and Minetown, screenshots `mines02_e4.png`, `minetown_e5.png`, and `minetown_e6.png`):
+9. **Auto-Explore looped back to known locked doors in Minetown and stepped into vapor clouds** (Turns 1606 and 1891 on Mines 2 and Minetown, screenshots `mines02_e4.png`, `minetown_e5.png`, and `minetown_e6.png`, commit `6619bf5`):
    - **Symptom**: After discovering a locked door in Minetown (where kicking doors angers Watchmen), pressing `F` repeatedly walked Astrid right back to the same locked door instead of exploring the open town streets. In addition, `isCellWalkable` routed Auto-Explore through lingering vapor clouds, triggering `"Step into that vapor cloud?"` prompts.
    - **Fix**: Passed current-level `knownLockedDoors` coordinates into `findAutoExploreTarget` in `web/src/engine/pathfinding.ts` and `web/src/main.ts` so Auto-Explore skips known locked doors; excluded `cloud` tiles from `isCellWalkable` auto-travel; added regression tests in `web/test/ux.test.ts`.
+10. **Shop Pay Bill modal mangled `"16 zm, a brass lantern"` into `"16× Zm, a Brass Lantern"`** (Turn 2231 in Izchak's lighting store in Minetown, screenshot `izchak_pay_bill.png`):
+   - **Symptom**: Opening `Pay Bill (16 Au)` displayed NetHack's itemized shop bill row `"16 zm, a brass lantern"` as quantity `16×` of an item named `"Zm, a Brass Lantern"` because `parseItemDescription` parsed any leading digits as quantity.
+   - **Fix**: Added leading shop bill prefix parsing (`/^(\d+)\s+(?:zm|zorkmids?),?\s+(.+)$/i`) in `parseItemDescription` inside `web/src/ui/textParser.ts`, setting `price` and `unpaid` cleanly while keeping the real item name and quantity; added regression tests in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 

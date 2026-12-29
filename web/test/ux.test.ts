@@ -1222,4 +1222,15 @@ assert.deepEqual(exploreWithDoor, { x: 11, y: 5 }, "Auto-Explore targets unknown
 const exploreSkippingLock = findAutoExploreTarget(lockGrid, { x: 10, y: 5 }, fakeMeta, new Set(["11,5"]));
 assert.deepEqual(exploreSkippingLock, { x: 9, y: 5 }, "Auto-Explore must skip known locked doors and continue to unexplored frontier");
 
+// 45. Shop billing menu rows ("16 zm, a brass lantern") parse price into badge instead of "16× Zm, ..."
+const billRow = parseItemDescription("16 zm, a brass lantern");
+assert.equal(billRow.qty, 1, "Shop bill price must not be parsed as item quantity");
+assert.equal(billRow.name, "Brass Lantern", "Shop bill item name must strip leading price prefix");
+assert.equal(billRow.price, 16, "Shop bill price must populate price badge");
+assert.equal(billRow.unpaid, true, "Shop bill row must mark unpaid");
+const multiBillRow = parseItemDescription("200 zorkmids, 2 scrolls of identify");
+assert.equal(multiBillRow.qty, 2);
+assert.equal(multiBillRow.price, 200);
+assert.equal(multiBillRow.name, "Scrolls of Identify");
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
