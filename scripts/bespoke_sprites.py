@@ -576,6 +576,220 @@ def paint_cockatrice() -> tuple[Image.Image, Image.Image]:
     return _finalize(img, emis, shadow_box=(6, 19, 17, 23), shadow_alpha=120)
 
 
+def paint_insect(
+    shell: tuple[int, int, int],
+    stripe: tuple[int, int, int] | None = None,
+    winged: bool = False,
+    glow: tuple[int, int, int] | None = None,
+) -> tuple[Image.Image, Image.Image]:
+    img, emis, d, ed = _new_pair()
+    if winged:
+        d.ellipse([6, 4, 12, 10], fill=(214, 236, 248, 255))
+        d.ellipse([12, 4, 18, 10], fill=(186, 214, 234, 255))
+    # Segmented abdomen, thorax, head
+    d.ellipse([4, 11, 11, 17], fill=_tint(shell, 0.92))
+    d.ellipse([10, 10, 15, 16], fill=_tint(shell, 1.08))
+    d.ellipse([14, 9, 19, 14], fill=_tint(shell, 1.16))
+    if stripe:
+        d.line([(6, 12), (6, 16)], fill=_tint(stripe, 1.05))
+        d.line([(9, 12), (9, 16)], fill=_tint(stripe, 1.05))
+    # 6 crisp insect legs
+    for lx in (7, 11, 15):
+        d.line([(lx, 16), (lx - 1, 19)], fill=_tint(shell, 0.65))
+        d.line([(lx + 1, 16), (lx + 2, 19)], fill=_tint(shell, 0.65))
+    # Antennae & glowing core/eyes
+    d.line([(18, 9), (20, 7)], fill=_tint(shell, 0.9))
+    d.point([(17, 11)], fill=_tint(glow, 1.1) if glow else (244, 62, 78, 255))
+    if glow:
+        ed.ellipse([6, 12, 13, 16], fill=_tint(glow, 0.85))
+    return _finalize(img, emis, shadow_box=(5, 18, 19, 22), shadow_alpha=115)
+
+
+def paint_sphere(core: tuple[int, int, int], ring: tuple[int, int, int], eyes: bool = False) -> tuple[Image.Image, Image.Image]:
+    img, emis, d, ed = _new_pair()
+    d.ellipse([5, 5, 18, 18], fill=_tint(ring, 1.0))
+    d.ellipse([7, 7, 16, 16], fill=_tint(core, 1.12))
+    d.ellipse([8, 8, 12, 12], fill=(248, 252, 255, 255))
+    ed.ellipse([6, 6, 17, 17], fill=_tint(core, 0.9))
+    if eyes:
+        d.rectangle([10, 10, 13, 13], fill=(22, 26, 40, 255))
+        for ex, ey in ((6, 3), (12, 2), (17, 4)):
+            d.line([(12, 6), (ex, ey)], fill=_tint(ring, 0.95))
+            d.point([(ex, ey)], fill=(255, 86, 104, 255))
+            ed.point([(ex, ey)], fill=(255, 62, 82, 255))
+    return _finalize(img, emis, shadow_box=(7, 19, 16, 22), shadow_alpha=90)
+
+
+def paint_serpent(body: tuple[int, int, int], accent: tuple[int, int, int], hood: bool = False) -> tuple[Image.Image, Image.Image]:
+    img, emis, d, ed = _new_pair()
+    # Coiled base + raised striking head
+    d.ellipse([5, 14, 18, 20], fill=_tint(body, 0.85))
+    d.ellipse([6, 12, 17, 18], fill=_tint(body, 1.0))
+    d.line([(12, 14), (13, 7)], fill=_tint(body, 1.08), width=3)
+    if hood:
+        d.ellipse([9, 5, 17, 11], fill=_tint(accent, 1.0))
+        d.ellipse([11, 6, 15, 10], fill=_tint(body, 1.1))
+    d.rectangle([11, 5, 16, 9], fill=_tint(body, 1.15))
+    d.point([(15, 6)], fill=(255, 226, 86, 255))
+    d.line([(16, 8), (19, 9)], fill=(236, 52, 72, 255))  # forked tongue
+    ed.point([(15, 6)], fill=(246, 202, 64, 255))
+    return _finalize(img, emis, shadow_box=(5, 18, 18, 22), shadow_alpha=120)
+
+
+def paint_elemental_or_vortex(color: tuple[int, int, int], vortex: bool = False) -> tuple[Image.Image, Image.Image]:
+    img, emis, d, ed = _new_pair()
+    if vortex:
+        d.polygon([(5, 6), (18, 6), (15, 13), (12, 19), (9, 13)], fill=_tint(color, 1.0))
+        d.line([(6, 8), (17, 8)], fill=_tint(color, 1.3, 18))
+        d.line([(8, 12), (15, 12)], fill=_tint(color, 1.25, 14))
+        d.line([(10, 16), (13, 16)], fill=_tint(color, 1.2, 10))
+        ed.polygon([(7, 7), (16, 7), (12, 17)], fill=_tint(color, 0.85))
+        return _finalize(img, emis, shadow_box=(7, 19, 16, 22), shadow_alpha=95)
+    # Towering elemental torso & swirling energy fists
+    d.polygon([(6, 8), (17, 8), (14, 19), (9, 19)], fill=_tint(color, 0.96))
+    d.ellipse([7, 4, 16, 12], fill=_tint(color, 1.14))
+    d.ellipse([4, 9, 8, 14], fill=_tint(color, 1.08))
+    d.ellipse([15, 9, 19, 14], fill=_tint(color, 0.88))
+    d.point([(10, 7), (13, 7)], fill=(255, 250, 220, 255))
+    ed.ellipse([8, 6, 15, 13], fill=_tint(color, 0.85))
+    return _finalize(img, emis, shadow_box=(6, 19, 17, 23), shadow_alpha=125)
+
+
+def paint_demon_or_angel(
+    body: tuple[int, int, int],
+    wing: tuple[int, int, int],
+    eye: tuple[int, int, int],
+    angelic: bool = False,
+) -> tuple[Image.Image, Image.Image]:
+    img, emis, d, ed = _new_pair()
+    # Dramatic spread wings
+    d.polygon([(2, 5), (9, 9), (8, 16), (3, 13)], fill=_tint(wing, 1.05))
+    d.polygon([(21, 5), (14, 9), (15, 16), (20, 13)], fill=_tint(wing, 0.86))
+    # Armored / muscular torso
+    d.rectangle([8, 9, 15, 18], fill=_tint(body, 1.0))
+    d.rectangle([8, 9, 11, 17], fill=_tint(body, 1.18, 8))
+    d.rectangle([8, 18, 10, 20], fill=_tint(body, 0.72))
+    d.rectangle([13, 18, 15, 20], fill=_tint(body, 0.72))
+    # Head + Halo or Horns
+    d.rectangle([9, 4, 14, 9], fill=_tint(body, 1.1))
+    if angelic:
+        d.ellipse([8, 1, 15, 3], outline=(255, 226, 98, 255))
+        ed.ellipse([8, 1, 15, 3], outline=(255, 212, 72, 255))
+    else:
+        d.line([(8, 2), (9, 4)], fill=(236, 220, 184, 255))
+        d.line([(15, 2), (14, 4)], fill=(236, 220, 184, 255))
+    d.point([(10, 6), (13, 6)], fill=_tint(eye, 1.1))
+    ed.point([(10, 6), (13, 6)], fill=_tint(eye, 1.0))
+    return _finalize(img, emis, shadow_box=(5, 19, 18, 23), shadow_alpha=140)
+
+
+def paint_ghost_or_wraith(color: tuple[int, int, int]) -> tuple[Image.Image, Image.Image]:
+    img, emis, d, ed = _new_pair()
+    d.chord([6, 4, 17, 15], start=180, end=360, fill=_tint(color, 1.1))
+    d.polygon([(6, 10), (17, 10), (16, 19), (13, 17), (11, 19), (8, 17), (6, 19)], fill=_tint(color, 0.94))
+    d.point([(9, 8), (14, 8)], fill=(120, 244, 255, 255))
+    ed.chord([7, 5, 16, 14], start=180, end=360, fill=_tint(color, 0.55))
+    ed.point([(9, 8), (14, 8)], fill=(96, 236, 255, 255))
+    return _finalize(img, emis, shadow_box=(7, 19, 16, 22), shadow_alpha=75)
+
+
+def paint_mind_flayer() -> tuple[Image.Image, Image.Image]:
+    img, emis, d, ed = _new_pair()
+    # Robed illithid with bulbous violet head & writhing facial tentacles
+    d.polygon([(7, 10), (16, 10), (18, 20), (5, 20)], fill=(48, 36, 86, 255))
+    d.line([(8, 11), (7, 19)], fill=(92, 68, 154, 255))
+    d.ellipse([8, 3, 15, 10], fill=(168, 108, 214, 255))
+    d.ellipse([9, 4, 13, 7], fill=(208, 148, 244, 255))
+    for tx in (9, 11, 12, 14):
+        d.line([(tx, 9), (tx + (1 if tx > 11 else -1), 13)], fill=(148, 86, 196, 255))
+    d.point([(10, 6), (13, 6)], fill=(255, 242, 128, 255))
+    ed.point([(10, 6), (13, 6)], fill=(255, 224, 96, 255))
+    return _finalize(img, emis, shadow_box=(5, 19, 18, 23), shadow_alpha=132)
+
+
+def paint_gem_or_rock(name: str) -> tuple[Image.Image, Image.Image]:
+    img, emis, d, ed = _new_pair()
+    low = name.lower()
+    is_rock = any(k in low for k in ("flint", "rock", "gray", "loadstone", "luckstone", "touchstone", "ore"))
+    col = _pick_color(name, (148, 158, 174) if is_rock else (96, 218, 246))
+    if is_rock:
+        d.polygon([(6, 13), (9, 9), (15, 9), (18, 14), (15, 18), (8, 18)], fill=_tint(col, 1.0))
+        d.polygon([(8, 10), (14, 10), (12, 13), (7, 13)], fill=_tint(col, 1.2, 8))
+        return _finalize(img, emis, shadow_box=(6, 17, 17, 21), shadow_alpha=110)
+    # Faceted sparkling jewel!
+    d.polygon([(12, 6), (18, 11), (12, 18), (6, 11)], fill=_tint(col, 1.0))
+    d.polygon([(12, 6), (15, 11), (12, 13), (9, 11)], fill=_tint(col, 1.32, 24))
+    d.point([(11, 8)], fill=(255, 255, 255, 255))
+    ed.polygon([(12, 7), (16, 11), (12, 16), (8, 11)], fill=_tint(col, 0.7))
+    return _finalize(img, emis, shadow_box=(7, 17, 16, 21), shadow_alpha=100)
+
+
+def paint_boulder_or_statue(is_statue: bool = False) -> tuple[Image.Image, Image.Image]:
+    img, emis, d, _ = _new_pair()
+    if is_statue:
+        d.rectangle([6, 17, 17, 20], fill=(122, 132, 148, 255))
+        d.rectangle([8, 9, 15, 17], fill=(154, 164, 182, 255))
+        d.rectangle([9, 4, 14, 9], fill=(176, 186, 204, 255))
+        d.line([(9, 4), (13, 4)], fill=(214, 224, 238, 255))
+        return _finalize(img, emis, shadow_box=(5, 19, 18, 23), shadow_alpha=135)
+    # Massive chiseled dungeon boulder
+    d.ellipse([3, 4, 20, 20], fill=(96, 108, 126, 255))
+    d.ellipse([5, 5, 17, 16], fill=(124, 136, 156, 255))
+    d.arc([5, 5, 18, 17], start=195, end=330, fill=(168, 180, 198, 255))
+    d.line([(8, 12), (13, 14), (15, 17)], fill=(58, 68, 84, 255))
+    return _finalize(img, emis, shadow_box=(3, 18, 20, 23), shadow_alpha=145)
+
+
+def paint_corpse_or_egg(is_egg: bool = False) -> tuple[Image.Image, Image.Image]:
+    img, emis, d, _ = _new_pair()
+    if is_egg:
+        d.ellipse([8, 8, 15, 18], fill=(236, 230, 214, 255))
+        d.ellipse([9, 9, 12, 13], fill=(252, 248, 238, 255))
+        return _finalize(img, emis, shadow_box=(8, 17, 15, 21), shadow_alpha=100)
+    # Classic meaty dungeon haunch / bone
+    d.ellipse([5, 10, 16, 18], fill=(176, 56, 68, 255))
+    d.ellipse([7, 11, 13, 15], fill=(214, 96, 106, 255))
+    d.line([(15, 13), (19, 11)], fill=(238, 232, 214, 255), width=2)
+    d.point([(19, 10), (20, 12)], fill=(246, 242, 228, 255))
+    return _finalize(img, emis, shadow_box=(5, 17, 18, 21), shadow_alpha=110)
+
+
+def paint_tool(name: str) -> tuple[Image.Image, Image.Image]:
+    img, emis, d, ed = _new_pair()
+    low = name.lower()
+    if "pick-axe" in low or "mattock" in low:
+        d.line([(6, 18), (15, 9)], fill=(144, 98, 58, 255), width=2)
+        d.arc([9, 4, 20, 15], start=250, end=25, fill=(184, 198, 218, 255), width=2)
+        return _finalize(img, emis, shadow_box=(6, 18, 17, 22), shadow_alpha=105)
+    if "unicorn horn" in low:
+        d.polygon([(6, 18), (18, 5), (19, 6), (9, 19)], fill=(236, 242, 252, 255))
+        ed.line([(9, 15), (18, 6)], fill=(168, 232, 255, 255))
+        return _finalize(img, emis, shadow_box=(6, 18, 17, 22), shadow_alpha=100)
+    if "candelabrum" in low:
+        d.rectangle([6, 17, 17, 19], fill=(236, 192, 72, 255))
+        d.line([(11, 10), (11, 17)], fill=(236, 192, 72, 255), width=2)
+        d.line([(6, 11), (17, 11)], fill=(236, 192, 72, 255), width=2)
+        for cx in (6, 11, 17):
+            d.rectangle([cx - 1, 7, cx, 11], fill=(244, 238, 224, 255))
+            d.point([(cx, 5), (cx, 6)], fill=(255, 206, 76, 255))
+            ed.rectangle([cx - 1, 5, cx, 7], fill=(255, 178, 52, 255))
+        return _finalize(img, emis, shadow_box=(6, 18, 17, 22), shadow_alpha=115)
+    if "bell" in low:
+        d.chord([6, 6, 17, 17], start=180, end=360, fill=(214, 224, 238, 255))
+        d.rectangle([6, 11, 17, 17], fill=(196, 208, 226, 255))
+        d.point([(11, 18), (12, 18)], fill=(238, 196, 72, 255))
+        return _finalize(img, emis, shadow_box=(6, 18, 17, 22), shadow_alpha=110)
+    if "mirror" in low or "looking glass" in low or "crystal ball" in low:
+        d.ellipse([6, 6, 17, 17], fill=(154, 226, 248, 255), outline=(228, 188, 76, 255), width=2)
+        d.line([(9, 9), (13, 13)], fill=(248, 252, 255, 255))
+        ed.ellipse([8, 8, 15, 15], fill=(92, 212, 246, 255))
+        return _finalize(img, emis, shadow_box=(6, 18, 17, 22), shadow_alpha=110)
+    # Musical instrument / whistle / horn / stethoscope
+    d.ellipse([6, 11, 15, 18], fill=(212, 168, 66, 255))
+    d.line([(12, 12), (18, 6)], fill=(238, 196, 84, 255), width=2)
+    return _finalize(img, emis, shadow_box=(6, 18, 17, 22), shadow_alpha=105)
+
+
 # =========================================================================
 # 3. Core Dungeon Items (Potions, Scrolls, Spellbooks, Wands, Rings, Amulets,
 #    Chests, Lamps, Gold, Keys, Food, Weapons, Armor)
@@ -1082,6 +1296,63 @@ def maybe_paint_bespoke_sprite(
             return paint_dragon(sc, belly, eye)
         if "mimic" in low:
             return paint_container("chest")
+        if "ant" in low or "beetle" in low:
+            is_fire = "fire" in low
+            return paint_insect((216, 72, 42) if is_fire else (96, 72, 54), glow=(255, 116, 46) if is_fire else None)
+        if "bee" in low or "wasp" in low or "hornet" in low:
+            return paint_insect((242, 196, 54), stripe=(36, 32, 42), winged=True)
+        if "spider" in low or "scorpion" in low or "centipede" in low:
+            return paint_insect((88, 62, 108) if "spider" in low else (164, 92, 52))
+        if "gas spore" in low:
+            return paint_sphere((146, 212, 134), (92, 148, 86))
+        if "freezing sphere" in low:
+            return paint_sphere((148, 242, 255), (62, 176, 236))
+        if "flaming sphere" in low:
+            return paint_sphere((255, 186, 68), (232, 74, 38))
+        if "shocking sphere" in low:
+            return paint_sphere((188, 224, 255), (104, 152, 248))
+        if "beholder" in low:
+            return paint_sphere((182, 76, 196), (112, 44, 132), eyes=True)
+        if "hell hound" in low or "cerberus" in low:
+            return paint_dog((196, 52, 44), scale="wolf", glow_eyes=True)
+        if "dingo" in low:
+            return paint_dog((198, 148, 82), scale="med")
+        if any(k in low for k in ("jaguar", "lynx", "panther", "tiger", "displacer")):
+            coat = (48, 52, 68) if ("panther" in low or "displacer" in low) else (226, 146, 58)
+            return paint_cat(coat, small=False)
+        if any(k in low for k in ("snake", "viper", "cobra", "python", "naga", "worm", "eel")):
+            col = (156, 78, 192) if "purple" in low else ((58, 168, 82) if "snake" in low or "naga" in low else (164, 118, 66))
+            return paint_serpent(col, (226, 186, 74), hood=("cobra" in low or "naga" in low))
+        if "vortex" in low:
+            col = (244, 108, 42) if "fire" in low else ((134, 232, 255) if "ice" in low else ((184, 112, 246) if "energy" in low else (176, 188, 206)))
+            return paint_elemental_or_vortex(col, vortex=True)
+        if "elemental" in low:
+            col = (246, 114, 42) if "fire" in low else ((64, 192, 242) if "water" in low else ((146, 116, 82) if "earth" in low else (206, 236, 252)))
+            return paint_elemental_or_vortex(col, vortex=False)
+        if "mind flayer" in low:
+            return paint_mind_flayer()
+        if "angel" in low or "archon" in low or "couatl" in low or "ki-rin" in low:
+            return paint_demon_or_angel((236, 238, 246), (248, 242, 214), (96, 232, 255), angelic=True)
+        if any(k in low for k in ("balrog", "demon", "devil", "marilith", "vrock", "hezrou", "nalfeshnee", "succubus", "incubus", "imp", "manes", "pit fiend", "horned", "asmodeus", "baalzebub", "orcus", "demogorgon", "gargoyle")):
+            body = (126, 134, 152) if "gargoyle" in low else (186, 42, 54)
+            return paint_demon_or_angel(body, (92, 34, 46) if "gargoyle" not in low else (92, 102, 118), (255, 198, 68), angelic=False)
+        if any(k in low for k in ("ghost", "wraith", "shade", "barrow wight", "nazgul")):
+            return paint_ghost_or_wraith((158, 224, 242) if "ghost" in low else (126, 92, 186))
+        if "mummy" in low:
+            return paint_humanoid_monster((214, 202, 172), (192, 178, 146), (138, 122, 92), weapon="none", glow_eyes=(246, 204, 72))
+        if "golem" in low:
+            col = _pick_color(name, (146, 156, 174))
+            return paint_humanoid_monster(col, col, (224, 184, 72), weapon="none", glow_eyes=(255, 214, 86))
+        if any(k in low for k in ("giant", "titan", "ettin", "cyclops", "minotaur")):
+            return paint_humanoid_monster((186, 132, 94), (104, 72, 52), (214, 172, 72), ears="horns" if "minotaur" in low else "normal", weapon="axe")
+        if "priest" in low or "oracle" in low:
+            return paint_humanoid_monster((232, 192, 148), (222, 220, 214), (242, 198, 76), weapon="staff", glow_eyes=(255, 232, 134))
+        if "elf" in low or "elven" in low or "hobbit" in low or "medusa" in low or "bugbear" in low or "gremlin" in low:
+            col = (54, 146, 78) if ("elf" in low or "elven" in low or "medusa" in low) else (138, 96, 58)
+            return paint_humanoid_monster((228, 192, 154) if "gremlin" not in low else (96, 154, 92), col, (228, 188, 76), ears="pointy", weapon="sword" if "elf" in low else "dagger")
+        if "unicorn" in low or "pegasus" in low or "centaur" in low:
+            coat = (238, 240, 248) if ("white" in low or "pegasus" in low) else ((64, 68, 84) if "black" in low else (178, 184, 196))
+            return paint_horse(coat, armored=False)
         return None
 
     if sheet == "objects":
@@ -1106,15 +1377,21 @@ def maybe_paint_bespoke_sprite(
             return paint_lamp(magic=(global_id == 1019))
         if global_id == 1229:
             return paint_gold()
-        if global_id in (1055, 1068, 1069, 1070, 1082, 1083, 1084, 1085, 1086, 1087):
+        if 1230 <= global_id <= 1265:
+            return paint_gem_or_rock(name)
+        if global_id == 1266:
+            return paint_boulder_or_statue(is_statue=False)
+        if global_id == 1267:
+            return paint_boulder_or_statue(is_statue=True)
+        if global_id in (1056, 1057):
+            return paint_corpse_or_egg(is_egg=(global_id == 1057))
+        if 1055 <= global_id <= 1087:
             return paint_food(name)
-        if 807 <= global_id <= 877 and any(
-            k in low for k in ("sword", "dagger", "knife", "spear", "bow", "arrow", "bolt", "dart", "axe", "katana", "saber", "scimitar", "lance", "halberd")
-        ):
+        if 1014 <= global_id <= 1054:
+            return paint_tool(name)
+        if 807 <= global_id <= 877:
             return paint_weapon(name)
-        if 878 <= global_id <= 963 and any(
-            k in low for k in ("shield", "helm", "hat", "cap", "hood", "boot", "shoe", "cloak", "robe", "mail", "armor", "leather", "scales")
-        ):
+        if 878 <= global_id <= 963:
             return paint_armor(name)
         return None
 
