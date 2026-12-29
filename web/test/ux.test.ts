@@ -6,7 +6,11 @@ import { diffConditionMask, diffMonsterTelemetry, MAP_COLS, MAP_ROWS, NetHackBro
 import { findPathAStar, findAutoExploreTarget } from "../src/engine/pathfinding.ts";
 import { buildTileContextActions, describeAltar } from "../src/ui/contextBubble.ts";
 import { classifyItemCategory, parseInventoryItems } from "../src/ui/inventory.ts";
-import { classifyMessageToWorldBubble, resolveBubbleCollisions } from "../src/ui/worldBubbles.ts";
+import {
+  classifyMessageToWorldBubble,
+  describeMovementRestriction,
+  resolveBubbleCollisions,
+} from "../src/ui/worldBubbles.ts";
 import {
   classifyDoWhatOption,
   cleanMenuOption,
@@ -506,6 +510,25 @@ assert.equal(
   "engrave",
   "Wand of Fire 'burn into' prompt must show Elbereth & wand-ID engraving presets"
 );
+
+// 27. Repeated blocked-movement explanation when Norep() silences bear trap / web / pit / overloaded messages
+const bearTrapSession = {
+  ...fakeSession,
+  condMask: 0x04000000,
+  messages: ["A bear trap closes on your foot!", "You are caught in a bear trap."],
+  heroTelem: { cap: 0 },
+} as unknown as NetHackBrowserSession;
+const bearReason = describeMovementRestriction(bearTrapSession, fakeMeta);
+assert.ok(bearReason && /bear trap/i.test(bearReason), "Blocked move in bear trap must explain why every time");
+
+const overloadedSession = {
+  ...fakeSession,
+  condMask: 0,
+  messages: [],
+  heroTelem: { cap: 5 },
+} as unknown as NetHackBrowserSession;
+const overReason = describeMovementRestriction(overloadedSession, fakeMeta);
+assert.ok(overReason && /overloaded/i.test(overReason), "Overloaded hero must explain why movement failed");
 
 for (const q of [
   "For what do you wish?",

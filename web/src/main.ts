@@ -39,6 +39,7 @@ import {
 } from "./ui/inventory";
 import {
   classifyMessageToWorldBubble,
+  describeMovementRestriction,
   resolveBubbleCollisions,
   type BubbleBox,
   type WorldOverlayBubble,
@@ -220,6 +221,44 @@ let skipEndgameMessagePause = false;
 // Active World-Anchored Overlay Bubbles
 const worldBubbles: WorldOverlayBubble[] = [];
 const bubbleDomMap = new Map<number, HTMLElement>();
+let nextSyntheticBubbleId = 900000;
+
+// Track attempted movement steps so Norep()-suppressed trap blocks (bear trap, web, pit, lava, overloaded)
+// ALWAYS display a clear persistent bubble explaining why the hero could not move!
+let pendingMoveAttempt: { x: number; y: number; moves: number; msgCount: number } | null = null;
+
+function markMoveAttempt(): void {
+  pendingMoveAttempt = {
+    x: session.heroX,
+    y: session.heroY,
+    moves: session.heroTelem?.moves ?? 0,
+    msgCount: session.messages.length,
+  };
+}
+
+function pushSyntheticHeroBubble(text: string, tone: "alert" | "lore" = "alert"): void {
+  const now = performance.now();
+  const existingIdx = worldBubbles.findIndex((b) => b.anchorKey === "hero");
+  if (existingIdx !== -1) {
+    bubbleDomMap.get(worldBubbles[existingIdx].id)?.remove();
+    bubbleDomMap.delete(worldBubbles[existingIdx].id);
+    worldBubbles.splice(existingIdx, 1);
+  }
+  worldBubbles.push({
+    id: nextSyntheticBubbleId++,
+    wx: session.heroX,
+    wy: session.heroY,
+    anchorKey: "hero",
+    followHero: true,
+    levelEpoch: session.levelEpoch,
+    persistent: true,
+    priority: 3,
+    text,
+    tone,
+    bornAt: now,
+    durationMs: 3200,
+  });
+}
 
 // Active Context Bubble state & last interacted tile for anchoring action bubbles
 let activeContextTile: { x: number; y: number } | null = null;
@@ -490,6 +529,20 @@ function handlePromptState(req: InputRequest | null): void {
 
   // If queued steps exist and NetHack is ready at POSKEY or GETCH, pump next step
   if (req.reqType === WEB_REQ.POSKEY || req.reqType === WEB_REQ.GETCH) {
+    if (pendingMoveAttempt && req.reqType === WEB_REQ.POSKEY) {
+      const attempt = pendingMoveAttempt;
+      pendingMoveAttempt = null;
+      const moved = session.heroX !== attempt.x || session.heroY !== attempt.y;
+      const gotNewMsg = session.messages.length > attempt.msgCount;
+      const turnSpent = (session.heroTelem?.moves ?? 0) > attempt.moves;
+      if (!moved && !gotNewMsg && turnSpent) {
+        const reason = describeMovementRestriction(session, renderer.getAtlasMeta(), turnSpent);
+        if (reason) {
+          clearActionQueue();
+          pushSyntheticHeroBubble(reason, "alert");
+        }
+      }
+    }
     hideModal();
     if (actionQueue.length > 0) {
       scheduleQueuePump();
@@ -524,6 +577,7 @@ function pumpActionQueue(): void {
 
   if (head.type === "key") {
     actionQueue.shift();
+    if (/^[hjklyubn]$/.test(head.key)) markMoveAttempt();
     session.sendKey(head.key);
     return;
   }
@@ -569,6 +623,7 @@ function pumpActionQueue(): void {
     }
     head.points.shift();
     renderer.activePath = head.points;
+    markMoveAttempt();
     session.sendKey(dir);
   }
 }
@@ -1195,6 +1250,21 @@ function renderFloorContextBar(): void {
       label: "Read",
       primary: true,
       act: { id: "gread", label: "Read", icon: ":", kind: "keys", keys: ":" },
+    });
+  }
+
+  // If caught in a trap (bear trap, pit, web, lava), surface a 1-click "Struggle Free" pill right below Hero!
+  const trapHint = describeMovementRestriction(session, renderer.getAtlasMeta(), false);
+  const isTrapped =
+    (session.condMask & (0x04000000 | 0x00002000)) !== 0 ||
+    Boolean(trapHint && /bear trap|pit|web|lava|stuck in place/i.test(trapHint));
+  if (isTrapped && !featureLabel) {
+    featureLabel = (trapHint || "Trapped").split("—")[0].trim();
+    featureButtons.push({
+      label: "Struggle Free",
+      primary: true,
+      // Diagonal movement breaks free from bear traps every turn (hack.c:1577) and climbs out of pits/webs
+      act: { id: "struggle_free", label: "Struggle Free", icon: "!", kind: "keys", keys: "y" },
     });
   }
 
@@ -2796,6 +2866,7 @@ window.addEventListener("keydown", (e) => {
   if (arrowMap[e.key]) {
     e.preventDefault();
     clearPersistentBubbles();
+    markMoveAttempt();
     const d = keyToDelta[arrowMap[e.key]];
     if (d) lastInteractedTile = { x: session.heroX + d[0], y: session.heroY + d[1] };
     session.sendKey(arrowMap[e.key]);
@@ -2825,7 +2896,10 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     clearPersistentBubbles();
     const d = keyToDelta[e.key];
-    if (d) lastInteractedTile = { x: session.heroX + d[0], y: session.heroY + d[1] };
+    if (d) {
+      markMoveAttempt();
+      lastInteractedTile = { x: session.heroX + d[0], y: session.heroY + d[1] };
+    }
     session.sendKey(e.key);
   }
 });
@@ -2906,6 +2980,7 @@ function handleSmartTileClick(tx: number, ty: number): void {
     if (dir) {
       clearActionQueue();
       clearPersistentBubbles();
+      markMoveAttempt();
       session.sendKey(dir);
       return;
     }

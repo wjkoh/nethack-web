@@ -408,3 +408,93 @@ export function classifyMessageToWorldBubble(
   // filtered above, so no trap, damage, restriction, or status message can ever be silently dropped!)
   return make(session.heroX, session.heroY, trimmed, "lore", 2, 2200, undefined, true);
 }
+
+const ESCAPE_RE =
+  /\b(wriggle free|pull free|pull yourself|disentangle|crawl to the edge|climb out|free yourself|breaks out|let go|releases you|you escape)\b/i;
+
+/**
+ * Explain why a movement attempt failed when NetHack's Norep() suppressed repeating
+ * the restriction message (e.g. caught in a bear trap, stuck in a web/pit/lava,
+ * grabbed/held by a monster, paralyzed, or overloaded).
+ */
+export function describeMovementRestriction(
+  session: NetHackBrowserSession,
+  meta: AtlasMeta | null,
+  turnSpent = true
+): string | null {
+  const cond = session.condMask;
+  const cap = session.heroTelem?.cap ?? 0;
+
+  if ((cond & 0x00002000) !== 0) {
+    return "Stuck in molten lava — keep struggling toward solid ground!";
+  }
+  if ((cond & 0x00000200) !== 0) {
+    return "Grabbed by a monster — attack or struggle to break free!";
+  }
+  if ((cond & 0x00000800) !== 0) {
+    return "Held in place — attack or wait to break free!";
+  }
+  if ((cond & 0x00008000) !== 0) {
+    return "Paralyzed — cannot move yet!";
+  }
+  if ((cond & 0x00020000) !== 0) {
+    return "Asleep — cannot move yet!";
+  }
+  if (cap >= 5) {
+    return "Overloaded — drop items before you can move!";
+  }
+
+  // Note: NetHack 5.0.1 marks BL_MASK_TRAPPED / HELD / TETHERED as opt-in in botl.c,
+  // so also inspect recent trap messages (stopped at any escape message) & current tile!
+  const cell = session.getCell(session.heroX, session.heroY);
+  const fgName = cell && cell.fgTile !== WEB_TILE_NONE ? (meta?.tiles[cell.fgTile]?.name.toLowerCase() || "") : "";
+  const bgName = cell && cell.bgTile !== WEB_TILE_NONE ? (meta?.tiles[cell.bgTile]?.name.toLowerCase() || "") : "";
+
+  const recent = session.messages.slice(-12);
+  let escaped = false;
+  for (let i = recent.length - 1; i >= 0; i--) {
+    const low = recent[i].toLowerCase();
+    if (ESCAPE_RE.test(low)) {
+      escaped = true;
+      break;
+    }
+    if (/bear\s*trap closes on|caught in a bear\s*trap/i.test(low)) {
+      return "Caught in a bear trap — keep struggling to pull free!";
+    }
+    if (/fall into a (spiked )?pit|still in a (spiked )?pit|sharp iron spikes/i.test(low)) {
+      return "Stuck in a pit — keep climbing to escape!";
+    }
+    if (/stuck to the web|stumble into a spider web|caught in a web/i.test(low)) {
+      return "Stuck in a spider web — keep struggling to break free!";
+    }
+    if (/stuck in the lava/i.test(low)) {
+      return "Stuck in molten lava — keep struggling toward solid ground!";
+    }
+    if (/chained to the buried ball|stuck in the (floor|ground|ice|rock)/i.test(low)) {
+      return "Stuck in place — keep struggling to break free!";
+    }
+    if (/grabs you|holds you|grabbed by|being held/i.test(low)) {
+      return "Held in place — attack or struggle to break free!";
+    }
+  }
+
+  if ((cond & 0x04000000) !== 0 || (turnSpent && !escaped)) {
+    if (/bear\s*trap/i.test(bgName) || /bear\s*trap/i.test(fgName)) {
+      return "Caught in a bear trap — keep struggling to pull free!";
+    }
+    if (/spiked pit/i.test(bgName) || /spiked pit/i.test(fgName)) {
+      return "Stuck in a spiked pit — keep climbing to escape!";
+    }
+    if (bgName === "pit" || fgName === "pit") {
+      return "Stuck in a pit — keep climbing to escape!";
+    }
+    if (bgName === "web" || fgName === "web") {
+      return "Stuck in a spider web — keep struggling to break free!";
+    }
+    if ((cond & 0x04000000) !== 0) {
+      return "Trapped — keep struggling to break free!";
+    }
+  }
+
+  return null;
+}
