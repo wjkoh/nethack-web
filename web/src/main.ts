@@ -64,6 +64,7 @@ import {
   makeTileSpriteEl,
   parseInventoryItems,
   selectQuickBeltItems,
+  selectSafeMultiMenuIds,
 } from "./ui/inventory";
 import {
   classifyMessageToWorldBubble,
@@ -1614,6 +1615,10 @@ function renderParsedItemBlock(item: ParsedItem): HTMLElement {
   if (item.buc === "blessed") addPill("Blessed", "pill-blessed");
   else if (item.buc === "cursed") addPill("Cursed", "pill-cursed");
   else if (item.buc === "uncursed") addPill("Uncursed", "pill-uncursed");
+  if (isPetrifyingCorpseName(item.name)) {
+    const gloved = isHeroWearingGloves(parseInventoryItems(session.inventory));
+    addPill(gloved ? "Petrifies!" : "Petrifies · Need Gloves", "pill-cursed");
+  }
 
   if (badges.childElementCount > 0) wrap.appendChild(badges);
   return wrap;
@@ -3144,7 +3149,7 @@ function renderPromptModal(req: InputRequest): void {
 
       const list = document.createElement("div");
       list.className = "menu-list";
-      const selectableIds: number[] = [];
+      const selectableEntries: Array<{ id: number; text: string }> = [];
       const rowButtons = new Map<number, HTMLButtonElement>();
 
       let confirmBtn: HTMLButtonElement | null = null;
@@ -3364,7 +3369,7 @@ function renderPromptModal(req: InputRequest): void {
           }
           list.appendChild(row);
         } else {
-          selectableIds.push(it.id);
+          selectableEntries.push({ id: it.id, text: it.text });
           const btn = document.createElement("button");
           btn.className = "menu-item-btn";
           if (isMulti) {
@@ -3423,25 +3428,30 @@ function renderPromptModal(req: InputRequest): void {
 
       const actions = document.createElement("div");
       actions.className = "modal-actions";
-      if (isMulti && selectableIds.length > 0) {
-        const allBtn = document.createElement("button");
-        allBtn.textContent = "Select All";
-        allBtn.onclick = () => {
-          const selectAll = selectedIds.size < selectableIds.length;
-          selectedIds.clear();
-          for (const id of selectableIds) {
-            const rb = rowButtons.get(id);
-            if (selectAll) {
-              selectedIds.add(id);
-              rb?.classList.add("selected");
-            } else {
-              rb?.classList.remove("selected");
+      if (isMulti && selectableEntries.length > 0) {
+        const wearingGloves = isHeroWearingGloves(parseInventoryItems(session.inventory));
+        const { safeIds, skippedHazardous } = selectSafeMultiMenuIds(selectableEntries, wearingGloves);
+        if (safeIds.length > 0) {
+          const allLabel = skippedHazardous > 0 ? "Select Safe" : "Select All";
+          const allBtn = document.createElement("button");
+          allBtn.textContent = allLabel;
+          allBtn.onclick = () => {
+            const allSafeSelected = safeIds.every((id) => selectedIds.has(id));
+            selectedIds.clear();
+            for (const entry of selectableEntries) {
+              rowButtons.get(entry.id)?.classList.remove("selected");
             }
-          }
-          allBtn.textContent = selectAll ? "Clear All" : "Select All";
-          syncConfirm();
-        };
-        actions.appendChild(allBtn);
+            if (!allSafeSelected) {
+              for (const id of safeIds) {
+                selectedIds.add(id);
+                rowButtons.get(id)?.classList.add("selected");
+              }
+            }
+            allBtn.textContent = allSafeSelected ? allLabel : "Clear All";
+            syncConfirm();
+          };
+          actions.appendChild(allBtn);
+        }
 
         confirmBtn = document.createElement("button");
         confirmBtn.className = "active";

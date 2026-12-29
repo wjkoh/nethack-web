@@ -45,6 +45,29 @@ export function isHeroWearingGloves(items: ReadonlyArray<InventoryItemModel>): b
 }
 
 /**
+ * Filter multi-select menu rows for Select All so bare-handed players never
+ * accidentally pick up or loot a petrifying corpse (cockatrice / chickatrice / Medusa).
+ */
+export function selectSafeMultiMenuIds(
+  entries: ReadonlyArray<{ id: number; text: string }>,
+  wearingGloves: boolean
+): { safeIds: number[]; skippedHazardous: number } {
+  if (wearingGloves) {
+    return { safeIds: entries.map((e) => e.id), skippedHazardous: 0 };
+  }
+  const safeIds: number[] = [];
+  let skippedHazardous = 0;
+  for (const e of entries) {
+    if (isPetrifyingCorpseName(e.text)) {
+      skippedHazardous++;
+    } else {
+      safeIds.push(e.id);
+    }
+  }
+  return { safeIds, skippedHazardous };
+}
+
+/**
  * Distinguish true comestibles from non-edible items whose color or material happens to
  * contain "orange" or "tin" (e.g. "orange gem", "orange potion", "tin whistle", "tinning kit"),
  * and exclude instant-stoning corpses so Eat is never offered on them.

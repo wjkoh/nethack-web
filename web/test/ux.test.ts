@@ -54,6 +54,7 @@ import {
   isPetrifyingCorpseName,
   parseInventoryItems,
   selectQuickBeltItems,
+  selectSafeMultiMenuIds,
 } from "../src/ui/inventory.ts";
 import {
   classifyMessageToWorldBubble,
@@ -1584,5 +1585,18 @@ assert.equal(
   false,
   "Already clean message must clear stuck faceDirty"
 );
+
+// 64. Multi-select Pick Up / Loot Select All excludes petrifying corpses when bare-handed
+const lootPile = [
+  { id: 1, text: "a - an elven arrow" },
+  { id: 2, text: "b - 2 elven daggers" },
+  { id: 3, text: "c - a cockatrice corpse" },
+];
+const bareSafe = selectSafeMultiMenuIds(lootPile, false);
+assert.deepEqual(bareSafe.safeIds, [1, 2], "Bare-handed Select Safe must exclude cockatrice corpse");
+assert.equal(bareSafe.skippedHazardous, 1, "Bare-handed Select Safe must count skipped petrifying corpse");
+const glovedSafe = selectSafeMultiMenuIds(lootPile, true);
+assert.deepEqual(glovedSafe.safeIds, [1, 2, 3], "Gloved Select All includes all items");
+assert.equal(glovedSafe.skippedHazardous, 0);
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
