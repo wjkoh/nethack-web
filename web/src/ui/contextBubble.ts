@@ -51,7 +51,7 @@ export interface ContextAction {
   dirKey?: string;
   featureKind?: "stairs_down" | "stairs_up" | "altar" | "fountain";
   /** Optional safe auto-answer when a specific WEB_REQ.YN prompt follows (e.g. Drink from Fountain -> 'y') */
-  ynAuto?: { match: RegExp; key: string };
+  ynAuto?: { match: RegExp; key: string; repeat?: boolean };
   targetX?: number;
   targetY?: number;
   onArrive?: ContextAction;
@@ -874,4 +874,30 @@ export function buildTileContextActions(
     { id: "search", label: "Search Nearby", icon: "?", hint: "s", kind: "keys", keys: "s" }
   );
   return { title: fgName, subtitle: `Distance ${dist}`, x: cell.x, y: cell.y, actions };
+}
+
+/**
+ * Return a repeating YN auto-answer for 1-click inventory Eat (`e<slot>`) and Drink (`q<slot>`)
+ * actions so standing on floor corpses or a fountain/sink automatically declines the floor
+ * prompt ("n") and proceeds straight to the chosen pack item.
+ */
+export function buildInventoryQuickUseYnAuto(
+  keys?: string
+): { match: RegExp; key: string; repeat?: boolean } | null {
+  if (!keys) return null;
+  if (/^e[a-zA-Z]$/.test(keys)) {
+    return {
+      match: /^there (?:is|are) .+ here; eat (?:it|one)\?/i,
+      key: "n",
+      repeat: true,
+    };
+  }
+  if (/^q[a-zA-Z]$/.test(keys)) {
+    return {
+      match: /^drink from the (?:fountain|sink)\?/i,
+      key: "n",
+      repeat: true,
+    };
+  }
+  return null;
 }

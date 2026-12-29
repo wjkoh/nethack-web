@@ -40,6 +40,7 @@ import {
 import { DungeonAudio } from "./render/audio";
 import { WebGL2DungeonRenderer, type RenderMode } from "./render/webgl2";
 import {
+  buildInventoryQuickUseYnAuto,
   buildTileContextActions,
   classifyFloorContainers,
   describeAltar,
@@ -620,7 +621,7 @@ type QueuedStep =
 
 let actionQueue: QueuedStep[] = [];
 let pendingExtCmdName: string | null = null;
-let pendingYnAuto: { match: RegExp; key: string } | null = null;
+let pendingYnAuto: { match: RegExp; key: string; repeat?: boolean } | null = null;
 let queueTimer: number | null = null;
 let hpAtQueueStart = 999;
 
@@ -990,6 +991,7 @@ function handlePromptState(req: InputRequest | null): void {
     const match = menu?.items.find((it) => it.id !== 0 && it.accel === wantedAccel);
     if (match) {
       actionQueue.shift();
+      pendingYnAuto = null;
       session.sendMenuSelection([{ id: match.id, qty: -1 }]);
       return;
     }
@@ -1012,14 +1014,16 @@ function handlePromptState(req: InputRequest | null): void {
     return;
   }
 
-  // Auto-answer explicit 1-click prompts (e.g. Fountain "Drink" -> 'y', Container "Untrap" -> "Check it for traps?" = 'y')
+  // Auto-answer explicit 1-click prompts (e.g. Fountain "Drink" -> 'y', Container "Untrap" -> "Check it for traps?" = 'y',
+  // or Quick-Belt/Bag inventory Eat/Drink declining floor corpses/fountains so the chosen pack slot is used directly!)
   if (req.reqType === WEB_REQ.YN && pendingYnAuto) {
     const auto = pendingYnAuto;
-    pendingYnAuto = null;
     if (auto.match.test(req.str0 || "")) {
+      if (!auto.repeat) pendingYnAuto = null;
       session.sendKey(auto.key);
       return;
     }
+    pendingYnAuto = null;
   } else if (req.reqType !== WEB_REQ.POSKEY && req.reqType !== WEB_REQ.GETCH) {
     pendingYnAuto = null;
   }
@@ -1251,8 +1255,9 @@ function executeContextAction(act: ContextAction): void {
     return;
   }
 
-  if (act.ynAuto) {
-    pendingYnAuto = act.ynAuto;
+  const effectiveYnAuto = act.ynAuto ?? (act.kind === "keys" ? buildInventoryQuickUseYnAuto(act.keys) : null);
+  if (effectiveYnAuto) {
+    pendingYnAuto = effectiveYnAuto;
   }
 
   if (act.kind === "keys" && act.keys) {

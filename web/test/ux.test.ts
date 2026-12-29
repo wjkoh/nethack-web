@@ -31,6 +31,7 @@ import {
   snapToNearestWalkable,
 } from "../src/engine/pathfinding.ts";
 import {
+  buildInventoryQuickUseYnAuto,
   buildTileContextActions,
   classifyFloorContainers,
   describeAltar,
@@ -1692,5 +1693,22 @@ assert.equal(
   null,
   "Monster trap messages must never show Stuck/Struggle Free on the hero"
 );
+
+// 70. Quick-Belt / Bag inventory Eat (e<slot>) and Drink (q<slot>) must auto-decline floor corpse/fountain YN prompts
+const eatYnAuto = buildInventoryQuickUseYnAuto("ex");
+assert.ok(eatYnAuto, "Inventory eat keys must attach floor-corpse decline ynAuto");
+assert.equal(eatYnAuto.key, "n");
+assert.equal(eatYnAuto.repeat, true);
+assert.equal(eatYnAuto.match.test("There are 2 rothe corpses here; eat one?"), true);
+assert.equal(eatYnAuto.match.test("There is a cockatrice corpse here; eat it?"), true);
+assert.equal(eatYnAuto.match.test("Drink from the fountain?"), false);
+
+const drinkYnAuto = buildInventoryQuickUseYnAuto("qf");
+assert.ok(drinkYnAuto, "Inventory drink keys must attach fountain/sink decline ynAuto");
+assert.equal(drinkYnAuto.key, "n");
+assert.equal(drinkYnAuto.match.test("Drink from the fountain?"), true);
+assert.equal(drinkYnAuto.match.test("Drink from the sink?"), true);
+assert.equal(buildInventoryQuickUseYnAuto("e"), null, "Bare floor eat command must not auto-decline floor food");
+assert.equal(buildInventoryQuickUseYnAuto("q"), null, "Bare drink command must not auto-decline fountains");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
