@@ -441,8 +441,28 @@ assert.equal(isAscensionNarration(["You ascend to the status of Demigoddess..."]
 assert.equal(isAscensionNarration(["Saving...", "Be seeing you..."]), false);
 assert.equal(isAscensionNarration(["It is written in the Book of Tyr: your god seeks the Amulet."]), false);
 
+// 24. Fountain direct drinking & persistent post-action message bubbles (e.g. rubbing a brass lantern)
+assert.equal(ynChoiceLabel("y", "Drink from the fountain?"), "Drink from Fountain");
+assert.equal(ynChoiceLabel("n", "Drink from the fountain?"), "Drink a Potion Instead");
 const realAtlasPath = nodePath.resolve(process.cwd(), "web/public/assets/atlas.json");
 const realAtlas = JSON.parse(fs.readFileSync(realAtlasPath, "utf8")) as AtlasMeta;
+const realFountainTile = realAtlas.tiles.find((t) => t.name.toLowerCase() === "fountain");
+assert.ok(realFountainTile, "atlas.json must contain fountain tile");
+const fntCell = { ...cells[5 * MAP_COLS + 12], fgTile: realFountainTile.id, seen: true };
+const fntMenu = buildTileContextActions(fntCell, 10, 5, realAtlas);
+const fntDrink = fntMenu.actions.find((a) => a.id === "drink_fountain");
+assert.ok(
+  fntDrink && fntDrink.primary && fntDrink.onArrive?.ynAuto?.key === "y",
+  "Fountain menu must offer 1-click Drink from Fountain that auto-confirms drinking from the fountain"
+);
+const rubBubble = classifyMessageToWorldBubble("Nothing happens.", fakeSession, 1000, fakeMeta, null);
+assert.ok(
+  rubBubble && rubBubble.persistent === true,
+  "Post-action feedback like 'Nothing happens.' after rubbing a lantern must persist until dismissed or next move"
+);
+const petAmbient = classifyMessageToWorldBubble("Your kitten mews.", fakeSession, 1000, fakeMeta, null);
+assert.ok(petAmbient && petAmbient.persistent === false, "Ambient pet barks remain non-persistent");
+
 for (const q of [
   "For what do you wish?",
   "What class of monsters do you want to genocide?",

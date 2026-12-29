@@ -459,6 +459,16 @@ export function ynChoiceLabel(ch: string, question: string): string {
     return "Unpaid Items";
   }
 
+  // Fountain / Sink / Water drink prompt (potion.c: y_n("Drink from the fountain?"))
+  if (q.includes("drink from the fountain")) {
+    if (ch === "y") return "Drink from Fountain";
+    if (ch === "n") return "Drink a Potion Instead";
+  }
+  if (q.includes("drink from the sink")) {
+    if (ch === "y") return "Drink from Sink";
+    if (ch === "n") return "Drink a Potion Instead";
+  }
+
   switch (ch) {
     case "y":
       if (q.includes("save")) return "Save & Exit";

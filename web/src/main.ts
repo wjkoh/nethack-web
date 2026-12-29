@@ -233,12 +233,24 @@ type QueuedStep =
 
 let actionQueue: QueuedStep[] = [];
 let pendingExtCmdName: string | null = null;
+let pendingYnAuto: { match: RegExp; key: string } | null = null;
 let queueTimer: number | null = null;
 let hpAtQueueStart = 999;
+
+function clearPersistentBubbles(): void {
+  for (let i = worldBubbles.length - 1; i >= 0; i--) {
+    if (worldBubbles[i].persistent) {
+      bubbleDomMap.get(worldBubbles[i].id)?.remove();
+      bubbleDomMap.delete(worldBubbles[i].id);
+      worldBubbles.splice(i, 1);
+    }
+  }
+}
 
 function clearActionQueue(): void {
   actionQueue = [];
   pendingExtCmdName = null;
+  pendingYnAuto = null;
   renderer.activePath = [];
   if (queueTimer !== null) {
     window.clearTimeout(queueTimer);
@@ -417,6 +429,18 @@ function handlePromptState(req: InputRequest | null): void {
     return;
   }
 
+  // Auto-answer explicit 1-click terrain prompts (e.g. Fountain/Sink "Drink" -> "Drink from the fountain?" = 'y')
+  if (req.reqType === WEB_REQ.YN && pendingYnAuto) {
+    const auto = pendingYnAuto;
+    pendingYnAuto = null;
+    if (auto.match.test(req.str0 || "")) {
+      session.sendKey(auto.key);
+      return;
+    }
+  } else if (req.reqType !== WEB_REQ.POSKEY && req.reqType !== WEB_REQ.GETCH) {
+    pendingYnAuto = null;
+  }
+
   // Auto-select matching extended command when triggered via bubble/deck!
   if (req.reqType === WEB_REQ.SELECT_MENU && pendingExtCmdName) {
     const target = pendingExtCmdName.toLowerCase();
@@ -549,11 +573,16 @@ function executeContextAction(act: ContextAction): void {
   hideContextBubble();
   actionsDeckEl.classList.add("hidden");
   clearActionQueue();
+  clearPersistentBubbles();
   hpAtQueueStart = session.getHP()[0];
 
   if (act.kind === "open_inv") {
     invDrawerEl.classList.remove("hidden");
     return;
+  }
+
+  if (act.ynAuto) {
+    pendingYnAuto = act.ynAuto;
   }
 
   if (act.kind === "keys" && act.keys) {
@@ -707,7 +736,8 @@ function syncWorldBubbles(nowMs: number): void {
     const b = worldBubbles[i];
     const age = nowMs - b.bornAt;
     const staleOldFloor = !b.followHero && b.levelEpoch !== undefined && b.levelEpoch !== session.levelEpoch;
-    if (age >= b.durationMs || staleOldFloor) {
+    const expired = !b.persistent && age >= b.durationMs;
+    if (expired || staleOldFloor) {
       bubbleDomMap.get(b.id)?.remove();
       bubbleDomMap.delete(b.id);
       worldBubbles.splice(i, 1);
@@ -717,7 +747,15 @@ function syncWorldBubbles(nowMs: number): void {
     let el = bubbleDomMap.get(b.id);
     if (!el) {
       el = document.createElement("div");
-      el.className = `world-bubble tone-${b.tone}`;
+      el.className = `world-bubble tone-${b.tone}${b.persistent ? " persistent" : ""}`;
+      el.title = "Click to dismiss";
+      el.onclick = (ev) => {
+        ev.stopPropagation();
+        const idx = worldBubbles.findIndex((x) => x.id === b.id);
+        if (idx !== -1) worldBubbles.splice(idx, 1);
+        bubbleDomMap.get(b.id)?.remove();
+        bubbleDomMap.delete(b.id);
+      };
       const span = document.createElement("span");
       span.textContent = b.text;
       el.appendChild(span);
@@ -770,8 +808,12 @@ function syncWorldBubbles(nowMs: number): void {
     if (!el || !pos) continue;
     el.style.left = `${pos.x}px`;
     el.style.top = `${pos.y}px`;
-    const remaining = b.durationMs - (nowMs - b.bornAt);
-    el.style.opacity = remaining < 450 ? String(Math.max(0, remaining / 450)) : "1";
+    if (b.persistent) {
+      el.style.opacity = "1";
+    } else {
+      const remaining = b.durationMs - (nowMs - b.bornAt);
+      el.style.opacity = remaining < 450 ? String(Math.max(0, remaining / 450)) : "1";
+    }
   }
 
   // Keep open Context Action Bubble anchored cleanly near its tile
@@ -1102,7 +1144,18 @@ function renderFloorContextBar(): void {
   } else if (ttyp === TERRAIN_TYP.FOUNTAIN) {
     featureLabel = "Fountain";
     featureButtons.push(
-      { label: "Drink", primary: true, act: { id: "fdrink", label: "Drink", icon: "q", kind: "keys", keys: "q" } },
+      {
+        label: "Drink Fountain",
+        primary: true,
+        act: {
+          id: "fdrink",
+          label: "Drink Fountain",
+          icon: "~",
+          kind: "keys",
+          keys: "q",
+          ynAuto: { match: /drink from the fountain/i, key: "y" },
+        },
+      },
       { label: "Dip", act: { id: "fdip", label: "Dip", icon: "!", kind: "extcmd", extcmd: "dip" } }
     );
   } else if (ttyp === TERRAIN_TYP.ALTAR) {
@@ -1114,9 +1167,16 @@ function renderFloorContextBar(): void {
   } else if (ttyp === TERRAIN_TYP.SINK) {
     featureLabel = "Sink";
     featureButtons.push({
-      label: "Drink",
+      label: "Drink Sink",
       primary: true,
-      act: { id: "sdrink", label: "Drink", icon: "q", kind: "keys", keys: "q" },
+      act: {
+        id: "sdrink",
+        label: "Drink Sink",
+        icon: "~",
+        kind: "keys",
+        keys: "q",
+        ynAuto: { match: /drink from the sink/i, key: "y" },
+      },
     });
   } else if (ttyp === TERRAIN_TYP.THRONE) {
     featureLabel = "Opulent Throne";
@@ -1554,6 +1614,7 @@ function renderPromptModal(req: InputRequest): void {
 
       const actions = document.createElement("div");
       actions.className = "modal-actions";
+      const preferYes = /drink from the (fountain|sink)/i.test(metaYn.title);
       for (const ch of metaYn.choices) {
         const b = document.createElement("button");
         let label = ynChoiceLabel(ch, metaYn.title);
@@ -1561,7 +1622,8 @@ function renderPromptModal(req: InputRequest): void {
           label = "View Ascension Record";
         }
         b.textContent = label;
-        if (isDisclosure ? ch === "q" : ch === defChar) b.classList.add("active");
+        const isPrimary = isDisclosure ? ch === "q" : preferYes ? ch === "y" : ch === defChar;
+        if (isPrimary) b.classList.add("active");
         b.onclick = () => {
           if (isDisclosure && ch === "q" && h.textContent !== "Victory! You Ascended!") {
             skipEndgameMessagePause = true;
@@ -2445,9 +2507,18 @@ document.getElementById("btn-inv")!.onclick = () => {
   invDrawerEl.classList.toggle("hidden");
 };
 document.getElementById("btn-inv-close")!.onclick = () => invDrawerEl.classList.add("hidden");
-document.getElementById("btn-search")!.onclick = () => session.sendKey("s");
-document.getElementById("btn-wait")!.onclick = () => session.sendKey(".");
-document.getElementById("btn-save")!.onclick = () => session.sendKey("S");
+document.getElementById("btn-search")!.onclick = () => {
+  clearPersistentBubbles();
+  session.sendKey("s");
+};
+document.getElementById("btn-wait")!.onclick = () => {
+  clearPersistentBubbles();
+  session.sendKey(".");
+};
+document.getElementById("btn-save")!.onclick = () => {
+  clearPersistentBubbles();
+  session.sendKey("S");
+};
 document.getElementById("btn-zoom-in")!.onclick = () => {
   renderer.zoom = Math.min(4, renderer.zoom + 1);
 };
@@ -2575,6 +2646,7 @@ window.addEventListener("keydown", (e) => {
   };
   if (arrowMap[e.key]) {
     e.preventDefault();
+    clearPersistentBubbles();
     const d = keyToDelta[arrowMap[e.key]];
     if (d) lastInteractedTile = { x: session.heroX + d[0], y: session.heroY + d[1] };
     session.sendKey(arrowMap[e.key]);
@@ -2582,6 +2654,7 @@ window.addEventListener("keydown", (e) => {
   }
   if (e.key === "Escape") {
     e.preventDefault();
+    clearPersistentBubbles();
     session.sendKey("\x1b");
     return;
   }
@@ -2594,12 +2667,14 @@ window.addEventListener("keydown", (e) => {
     const code = e.key.toLowerCase().charCodeAt(0) - 96;
     if (code >= 1 && code <= 26) {
       e.preventDefault();
+      clearPersistentBubbles();
       session.sendKey(code);
     }
     return;
   }
   if (!e.metaKey && !e.altKey && e.key.length === 1) {
     e.preventDefault();
+    clearPersistentBubbles();
     const d = keyToDelta[e.key];
     if (d) lastInteractedTile = { x: session.heroX + d[0], y: session.heroY + d[1] };
     session.sendKey(e.key);
@@ -2681,6 +2756,7 @@ function handleSmartTileClick(tx: number, ty: number): void {
     const dir = deltaToDirKey(dx, dy);
     if (dir) {
       clearActionQueue();
+      clearPersistentBubbles();
       session.sendKey(dir);
       return;
     }

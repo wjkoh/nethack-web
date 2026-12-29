@@ -83,6 +83,11 @@ html, body, #app {
   gap: 8px;
   transition: opacity 180ms ease;
   pointer-events: auto;
+  cursor: pointer;
+}
+
+.world-bubble.persistent:hover {
+  filter: brightness(1.12);
 }
 
 .world-bubble::after {

@@ -49,6 +49,8 @@ export interface ContextAction {
   keys?: string;
   extcmd?: string;
   dirKey?: string;
+  /** Optional safe auto-answer when a specific WEB_REQ.YN prompt follows (e.g. Drink from Fountain -> 'y') */
+  ynAuto?: { match: RegExp; key: string };
   targetX?: number;
   targetY?: number;
   onArrive?: ContextAction;
@@ -94,16 +96,34 @@ export function buildTileContextActions(
     if (bgLow.includes("staircase up") || bgLow.includes("ladder up")) {
       actions.push({ id: "up", label: "Ascend", icon: "^", hint: "<", primary: true, kind: "keys", keys: "<" });
     }
-    if (bgLow.includes("fountain")) {
-      actions.push({ id: "quaff", label: "Drink Fountain", icon: "~", hint: "q", primary: true, kind: "keys", keys: "q" });
+    if (bgLow.includes("fountain") || heroTerrainTyp === TERRAIN_TYP.FOUNTAIN) {
+      actions.push({
+        id: "quaff",
+        label: "Drink from Fountain",
+        icon: "~",
+        hint: "q",
+        primary: true,
+        kind: "keys",
+        keys: "q",
+        ynAuto: { match: /drink from the fountain/i, key: "y" },
+      });
       actions.push({ id: "dip", label: "Dip Item", icon: "!", hint: "#dip", kind: "extcmd", extcmd: "dip" });
     }
-    if (bgLow.includes("altar")) {
+    if (bgLow.includes("altar") || heroTerrainTyp === TERRAIN_TYP.ALTAR) {
       actions.push({ id: "pray", label: "Pray", icon: "+", hint: "#pray", primary: true, kind: "extcmd", extcmd: "pray" });
       actions.push({ id: "offer", label: "Sacrifice", icon: "*", hint: "#offer", kind: "extcmd", extcmd: "offer" });
     }
-    if (bgLow.includes("sink")) {
-      actions.push({ id: "quaff", label: "Drink Sink", icon: "~", hint: "q", kind: "keys", keys: "q" });
+    if (bgLow.includes("sink") || heroTerrainTyp === TERRAIN_TYP.SINK) {
+      actions.push({
+        id: "quaff",
+        label: "Drink from Sink",
+        icon: "~",
+        hint: "q",
+        primary: true,
+        kind: "keys",
+        keys: "q",
+        ynAuto: { match: /drink from the sink/i, key: "y" },
+      });
     }
 
     actions.push(
@@ -250,10 +270,36 @@ export function buildTileContextActions(
   // 6. Fountain / Altar / Sink / Stairs / Traps
   if (fgLow.includes("fountain")) {
     actions.push(
-      { id: "walk", label: "Walk to Fountain", icon: ">", primary: true, kind: "walk", targetX: cell.x, targetY: cell.y },
+      {
+        id: "drink_fountain",
+        label: "Drink from Fountain",
+        icon: "~",
+        primary: true,
+        kind: "walk",
+        targetX: cell.x,
+        targetY: cell.y,
+        onArrive: {
+          id: "do_fdrink",
+          label: "Drink from Fountain",
+          icon: "~",
+          kind: "keys",
+          keys: "q",
+          ynAuto: { match: /drink from the fountain/i, key: "y" },
+        },
+      },
+      {
+        id: "dip_fountain",
+        label: "Dip Item in Fountain",
+        icon: "!",
+        kind: "walk",
+        targetX: cell.x,
+        targetY: cell.y,
+        onArrive: { id: "do_fdip", label: "Dip", icon: "!", kind: "extcmd", extcmd: "dip" },
+      },
+      { id: "walk", label: "Walk to Fountain", icon: ">", kind: "walk", targetX: cell.x, targetY: cell.y },
       { id: "kick", label: "Kick Fountain", icon: "K", hint: "^D", kind: "walk_then_dir", keys: "\x04", targetX: cell.x, targetY: cell.y }
     );
-    return { title: "Fountain", subtitle: "Stand on tile to drink or dip", x: cell.x, y: cell.y, actions };
+    return { title: "Fountain", subtitle: `Distance ${dist}`, x: cell.x, y: cell.y, actions };
   }
 
   if (fgLow.includes("altar")) {

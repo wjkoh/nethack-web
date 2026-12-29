@@ -13,6 +13,7 @@ export interface WorldOverlayBubble {
   anchorKey: string;
   followHero?: boolean;
   levelEpoch?: number;
+  persistent?: boolean;
   priority: number; // 3 = combat/critical, 2 = notable/loot/lore, 1 = ambient
   text: string;
   tone: BubbleTone;
@@ -155,7 +156,6 @@ export function classifyMessageToWorldBubble(
     low.startsWith("there are many objects") ||
     low.startsWith("you hear ") ||
     low.includes("nothing here to loot") ||
-    low.includes("nothing happens") ||
     low === "never mind." ||
     low === "okay." ||
     low.includes("you displaced ") ||
@@ -177,7 +177,8 @@ export function classifyMessageToWorldBubble(
     priority: number,
     durationMs: number,
     quickAction?: { label: string; keys: string },
-    followHero = false
+    followHero = false,
+    persistent = true
   ): WorldOverlayBubble => ({
     id: nextBubbleId++,
     wx,
@@ -185,6 +186,7 @@ export function classifyMessageToWorldBubble(
     anchorKey: followHero ? "hero" : `${wx},${wy}`,
     followHero,
     levelEpoch: session.levelEpoch,
+    persistent,
     priority,
     text: formatBubbleText(text),
     tone,
@@ -204,7 +206,7 @@ export function classifyMessageToWorldBubble(
       3
     );
     const pos = monPos || { x: session.heroX, y: session.heroY };
-    return make(pos.x, pos.y, trimmed, "combat", 3, 1500);
+    return make(pos.x, pos.y, trimmed, "combat", 3, 1500, undefined, false, false);
   }
   // Suppress redundant hit prose when exact numeric -N damage callouts already fire
   if (
@@ -365,7 +367,7 @@ export function classifyMessageToWorldBubble(
       7
     );
     const pos = petPos || { x: session.heroX, y: session.heroY };
-    return make(pos.x, pos.y, trimmed, "pet", 1, 2400);
+    return make(pos.x, pos.y, trimmed, "pet", 1, 2400, undefined, false, false);
   }
 
   // 6. Quoted NPC / shopkeeper speech -> Priority 2
