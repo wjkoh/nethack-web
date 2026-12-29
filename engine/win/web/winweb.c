@@ -695,6 +695,7 @@ web_emit_telemetry(void)
         struct obj *otmp;
 
         for (otmp = svl.level.objects[u.ux][u.uy]; otmp != NULL && count < 12u; otmp = otmp->nexthere) {
+            if (otmp == uchain) continue;
             const char *oname = doname(otmp);
             uint16_t nlen;
             uint32_t rec_sz;

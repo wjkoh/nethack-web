@@ -1173,7 +1173,11 @@ actionsFilterEl.addEventListener("input", () => buildActionsDeck());
 // =========================================================================
 
 function renderFloorContextBar(): void {
-  const items = session.floorItems;
+  // Exclude NetHack's attached punishment iron chain (uchain, CHAIN_CLASS = 16),
+  // which NetHack's pickup.c explicitly skips and never allows picking up.
+  const items = session.floorItems.filter(
+    (fi) => fi.oclass !== 16 && !/\biron chain\b/i.test(fi.name)
+  );
   const telem = session.heroTelem;
   const ttyp = telem?.terrainTyp ?? -1;
   const tflags = telem?.terrainFlags ?? 0;
