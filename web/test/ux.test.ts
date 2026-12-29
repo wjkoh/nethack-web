@@ -45,7 +45,15 @@ import {
   hasNearbyShopkeeper,
   summarizeUnpaidItems,
 } from "../src/ui/contextBubble.ts";
-import { buildVerbsForItem, classifyItemCategory, isEdibleItemName, parseInventoryItems, selectQuickBeltItems } from "../src/ui/inventory.ts";
+import {
+  buildVerbsForItem,
+  classifyItemCategory,
+  isEdibleItemName,
+  isHeroWearingGloves,
+  isPetrifyingCorpseName,
+  parseInventoryItems,
+  selectQuickBeltItems,
+} from "../src/ui/inventory.ts";
 import {
   classifyMessageToWorldBubble,
   describeMovementRestriction,
@@ -1509,5 +1517,34 @@ mimicCell.mgFlags = MG_FLAGS.INVIS;
 assert.equal(isTelemetryMonsterRevealed(mimicCell), true, "Sensed invisible monster must remain revealed");
 mimicCell.fgTile = FLOOR_ID;
 mimicCell.mgFlags = 0;
+
+// 60. prinv() formatting distinguishes Wield / Quiver / Wear / Equip from Pick Up
+assert.equal(formatBubbleText("a - a +1 dwarvish spear (weapon in hand)."), "Wielded Dwarvish Spear");
+assert.equal(formatLogLine("y - 3 elven daggers (weapon in hand)."), "Wielded 3× Elven Daggers");
+assert.equal(formatBubbleText("d - 5 elven daggers (in quiver)."), "Quivered 5× Elven Daggers");
+assert.equal(formatBubbleText("e - a +3 small shield (being worn)."), "Wearing Small Shield");
+assert.equal(formatBubbleText("f - a large box."), "Picked up Large Box");
+assert.equal(formatLogLine("g - 2 scrolls of identify."), "Picked up 2× Scrolls of Identify");
+
+// 61. Petrifying corpses (cockatrice, chickatrice, medusa) must never be offered as edible and detect gloves accurately
+assert.equal(isPetrifyingCorpseName("a cockatrice corpse"), true);
+assert.equal(isPetrifyingCorpseName("a chickatrice corpse"), true);
+assert.equal(isPetrifyingCorpseName("a Medusa corpse"), true);
+assert.equal(isPetrifyingCorpseName("a lizard corpse"), false);
+assert.equal(isEdibleItemName("a cockatrice corpse"), false, "Cockatrice corpse must never offer Eat");
+assert.equal(isEdibleItemName("a chickatrice corpse"), false, "Chickatrice corpse must never offer Eat");
+assert.equal(isEdibleItemName("a lizard corpse"), true, "Safe lizard corpse remains edible");
+const cockatriceVerbs = buildVerbsForItem("Food", "a cockatrice corpse", "c");
+assert.ok(!cockatriceVerbs.some((v) => v.label === "Eat"), "Bag drawer must not offer Eat on a cockatrice corpse");
+assert.ok(cockatriceVerbs.some((v) => v.label === "Wield"), "Bag drawer should offer Wield on a carried cockatrice corpse");
+const bareInv = parseInventoryItems([
+  { id: 1, accel: "a".charCodeAt(0), tileId: 0, text: "a +1 dwarvish spear (weapon in hand)", groupAccel: 0, attr: 0 },
+  { id: 2, accel: "b".charCodeAt(0), tileId: 0, text: "a pair of leather gloves", groupAccel: 0, attr: 0 },
+]);
+assert.equal(isHeroWearingGloves(bareInv), false, "Unworn gloves in bag do not protect bare hands");
+const glovedInv = parseInventoryItems([
+  { id: 1, accel: "b".charCodeAt(0), tileId: 0, text: "a +0 pair of leather gloves (being worn)", groupAccel: 0, attr: 0 },
+]);
+assert.equal(isHeroWearingGloves(glovedInv), true, "Worn leather gloves protect hands");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

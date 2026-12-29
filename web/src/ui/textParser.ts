@@ -124,14 +124,36 @@ export function translateModernTutorialText(rawMsg: string): string {
 }
 
 /**
+ * Format a prinv() inventory line ("a - a +1 dwarvish spear (weapon in hand).") into a
+ * natural action phrase without mislabeling Wield / Quiver / Equip as "Picked up".
+ */
+function formatPrinvAction(rawDesc: string): string {
+  const item = parseItemDescription(rawDesc);
+  const label = item.qty > 1 ? `${item.qty}× ${item.name}` : item.name;
+  switch (item.statusTag) {
+    case "Wielded":
+      return `Wielded ${label}`;
+    case "Offhand":
+      return `Swapped offhand ${label}`;
+    case "Worn":
+      return `Wearing ${label}`;
+    case "Equipped":
+      return `Equipped ${label}`;
+    case "In Quiver":
+      return `Quivered ${label}`;
+    default:
+      return `Picked up ${label}`;
+  }
+}
+
+/**
  * Format a raw Chronicle Log line into clean human text without terminal inventory slot prefixes.
  */
 export function formatLogLine(rawMsg: string, modernMode = false): string {
   const t = modernMode ? translateModernTutorialText(rawMsg.trim()) : rawMsg.trim();
   const m = t.match(PRINV_RE);
   if (m) {
-    const item = parseItemDescription(m[1]);
-    return item.qty > 1 ? `Picked up ${item.qty}× ${item.name}` : `Picked up ${item.name}`;
+    return formatPrinvAction(m[1]);
   }
   return t;
 }
@@ -597,11 +619,11 @@ export function formatBubbleText(rawMsg: string): string {
   const t = rawMsg.trim();
   const low = t.toLowerCase();
 
-  // Strip prinv() pickup echo prefix ("f - a large box." -> "Picked up Large Box")
+  // Strip prinv() echo prefix ("f - a large box." -> "Picked up Large Box",
+  // "a - a +1 dwarvish spear (weapon in hand)." -> "Wielded Dwarvish Spear")
   const prinvMatch = t.match(PRINV_RE);
   if (prinvMatch) {
-    const item = parseItemDescription(prinvMatch[1]);
-    return item.qty > 1 ? `Picked up ${item.qty}× ${item.name}` : `Picked up ${item.name}`;
+    return formatPrinvAction(prinvMatch[1]);
   }
 
   // Never truncate or rewrite floor engravings, headstones, or tutorial signs!

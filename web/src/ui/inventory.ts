@@ -28,12 +28,30 @@ const NON_EDIBLE_NOUN_RE =
 const EDIBLE_ITEM_RE =
   /\b(corpse|ration|rations|apple|apples|orange|oranges|pear|pears|melon|melons|banana|bananas|carrot|carrots|clove|lembas|pancake|pancakes|cream pie|pie|tin|tins|lichen|slime mold|candy|cookie|tripe|meat|egg|eggs|lump of royal jelly|sprig of wolfsbane|eucalyptus)\b/i;
 
+const PETRIFYING_CORPSE_RE = /\b(cockatrice|chickatrice|medusa)\s+corpse\b/i;
+
+/**
+ * Identify corpses that cause instant petrification if eaten or touched bare-handed.
+ */
+export function isPetrifyingCorpseName(itemText: string): boolean {
+  return PETRIFYING_CORPSE_RE.test(itemText);
+}
+
+/**
+ * True when the hero currently has gloves or gauntlets worn on hands.
+ */
+export function isHeroWearingGloves(items: ReadonlyArray<InventoryItemModel>): boolean {
+  return items.some((it) => it.equipped && /\b(gloves|gauntlets)\b/i.test(it.text));
+}
+
 /**
  * Distinguish true comestibles from non-edible items whose color or material happens to
- * contain "orange" or "tin" (e.g. "orange gem", "orange potion", "tin whistle", "tinning kit").
+ * contain "orange" or "tin" (e.g. "orange gem", "orange potion", "tin whistle", "tinning kit"),
+ * and exclude instant-stoning corpses so Eat is never offered on them.
  */
 export function isEdibleItemName(itemText: string): boolean {
   const t = itemText.toLowerCase();
+  if (isPetrifyingCorpseName(t)) return false;
   if (NON_EDIBLE_NOUN_RE.test(t) && !/\bcorpse\b/.test(t)) return false;
   return EDIBLE_ITEM_RE.test(t);
 }
@@ -89,7 +107,12 @@ export function buildVerbsForItem(category: string, text: string, slot: string):
       else verbs.push({ label: "Take Off", hint: "T", keys: `T${slot}`, primary: true });
       break;
     case "Food":
-      verbs.push({ label: "Eat", hint: "e", keys: `e${slot}`, primary: true });
+      if (isPetrifyingCorpseName(low)) {
+        if (!equipped) verbs.push({ label: "Wield", hint: "w", keys: `w${slot}`, primary: true });
+        else verbs.push({ label: "Unwield", hint: "w-", keys: "w-" });
+      } else {
+        verbs.push({ label: "Eat", hint: "e", keys: `e${slot}`, primary: true });
+      }
       break;
     case "Potions":
       verbs.push({ label: "Drink", hint: "q", keys: `q${slot}`, primary: true });

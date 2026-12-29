@@ -58,6 +58,8 @@ import {
 } from "./ui/contextBubble";
 import {
   isEdibleItemName,
+  isHeroWearingGloves,
+  isPetrifyingCorpseName,
   makeTileSpriteEl,
   parseInventoryItems,
   selectQuickBeltItems,
@@ -2381,11 +2383,15 @@ function renderFloorContextBar(): void {
         act: { id: "floor_loot", label: "Open / Loot", icon: "L", kind: "extcmd", extcmd: "loot" },
       });
     }
-    itemActions.push({
-      id: "floor_pick",
-      label: items.length > 1 ? `Pick Up (${items.length})` : "Pick Up",
-      act: { id: "floor_pick", label: "Pick Up", icon: ",", kind: "keys", keys: "," },
-    });
+    const wearingGloves = isHeroWearingGloves(invItems);
+    const allBareHandPetrifying = !wearingGloves && items.every((it) => isPetrifyingCorpseName(it.name));
+    if (!allBareHandPetrifying) {
+      itemActions.push({
+        id: "floor_pick",
+        label: items.length > 1 ? `Pick Up (${items.length})` : "Pick Up",
+        act: { id: "floor_pick", label: "Pick Up", icon: ",", kind: "keys", keys: "," },
+      });
+    }
     const hasEdible = items.some((it) => isEdibleItemName(it.name));
     if (hasEdible) {
       itemActions.push({
@@ -2446,6 +2452,12 @@ function renderFloorContextBar(): void {
       const sp = document.createElement("span");
       sp.textContent = parsed.qty > 1 ? `${parsed.qty}× ${parsed.name}` : parsed.name;
       chip.appendChild(sp);
+      if (isPetrifyingCorpseName(fi.name)) {
+        const warn = document.createElement("span");
+        warn.className = "pill pill-cursed";
+        warn.textContent = isHeroWearingGloves(invItems) ? "Petrifies!" : "Petrifies · Need Gloves";
+        chip.appendChild(warn);
+      }
       if (parsed.unpaid || effectivePrice !== null) {
         const pb = document.createElement("span");
         pb.className = "pill pill-shop";
