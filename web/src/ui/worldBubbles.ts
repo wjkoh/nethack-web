@@ -338,6 +338,17 @@ export function classifyMessageToWorldBubble(
     return make(session.heroX, session.heroY, trimmed, isWrath ? "alert" : "lore", 3, 3000, undefined, true);
   }
 
+  // 3b. Level-changing and hero-grabbing traps must follow the hero so they survive
+  // immediate levelEpoch transitions (e.g. falling through a trap door or hole onto Dlvl+1)
+  // instead of matching "door"/"trap" in Step 4 and getting pruned as stale old-floor bubbles.
+  if (
+    /\b(trap\s*door|trapdoor|opens up under you|fall through|falls through|level teleporter|fall into a (?:spiked )?pit|bear trap closes on|caught in a bear trap)\b/.test(
+      low
+    )
+  ) {
+    return make(session.heroX, session.heroY, trimmed, "alert", 3, 3400, undefined, true);
+  }
+
   // 4. Boulder / Door / Fountain / Altar / Chest / Statue / Trap interaction -> Priority 3 over exact object
   const objectKeywords: ReadonlyArray<[string, BubbleTone]> = [
     ["boulder", "alert"],

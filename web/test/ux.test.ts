@@ -1656,4 +1656,27 @@ const tinOnlyInv = parseInventoryItems([
 const tinBelt = selectQuickBeltItems(tinOnlyInv);
 assert.equal(tinBelt[0]?.item.slot, "v", "Quick-Belt Food slot must prefer a tin over a tripe ration");
 
+// 68. Trap door / hole falls must follow the hero so bubbles survive levelEpoch changes instead of matching "door" as an old-floor tile bubble
+const trapDoorBubble = classifyMessageToWorldBubble(
+  "A trap door opens up under you!",
+  {
+    heroX: 10,
+    heroY: 5,
+    levelEpoch: 4,
+    cells,
+    getCell: (x: number, y: number) => cells[y * MAP_COLS + x],
+  } as unknown as Parameters<typeof classifyMessageToWorldBubble>[1],
+  1000,
+  fakeMeta,
+  null
+);
+assert.ok(trapDoorBubble, "Trap door message must produce a bubble");
+assert.equal(trapDoorBubble.followHero, true, "Trap door bubble must follow hero across level transitions");
+assert.equal(trapDoorBubble.tone, "alert");
+assert.equal(
+  isWorldBubbleOutOfView(trapDoorBubble, 30, 15, 1275, 200, 1280, 820),
+  false,
+  "Hero-following trap door bubble must not be dismissed as off-screen on the new floor"
+);
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

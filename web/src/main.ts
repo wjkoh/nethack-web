@@ -749,7 +749,7 @@ const session = new NetHackBrowserSession({
       audio.playScroll();
     } else if (/\b(pray|altar|pleased|reconciled|smiles upon|sacrifice)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
       audio.playAltar();
-    } else if (/\b(bear trap|falling rock|pit|dart|arrow hits|land mine|trap closes)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
+    } else if (/\b(bear trap|trap\s*door|trapdoor|opens up under you|fall through|falling rock|pit|dart|arrow hits|land mine|trap closes)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
       audio.playTrap();
       renderer.triggerShake(0.18, 170);
     }

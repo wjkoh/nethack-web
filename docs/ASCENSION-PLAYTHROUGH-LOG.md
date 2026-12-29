@@ -118,9 +118,12 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 33. **`"You are carrying too much to get through."` did not abort queued A* auto-travel** (Turn 8765 on Main Dungeon Dlvl 4, commit `5fe7617`):
    - **Symptom**: When `Go to Stairs Up` routed across a 1-tile diagonal stone squeeze while Astrid carried heavy unbagged loot, NetHack rejected the diagonal squeeze 5 times in a row instead of halting queued movement on the first failure.
    - **Fix**: Added `classifyTravelBlockMessage` in `web/src/engine/pathfinding.ts` and wired it into `web/src/main.ts` to immediately clear `actionQueue` on `"carrying too much to get through"` without permanently locking out the squeeze once weight is stashed; added regression tests in `web/test/ux.test.ts`.
-34. **Quick-Belt Food slot selected nausea-inducing `Tripe Rations` ahead of safe food (`Slime Mold` / rations)** (Turn 8966 in Minetown, screenshot `minetown_resume.png`):
+34. **Quick-Belt Food slot selected nausea-inducing `Tripe Rations` ahead of safe food (`Slime Mold` / rations)** (Turn 8966 in Minetown, screenshot `minetown_resume.png`, commit `fff5968`):
    - **Symptom**: Carrying `u - 5 tripe rations`, `z - a lizard corpse`, and `C - a slime mold` put `1 Tripe Rations ×5` on the Quick-Belt Eat hotkey even though eating tripe nauseates dwarven/human heroes and lizard corpses are reserved for anti-stoning.
    - **Fix**: Updated `selectQuickBeltItems` in `web/src/ui/inventory.ts` to prefer safe, uncursed, paid ready-to-eat food ahead of tins, tripe rations, corpses, eggs, and globs; added regression tests in `web/test/ux.test.ts`.
+35. **Falling through a trap door to `Dlvl:9` dropped its alert bubble before rendering a single frame** (Turn 9093 on Below Minetown `Dlvl:8` → `Dlvl:9`, screenshot `m8_exp5.png`):
+   - **Symptom**: Stepping onto a trap door emitted `"A trap door opens up under you!"`, which matched Step 4's `"door"` keyword in `classifyMessageToWorldBubble` and anchored as a fixed-tile (`followHero = false`) bubble on `Dlvl:8`. Immediately afterward in the same turn, NetHack incremented `levelEpoch` on `Dlvl:9`, causing `syncWorldBubbles` to prune the bubble as stale before the player ever saw why they fell and lost 2 HP.
+   - **Fix**: Routed level-changing and hero-grabbing trap messages (`trap door`, `hole`, `fall through`, `level teleporter`, `fall into a pit`, `bear trap closes on`) to hero-following alert bubbles (`followHero = true`) ahead of Step 4 in `web/src/ui/worldBubbles.ts`, added trap SFX + micro-shake for trap doors in `web/src/main.ts`, and added regression tests in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 
