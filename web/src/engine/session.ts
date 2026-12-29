@@ -1,6 +1,7 @@
 import {
   WEB_OP,
   WEB_REQ,
+  WEB_MON,
   MG_FLAGS,
   BL_FIELD,
   WEB_TILE_NONE,
@@ -9,9 +10,12 @@ import {
   SAB_PAYLOAD_BYTE_OFFSET,
   SAB_STATE,
   decodeCommandBatch,
+  type FloorItemTelem,
   type GlyphEvent,
+  type HeroTelemEvent,
   type InputRequest,
   type MenuItemEvent,
+  type MonsterTelem,
 } from "./protocol";
 
 export interface MapCell {
@@ -56,6 +60,46 @@ export interface SessionCallbacks {
   onError: (msg: string) => void;
 }
 
+export interface TelemetryCallout {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+}
+
+/**
+ * Pure telemetry diff between consecutive monster snapshots.
+ * Emits exact numeric damage (-N) and healing (+N) directly on the monster's tile.
+ */
+export function diffMonsterTelemetry(
+  prev: ReadonlyMap<number, MonsterTelem>,
+  next: ReadonlyArray<MonsterTelem>
+): TelemetryCallout[] {
+  const out: TelemetryCallout[] = [];
+  for (const mon of next) {
+    const old = prev.get(mon.m_id);
+    if (!old) continue;
+    const delta = mon.hp - old.hp;
+    if (delta < 0) {
+      const isPet = (mon.flags & WEB_MON.TAME) !== 0;
+      out.push({
+        x: mon.x,
+        y: mon.y - 0.55,
+        text: String(delta),
+        color: isPet ? "#ff9c42" : "#ff5a6e",
+      });
+    } else if (delta >= 2) {
+      out.push({
+        x: mon.x,
+        y: mon.y - 0.55,
+        text: `+${delta}`,
+        color: "#4cd964",
+      });
+    }
+  }
+  return out;
+}
+
 export const MAP_COLS = 80;
 export const MAP_ROWS = 21;
 
@@ -69,6 +113,10 @@ export class NetHackBrowserSession {
   public readonly capturedDisclosures: string[] = [];
   public exitBanner = "";
   public inventory: MenuItemEvent[] = [];
+  public heroTelem: HeroTelemEvent | null = null;
+  public readonly monsters = new Map<number, MonsterTelem>();
+  public readonly monstersByPos = new Map<string, MonsterTelem>();
+  public floorItems: FloorItemTelem[] = [];
   public heroX = 40;
   public heroY = 10;
   public prevHeroX = 40;
@@ -128,6 +176,10 @@ export class NetHackBrowserSession {
     this.capturedDisclosures.length = 0;
     this.exitBanner = "";
     this.inventory = [];
+    this.heroTelem = null;
+    this.monsters.clear();
+    this.monstersByPos.clear();
+    this.floorItems = [];
     this.condMask = 0;
     this.mapWinId = null;
     this.invWinId = null;
@@ -265,6 +317,58 @@ export class NetHackBrowserSession {
           }
           break;
         }
+        case WEB_OP.HERO_TELEM: {
+          const prev = this.heroTelem;
+          this.heroTelem = ev;
+          if (prev) {
+            const hpDelta = ev.hp - prev.hp;
+            if (hpDelta < 0) {
+              this.cb.onCallout({
+                id: this.calloutId++,
+                x: ev.ux,
+                y: ev.uy - 0.55,
+                text: String(hpDelta),
+                color: "#ff4760",
+                bornAt: performance.now(),
+              });
+            } else if (hpDelta >= 2) {
+              this.cb.onCallout({
+                id: this.calloutId++,
+                x: ev.ux,
+                y: ev.uy - 0.55,
+                text: `+${hpDelta}`,
+                color: "#4cd964",
+                bornAt: performance.now(),
+              });
+            }
+          }
+          break;
+        }
+        case WEB_OP.MON_LIST: {
+          const diffs = diffMonsterTelemetry(this.monsters, ev.monsters);
+          const now = performance.now();
+          for (const d of diffs) {
+            this.cb.onCallout({
+              id: this.calloutId++,
+              x: d.x,
+              y: d.y,
+              text: d.text,
+              color: d.color,
+              bornAt: now,
+            });
+          }
+          this.monsters.clear();
+          this.monstersByPos.clear();
+          for (const m of ev.monsters) {
+            this.monsters.set(m.m_id, m);
+            this.monstersByPos.set(`${m.x},${m.y}`, m);
+          }
+          break;
+        }
+        case WEB_OP.FLOOR_ITEMS: {
+          this.floorItems = ev.items;
+          break;
+        }
         default:
           break;
       }
@@ -309,12 +413,21 @@ export class NetHackBrowserSession {
         color: "#ffcf56",
         bornAt: performance.now(),
       });
-    } else if (low.includes("you hit") || low.includes("you kill")) {
+    } else if (low.includes("you kill")) {
+      this.cb.onCallout({
+        id: this.calloutId++,
+        x: this.heroX,
+        y: this.heroY - 0.65,
+        text: "SLAIN!",
+        color: "#ffbe55",
+        bornAt: performance.now(),
+      });
+    } else if (low.includes("you hit") && !this.heroTelem) {
       this.cb.onCallout({
         id: this.calloutId++,
         x: this.heroX,
         y: this.heroY - 0.6,
-        text: low.includes("kill") ? "SLAIN!" : "HIT!",
+        text: "HIT!",
         color: "#ff5a6e",
         bornAt: performance.now(),
       });
@@ -395,10 +508,16 @@ export class NetHackBrowserSession {
   }
 
   public getHP(): [number, number] {
+    if (this.heroTelem) return [this.heroTelem.hp, this.heroTelem.hpmax];
     return [this.getStatusNum(BL_FIELD.HP, 16), this.getStatusNum(BL_FIELD.HPMAX, 16)];
   }
 
   public getPw(): [number, number] {
+    if (this.heroTelem) return [this.heroTelem.pw, this.heroTelem.pwmax];
     return [this.getStatusNum(BL_FIELD.ENE, 1), this.getStatusNum(BL_FIELD.ENEMAX, 1)];
+  }
+
+  public getMonsterAt(x: number, y: number): MonsterTelem | null {
+    return this.monstersByPos.get(`${x},${y}`) ?? null;
   }
 }

@@ -1,5 +1,6 @@
 import {
   MG_FLAGS,
+  WEB_MON,
   WEB_TILE_NONE,
 } from "../engine/protocol";
 import {
@@ -718,7 +719,7 @@ export class WebGL2DungeonRenderer {
       gl.bindVertexArray(null);
     }
 
-    this.renderOverlay(w, h, tilePx, camLeft, camTop, nowMs);
+    this.renderOverlay(session, w, h, tilePx, camLeft, camTop, nowMs);
   }
 
   private renderAscii(
@@ -750,10 +751,11 @@ export class WebGL2DungeonRenderer {
       }
       ctx.fillText(ch, sx, sy);
     }
-    this.renderOverlay(w, h, tilePx, camLeft, camTop, nowMs, false);
+    this.renderOverlay(session, w, h, tilePx, camLeft, camTop, nowMs, false);
   }
 
   private renderOverlay(
+    session: NetHackBrowserSession,
     w: number,
     h: number,
     tilePx: number,
@@ -764,6 +766,55 @@ export class WebGL2DungeonRenderer {
   ): void {
     const ctx = this.hudCtx;
     if (clear) ctx.clearRect(0, 0, w, h);
+
+    // Live floating monster & pet HP bars + status tags directly from C struct telemetry
+    for (const mon of session.monsters.values()) {
+      const sx = (mon.x - camLeft) * tilePx;
+      const sy = (mon.y - camTop) * tilePx;
+      if (sx < -tilePx || sx > w + tilePx || sy < -tilePx || sy > h + tilePx) continue;
+
+      const isPet = (mon.flags & WEB_MON.TAME) !== 0;
+      const isPeaceful = (mon.flags & WEB_MON.PEACEFUL) !== 0;
+      const isHovered = this.hoverTile?.x === mon.x && this.hoverTile?.y === mon.y;
+      const isWounded = mon.hpmax > 0 && mon.hp < mon.hpmax;
+      const dist = Math.max(Math.abs(mon.x - session.heroX), Math.abs(mon.y - session.heroY));
+
+      if (isWounded || isHovered || isPet || dist <= 2) {
+        const barW = Math.max(22, Math.floor(tilePx * 0.84));
+        const barH = Math.max(4, Math.floor(tilePx * 0.13));
+        const bx = Math.floor(sx + (tilePx - barW) / 2);
+        const by = Math.floor(sy - barH - 4);
+        const ratio = Math.max(0, Math.min(1, mon.hp / Math.max(1, mon.hpmax)));
+
+        // Dark frame
+        ctx.fillStyle = "rgba(6, 8, 14, 0.92)";
+        ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+        // Track
+        ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+        ctx.fillRect(bx, by, barW, barH);
+        // Health fill
+        ctx.fillStyle = isPet ? "#4cd964" : isPeaceful ? "#ffbe55" : "#f24b62";
+        ctx.fillRect(bx, by, Math.max(1, Math.round(barW * ratio)), barH);
+
+        // Status tags above HP bar
+        const tags: string[] = [];
+        if ((mon.flags & WEB_MON.SLEEPING) !== 0) tags.push("Zzz");
+        if ((mon.flags & WEB_MON.CONFUSED) !== 0) tags.push("?");
+        if ((mon.flags & WEB_MON.STUNNED) !== 0) tags.push("STN");
+        if ((mon.flags & WEB_MON.FLEEING) !== 0) tags.push("RUN");
+        if ((mon.flags & WEB_MON.BLIND) !== 0) tags.push("BLD");
+        if (tags.length > 0) {
+          const tagText = tags.join(" ");
+          ctx.font = `800 ${Math.max(9, Math.floor(tilePx * 0.24))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          ctx.fillStyle = "#080a0f";
+          ctx.fillText(tagText, sx + tilePx / 2 + 1, by - 2);
+          ctx.fillStyle = "#ffe270";
+          ctx.fillText(tagText, sx + tilePx / 2, by - 3);
+        }
+      }
+    }
 
     // Subtle glowing breadcrumb dots along active A* auto-travel path
     if (this.activePath.length > 0) {

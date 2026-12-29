@@ -1,7 +1,13 @@
 import {
   BL_COND_NAMES,
   BL_FIELD,
+  CAPACITY_STATES,
+  HUNGER_STATES,
+  LADDER_FLAG,
   MG_FLAGS,
+  TERRAIN_TYP,
+  WEB_MON,
+  WEB_OBJ,
   WEB_REQ,
   WEB_TILE_NONE,
   type InputRequest,
@@ -39,6 +45,7 @@ import {
 import {
   classifyLogCategory,
   cleanMenuOption,
+  parseItemDescription,
   shouldHideTerminalHint,
   ynChoiceLabel,
   type ParsedItem,
@@ -52,7 +59,17 @@ const minimapCtx = minimapCanvas.getContext("2d")!;
 const worldBubblesEl = document.getElementById("world-bubbles")!;
 const contextBubbleEl = document.getElementById("context-bubble")!;
 const dirPadEl = document.getElementById("dir-pad")!;
+const msgPanelEl = document.getElementById("msg-panel")!;
 const msgLogEl = document.getElementById("msg-log")!;
+const btnLogToggleEl = document.getElementById("btn-log-toggle")!;
+const logUnreadEl = document.getElementById("log-unread")!;
+const hungerPillEl = document.getElementById("hunger-pill")!;
+const hungerLabelEl = document.getElementById("hunger-label")!;
+const hungerFillEl = document.getElementById("hunger-fill") as HTMLDivElement;
+const btnQuickEatEl = document.getElementById("btn-quick-eat")!;
+const capPillEl = document.getElementById("cap-pill")!;
+const floorBarEl = document.getElementById("floor-bar")!;
+const quickBeltEl = document.getElementById("quick-belt")!;
 const dlvlBadgeEl = document.getElementById("dlvl-badge")!;
 const heroTitleEl = document.getElementById("hero-title")!;
 const condPillsEl = document.getElementById("cond-pills")!;
@@ -113,6 +130,7 @@ let pendingImportFiles: Record<string, Uint8Array> | undefined;
 let activeHeroName = "Astrid";
 let selectedInvCategory = "All";
 let expandedInvSlot: string | null = null;
+let unreadLogCount = 0;
 
 // Active World-Anchored Overlay Bubbles
 const worldBubbles: WorldOverlayBubble[] = [];
@@ -163,6 +181,11 @@ const session = new NetHackBrowserSession({
     renderMinimap();
   },
   onMessage(text) {
+    if (msgPanelEl.classList.contains("hidden")) {
+      unreadLogCount = Math.min(99, unreadLogCount + 1);
+      logUnreadEl.textContent = String(unreadLogCount);
+      logUnreadEl.classList.remove("hidden");
+    }
     const now = performance.now();
     const bubble = classifyMessageToWorldBubble(
       text,
@@ -825,8 +848,235 @@ function buildActionsDeck(): void {
 // Core HUD, Minimap, and Modals
 // =========================================================================
 
+function renderFloorContextBar(): void {
+  const items = session.floorItems;
+  const telem = session.heroTelem;
+  const ttyp = telem?.terrainTyp ?? -1;
+  const tflags = telem?.terrainFlags ?? 0;
+
+  let featureLabel = "";
+  const featureButtons: Array<{ label: string; primary?: boolean; act: ContextAction }> = [];
+
+  if (ttyp === TERRAIN_TYP.STAIRS || ttyp === TERRAIN_TYP.LADDER) {
+    const isUp = (tflags & LADDER_FLAG.UP) !== 0;
+    const isDown = (tflags & LADDER_FLAG.DOWN) !== 0;
+    if (isUp) {
+      featureLabel = ttyp === TERRAIN_TYP.LADDER ? "Ladder Up" : "Stairs Up";
+      featureButtons.push({
+        label: "Ascend",
+        primary: true,
+        act: { id: "asc", label: "Ascend", icon: "<", kind: "keys", keys: "<" },
+      });
+    }
+    if (isDown || !isUp) {
+      featureLabel = ttyp === TERRAIN_TYP.LADDER ? "Ladder Down" : "Stairs Down";
+      featureButtons.push({
+        label: "Descend",
+        primary: true,
+        act: { id: "desc", label: "Descend", icon: ">", kind: "keys", keys: ">" },
+      });
+    }
+  } else if (ttyp === TERRAIN_TYP.FOUNTAIN) {
+    featureLabel = "Fountain";
+    featureButtons.push(
+      { label: "Drink", primary: true, act: { id: "fdrink", label: "Drink", icon: "q", kind: "keys", keys: "q" } },
+      { label: "Dip", act: { id: "fdip", label: "Dip", icon: "!", kind: "extcmd", extcmd: "dip" } }
+    );
+  } else if (ttyp === TERRAIN_TYP.ALTAR) {
+    featureLabel = "Altar";
+    featureButtons.push(
+      { label: "Pray", primary: true, act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } },
+      { label: "Offer", act: { id: "aoffer", label: "Offer", icon: "O", kind: "extcmd", extcmd: "offer" } }
+    );
+  } else if (ttyp === TERRAIN_TYP.SINK) {
+    featureLabel = "Sink";
+    featureButtons.push({
+      label: "Drink",
+      primary: true,
+      act: { id: "sdrink", label: "Drink", icon: "q", kind: "keys", keys: "q" },
+    });
+  } else if (ttyp === TERRAIN_TYP.THRONE) {
+    featureLabel = "Opulent Throne";
+    featureButtons.push({
+      label: "Sit",
+      primary: true,
+      act: { id: "tsit", label: "Sit", icon: "S", kind: "extcmd", extcmd: "sit" },
+    });
+  } else if (ttyp === TERRAIN_TYP.GRAVE) {
+    featureLabel = "Headstone";
+    featureButtons.push({
+      label: "Read",
+      primary: true,
+      act: { id: "gread", label: "Read", icon: ":", kind: "keys", keys: ":" },
+    });
+  }
+
+  if (items.length === 0 && featureButtons.length === 0) {
+    floorBarEl.classList.add("hidden");
+    return;
+  }
+
+  floorBarEl.innerHTML = "";
+  const meta = renderer.getAtlasMeta();
+
+  if (featureLabel) {
+    const lbl = document.createElement("span");
+    lbl.className = "floor-feature-title";
+    lbl.textContent = featureLabel;
+    floorBarEl.appendChild(lbl);
+  }
+
+  if (items.length > 0) {
+    const strip = document.createElement("div");
+    strip.className = "floor-items-strip";
+    for (const fi of items.slice(0, 3)) {
+      const chip = document.createElement("div");
+      chip.className = "floor-chip";
+      if (fi.tileId !== WEB_TILE_NONE) {
+        chip.appendChild(makeTileSpriteEl(fi.tileId, meta));
+      }
+      const parsed = parseItemDescription(fi.name);
+      const sp = document.createElement("span");
+      sp.textContent = parsed.qty > 1 ? `${parsed.qty}× ${parsed.name}` : parsed.name;
+      chip.appendChild(sp);
+      if ((fi.flags & WEB_OBJ.BKNOWN) !== 0) {
+        const b = document.createElement("span");
+        if ((fi.flags & WEB_OBJ.BLESSED) !== 0) {
+          b.className = "pill pill-blessed";
+          b.textContent = "Blessed";
+          chip.appendChild(b);
+        } else if ((fi.flags & WEB_OBJ.CURSED) !== 0) {
+          b.className = "pill pill-cursed";
+          b.textContent = "Cursed";
+          chip.appendChild(b);
+        }
+      }
+      strip.appendChild(chip);
+    }
+    if (items.length > 3) {
+      const more = document.createElement("span");
+      more.className = "stat-chip";
+      more.textContent = `+${items.length - 3} more`;
+      strip.appendChild(more);
+    }
+    floorBarEl.appendChild(strip);
+  }
+
+  const actions = document.createElement("div");
+  actions.className = "floor-actions";
+
+  if (items.length > 0) {
+    const pickBtn = document.createElement("button");
+    pickBtn.className = "primary-btn";
+    pickBtn.textContent = items.length > 1 ? `Pick Up (${items.length})` : "Pick Up";
+    pickBtn.onclick = () =>
+      executeContextAction({ id: "floor_pick", label: "Pick Up", icon: ",", kind: "keys", keys: "," });
+    actions.appendChild(pickBtn);
+
+    // If a food item or corpse sits on the floor, offer 1-click Eat right on the bar
+    const hasEdible = items.some((it) => /corpse|ration|apple|orange|pear|melon|lembas|pancake|cream pie|tin|lichen|slime mold|candy/i.test(it.name));
+    if (hasEdible) {
+      const eatBtn = document.createElement("button");
+      eatBtn.textContent = "Eat";
+      eatBtn.onclick = () =>
+        executeContextAction({ id: "floor_eat", label: "Eat", icon: "e", kind: "keys", keys: "e" });
+      actions.appendChild(eatBtn);
+    }
+  }
+
+  for (const fb of featureButtons) {
+    const btn = document.createElement("button");
+    if (fb.primary && items.length === 0) btn.className = "primary-btn";
+    btn.textContent = fb.label;
+    btn.onclick = () => executeContextAction(fb.act);
+    actions.appendChild(btn);
+  }
+
+  floorBarEl.appendChild(actions);
+  floorBarEl.classList.remove("hidden");
+}
+
+function renderQuickBelt(): void {
+  const items = parseInventoryItems(session.inventory);
+  if (items.length === 0) {
+    quickBeltEl.classList.add("hidden");
+    return;
+  }
+
+  const meta = renderer.getAtlasMeta();
+  const picks: Array<{ item: (typeof items)[number]; tag: string; action: () => void }> = [];
+
+  const weapon = items.find((it) => it.category === "Weapons" && it.equipped);
+  if (weapon) {
+    picks.push({
+      item: weapon,
+      tag: "Wielded",
+      action: () => {
+        selectedInvCategory = "Weapons";
+        invDrawerEl.classList.remove("hidden");
+        renderInventoryDrawer();
+      },
+    });
+  }
+
+  const food = items.find((it) => it.category === "Food");
+  if (food) {
+    picks.push({
+      item: food,
+      tag: "Eat",
+      action: () =>
+        executeContextAction({ id: "belt_eat", label: "Eat", icon: "e", kind: "keys", keys: `e${food.slot}` }),
+    });
+  }
+
+  const potion = items.find((it) => it.category === "Potions");
+  if (potion) {
+    picks.push({
+      item: potion,
+      tag: "Drink",
+      action: () =>
+        executeContextAction({ id: "belt_drink", label: "Drink", icon: "q", kind: "keys", keys: `q${potion.slot}` }),
+    });
+  }
+
+  const scroll = items.find((it) => it.category === "Scrolls");
+  if (scroll) {
+    picks.push({
+      item: scroll,
+      tag: "Read",
+      action: () =>
+        executeContextAction({ id: "belt_read", label: "Read", icon: "r", kind: "keys", keys: `r${scroll.slot}` }),
+    });
+  }
+
+  if (picks.length === 0) {
+    quickBeltEl.classList.add("hidden");
+    return;
+  }
+
+  quickBeltEl.innerHTML = "";
+  for (const p of picks) {
+    const btn = document.createElement("button");
+    btn.className = "belt-btn";
+    btn.title = `${p.tag}: ${p.item.parsed.name}`;
+    btn.appendChild(makeTileSpriteEl(p.item.tileId, meta));
+    const lbl = document.createElement("span");
+    lbl.textContent = p.item.parsed.name.length > 16
+      ? p.item.parsed.name.slice(0, 15) + "…"
+      : p.item.parsed.name;
+    btn.appendChild(lbl);
+    const tag = document.createElement("span");
+    tag.className = "belt-tag";
+    tag.textContent = p.item.parsed.qty > 1 ? `×${p.item.parsed.qty}` : p.tag;
+    btn.appendChild(tag);
+    btn.onclick = p.action;
+    quickBeltEl.appendChild(btn);
+  }
+  quickBeltEl.classList.remove("hidden");
+}
+
 function renderHud(): void {
-  const recent = session.messages.slice(-4);
+  const recent = session.messages.slice(-24);
   msgLogEl.innerHTML = "";
   recent.forEach((line, idx) => {
     const div = document.createElement("div");
@@ -835,6 +1085,7 @@ function renderHud(): void {
     div.textContent = line;
     msgLogEl.appendChild(div);
   });
+  msgLogEl.scrollTop = msgLogEl.scrollHeight;
 
   heroTitleEl.textContent = session.getStatusStr(BL_FIELD.TITLE, activeHeroName);
   dlvlBadgeEl.textContent = session.getStatusStr(BL_FIELD.LEVELDESC, "Dlvl:1");
@@ -847,9 +1098,33 @@ function renderHud(): void {
   pwTextEl.textContent = `${pw}/${pwMax}`;
   pwFillEl.style.width = `${Math.max(0, Math.min(100, (pw / Math.max(1, pwMax)) * 100))}%`;
 
-  acValEl.textContent = session.getStatusStr(BL_FIELD.AC, "6");
-  goldValEl.textContent = session.getStatusStr(BL_FIELD.GOLD, "0");
-  timeValEl.textContent = session.getStatusStr(BL_FIELD.TIME, "1");
+  const telem = session.heroTelem;
+  acValEl.textContent = telem ? String(telem.ac) : session.getStatusStr(BL_FIELD.AC, "6");
+  goldValEl.textContent = telem ? String(telem.gold) : session.getStatusStr(BL_FIELD.GOLD, "0");
+  timeValEl.textContent = telem ? String(telem.moves) : session.getStatusStr(BL_FIELD.TIME, "1");
+
+  // Native Hunger & Encumbrance Pills driven directly from C struct telemetry
+  if (telem) {
+    const uhsLabel = HUNGER_STATES[telem.uhs] ?? "Normal";
+    hungerLabelEl.textContent = uhsLabel === "Not Hungry" ? "Fed" : uhsLabel;
+    const hungerPct = Math.max(0, Math.min(100, (telem.uhunger / 1000) * 100));
+    hungerFillEl.style.width = `${hungerPct}%`;
+    hungerPillEl.className = "hud-card top-pill";
+    if (telem.uhs >= 4) hungerPillEl.classList.add("danger");
+    else if (telem.uhs >= 2) hungerPillEl.classList.add("warn");
+
+    const invItems = parseInventoryItems(session.inventory);
+    const hasFood = invItems.some((it) => it.category === "Food");
+    btnQuickEatEl.classList.toggle("hidden", !(telem.uhs >= 2 && hasFood));
+    hungerPillEl.classList.remove("hidden");
+
+    if (telem.cap > 0) {
+      capPillEl.textContent = CAPACITY_STATES[telem.cap] ?? "Burdened";
+      capPillEl.className = telem.cap >= 3 ? "hud-card top-pill danger" : "hud-card top-pill warn";
+    } else {
+      capPillEl.classList.add("hidden");
+    }
+  }
 
   condPillsEl.innerHTML = "";
   for (const [bit, label] of BL_COND_NAMES) {
@@ -861,6 +1136,8 @@ function renderHud(): void {
     }
   }
 
+  renderFloorContextBar();
+  renderQuickBelt();
   renderInventoryDrawer();
 }
 
@@ -1037,15 +1314,21 @@ function renderPromptModal(req: InputRequest): void {
 
   if (req.reqType === WEB_REQ.WAIT_DISPLAY) {
     const tw = session.textWindows.get(req.arg0);
+    const rawLines = tw ? tw.lines : session.messages.slice(-8);
+    const nonEmpty = rawLines.map((l) => l.trimEnd()).filter((l) => l.trim().length > 0);
+    const firstLine = nonEmpty[0] || "Dungeon Chronicle";
+    const inferredTitle = firstLine.length <= 48 && !firstLine.includes("  ") ? firstLine : "Dungeon Chronicle";
+    const bodyLines = inferredTitle === firstLine ? nonEmpty.slice(1) : nonEmpty;
+
     showModal((el) => {
       const h = document.createElement("h3");
       h.className = "modal-title";
-      h.textContent = "NetHack";
+      h.textContent = inferredTitle;
       el.appendChild(h);
 
       const pre = document.createElement("pre");
       pre.className = "text-win-pre";
-      pre.textContent = tw ? tw.lines.join("\n") : session.messages.slice(-8).join("\n");
+      pre.textContent = bodyLines.length > 0 ? bodyLines.join("\n") : rawLines.join("\n");
       el.appendChild(pre);
 
       const actions = document.createElement("div");
@@ -1454,6 +1737,28 @@ document.getElementById("btn-zoom-in")!.onclick = () => {
 document.getElementById("btn-zoom-out")!.onclick = () => {
   renderer.zoom = Math.max(1, renderer.zoom - 1);
 };
+btnLogToggleEl.onclick = () => {
+  const opening = msgPanelEl.classList.contains("hidden");
+  msgPanelEl.classList.toggle("hidden");
+  if (opening) {
+    unreadLogCount = 0;
+    logUnreadEl.classList.add("hidden");
+    msgLogEl.scrollTop = msgLogEl.scrollHeight;
+  }
+};
+document.getElementById("btn-log-close")!.onclick = () => {
+  msgPanelEl.classList.add("hidden");
+};
+btnQuickEatEl.onclick = () => {
+  const food = parseInventoryItems(session.inventory).find((it) => it.category === "Food");
+  executeContextAction({
+    id: "quick_eat",
+    label: "Eat",
+    icon: "e",
+    kind: "keys",
+    keys: food ? `e${food.slot}` : "e",
+  });
+};
 
 // Click on minimap to auto-walk to that room!
 minimapCanvas.addEventListener("click", (e) => {
@@ -1656,15 +1961,52 @@ glCanvas.addEventListener("mousemove", (e) => {
     return;
   }
   renderer.hoverTile = t;
+  const mon = session.getMonsterAt(t.x, t.y);
+  if (mon) {
+    const isPet = (mon.flags & WEB_MON.TAME) !== 0;
+    const isPeaceful = (mon.flags & WEB_MON.PEACEFUL) !== 0;
+    const attCls = isPet ? "pill-equipped" : isPeaceful ? "pill-enchant" : "pill-cursed";
+    const attLbl = isPet ? "Pet" : isPeaceful ? "Peaceful" : "Hostile";
+    const barColor = isPet ? "#4cd964" : isPeaceful ? "#ffbe55" : "#f24b62";
+    const pct = Math.max(0, Math.min(100, (mon.hp / Math.max(1, mon.hpmax)) * 100));
+    const displayName = mon.name
+      .split(" ")
+      .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
+      .join(" ");
+
+    const statuses: string[] = [];
+    if ((mon.flags & WEB_MON.SLEEPING) !== 0) statuses.push("Sleeping");
+    if ((mon.flags & WEB_MON.CONFUSED) !== 0) statuses.push("Confused");
+    if ((mon.flags & WEB_MON.STUNNED) !== 0) statuses.push("Stunned");
+    if ((mon.flags & WEB_MON.FLEEING) !== 0) statuses.push("Fleeing");
+    if ((mon.flags & WEB_MON.BLIND) !== 0) statuses.push("Blind");
+
+    tooltipEl.innerHTML =
+      `<div class="inspect-card">` +
+      `<div class="inspect-hdr"><span class="inspect-name">${displayName}</span>` +
+      `<span class="pill ${attCls}">${attLbl} · Lv ${mon.level}</span></div>` +
+      `<div class="inspect-hp-row"><span>HP ${mon.hp}/${mon.hpmax}</span>` +
+      `<div class="inspect-hp-track"><div class="inspect-hp-fill" style="width:${pct}%;background:${barColor}"></div></div></div>` +
+      (statuses.length ? `<div class="item-badges">${statuses.map((s) => `<span class="pill pill-enchant">${s}</span>`).join("")}</div>` : "") +
+      `<div class="inspect-hint">Click to interact · Right-click for actions</div>` +
+      `</div>`;
+    tooltipEl.style.left = `${Math.min(window.innerWidth - 220, e.clientX + 14)}px`;
+    tooltipEl.style.top = `${Math.min(window.innerHeight - 110, e.clientY + 14)}px`;
+    tooltipEl.classList.remove("hidden");
+    return;
+  }
+
   const meta = renderer.getAtlasMeta();
   const tileMeta = cell.fgTile !== WEB_TILE_NONE ? meta?.tiles[cell.fgTile] : null;
   if (tileMeta) {
-    const clean = tileMeta.name.replace(/,(male|female|nogender)$/i, "");
+    const clean = tileMeta.name
+      .replace(/,(male|female|nogender)$/i, "")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
     const petTag = (cell.mgFlags & MG_FLAGS.PET) !== 0 ? " · Pet" : "";
     const statueTag = (cell.mgFlags & MG_FLAGS.STATUE) !== 0 ? " · Statue" : "";
-    tooltipEl.textContent = `${clean}${petTag}${statueTag} · Right-click for actions`;
-    tooltipEl.style.left = `${e.clientX + 14}px`;
-    tooltipEl.style.top = `${e.clientY + 14}px`;
+    tooltipEl.innerHTML = `<div class="inspect-name">${clean}${petTag}${statueTag}</div><div class="inspect-hint">Right-click for actions</div>`;
+    tooltipEl.style.left = `${Math.min(window.innerWidth - 200, e.clientX + 14)}px`;
+    tooltipEl.style.top = `${Math.min(window.innerHeight - 70, e.clientY + 14)}px`;
     tooltipEl.classList.remove("hidden");
   } else {
     tooltipEl.classList.add("hidden");

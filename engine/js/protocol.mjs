@@ -23,6 +23,41 @@ export const WEB_OP = {
   EXIT: 0x11,
   CLIPAROUND: 0x12,
   SYNC_FS: 0x13,
+  HERO_TELEM: 0x14,
+  MON_LIST: 0x15,
+  FLOOR_ITEMS: 0x16,
+};
+
+export const WEB_MON = {
+  TAME: 0x01,
+  PEACEFUL: 0x02,
+  SLEEPING: 0x04,
+  CONFUSED: 0x08,
+  STUNNED: 0x10,
+  FLEEING: 0x20,
+  BLIND: 0x40,
+};
+
+export const WEB_OBJ = {
+  BKNOWN: 0x01,
+  BLESSED: 0x02,
+  CURSED: 0x04,
+  KNOWN: 0x08,
+};
+
+export const TERRAIN_TYP = {
+  STAIRS: 26,
+  LADDER: 27,
+  FOUNTAIN: 28,
+  THRONE: 29,
+  SINK: 30,
+  GRAVE: 31,
+  ALTAR: 32,
+};
+
+export const LADDER_FLAG = {
+  UP: 1,
+  DOWN: 2,
 };
 
 export const WEB_REQ = {
@@ -235,6 +270,64 @@ export function decodeCommandBatch(bytes) {
       case WEB_OP.SYNC_FS:
         events.push({ op: opcode, reason: flags });
         break;
+      case WEB_OP.HERO_TELEM:
+        events.push({
+          op: opcode,
+          ux: view.getUint8(bodyOff + 0),
+          uy: view.getUint8(bodyOff + 1),
+          uhs: view.getUint8(bodyOff + 2),
+          cap: view.getUint8(bodyOff + 3),
+          hp: view.getInt16(bodyOff + 4, true),
+          hpmax: view.getInt16(bodyOff + 6, true),
+          pw: view.getInt16(bodyOff + 8, true),
+          pwmax: view.getInt16(bodyOff + 10, true),
+          ac: view.getInt16(bodyOff + 12, true),
+          ulevel: view.getUint16(bodyOff + 14, true),
+          uhunger: view.getInt16(bodyOff + 16, true),
+          terrainTyp: view.getUint8(bodyOff + 18),
+          terrainFlags: view.getUint8(bodyOff + 19),
+          gold: view.getUint32(bodyOff + 20, true),
+          moves: view.getUint32(bodyOff + 24, true),
+        });
+        break;
+      case WEB_OP.MON_LIST: {
+        const count = view.getUint16(bodyOff, true);
+        const monsters = [];
+        let moff = bodyOff + 4;
+        for (let i = 0; i < count && moff + 16 <= bodyOff + payloadLen; i++) {
+          const m_id = view.getUint32(moff + 0, true);
+          const x = view.getUint8(moff + 4);
+          const y = view.getUint8(moff + 5);
+          const level = view.getUint8(moff + 6);
+          const mflags = view.getUint8(moff + 7);
+          const hp = view.getInt16(moff + 8, true);
+          const hpmax = view.getInt16(moff + 10, true);
+          const nameLen = view.getUint16(moff + 12, true);
+          const name = utf8Decoder.decode(bytes.subarray(moff + 16, moff + 16 + nameLen));
+          monsters.push({ m_id, x, y, level, flags: mflags, hp, hpmax, name });
+          moff += 16 + ((nameLen + 3) & ~3);
+        }
+        events.push({ op: opcode, monsters });
+        break;
+      }
+      case WEB_OP.FLOOR_ITEMS: {
+        const count = view.getUint16(bodyOff, true);
+        const items = [];
+        let ioff = bodyOff + 4;
+        for (let i = 0; i < count && ioff + 12 <= bodyOff + payloadLen; i++) {
+          const tileId = view.getUint16(ioff + 0, true);
+          const oclass = view.getUint8(ioff + 2);
+          const oflags = view.getUint8(ioff + 3);
+          const quan = view.getUint32(ioff + 4, true);
+          const spe = view.getInt16(ioff + 8, true);
+          const nameLen = view.getUint16(ioff + 10, true);
+          const name = utf8Decoder.decode(bytes.subarray(ioff + 12, ioff + 12 + nameLen));
+          items.push({ tileId, oclass, flags: oflags, quan, spe, name });
+          ioff += 12 + ((nameLen + 3) & ~3);
+        }
+        events.push({ op: opcode, items });
+        break;
+      }
       default:
         throw new Error(`Unknown opcode 0x${opcode.toString(16)}`);
     }

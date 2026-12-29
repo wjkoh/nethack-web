@@ -34,6 +34,24 @@
 #define WEB_OP_EXIT          0x11u
 #define WEB_OP_CLIPAROUND    0x12u
 #define WEB_OP_SYNC_FS       0x13u
+#define WEB_OP_HERO_TELEM    0x14u
+#define WEB_OP_MON_LIST      0x15u
+#define WEB_OP_FLOOR_ITEMS   0x16u
+
+/* Monster telemetry status bitmask */
+#define WEB_MON_TAME         0x01u
+#define WEB_MON_PEACEFUL     0x02u
+#define WEB_MON_SLEEPING     0x04u
+#define WEB_MON_CONFUSED     0x08u
+#define WEB_MON_STUNNED      0x10u
+#define WEB_MON_FLEEING      0x20u
+#define WEB_MON_BLIND        0x40u
+
+/* Floor item telemetry flags */
+#define WEB_OBJ_BKNOWN       0x01u
+#define WEB_OBJ_BLESSED      0x02u
+#define WEB_OBJ_CURSED       0x04u
+#define WEB_OBJ_KNOWN        0x08u
 
 /* Blocking input request types (WASM Worker -> Main Thread via SAB) */
 #define WEB_REQ_GETCH        1

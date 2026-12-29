@@ -20,8 +20,26 @@
       <!-- Zero-typing 8-direction compass overlay when NetHack asks "In what direction?" -->
       <div id="dir-pad" class="hidden"></div>
 
-      <!-- Top-left compact message feed -->
-      <section id="msg-panel" class="hud-card">
+      <!-- Top-left native vitals + collapsible Chronicle Log toggle -->
+      <div id="top-left-bar">
+        <button id="btn-log-toggle" class="hud-card top-pill" title="Toggle Event Chronicle">
+          <span>Log</span>
+          <span id="log-unread" class="unread-badge hidden">0</span>
+        </button>
+        <div id="hunger-pill" class="hud-card top-pill hidden">
+          <span id="hunger-label">Full</span>
+          <div class="mini-track"><div id="hunger-fill" class="mini-fill"></div></div>
+          <button id="btn-quick-eat" class="quick-chip hidden">Eat</button>
+        </div>
+        <div id="cap-pill" class="hud-card top-pill warn hidden"></div>
+      </div>
+
+      <!-- Collapsible Chronicle Log drawer (hidden by default so viewport stays 100% native game) -->
+      <section id="msg-panel" class="hud-card hidden">
+        <div class="drawer-hdr compact">
+          <span>Event Chronicle</span>
+          <button id="btn-log-close">x</button>
+        </div>
         <div id="msg-log"></div>
       </section>
 
@@ -59,6 +77,9 @@
         <div id="actions-grid" class="actions-grid"></div>
       </aside>
 
+      <!-- Bottom-center native Context Floor & Feature Bar (loot, stairs, fountains, altars) -->
+      <section id="floor-bar" class="hud-card hidden"></section>
+
       <!-- Bottom-left status HUD -->
       <section id="status-panel" class="hud-card">
         <div class="status-top">
@@ -80,6 +101,7 @@
           <span class="stat-chip">Au <strong id="gold-val">0</strong></span>
           <span class="stat-chip">T <strong id="time-val">1</strong></span>
         </div>
+        <div id="quick-belt" class="quick-belt hidden"></div>
       </section>
 
       <!-- Bottom-right zero-keyboard action & display dock -->

@@ -20,6 +20,10 @@
 #include <stdint.h>
 #include <string.h>
 
+#ifdef TILES_IN_GLYPHMAP
+extern glyph_map glyphmap[MAX_GLYPH];
+#endif
+
 #ifdef SHIM_GRAPHICS
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
@@ -592,12 +596,152 @@ web_nhgetch(void)
  *   int32_t y;
  *   int32_t mod;  (CLICK_1 or CLICK_2)
  */
+static void
+web_emit_telemetry(void)
+{
+    /* Guard: only emit when map/dungeon is initialized and hero is on a valid cell */
+    if (!iflags.window_inited || !u.ux || !u.uy
+        || u.ux < 1 || u.ux >= COLNO || u.uy < 0 || u.uy >= ROWNO) {
+        return;
+    }
+
+    /* 1. WEB_OP_HERO_TELEM (28 bytes) */
+    {
+        uint8_t *p = web_emit_begin(WEB_OP_HERO_TELEM, 0, 28u);
+        if (p) {
+            int hp = Upolyd ? u.mh : u.uhp;
+            int hpmax = Upolyd ? u.mhmax : u.uhpmax;
+            p[0] = (uint8_t) u.ux;
+            p[1] = (uint8_t) u.uy;
+            p[2] = (uint8_t) (u.uhs & 0xFFu);
+            p[3] = (uint8_t) (near_capacity() & 0xFF);
+            put_u16(p + 4, (uint16_t) (int16_t) hp);
+            put_u16(p + 6, (uint16_t) (int16_t) hpmax);
+            put_u16(p + 8, (uint16_t) (int16_t) u.uen);
+            put_u16(p + 10, (uint16_t) (int16_t) u.uenmax);
+            put_u16(p + 12, (uint16_t) (int16_t) u.uac);
+            put_u16(p + 14, (uint16_t) u.ulevel);
+            put_u16(p + 16, (uint16_t) (int16_t) u.uhunger);
+            p[18] = (uint8_t) levl[u.ux][u.uy].typ;
+            p[19] = (uint8_t) levl[u.ux][u.uy].flags;
+            put_u32(p + 20, (uint32_t) money_cnt(gi.invent));
+            put_u32(p + 24, (uint32_t) svm.moves);
+        }
+    }
+
+    /* 2. WEB_OP_MON_LIST (visible/sensed monsters with exact HP & status) */
+    {
+        static uint8_t mon_scratch[4096];
+        uint32_t off = 4u;
+        uint16_t count = 0u;
+        struct monst *mtmp;
+
+        for (mtmp = fmon; mtmp != NULL && count < 32u; mtmp = mtmp->nmon) {
+            const char *mname;
+            uint16_t nlen;
+            uint32_t rec_sz;
+            uint8_t mflags = 0u;
+
+            if (DEADMONSTER(mtmp) || !canspotmon(mtmp)) {
+                continue;
+            }
+            mname = mon_pmname(mtmp);
+            if (!mname) mname = "monster";
+            nlen = (uint16_t) strlen(mname);
+            if (nlen > 48u) nlen = 48u;
+            rec_sz = 16u + align4((uint32_t) nlen);
+            if (off + rec_sz > sizeof(mon_scratch)) break;
+
+            if (mtmp->mtame) mflags |= WEB_MON_TAME;
+            if (mtmp->mpeaceful) mflags |= WEB_MON_PEACEFUL;
+            if (mtmp->msleeping) mflags |= WEB_MON_SLEEPING;
+            if (mtmp->mconf) mflags |= WEB_MON_CONFUSED;
+            if (mtmp->mstun) mflags |= WEB_MON_STUNNED;
+            if (mtmp->mflee) mflags |= WEB_MON_FLEEING;
+            if (mtmp->mblinded) mflags |= WEB_MON_BLIND;
+
+            put_u32(mon_scratch + off + 0, (uint32_t) mtmp->m_id);
+            mon_scratch[off + 4] = (uint8_t) mtmp->mx;
+            mon_scratch[off + 5] = (uint8_t) mtmp->my;
+            mon_scratch[off + 6] = (uint8_t) mtmp->m_lev;
+            mon_scratch[off + 7] = mflags;
+            put_u16(mon_scratch + off + 8, (uint16_t) (int16_t) mtmp->mhp);
+            put_u16(mon_scratch + off + 10, (uint16_t) (int16_t) mtmp->mhpmax);
+            put_u16(mon_scratch + off + 12, nlen);
+            put_u16(mon_scratch + off + 14, 0u);
+            memset(mon_scratch + off + 16, 0, align4((uint32_t) nlen));
+            memcpy(mon_scratch + off + 16, mname, nlen);
+            off += rec_sz;
+            count++;
+        }
+
+        put_u16(mon_scratch + 0, count);
+        put_u16(mon_scratch + 2, 0u);
+        {
+            uint8_t *p = web_emit_begin(WEB_OP_MON_LIST, 0, (uint16_t) off);
+            if (p) memcpy(p, mon_scratch, off);
+        }
+    }
+
+    /* 3. WEB_OP_FLOOR_ITEMS (items directly under hero's feet) */
+    {
+        static uint8_t floor_scratch[2048];
+        uint32_t off = 4u;
+        uint16_t count = 0u;
+        struct obj *otmp;
+
+        for (otmp = svl.level.objects[u.ux][u.uy]; otmp != NULL && count < 12u; otmp = otmp->nexthere) {
+            const char *oname = doname(otmp);
+            uint16_t nlen;
+            uint32_t rec_sz;
+            uint8_t oflags = 0u;
+            int g = obj_to_glyph(otmp, rn2_on_display_rng);
+            uint16_t tid = WEB_TILE_NONE;
+
+#ifdef TILES_IN_GLYPHMAP
+            if (g >= 0 && g < MAX_GLYPH && glyphmap[g].tileidx >= 0) {
+                tid = (uint16_t) glyphmap[g].tileidx;
+            }
+#endif
+            if (!oname) oname = "item";
+            nlen = (uint16_t) strlen(oname);
+            if (nlen > 80u) nlen = 80u;
+            rec_sz = 12u + align4((uint32_t) nlen);
+            if (off + rec_sz > sizeof(floor_scratch)) break;
+
+            if (otmp->bknown) oflags |= WEB_OBJ_BKNOWN;
+            if (otmp->blessed) oflags |= WEB_OBJ_BLESSED;
+            if (otmp->cursed) oflags |= WEB_OBJ_CURSED;
+            if (otmp->known) oflags |= WEB_OBJ_KNOWN;
+
+            put_u16(floor_scratch + off + 0, tid);
+            floor_scratch[off + 2] = (uint8_t) otmp->oclass;
+            floor_scratch[off + 3] = oflags;
+            put_u32(floor_scratch + off + 4, (uint32_t) otmp->quan);
+            put_u16(floor_scratch + off + 8, (uint16_t) (int16_t) otmp->spe);
+            put_u16(floor_scratch + off + 10, nlen);
+            memset(floor_scratch + off + 12, 0, align4((uint32_t) nlen));
+            memcpy(floor_scratch + off + 12, oname, nlen);
+            off += rec_sz;
+            count++;
+        }
+
+        put_u16(floor_scratch + 0, count);
+        put_u16(floor_scratch + 2, 0u);
+        {
+            uint8_t *p = web_emit_begin(WEB_OP_FLOOR_ITEMS, 0, (uint16_t) off);
+            if (p) memcpy(p, floor_scratch, off);
+        }
+    }
+}
+
 static int
 web_nh_poskey(coordxy *x, coordxy *y, int *mod)
 {
     int n;
     int32_t ch;
 
+    web_emit_telemetry();
     web_flush();
     n = web_js_wait_input(WEB_REQ_POSKEY, 0, 0, NULL, NULL, web_reply_buf, 32);
     if (n < 4) {

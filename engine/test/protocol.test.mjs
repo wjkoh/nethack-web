@@ -82,7 +82,70 @@ assert.deepEqual(events[2], {
   mask: 0x0000040a,
 });
 
-// 4. Truncated record must throw cleanly
+// 4. OP_HERO_TELEM + OP_MON_LIST + OP_FLOOR_ITEMS
+const heroPayload = new Uint8Array(28);
+const hdv = new DataView(heroPayload.buffer);
+hdv.setUint8(0, 31); // ux
+hdv.setUint8(1, 12); // uy
+hdv.setUint8(2, 1); // uhs (Not Hungry)
+hdv.setUint8(3, 0); // cap
+hdv.setInt16(4, 16, true); // hp
+hdv.setInt16(6, 18, true); // hpmax
+hdv.setInt16(8, 4, true); // pw
+hdv.setInt16(10, 4, true); // pwmax
+hdv.setInt16(12, 6, true); // ac
+hdv.setUint16(14, 1, true); // ulevel
+hdv.setInt16(16, 890, true); // uhunger
+hdv.setUint8(18, 26); // STAIRS
+hdv.setUint8(19, 1); // LA_UP
+hdv.setUint32(20, 42, true); // gold
+hdv.setUint32(24, 15, true); // moves
+
+const monName = new TextEncoder().encode("little dog");
+const monNamePad = (monName.length + 3) & ~3;
+const monPayload = new Uint8Array(4 + 16 + monNamePad);
+const mdv = new DataView(monPayload.buffer);
+mdv.setUint16(0, 1, true); // count
+mdv.setUint32(4, 99, true); // m_id
+mdv.setUint8(8, 32); // x
+mdv.setUint8(9, 12); // y
+mdv.setUint8(10, 2); // level
+mdv.setUint8(11, 0x01); // WEB_MON_TAME
+mdv.setInt16(12, 9, true); // hp
+mdv.setInt16(14, 10, true); // hpmax
+mdv.setUint16(16, monName.length, true);
+monPayload.set(monName, 20);
+
+const itemName = new TextEncoder().encode("a food ration");
+const itemNamePad = (itemName.length + 3) & ~3;
+const floorPayload = new Uint8Array(4 + 12 + itemNamePad);
+const fdv = new DataView(floorPayload.buffer);
+fdv.setUint16(0, 1, true);
+fdv.setUint16(4, 950, true); // tileId
+fdv.setUint8(6, 7); // oclass
+fdv.setUint8(7, 0x03); // BKNOWN | BLESSED
+fdv.setUint32(8, 2, true); // quan
+fdv.setInt16(12, 0, true); // spe
+fdv.setUint16(14, itemName.length, true);
+floorPayload.set(itemName, 16);
+
+const telemEvents = decodeCommandBatch(
+  concatBytes(
+    makeRecord(WEB_OP.HERO_TELEM, 0, heroPayload),
+    makeRecord(WEB_OP.MON_LIST, 0, monPayload),
+    makeRecord(WEB_OP.FLOOR_ITEMS, 0, floorPayload)
+  )
+);
+assert.equal(telemEvents.length, 3);
+assert.equal(telemEvents[0].uhunger, 890);
+assert.equal(telemEvents[0].terrainTyp, 26);
+assert.equal(telemEvents[0].terrainFlags, 1);
+assert.equal(telemEvents[1].monsters[0].name, "little dog");
+assert.equal(telemEvents[1].monsters[0].hp, 9);
+assert.equal(telemEvents[2].items[0].name, "a food ration");
+assert.equal(telemEvents[2].items[0].quan, 2);
+
+// 5. Truncated record must throw cleanly
 assert.throws(() => decodeCommandBatch(batch.subarray(0, 10)), /Truncated record/);
 
-console.log("OK: protocol unit tests passed (4 assertions).");
+console.log("OK: protocol unit tests passed (7 assertions).");

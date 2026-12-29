@@ -15,6 +15,7 @@ import { Worker } from "node:worker_threads";
 import {
   WEB_OP,
   WEB_REQ,
+  WEB_MON,
   MG_FLAGS,
   BL_FIELD,
   WEB_TILE_NONE,
@@ -38,6 +39,9 @@ class HeadlessSession {
     this.status = new Map(); // fldIdx -> value
     this.messages = [];
     this.menus = new Map(); // winid -> { prompt, items: [] }
+    this.heroTelem = null;
+    this.monsters = [];
+    this.floorItems = [];
     this.totalGlyphOps = 0;
     this.flushCount = 0;
     this.pendingReq = null;
@@ -109,6 +113,15 @@ class HeadlessSession {
           if (m) m.prompt = ev.prompt;
           break;
         }
+        case WEB_OP.HERO_TELEM:
+          this.heroTelem = ev;
+          break;
+        case WEB_OP.MON_LIST:
+          this.monsters = ev.monsters;
+          break;
+        case WEB_OP.FLOOR_ITEMS:
+          this.floorItems = ev.items;
+          break;
         default:
           break;
       }
@@ -252,7 +265,13 @@ async function runTests() {
   const dlvl = s1.status.get(BL_FIELD.LEVELDESC);
   assert.ok(hp && Number(hp) > 0, `Expected positive HP status, got ${hp}`);
   assert.ok(dlvl && dlvl.includes("Dlvl:1"), `Expected Dlvl:1 status, got ${dlvl}`);
-  console.log(`    Verified hero @ (${hero.x},${hero.y}) fgTile=${hero.fgTile} bgTile=${hero.bgTile}, pet fgTile=${pets[0].fgTile}, HP=${hp}, AC=${ac}, ${dlvl}`);
+  assert.ok(s1.heroTelem, "Expected live WEB_OP_HERO_TELEM from C struct telemetry");
+  assert.equal(s1.heroTelem.ux, hero.x, "HERO_TELEM ux must match hero glyph x");
+  assert.equal(s1.heroTelem.uy, hero.y, "HERO_TELEM uy must match hero glyph y");
+  assert.ok(s1.heroTelem.uhunger > 0, "Expected positive uhunger from u.uhunger");
+  const tameMon = s1.monsters.find((m) => (m.flags & WEB_MON.TAME) !== 0);
+  assert.ok(tameMon && tameMon.hp > 0 && tameMon.hpmax > 0, "Expected live starting pet in WEB_OP_MON_LIST with exact HP");
+  console.log(`    Verified hero @ (${hero.x},${hero.y}) fgTile=${hero.fgTile} bgTile=${hero.bgTile}, pet=${tameMon.name} HP=${tameMon.hp}/${tameMon.hpmax}, HP=${hp}, AC=${ac}, hunger=${s1.heroTelem.uhunger}, ${dlvl}`);
 
   // Step 2: Execute 10 turns (wait '.' / search 's') and verify time advances
   console.log("==> [2/4] Stepping 10 turns and verifying game clock + ring-buffer throughput...");

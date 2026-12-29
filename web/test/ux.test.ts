@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { MG_FLAGS, WEB_TILE_NONE } from "../src/engine/protocol.ts";
-import { MAP_COLS, MAP_ROWS, type MapCell } from "../src/engine/session.ts";
+import { MG_FLAGS, WEB_MON, WEB_TILE_NONE } from "../src/engine/protocol.ts";
+import { diffMonsterTelemetry, MAP_COLS, MAP_ROWS, type MapCell } from "../src/engine/session.ts";
 import { findPathAStar, findAutoExploreTarget } from "../src/engine/pathfinding.ts";
 import { buildTileContextActions } from "../src/ui/contextBubble.ts";
 import { parseInventoryItems } from "../src/ui/inventory.ts";
@@ -195,4 +195,19 @@ assert.equal(tutOpt.label, "Interactive Tutorial");
 assert.equal(ynChoiceLabel("y", "Really save?"), "Save & Exit");
 assert.equal(formatBubbleText("You try to move the boulder, but in vain."), "Boulder won't budge");
 
-console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, and inventory unit tests passed.");
+// 10. Direct C struct monster HP diffing emits exact numeric damage callouts
+const prevMons = new Map([
+  [101, { m_id: 101, x: 11, y: 5, level: 1, flags: 0, hp: 10, hpmax: 10, name: "kobold" }],
+  [102, { m_id: 102, x: 9, y: 5, level: 2, flags: WEB_MON.TAME, hp: 12, hpmax: 12, name: "little dog" }],
+]);
+const callouts = diffMonsterTelemetry(prevMons, [
+  { m_id: 101, x: 11, y: 5, level: 1, flags: 0, hp: 4, hpmax: 10, name: "kobold" },
+  { m_id: 102, x: 9, y: 5, level: 2, flags: WEB_MON.TAME, hp: 9, hpmax: 12, name: "little dog" },
+]);
+assert.equal(callouts.length, 2);
+assert.equal(callouts[0].text, "-6");
+assert.equal(callouts[0].color, "#ff5a6e");
+assert.equal(callouts[1].text, "-3");
+assert.equal(callouts[1].color, "#ff9c42");
+
+console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, and inventory unit tests passed.");
