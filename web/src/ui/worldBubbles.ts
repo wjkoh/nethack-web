@@ -524,6 +524,7 @@ export function describeMovementRestriction(
 }
 
 export interface ZapOutcomeContext {
+  source?: "wand" | "spell";
   dirKey: string | null;
   hadBeam: boolean;
   beamLabel: string | null;
@@ -534,10 +535,10 @@ export interface ZapOutcomeContext {
 }
 
 /**
- * Describe a wand zap outcome when NetHack 5.0.1 spent a turn and charge yet
- * emitted zero pline() text (e.g. immediate wands into empty space, wand of
+ * Describe a wand zap or spell cast outcome when NetHack 5.0.1 spent a turn yet
+ * emitted zero pline() text (e.g. immediate wands/spells into empty space, wand of
  * nothing, wand of stasis, wand of create monster, self-teleportation, or a
- * beam wand dissipating down an open corridor). Preserves unidentified wand
+ * beam dissipating down an open corridor). Preserves unidentified wand
  * secrecy by only stating observable effects.
  */
 export function describeSilentZapOutcome(
@@ -566,23 +567,27 @@ export function describeSilentZapOutcome(
     return { text: "You teleport across the dungeon!", tone: "lore" };
   }
 
+  const lead = ctx.source === "spell" ? "You cast the spell" : "You zap the wand";
   if (ctx.hadBeam && ctx.beamLabel) {
     const art = /^[aeiou]/i.test(ctx.beamLabel) ? "an" : "a";
     return {
-      text: `You zap the wand: ${art} ${ctx.beamLabel} streaks out and fades.`,
+      text: `${lead}: ${art} ${ctx.beamLabel} streaks out and fades.`,
       tone: "lore",
     };
   }
 
   if (ctx.dirKey === ".") {
     return {
-      text: "You zap yourself with the wand: nothing obvious happens.",
+      text:
+        ctx.source === "spell"
+          ? "You cast the spell on yourself: nothing obvious happens."
+          : "You zap yourself with the wand: nothing obvious happens.",
       tone: "lore",
     };
   }
 
   return {
-    text: "You zap the wand: nothing obvious happens.",
+    text: `${lead}: nothing obvious happens.`,
     tone: "lore",
   };
 }

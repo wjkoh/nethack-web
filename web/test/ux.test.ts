@@ -721,4 +721,12 @@ const parsedOv = parseDungeonOverviewWindow(overviewLines);
 assert.equal(parsedOv.length, 2);
 assert.equal(parsedOv[0].levels.length, 2);
 
+assert.match(
+  describeSilentZapOutcome(
+    { source: "spell", dirKey: "l", hadBeam: false, beamLabel: null, heroX: 10, heroY: 10, levelEpoch: 1, monIdsBefore: new Set() },
+    { heroX: 10, heroY: 10, levelEpoch: 1, monsters: emptyMonMap }
+  ).text,
+  /You cast the spell: nothing obvious happens/i
+);
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

@@ -401,6 +401,7 @@ let pendingMoveAttempt: { x: number; y: number; moves: number; msgCount: number 
 // wand of nothing, wand of stasis, wand of create monster, or beams fading in open corridors)
 // ALWAYS produce a clear persistent feedback bubble!
 let pendingZapAttempt: {
+  source: "wand" | "spell";
   moves: number;
   msgCount: number;
   gotBubble: boolean;
@@ -425,8 +426,10 @@ const DIR_KEY_TO_DELTA: Record<string, [number, number]> = {
   ".": [0, 0],
 };
 
-function markZapAttempt(dirKey: string | null = null): void {
+function markZapAttempt(dirKey: string | null = null, source: "wand" | "spell" = "wand"): void {
+  clearPersistentBubbles();
   pendingZapAttempt = {
+    source,
     moves: session.heroTelem?.moves ?? 0,
     msgCount: session.messages.length,
     gotBubble: false,
@@ -2599,7 +2602,12 @@ function renderPromptModal(req: InputRequest): void {
             body.appendChild(title);
             btn.appendChild(body);
           }
-          btn.onclick = () => session.sendMenuSelection([{ id: it.id, qty: -1 }]);
+          btn.onclick = () => {
+            if (sp && /choose which spell to cast/i.test(h.textContent || "")) {
+              markZapAttempt(null, "spell");
+            }
+            session.sendMenuSelection([{ id: it.id, qty: -1 }]);
+          };
           list.appendChild(btn);
         }
         el.appendChild(list);
