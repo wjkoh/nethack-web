@@ -28,6 +28,7 @@ import {
   hasNearbyLiveHostile,
   isCellHostile,
   isExploreInterestingCell,
+  isSokobanLikeLevel,
   pickStruggleDirectionKey,
   snapToNearestWalkable,
   type GridPoint,
@@ -369,6 +370,7 @@ function initDialogKeyboardFocus(container: HTMLElement): void {
 const knownLockedDoors = new Set<string>();
 const knownLockedContainers = new Set<string>();
 const knownFloorShopPrices = new Map<string, number>();
+const strictDiagonalEpochs = new Set<number>();
 let recentShopDebtAlert = false;
 let faceDirty = false;
 let stuckBoulder: { levelEpoch: number; x: number; y: number } | null = null;
@@ -377,9 +379,14 @@ let deadEndSearchPos: { levelEpoch: number; x: number; y: number } | null = null
 let lastTileWasDark = false;
 let offerExtinguishPos: { levelEpoch: number; x: number; y: number } | null = null;
 
+function shouldForbidDiagonalSqueeze(meta: ReturnType<typeof renderer.getAtlasMeta>): boolean {
+  return strictDiagonalEpochs.has(session.levelEpoch) || isSokobanLikeLevel(session.cells, meta);
+}
+
 function resetContextHints(): void {
   knownLockedDoors.clear();
   knownLockedContainers.clear();
+  strictDiagonalEpochs.clear();
   recentShopDebtAlert = false;
   faceDirty = false;
   stuckBoulder = null;
@@ -712,6 +719,9 @@ const session = new NetHackBrowserSession({
     } else if (/\bmove the boulder, but in vain\b/.test(lowSfx)) {
       recordStuckBoulderNearHero();
       renderFloorContextBar();
+    } else if (lowSfx.includes("you cannot pass that way")) {
+      strictDiagonalEpochs.add(session.levelEpoch);
+      clearActionQueue();
     } else if (/\bboulder (shatters|breaks|crumbles|disintegrates)\b/.test(lowSfx)) {
       stuckBoulder = null;
       renderFloorContextBar();
@@ -1166,7 +1176,8 @@ function pumpActionQueue(): void {
           { x: session.heroX, y: session.heroY },
           nextTarget,
           meta,
-          false
+          false,
+          shouldForbidDiagonalSqueeze(meta)
         );
         if (nextPath.length > 0) {
           renderer.activePath = nextPath;
@@ -1274,7 +1285,8 @@ function executeContextAction(act: ContextAction): void {
       { x: session.heroX, y: session.heroY },
       target,
       meta,
-      false
+      false,
+      shouldForbidDiagonalSqueeze(meta)
     );
     if (path.length > 0) {
       renderer.activePath = path;
@@ -1345,7 +1357,8 @@ function executeContextAction(act: ContextAction): void {
       { x: session.heroX, y: session.heroY },
       target,
       meta,
-      false
+      false,
+      shouldForbidDiagonalSqueeze(meta)
     );
     if (path.length > 0) {
       renderer.activePath = path;
@@ -1365,12 +1378,14 @@ function executeContextAction(act: ContextAction): void {
       if (act.onArrive) executeContextAction(act.onArrive);
       return;
     }
+    const walkMeta = renderer.getAtlasMeta();
     const path = findPathAStar(
       session.cells,
       { x: session.heroX, y: session.heroY },
       { x: act.targetX, y: act.targetY },
-      renderer.getAtlasMeta(),
-      false
+      walkMeta,
+      false,
+      shouldForbidDiagonalSqueeze(walkMeta)
     );
     if (path.length > 0) {
       renderer.activePath = path;
@@ -1381,6 +1396,8 @@ function executeContextAction(act: ContextAction): void {
         onArrive: act.onArrive,
       });
       pumpActionQueue();
+    } else if (shouldForbidDiagonalSqueeze(walkMeta)) {
+      pushSyntheticHeroBubble("Path blocked by boulders — push one to pass.", "lore");
     }
     return;
   }
@@ -1405,12 +1422,14 @@ function executeContextAction(act: ContextAction): void {
     if (dist <= 1) {
       performAtTarget();
     } else {
+      const dirMeta = renderer.getAtlasMeta();
       const path = findPathAStar(
         session.cells,
         { x: session.heroX, y: session.heroY },
         { x: tx, y: ty },
-        renderer.getAtlasMeta(),
-        true
+        dirMeta,
+        true,
+        shouldForbidDiagonalSqueeze(dirMeta)
       );
       if (path.length > 0) {
         renderer.activePath = path;

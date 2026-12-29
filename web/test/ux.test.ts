@@ -22,6 +22,7 @@ import {
   isDoorCell,
   isExploreInterestingCell,
   isMonsterHostileAt,
+  isSokobanLikeLevel,
   pickStruggleDirectionKey,
   snapToNearestWalkable,
 } from "../src/engine/pathfinding.ts";
@@ -1384,5 +1385,45 @@ assert.equal(beltPicks.length, 4);
 assert.equal(beltPicks.some((p) => /unlabeled/i.test(p.item.text)), false, "Blank/unlabeled scroll must not waste a Quick-Belt Read slot");
 assert.equal(beltPicks[3].tag, "Throw", "Shuriken should fill the 4th Quick-Belt slot when no readable scroll is carried");
 assert.equal(formatBubbleText("The dog just misses!"), "Dog just missed", "Adverb 'just' must stay lowercase in miss bubbles");
+
+// 53. Sokoban level detection enforces strict diagonal squeeze blocking so click-to-move never spams "You cannot pass that way."
+const sokoGrid: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) => ({
+  x: i % MAP_COLS,
+  y: Math.floor(i / MAP_COLS),
+  seen: false,
+  fgTile: WEB_TILE_NONE,
+  bgTile: WEB_TILE_NONE,
+  mgFlags: 0,
+  ttyChar: 32,
+  ttyColor: 7,
+}));
+const setSG = (x: number, y: number, tile: number) => {
+  const c = sokoGrid[y * MAP_COLS + x];
+  c.seen = true;
+  c.fgTile = tile;
+  c.bgTile = tile;
+};
+const SOKO_PIT_ID = 1405;
+fakeMeta.tiles[SOKO_PIT_ID] = { id: SOKO_PIT_ID, x: 0, y: 0, sheet: "other", name: "pit", light: null };
+for (let x = 8; x <= 14; x++) {
+  for (let y = 4; y <= 7; y++) setSG(x, y, FLOOR_ID);
+}
+setSG(8, 4, SOKO_PIT_ID);
+setSG(9, 4, SOKO_PIT_ID);
+setSG(11, 5, BOULDER_ID);
+setSG(12, 5, BOULDER_ID);
+setSG(13, 5, BOULDER_ID);
+setSG(10, 6, WALL_ID);
+assert.equal(isSokobanLikeLevel(sokoGrid, fakeMeta), true, "Must detect Sokoban puzzle levels with boulders and pits");
+assert.equal(isSokobanLikeLevel(cells, fakeMeta), false, "Normal dungeon floor must not trigger Sokoban strict mode");
+// Hero at (10,5) blocked east by boulder (11,5) and south by wall (10,6): must not squeeze diagonally to (11,6)
+setSG(10, 4, WALL_ID);
+setSG(9, 5, WALL_ID);
+setSG(9, 6, WALL_ID);
+assert.deepEqual(
+  findPathAStar(sokoGrid, { x: 10, y: 5 }, { x: 11, y: 6 }, fakeMeta, false, isSokobanLikeLevel(sokoGrid, fakeMeta)),
+  [],
+  "Sokoban strict A* must refuse illegal diagonal squeezes between a boulder and a wall"
+);
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

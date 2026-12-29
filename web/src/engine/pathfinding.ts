@@ -263,6 +263,35 @@ export function isSolidCornerCell(
 }
 
 /**
+ * Detect Sokoban puzzle levels where NetHack strictly forbids diagonal squeezing
+ * between walls and boulders ("You cannot pass that way.").
+ */
+export function isSokobanLikeLevel(
+  cells: ReadonlyArray<MapCell>,
+  meta: AtlasMeta | null
+): boolean {
+  let boulders = 0;
+  let pitsOrHoles = 0;
+  for (const c of cells) {
+    if (!c.seen) continue;
+    const fgName = c.fgTile !== WEB_TILE_NONE ? meta?.tiles[c.fgTile]?.name.toLowerCase() || "" : "";
+    const bgName = c.bgTile !== WEB_TILE_NONE ? meta?.tiles[c.bgTile]?.name.toLowerCase() || "" : "";
+    if (fgName === "boulder") boulders++;
+    if (
+      fgName === "pit" ||
+      fgName === "hole" ||
+      fgName === "rolling boulder trap" ||
+      bgName === "pit" ||
+      bgName === "hole" ||
+      bgName === "rolling boulder trap"
+    ) {
+      pitsOrHoles++;
+    }
+  }
+  return boulders >= 3 && pitsOrHoles >= 2;
+}
+
+/**
  * 8-way A* pathfinder across explored NetHack cells.
  * Prohibits illegal diagonal squeezing through doorway corners or between two
  * orthogonal solid walls/boulders (matching NetHack's real movement rules).
