@@ -359,7 +359,9 @@ export function isEndgameDisclosurePrompt(question: string): boolean {
  */
 export function extractDeathCause(messages: ReadonlyArray<string>, exitBanner = ""): string {
   if (exitBanner.trim()) return exitBanner.trim();
-  const recent = messages.slice(-6).filter((m) => m.trim().length > 0);
+  const recent = messages
+    .slice(-6)
+    .filter((m) => m.trim().length > 0 && !/^(velkommen|welcome to nethack)/i.test(m.trim()));
   const fatal = [...recent]
     .reverse()
     .find((m) =>
