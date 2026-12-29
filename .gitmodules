@@ -1,0 +1,3 @@
+[submodule "upstream/nethack"]
+	path = upstream/nethack
+	url = https://github.com/NetHack/NetHack.git

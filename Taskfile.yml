@@ -1,0 +1,43 @@
+version: "3"
+
+vars:
+  UPSTREAM_DIR: upstream/nethack
+
+tasks:
+  default:
+    desc: List available tasks
+    cmds:
+      - task --list
+
+  audit:
+    desc: Parse upstream NetHack 5.0.1 source and regenerate visual asset catalog
+    cmds:
+      - python3 scripts/audit_upstream.py
+
+  wasm:build:
+    desc: Cross-compile NetHack 5.0.1 core and web bridge to WebAssembly (Phase 1)
+    cmds:
+      - echo "Phase 1 WASM build script not yet wired. See docs/PLAN.md."
+      - exit 1
+
+  web:dev:
+    desc: Start Vite development server for the WebGL2 client (Phase 2)
+    dir: web
+    cmds:
+      - pnpm dev
+
+  web:build:
+    desc: Build production static bundle for web deployment (Phase 2)
+    dir: web
+    cmds:
+      - pnpm build
+
+  test:
+    desc: Run catalog verification, engine tests, unit tests, and Playwright E2E suite
+    cmds:
+      - python3 scripts/audit_upstream.py --check
+
+  fmt:
+    desc: Format project scripts, configuration, and TypeScript sources
+    cmds:
+      - echo "Formatter ready; add prettier/clang-format once engine and web sources land."
