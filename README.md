@@ -16,6 +16,7 @@ Style 4A and 4B share a single 24 by 24 top-down pixel-art WebGL2 renderer with 
 ## Complete Engineering Plans and Audits
 
 * **Master Plan Index:** [docs/PLAN.md](docs/PLAN.md)
+* **Plan Review, Scorecard, and Go / No-Go Verdict:** [docs/REVIEW-AND-GO-NOGO.md](docs/REVIEW-AND-GO-NOGO.md)
 * **01. Porting and WASM Plan:** [docs/plans/01-PORTING-AND-WASM.md](docs/plans/01-PORTING-AND-WASM.md)
 * **02. Modernizing and Dual-UX Plan:** [docs/plans/02-MODERNIZING-AND-UX.md](docs/plans/02-MODERNIZING-AND-UX.md)
 * **03. Visualizing and WebGL2 Plan:** [docs/plans/03-VISUALIZING-AND-WEBGL2.md](docs/plans/03-VISUALIZING-AND-WEBGL2.md)

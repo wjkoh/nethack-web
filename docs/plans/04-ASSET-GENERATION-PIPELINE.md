@@ -8,15 +8,15 @@ Source Manifest: [nethack-5.0.1-catalog.json](../../assets/manifest/nethack-5.0.
 
 NetHack 5.0.1 defines 1,522 tile slots across `monsters.txt`, `objects.txt`, `other.txt`, and `decals.txt`. Deduplicating pixel-identical male/female monster pairs and shared item bitmaps yields **1,047 unique gameplay tiles**, split across four priority tiers:
 
-| Tier | Scope | Unique Tiles | Target Phase |
+| Tier | Scope | Unique Tiles | Target Release |
 | :--- | :--- | ---: | :--- |
-| **Bootstrap Fallback** | Palette-remapped and cleanly upscaled upstream 16 by 16 NetHack tiles | 1,047 | Phase 2 Day 1 |
-| **P0 MVP Bespoke** | 13 hero roles, starter pets, Dlvl 1 to 5 monsters, main dungeon walls, doors, stairs, fountains, altars, starter gear, potions, scrolls, gold, decals | 236 | Phase 3 |
-| **P1 Mid-Game Bespoke** | Gnomish Mines and Sokoban biomes, level 4 to 9 monsters, all 25 traps, 32 zap beams, spell VFX, rings, amulets, wands, spellbooks, gems | 585 | Phase 4A |
-| **P2 Late-Game Bespoke** | Gehennom and Fort Ludios biomes, level 10 to 18 monsters, 63 explosion tiles, swallow frames, drawbridges, lava, elemental terrain | 182 | Phase 4B |
-| **P3 Endgame Bespoke** | Level 19+ bosses, Demon Lords, Riders, Quest Nemeses, rare uniques | 44 | Phase 5 |
+| **Bootstrap Fallback** | Palette-remapped and cleanly upscaled upstream 16 by 16 NetHack tiles | 1,047 | v0.1 Launch Core |
+| **P0 MVP Bespoke** | 13 hero roles, starter pets, Dlvl 1 to 5 monsters, main dungeon walls, doors, stairs, fountains, altars, starter gear, potions, scrolls, gold, decals | 236 | v0.1 Launch Core |
+| **P1 Mid-Game Bespoke** | Gnomish Mines and Sokoban biomes, level 4 to 9 monsters, all 25 traps, 32 zap beams, spell VFX, rings, amulets, wands, spellbooks, gems | 585 | v0.2 Post-Launch Art Pack |
+| **P2 Late-Game Bespoke** | Gehennom and Fort Ludios biomes, level 10 to 18 monsters, 63 explosion tiles, swallow frames, drawbridges, lava, elemental terrain | 182 | v0.3 Post-Launch Art Pack |
+| **P3 Endgame Bespoke** | Level 19+ bosses, Demon Lords, Riders, Quest Nemeses, rare uniques | 44 | v0.4 Post-Launch Art Pack |
 
-Because the Bootstrap Fallback atlas covers all 1,522 slots on Day 1 using our locked 32-color palette, the game is 100% playable from Dlvl 1 to the Astral Plane immediately while bespoke 24 by 24 sprites drop in incrementally tier by tier.
+**Scope Guardrail:** Never block v0.1 launch on P1 through P3 bespoke sprites. The palette-remapped Bootstrap Atlas plus all 236 bespoke P0 sprites deliver a cohesive, complete game from Dungeon Level 1 to the Astral Plane immediately while P1 through P3 roll out incrementally.
 
 ## 2. Locked 32-Color Master Palette and Style Bible
 
@@ -70,5 +70,5 @@ flowchart LR
 
 * **UI Icons and Status Badges:** 30 status condition badges at 16 by 16 pixels for every `BL_MASK_*` flag, 8 core stat icons, 16 touch dock icons, 14 contextual radial verbs, and 6 9-slice UI panels packed into `atlas-ui.png`.
 * **Hero Role Portraits:** 13 bespoke 48 by 48 portraits for character selection and optional HUD frame.
-* **Upstream Sound Decoding:** `scripts/build_audio.py` uudecodes all 61 `.uu` WAV assets in `upstream/nethack/sound/wav/` and transcodes them via `ffmpeg` to compact 48 kbps Opus/WebM with MP3/AAC fallback for iOS Safari.
-* **Modern Tactical SFX:** Synthesize and master 18 crisp retro Web Audio SFX for footsteps, melee hit, miss, crit, door, gold, potion, scroll, zap, explosion, trap, stairs, pray, and pet sounds under `assets/audio/sfx/`.
+* **Modern Tactical SFX First for v0.1:** Synthesize 18 crisp procedural Web Audio SFX for footsteps, melee hit, miss, crit, door, gold, potion, scroll, zap, explosion, trap, stairs, pray, and pet cues with zero external audio download bloat.
+* **Upstream Sound Decoding Deferred to v0.2:** `scripts/build_audio.py` uudecodes all 61 `.uu` WAV assets in `upstream/nethack/sound/wav/` to compact Opus/AAC clips once SoundLib `websound.c` lands after v0.1.

@@ -25,7 +25,7 @@ flowchart LR
 ### Pass 1: Instanced Dungeon and Entity Pass
 Renders the 80 by 21 dungeon grid in 4 sorted layers using a single instanced quad VBO and packed 2048 by 2048 `RGBA8` texture atlases:
 1. **Terrain Layer:** Draws `bgTile` from `bkglyphinfo` first so monsters, pets, and loot always sit cleanly on flagstones, corridors, ice, water, or lava. Animated shader UVs scroll and ripple pools, fountains, and molten lava.
-2. **Biome Wall Layer:** Renders the 5 upstream wall sets with paired normal-map textures from an auxiliary normal atlas so light catches top stone faces and side masonry differently.
+2. **Biome Wall Layer:** Renders the 5 upstream wall sets with crisp ambient-occlusion tile edges. Optional tangent-space normal maps remain a Phase 4 toggle tested against chunky pixel clarity before enabling by default.
 3. **Entity Layer:** Renders monsters, heroes, and objects using per-instance attributes for position, atlas UV, tint, animation frame, facing flip, and `mgFlags` bitmask.
 4. **Decal and Selection Layer:** Draws `decal_pet`, `decal_pile`, highlight frames, and animated corner targeting brackets.
 
@@ -37,10 +37,10 @@ The fragment shader inspects `mgFlags` directly per instance:
 * `MG_CORPSE` applies a low-saturation shadow grounding pass and subtle flat tilt.
 * `MG_PET` adds a soft emerald ground halo beneath the companion plus the crimson `decal_pet` heart badge.
 
-### Pass 2: Dynamic 2D Lighting, Normal Maps, and Fog of War
+### Pass 2: Dynamic 2D Lighting and Fog of War
 * **Hero Lantern and Wall Torches:** Computes a smooth 2D visibility polygon from the hero's lit line of sight plus flickering warm amber torches mounted along room walls.
-* **Normal-Mapped Stone Shading:** Samples the wall biome normal map against nearby light vectors so brick bevels gleam warmly near torches and fall into crisp shadow away from them.
-* **99 Colored Point-Light Emitters:** Tiles flagged in `assets/manifest/nethack-5.0.1-catalog.json` automatically attach soft colored point lights, including cyan fountain bounce light, crimson ruby potion glow, fiery lava orange, arcane violet portals, and icy frost spheres.
+* **Capped Active Point Lights:** Up to 99 tile types in `assets/manifest/nethack-5.0.1-catalog.json` carry emitter metadata, while the fragment shader evaluates strictly the **`MAX_LIGHTS = 24`** nearest visible emitters packed into a uniform array each frame. That guarantees 60 FPS on mobile Safari WebGL2 even in crowded late-game vaults.
+* **Quantized Pixel Lighting:** Uses clean 3-band or soft-stepped light falloff so dynamic warm amber torches, cyan fountain bounce light, crimson ruby potion glow, and molten lava illuminate chunky 24 by 24 sprites without making pixel art look plastic or muddy.
 * **Explored Fog of War:** Unseen explored tiles dim into a cool midnight-blue color grade matching Style 4A and 4B, while unexplored tiles stay pure obsidian black.
 
 ### Pass 3: Animation, Juice, and GPU Particles

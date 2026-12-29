@@ -62,6 +62,6 @@ Instead of parsing 2 lines of ASCII text, `winweb.c` streams all 27 `BL_*` statu
 ### Onboarding, Accessibility, and Quality of Life
 * **Instant Role Picker:** Visual 13-role selection screen with 48 by 48 portraits, race/alignment pills, difficulty rating for beginners, and one-click Quick Play as Valkyrie or Interactive Tutorial `tut-1` and `tut-2`.
 * **Fuzzy Command Palette:** Pressing `/` or tapping `#` opens a fast searchable command modal for all NetHack extended commands with short plain-English descriptions.
-* **Death Morgue and Run History:** Automatically stores finished runs in IndexedDB with cause of death, turn count, score, final inventory snapshot, and shareable text summary.
+* **Death Morgue, Save Integrity, and Run History:** Automatically stores finished runs in IndexedDB with cause of death, turn count, score, final inventory snapshot, and a **Pure Permadeath** or **Restored** integrity badge. Expose **Transfer Save** to export `.nhsav` and clear local storage for clean device handoff, plus **Emergency Backup** for disaster recovery against Safari IndexedDB eviction.
 * **Accessibility:** Colorblind-safe indicator shapes, scalable UI font sizes, reduced-motion mode disabling screen shake and flicker, and full screen-reader announcements for the message log.
 * **Offline PWA:** Service Worker precaches HTML, JS, WASM, `nhdat`, atlases, and audio so the entire game launches offline on flights or subways.

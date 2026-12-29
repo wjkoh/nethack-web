@@ -12,11 +12,10 @@ Running `direnv exec . task release:build` compiles the WASM engine, packs atlas
 | :--- | :--- | ---: | :--- |
 | `index.html`, `sw.js`, `manifest.webmanifest` | Brotli | 25 KB | `no-cache, must-revalidate` |
 | `assets/app-[hash].js` and CSS | Brotli | 180 KB | `public, max-age=31536000, immutable` |
-| `wasm/nethack-[hash].wasm` fast build | Brotli | 2.5 MB | `public, max-age=31536000, immutable` |
-| `wasm/nethack-async-[hash].wasm` fallback | Brotli | 3.2 MB | `public, max-age=31536000, immutable` |
+| `wasm/nethack-[hash].wasm` canonical build | Brotli | 2.5 MB | `public, max-age=31536000, immutable` |
 | `wasm/nethack-[hash].data` containing `nhdat` | Brotli | 1.2 MB | `public, max-age=31536000, immutable` |
 | `assets/atlas-*-[hash].png` and `atlas.json` | PNG / Brotli | 3.5 MB | `public, max-age=31536000, immutable` |
-| `assets/audio/*-[hash].webm` | Opus 48 kbps | 1.5 MB | `public, max-age=31536000, immutable` |
+| `assets/audio/*-[hash].webm` optional v0.2 pack | Opus 48 kbps | 1.5 MB | `public, max-age=31536000, immutable` |
 
 ## 2. Security and Isolation Headers
 

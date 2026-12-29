@@ -16,7 +16,7 @@ Every engineering workstream has its own standalone specification under `docs/pl
 
 | Area | Detailed Specification | Key Deliverables |
 | :--- | :--- | :--- |
-| **Porting** | [01-PORTING-AND-WASM.md](plans/01-PORTING-AND-WASM.md) | Two-stage host + Emscripten cross-compile, `tile.c` and `TILES_IN_GLYPHMAP`, 12-opcode binary `winweb.c` ring buffer, `SharedArrayBuffer` + Asyncify fallback, `IDBFS` save/bones persistence |
+| **Porting** | [01-PORTING-AND-WASM.md](plans/01-PORTING-AND-WASM.md) | Two-stage host + Emscripten cross-compile, `tile.c` and `TILES_IN_GLYPHMAP`, 12-opcode binary `winweb.c` ring buffer, single-threaded Worker + JS `SharedArrayBuffer`, `IDBFS` two-tier save/bones persistence |
 | **Modernizing** | [02-MODERNIZING-AND-UX.md](plans/02-MODERNIZING-AND-UX.md) | 100% classic keyboard pass-through, desktop mouse A* pathfinding and radial verbs, responsive mobile touch dock and pinch-zoom, visual inventory drawer, 30 status badges, PWA offline mode |
 | **Visualizing** | [03-VISUALIZING-AND-WEBGL2.md](plans/03-VISUALIZING-AND-WEBGL2.md) | 4-pass WebGL2 instanced renderer, 24 by 24 integer pixel scaling, 2D raycast torchlight, 5 wall biome normal maps, 99 point-light emitters, `MG_*` shaders, animations, CRT / Clean / ASCII modes |
 | **Asset Generation** | [04-ASSET-GENERATION-PIPELINE.md](plans/04-ASSET-GENERATION-PIPELINE.md) | Locked 32-color master palette, Day-1 bootstrap atlas for all 1,522 slots, P0 to P3 bespoke pipeline for 1,047 unique tiles, contact-sheet QA, atlas packing, 61 decoded upstream WAVs + 18 SFX |
@@ -25,6 +25,7 @@ Every engineering workstream has its own standalone specification under `docs/pl
 
 Supporting audits:
 * **Line-by-Line Upstream Codebase Review:** [CODEBASE-AUDIT.md](CODEBASE-AUDIT.md)
+* **Plan Review, Feature Trade-Offs, and Go / No-Go Verdict:** [REVIEW-AND-GO-NOGO.md](REVIEW-AND-GO-NOGO.md)
 * **Complete 1,522-Slot Visual and Audio Catalog:** [ASSET-CATALOG.md](ASSET-CATALOG.md)
 * **Machine-Readable Manifest:** [nethack-5.0.1-catalog.json](../assets/manifest/nethack-5.0.1-catalog.json)
 
@@ -43,5 +44,5 @@ flowchart LR
 * **Phase 1 Exit Gate:** `task wasm:build` compiles NetHack 5.0.1 + `winweb.c` cleanly; all 9 upstream Lua suites and headless Node WASM + IDBFS save/reload integration tests pass.
 * **Phase 2 Exit Gate:** Real NetHack 5.0.1 runs live in Chromium, WebKit, and Firefox at 60 FPS with all 4 WebGL2 shader passes, bootstrap 1,522-tile atlas, and CRT / Clean / ASCII toggles working.
 * **Phase 3 Exit Gate:** Dual-native keyboard, desktop mouse, and mobile touch controls complete Tutorial `tut-1` and `tut-2` end-to-end; all 236 P0 MVP bespoke sprites and UI chrome icons pass contact-sheet QA.
-* **Phase 4 Exit Gate:** P1 through P3 bespoke sprites, biome normal maps, emissive masks, and 79 audio clips pack under budget; Playwright E2E and golden screenshot tests pass across all 5 targets.
+* **Phase 4 Exit Gate:** P1 to P3 bespoke art packs and optional 61 upstream WAV clips roll out incrementally post-v0.1 without blocking launch; Playwright E2E and golden screenshot tests pass across all 5 targets.
 * **Phase 5 Exit Gate:** Real-device macOS, iOS, and Android live QA, 5,000-turn memory soak test, offline PWA launch, and staging `COOP`/`COEP` smoke checks pass; tag `v0.1.0` promotes to production.

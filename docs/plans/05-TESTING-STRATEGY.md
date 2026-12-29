@@ -22,7 +22,7 @@ Fast, deterministic tests running in under 10 seconds on every local save and pu
 Verifies real interaction across the compiled NetHack 5.0.1 C99 + Lua WASM binary, virtual filesystem, and TypeScript engine bridge without mocking NetHack rules.
 
 ### Official Upstream NetHack 5.0.1 Lua Regression Suite
-Compile and run all 9 upstream test suites in `upstream/nethack/test/` against our engine build:
+Per `upstream/nethack/test/README.md`, NetHack's 9 Lua test suites require a non-DLB build run in wizard mode via the `#wizloadlua` extended command. Run a dedicated CI test target compiling NetHack without `-DDLB`, copying `upstream/nethack/test/*.lua` into the test playground, and executing all 9 suites headless:
 * `test_cnf.lua` configuration and option parsing
 * `test_des.lua` special Lua level generation
 * `test_lev.lua` level topology and connectivity
@@ -39,7 +39,7 @@ Runs in Node / Vitest against the real compiled `nethack.wasm` and `nhdat`:
 2. **Gameplay Loop Integrity:** Script 50 turns of movement, door opening, item pickup, potion quaffing, and combat; assert zero Emscripten `SAFE_HEAP` traps, zero Asyncify reentrancy errors, and valid `BL_HP` / `BL_TIME` progression.
 3. **IDBFS Save and Reload Round-Trip:** Trigger save `S`, flush virtual FS, destroy worker completely, spawn a fresh worker, restore save, and assert hero coordinates, HP, turn count, and inventory match byte-for-byte.
 4. **Bones and Recovery Test:** Simulate hero death on Dlvl 3, verify bones persistence, start a second run, and verify clean reset without leaked global state.
-5. **Dual-Transport Parity:** Run the same 25-turn deterministic seed script under both the `SharedArrayBuffer` worker build and the Asyncify fallback build and assert identical frame opcode logs.
+5. **Two-Tier Save Integrity Test:** Verify consume-on-load deletes active save on resume, **Transfer Save** clears local storage cleanly, and importing an already-deceased backup marks the run as **Restored** while preserving private playability.
 
 ## 3. End-to-End Test Plan
 
@@ -70,4 +70,4 @@ Mandatory release checklist executed against staging and preview URLs on real ha
 * **Frame Budget:** 99th-percentile frame time under 8 ms at 60 Hz across all 4 WebGL2 passes with 12 active point lights and particles running.
 * **5,000-Turn Memory Soak Test:** Run an automated bot for 5,000 turns across multiple dungeon branches in a real Chrome tab; assert WASM heap stays under 64 MB, JS heap shows zero monotonic leak after GC, and GPU texture count stays constant.
 * **WebGL Context Loss Recovery:** Trigger `WEBGL_lose_context` programmatically mid-run, restore context 1 second later, and verify seamless rendering with zero lost turns.
-* **Header Fallback Verification:** Verify live staging serves `COOP` and `COEP` headers enabling `SharedArrayBuffer`, and test an isolated preview without those headers to confirm clean Asyncify fallback.
+* **Cross-Origin Isolation Verification:** Verify live staging serves `COOP` and `COEP` headers enabling `SharedArrayBuffer`, and verify an isolated iframe without those headers displays a clear diagnostic banner instead of crashing silently.

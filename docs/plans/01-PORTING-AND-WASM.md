@@ -30,12 +30,15 @@ NetHack 5.0.1 decouples host utilities from target compilation. Every build exec
 2. Compile all 134 core C99 files in `src/*.c`, generated `src/tile.c`, `sys/share/posixregex.c`, `sys/share/ioctl.c`, `sys/share/unixtty.c`, `sys/unix/unixunix.c`, `sys/unix/unixres.c`, `engine/sys/web/webmain.c`, `engine/win/web/winweb.c`, and `engine/sound/web/websound.c`.
 3. Required compile flags:
    * `-DTILES_IN_GLYPHMAP` enables full glyph-to-tile table lookups inside the engine
-   * `-DWEB_GRAPHICS -DNOTTYGRAPHICS -DNOSHELL -DNOMAIL -DNO_SIGNAL -DDLB`
+   * `-DSHIM_GRAPHICS -DNOTTYGRAPHICS -DNOSHELL -DNOMAIL -DNO_SIGNAL -DDLB`
    * `-DSYSCF -DSYSCF_FILE=\"/nethack/sysconf\" -DNHUUID -DSTATUS_HILITES`
-   * `-DHACKDIR=\"/nethack\" -DDEFAULT_WINDOW_SYS=\"web\"`
-4. Link final WASM module with two build flavors:
-   * **Primary Fast Build:** `-s WASM=1 -s MODULARIZE=1 -s EXPORT_ES6=1 -s ENVIRONMENT=worker -s PTHREAD_POOL_SIZE=0 -s ALLOW_MEMORY_GROWTH=1 -s INITIAL_MEMORY=33554432 -s MAXIMUM_MEMORY=134217728 -lidbfs.js --preload-file engine/build/wasm-data@/nethack` using `SharedArrayBuffer` + `Atomics.wait` inside the Web Worker.
-   * **Universal Fallback Build:** Same flags plus `-s ASYNCIFY -s ASYNCIFY_IMPORTS='["web_wait_input"]'` for environments without Cross-Origin Isolation headers.
+   * `-DHACKDIR=\"/nethack\" -DDEFAULT_WINDOW_SYS=\"shim\"`
+   * Link `engine/win/web/winweb.c` exposing `struct window_procs shim_procs` with `WC_TILED_MAP | WC_MOUSE_SUPPORT | WC_COLOR | WC_HILITE_PET` in place of `upstream/nethack/win/shim/winshim.c`, requiring zero patches to `src/windows.c`.
+   * Apply a minimal 6-line `engine/patches/01-websound.patch` registering `websound_procs` in `src/sounds.c` only when SoundLib integration starts in Phase 4.
+4. Link one canonical single-threaded WASM module:
+   * `-s WASM=1 -s MODULARIZE=1 -s EXPORT_ES6=1 -s ENVIRONMENT=worker -s ALLOW_MEMORY_GROWTH=1 -s INITIAL_MEMORY=33554432 -s MAXIMUM_MEMORY=134217728 -lidbfs.js --preload-file engine/build/wasm-data@/nethack`
+   * Do not enable `-pthread` or `-s PTHREAD_POOL_SIZE`. A standard single-threaded Web Worker synchronizes with the main thread via a plain JS `SharedArrayBuffer` passed over `postMessage` and `Atomics.wait` inside a tiny `EM_JS` input hook.
+   * Drop dual-binary Asyncify maintenance from default CI and production deploys; every modern desktop and mobile browser supports `SharedArrayBuffer` under Cloudflare Pages `COOP` and `COEP` headers. Detect `self.crossOriginIsolated === false` cleanly and show an explicit warning if embedded in a non-isolated iframe.
 
 ## 3. High-Throughput `winweb.c` Binary Protocol
 
@@ -44,7 +47,7 @@ Upstream `win/shim/winshim.c` invokes `Asyncify.handleSleep` on every `print_gly
 | Opcode | Name | Binary Payload | Trigger |
 | :--- | :--- | :--- | :--- |
 | `0x01` | `OP_CLEAR_WIN` | `winid:u16` | `clear_nhwindow` |
-| `0x02` | `OP_PRINT_GLYPH` | `winid:u16, x:u8, y:u8, fgTile:u16, bgTile:u16, fgGlyph:u16, ttyChar:u16, color:u8, pad:u8, mgFlags:u32` | `print_glyph` |
+| `0x02` | `OP_PRINT_GLYPH` | 16-byte 4-byte-aligned struct: `x:u8, y:u8, color:u8, winid:u8, fgTile:u16, bgTile:u16, ttyChar:u16, pad:u16, mgFlags:u32` | `print_glyph` |
 | `0x03` | `OP_CURS` | `winid:u16, x:u8, y:u8` | `curs` |
 | `0x04` | `OP_PUTSTR` | `winid:u16, attr:u8, len:u16, utf8[len]` | `putstr`, `raw_print` |
 | `0x05` | `OP_STATUS_FIELD` | `fldIdx:u16, chg:i16, pct:i16, color:u8, len:u16, utf8[len]` | `status_update` |
@@ -71,13 +74,16 @@ Only 6 routines flush the command buffer and pause the worker until the main thr
 * **Boot Sync:** Before calling `nhmain()`, call `FS.syncfs(true, ...)` to hydrate IndexedDB into MEMFS.
 * **Flush Discipline:** Trigger `FS.syncfs(false, ...)` automatically on every level change checkpoint, manual save `S`, clean death/ascension, and `visibilitychange` when the browser tab backgrounds.
 * **Crash Recovery:** Compile `util/recover` or invoke in-process recovery if stale `0*` level files exist after an abrupt tab close.
-* **Portability:** Provide Export Save `.nhsav` and Import Save buttons reading/writing `/nethack/var/save/*` directly.
+* **Two-Tier Save Integrity and Disaster Recovery:**
+  1. **Consume-on-Load Permadeath:** Standard save `S` writes `/nethack/var/save/*` and syncs `IDBFS`; resuming consumes and deletes the active save file immediately so browser reloads cannot rewind turns.
+  2. **Clean Device Transfer:** **Export and Close** downloads a `.nhsav` bundle containing the save file plus signed run metadata (`runId`, `engineVersion`, `turnCount`) and deletes the local IndexedDB copy in one atomic step for legitimate MacBook-to-iPhone migration.
+  3. **Emergency Backup With Honest Tagging:** Players can export an emergency `.nhsav` backup at any time. Local run history tracks every `runId` death and highest turn reached. Restoring a backup after death or past turns remains allowed privately, while tagging the morgue, local Top Ten, and any future leaderboard as **Restored** rather than **Pure Permadeath**.
 
 ## 5. Porting Risk Register and Mitigations
 
 | Risk | Likelihood | Mitigation |
 | :--- | :--- | :--- |
-| **WASM binary bloat from Asyncify** | High | Keep primary build on `SharedArrayBuffer` with zero Asyncify instrumentation; restrict Asyncify fallback whitelist strictly to the 6 blocking call chains via `-s ASYNCIFY_ONLY` |
+| **Browser cross-origin isolation missing** | Low | Serve strict `COOP` and `COEP` headers in Vite dev and Cloudflare Pages production; detect `self.crossOriginIsolated === false` on boot with clear diagnostic messaging |
 | **Unaligned struct access in C99** | Low | Run Emscripten debug build with `-s SAFE_HEAP=1 -s ASSERTIONS=2 -s STACK_OVERFLOW_CHECK=2` in CI |
 | **Save corruption on mobile tab kill** | Medium | Emit atomic checkpoint sync on every dungeon stair transition and manual save; verify checksum before overwriting IndexedDB backup slot |
 | **Upstream `tile.c` drift on 5.0.2+ bump** | Low | Re-run `scripts/audit_upstream.py --check` in CI whenever `upstream/nethack` pointer changes |
