@@ -1,4 +1,5 @@
 import type { AtlasMeta } from "../render/webgl2";
+import { parseItemDescription } from "./textParser";
 
 export type GetlinAssistKind =
   | "genocide_class"
@@ -240,6 +241,95 @@ export function searchAllEntities(meta: AtlasMeta | null, query: string, limit =
     }
   }
   return out;
+}
+
+const CATEGORY_FALLBACK_TILE: ReadonlyArray<[RegExp, string]> = [
+  [/\b(weapon|sword|blade|katana|sabre|scimitar|dagger|knife|spear|lance|axe|mace|hammer|flail|whip|bow|arrow|dart|bolt|club|staff|polearm|halberd|glaive|trident|shuriken)\b/i, "long sword"],
+  [/\b(armor|armour|mail|plate|shield|helm|helmet|hat|cap|cloak|robe|gloves|gauntlets|boots|shoes|shirt|apron|t-shirt|jacket)\b/i, "small shield"],
+  [/\b(potion|booze|water|sickness|healing|fruit juice|acid|oil)\b/i, "ruby potion"],
+  [/\b(scroll|mail|paper)\b/i, "scroll"],
+  [/\b(spellbook|book|novel)\b/i, "spellbook"],
+  [/\b(wand)\b/i, "glass wand"],
+  [/\b(ring)\b/i, "gold ring"],
+  [/\b(amulet)\b/i, "amulet"],
+  [/\b(comestible|food|ration|apple|orange|pear|melon|banana|carrot|clove|lembas|pancake|pie|candy|cookie|egg|tin|meat|lichen|slime mold|tripe|k-ration|c-ration|lump)\b/i, "food ration"],
+  [/\b(gold|coin|zorkmid|unpaid)\b/i, "gold piece"],
+  [/\b(gem|stone|diamond|ruby|emerald|sapphire|opal|garnet|agate|jasper|amethyst|citrine|turquoise|jade|amber|topaz|rock|flint|luckstone|loadstone|touchstone)\b/i, "diamond"],
+  [/\b(chest|box|sack|bag|pack)\b/i, "large box"],
+  [/\b(tool|lamp|lantern|candle|key|lock pick|credit card|whistle|horn|flute|harp|bugle|drum|bell|camera|mirror|towel|stethoscope|blindfold|lenses|leash|saddle|pick-axe|mattock|figurine|marker|tinning|can of grease|crystal ball|orb)\b/i, "brass lantern"],
+];
+
+function singularizeWord(w: string): string {
+  if (w.endsWith("ies") && w.length > 4) return w.slice(0, -3) + "y";
+  if (w.endsWith("ches") || w.endsWith("shes") || w.endsWith("xes")) return w.slice(0, -2);
+  if (w.endsWith("s") && !w.endsWith("ss") && !w.endsWith("us") && w.length > 3) return w.slice(0, -1);
+  return w;
+}
+
+/**
+ * Resolve the best 24x24 atlas tile ID for any NetHack item or container-content line
+ * when the engine did not supply an explicit glyph (e.g. container_contents putstr,
+ * category menus, or discoveries).
+ */
+export function resolveItemTileId(meta: AtlasMeta | null, rawText: string): number | null {
+  if (!meta || !rawText.trim()) return null;
+  const parsed = parseItemDescription(rawText);
+  const clean = parsed.name
+    .replace(/\blabeled\s+.*$/i, "")
+    .replace(/\bcalled\s+.*$/i, "")
+    .replace(/\bnamed\s+.*$/i, "")
+    .replace(/\bworth\s+.*$/i, "")
+    .replace(/\b(rusty|thoroughly|very|burnt|rotted|corroded|greased|poisoned|diluted|partly eaten|empty|locked|unlocked|trapped|unpaid)\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+
+  if (!clean) return null;
+
+  // Special case: corpses & Schroedinger's cat -> match monster tile
+  if (clean.includes("corpse") || clean.includes("schroedinger")) {
+    const monQuery = clean.replace(/\bcorpse\b/g, "").replace(/schroedinger'?s\s*/g, "").trim();
+    if (monQuery) {
+      const mTile = meta.tiles.find(
+        (t) => t.sheet === "monsters" && t.name.toLowerCase().startsWith(monQuery)
+      );
+      if (mTile) return mTile.id;
+    }
+  }
+
+  const singular = clean
+    .split(" ")
+    .map((w) => singularizeWord(w))
+    .join(" ");
+
+  // 1. Exact object tile match (handles "food ration", "long sword", "large box", "gold piece", etc.)
+  const objTiles = meta.tiles.filter((t) => t.sheet === "objects");
+  const exact = objTiles.find((t) => {
+    const tn = t.name.toLowerCase();
+    return tn === clean || tn === singular;
+  });
+  if (exact) return exact.id;
+
+  // 2. Partial match against object tile names (prefer longest matching tile name)
+  let best: { id: number; score: number } | null = null;
+  for (const t of objTiles) {
+    const tn = t.name.toLowerCase();
+    if (tn.length < 3) continue;
+    if (clean.includes(tn) || singular.includes(tn)) {
+      if (!best || tn.length > best.score) best = { id: t.id, score: tn.length };
+    }
+  }
+  if (best) return best.id;
+
+  // 3. Fallback by semantic item class / category keyword
+  for (const [re, fallbackName] of CATEGORY_FALLBACK_TILE) {
+    if (re.test(rawText)) {
+      const tid = findTileIdByName(meta, fallbackName);
+      if (tid !== null) return tid;
+    }
+  }
+
+  return null;
 }
 
 export function findTileIdByName(meta: AtlasMeta | null, name: string): number | null {

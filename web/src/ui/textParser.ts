@@ -608,6 +608,32 @@ export function isAutoFloorListWindow(lines: ReadonlyArray<string>): boolean {
   );
 }
 
+/**
+ * Detect plain-text item-list windows emitted via putstr() (e.g. "Contents of the large box:",
+ * "Items you just picked up", "Things that are buried here:") so we can render them with
+ * 24x24 sprites and structured BUC/enchant/charge badges instead of raw text!
+ */
+export function isItemListWindowTitle(title: string): boolean {
+  const low = title.trim().toLowerCase();
+  return (
+    low.startsWith("contents of ") ||
+    low.startsWith("items you just ") ||
+    low.startsWith("things that are buried") ||
+    low.startsWith("things that are under") ||
+    low.includes("possessions") ||
+    low.startsWith("your discoveries")
+  );
+}
+
+export function looksLikeItemLine(rawText: string): boolean {
+  const t = stripKeyPrefix(rawText).trim();
+  if (!t || t.length < 3 || t.endsWith(":")) return false;
+  return (
+    /^(an?|the|\d+)\s+/i.test(t) ||
+    /\b(blessed|uncursed|cursed|potion|scroll|wand|ring|amulet|spellbook|sword|dagger|spear|shield|armor|helm|boots|cloak|ration|apple|corpse|box|chest|sack|bag|gold|coin|key|lamp|lantern|gem|stone)\b/i.test(t)
+  );
+}
+
 export function isEngineNoiseMessage(rawMsg: string): boolean {
   const low = rawMsg.trim().toLowerCase();
   if (!low) return true;

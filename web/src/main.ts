@@ -50,6 +50,8 @@ import {
   isAutoFloorListWindow,
   isEndgameDisclosurePrompt,
   isEngineNoiseMessage,
+  isItemListWindowTitle,
+  looksLikeItemLine,
   parseItemDescription,
   parseTextWindowContent,
   parseYnPromptMeta,
@@ -61,6 +63,7 @@ import {
 import {
   buildGetlinAssist,
   findTileIdByName,
+  resolveItemTileId,
   searchAllEntities,
   searchAllMonsters,
   type AssistOption,
@@ -1696,12 +1699,18 @@ function renderPromptModal(req: InputRequest): void {
           if (how === 0 && !menu?.prompt && it.text.trim() === firstLine) continue;
           const row = document.createElement("div");
           const isHeading = it.attr !== 0 || it.text.trim().endsWith(":");
-          row.className = how === 0 && !isHeading ? "menu-info-line" : "menu-item-hdr";
-          if (it.tileId !== WEB_TILE_NONE) {
+          const fallbackTid =
+            it.tileId !== WEB_TILE_NONE
+              ? it.tileId
+              : !isHeading && looksLikeItemLine(it.text)
+              ? resolveItemTileId(meta, it.text)
+              : null;
+          if (fallbackTid !== null) {
             row.className = "morgue-inv-row";
-            row.appendChild(makeTileSpriteEl(it.tileId, meta));
+            row.appendChild(makeTileSpriteEl(fallbackTid, meta));
             row.appendChild(renderParsedItemBlock(parseItemDescription(it.text)));
           } else {
+            row.className = how === 0 && !isHeading ? "menu-info-line" : "menu-item-hdr";
             row.textContent = stripKeyPrefix(it.text);
           }
           list.appendChild(row);
@@ -1714,11 +1723,15 @@ function renderPromptModal(req: InputRequest): void {
             box.className = "multi-check";
             btn.appendChild(box);
           }
-          const hasTile = it.tileId !== WEB_TILE_NONE;
-          if (hasTile) {
-            btn.appendChild(makeTileSpriteEl(it.tileId, meta));
+          const resolvedTid =
+            it.tileId !== WEB_TILE_NONE
+              ? it.tileId
+              : resolveItemTileId(meta, it.text);
+          const hasExplicitTile = it.tileId !== WEB_TILE_NONE;
+          if (resolvedTid !== null) {
+            btn.appendChild(makeTileSpriteEl(resolvedTid, meta));
           }
-          const opt = cleanMenuOption(it.text, hasTile);
+          const opt = cleanMenuOption(it.text, hasExplicitTile || (resolvedTid !== null && looksLikeItemLine(it.text)));
           if (opt.parsedItem) {
             btn.appendChild(renderParsedItemBlock(opt.parsedItem));
           } else {
@@ -1801,6 +1814,7 @@ function renderPromptModal(req: InputRequest): void {
     const tw = session.textWindows.get(req.arg0);
     const rawLines = tw ? tw.lines : session.messages.slice(-8);
     const parsed = parseTextWindowContent(rawLines);
+    const meta = renderer.getAtlasMeta();
 
     showModal((el) => {
       const h = document.createElement("h3");
@@ -1808,7 +1822,35 @@ function renderPromptModal(req: InputRequest): void {
       h.textContent = parsed.title;
       el.appendChild(h);
 
-      if (parsed.mode === "prose" && parsed.paragraphs.length > 0) {
+      // Render container contents ("Contents of the large box:") & item lists with real 24x24 sprites & badges!
+      const nonEmptyBody = rawLines
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0 && l.replace(/:$/, "") !== parsed.title);
+
+      if (isItemListWindowTitle(parsed.title) && nonEmptyBody.length > 0) {
+        const list = document.createElement("div");
+        list.className = "menu-list";
+        for (const line of nonEmptyBody) {
+          if (shouldHideTerminalHint(line)) continue;
+          const isSubHdr = line.endsWith(":");
+          if (isSubHdr) {
+            const hdr = document.createElement("div");
+            hdr.className = "menu-item-hdr";
+            hdr.textContent = line;
+            list.appendChild(hdr);
+            continue;
+          }
+          const row = document.createElement("div");
+          row.className = "morgue-inv-row";
+          const tid = resolveItemTileId(meta, line);
+          if (tid !== null) {
+            row.appendChild(makeTileSpriteEl(tid, meta));
+          }
+          row.appendChild(renderParsedItemBlock(parseItemDescription(line)));
+          list.appendChild(row);
+        }
+        el.appendChild(list);
+      } else if (parsed.mode === "prose" && parsed.paragraphs.length > 0) {
         const prose = document.createElement("div");
         prose.className = "lore-prose";
         for (const para of parsed.paragraphs) {

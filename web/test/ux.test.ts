@@ -13,6 +13,8 @@ import {
   isAutoFloorListWindow,
   isEndgameDisclosurePrompt,
   isEngineNoiseMessage,
+  isItemListWindowTitle,
+  looksLikeItemLine,
   parseItemDescription,
   parseTextWindowContent,
   parseYnPromptMeta,
@@ -20,7 +22,7 @@ import {
   stripKeyPrefix,
   ynChoiceLabel,
 } from "../src/ui/textParser.ts";
-import { buildGetlinAssist, searchAllMonsters } from "../src/ui/getlinAssist.ts";
+import { buildGetlinAssist, resolveItemTileId, searchAllMonsters } from "../src/ui/getlinAssist.ts";
 import type { AtlasMeta } from "../src/render/webgl2.ts";
 
 function makeGrid(): MapCell[] {
@@ -50,6 +52,8 @@ const CLOSED_DOOR_ID = 1287;
 const FOUNTAIN_ID = 1313;
 const BOULDER_ID = 1265;
 const CHEST_ID = 1150;
+const POTION_ID = 1088;
+const FOOD_ID = 1010;
 const KOBOLD_ID = 44;
 
 const fakeMeta: AtlasMeta = {
@@ -82,6 +86,10 @@ const fakeMeta: AtlasMeta = {
         ? "boulder"
         : id === CHEST_ID
         ? "large box"
+        : id === POTION_ID
+        ? "ruby potion"
+        : id === FOOD_ID
+        ? "food ration"
         : id === KOBOLD_ID
         ? "kobold,male"
         : "stone",
@@ -318,5 +326,12 @@ assert.ok(boxMenu.actions.some((a) => a.id === "open_container" && a.primary && 
 assert.ok(boxMenu.actions.some((a) => a.id === "untrap_container"));
 assert.ok(boxMenu.actions.some((a) => a.id === "force_container"));
 assert.ok(boxMenu.actions.some((a) => a.id === "unlock_container"));
+
+// 18. Container contents ("Contents of the large box:") & glyphless menu items resolve 24x24 sprites!
+assert.equal(isItemListWindowTitle("Contents of the large box"), true);
+assert.equal(looksLikeItemLine("an uncursed potion of healing"), true);
+assert.equal(resolveItemTileId(fakeMeta, "an uncursed potion of healing"), POTION_ID);
+assert.equal(resolveItemTileId(fakeMeta, "3 blessed food rations"), FOOD_ID);
+assert.equal(resolveItemTileId(fakeMeta, "a large box"), CHEST_ID);
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
