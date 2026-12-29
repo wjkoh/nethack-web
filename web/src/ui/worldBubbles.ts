@@ -1,6 +1,7 @@
-import { MG_FLAGS } from "../engine/protocol";
+import { MG_FLAGS, WEB_TILE_NONE } from "../engine/protocol";
 import type { NetHackBrowserSession } from "../engine/session";
 import { isCellHostile, isCellMonster } from "../engine/pathfinding";
+import type { AtlasMeta } from "../render/webgl2";
 
 export type BubbleTone = "combat" | "loot" | "pet" | "alert" | "lore" | "speech";
 
@@ -20,7 +21,7 @@ export interface WorldOverlayBubble {
 
 let nextBubbleId = 1;
 
-function findNearestAdjacent(
+function findNearestCell(
   session: NetHackBrowserSession,
   predicate: (x: number, y: number) => boolean,
   maxRadius = 4
@@ -37,23 +38,54 @@ function findNearestAdjacent(
   return best ? { x: best.x, y: best.y } : null;
 }
 
+function findTileByName(
+  session: NetHackBrowserSession,
+  meta: AtlasMeta | null,
+  keyword: string,
+  maxRadius = 2
+): { x: number; y: number } | null {
+  if (!meta) return null;
+  return findNearestCell(
+    session,
+    (x, y) => {
+      const c = session.getCell(x, y);
+      if (!c) return false;
+      const fg = c.fgTile !== WEB_TILE_NONE ? meta.tiles[c.fgTile]?.name.toLowerCase() || "" : "";
+      const bg = c.bgTile !== WEB_TILE_NONE ? meta.tiles[c.bgTile]?.name.toLowerCase() || "" : "";
+      return fg.includes(keyword) || bg.includes(keyword);
+    },
+    maxRadius
+  );
+}
+
 /**
- * Classify incoming NetHack messages and anchor important ones directly over
- * the relevant game object (hero, pet, adjacent monster, door, or floor loot)!
+ * Route gameplay messages into world-anchored bubbles pinned directly over the
+ * relevant game object (boulder, door, monster, pet, fountain, loot, or hero).
  */
 export function classifyMessageToWorldBubble(
   msg: string,
   session: NetHackBrowserSession,
-  nowMs: number
+  nowMs: number,
+  meta: AtlasMeta | null = null,
+  lastTarget: { x: number; y: number } | null = null
 ): WorldOverlayBubble | null {
   const trimmed = msg.trim();
   if (!trimmed || trimmed.length < 3) return null;
   const low = trimmed.toLowerCase();
 
-  // Skip noisy mundane prompts
-  if (low.startsWith("in what direction") || low === "never mind.") return null;
+  // Suppress pure input prompts / menu noise (already handled by modals / direction pad)
+  if (
+    low.startsWith("in what direction") ||
+    low.startsWith("which direction") ||
+    low.startsWith("what do you want to") ||
+    low.startsWith("which ") ||
+    low === "never mind." ||
+    low === "okay."
+  ) {
+    return null;
+  }
 
-  // 1. Loot right under hero -> anchor over hero with 1-click Pick Up chip!
+  // 1. Loot right under hero -> anchor over hero with 1-click Pick Up chip
   if (
     low.startsWith("you see here ") ||
     low.startsWith("there are several objects") ||
@@ -84,7 +116,7 @@ export function classifyMessageToWorldBubble(
     };
   }
 
-  // 3. Pet speech / interaction -> anchor over nearest pet!
+  // 3. Pet speech / interaction -> anchor over nearest pet
   if (
     low.includes("your little dog") ||
     low.includes("your kitten") ||
@@ -96,7 +128,7 @@ export function classifyMessageToWorldBubble(
     low.includes("whines") ||
     low.includes("wags")
   ) {
-    const petPos = findNearestAdjacent(
+    const petPos = findNearestCell(
       session,
       (x, y) => {
         const c = session.getCell(x, y);
@@ -115,7 +147,41 @@ export function classifyMessageToWorldBubble(
     };
   }
 
-  // 4. Combat hit / miss / kill -> anchor over nearest hostile monster or hero!
+  // 4. Boulder / Door / Fountain / Altar / Chest / Statue interaction -> anchor over that exact object!
+  const objectKeywords: ReadonlyArray<[string, BubbleTone]> = [
+    ["boulder", "alert"],
+    ["door", "alert"],
+    ["fountain", "lore"],
+    ["altar", "lore"],
+    ["chest", "loot"],
+    ["box", "loot"],
+    ["statue", "alert"],
+    ["sink", "lore"],
+    ["trap", "alert"],
+  ];
+  for (const [kw, tone] of objectKeywords) {
+    if (low.includes(kw)) {
+      const objPos =
+        findTileByName(session, meta, kw, 2) ||
+        (lastTarget &&
+        Math.max(Math.abs(lastTarget.x - session.heroX), Math.abs(lastTarget.y - session.heroY)) <= 2
+          ? lastTarget
+          : null);
+      return {
+        id: nextBubbleId++,
+        wx: objPos ? objPos.x : session.heroX,
+        wy: objPos ? objPos.y : session.heroY,
+        text: trimmed,
+        tone: low.includes("vain") || low.includes("locked") || low.includes("resists") || low.includes("fail") || low.includes("can't") || low.includes("ouch")
+          ? "alert"
+          : tone,
+        bornAt: nowMs,
+        durationMs: 3400,
+      };
+    }
+  }
+
+  // 5. Combat hit / miss / kill -> anchor over nearest hostile monster or hero
   if (
     low.includes("misses") ||
     low.includes("you hit") ||
@@ -125,7 +191,7 @@ export function classifyMessageToWorldBubble(
     low.includes("claws!") ||
     low.includes("stings!")
   ) {
-    const monPos = findNearestAdjacent(
+    const monPos = findNearestCell(
       session,
       (x, y) => {
         const c = session.getCell(x, y);
@@ -145,34 +211,9 @@ export function classifyMessageToWorldBubble(
     };
   }
 
-  // 5. Door / Lock / Trap / Danger alerts
-  if (
-    low.includes("door is locked") ||
-    low.includes("door resists") ||
-    low.includes("trap") ||
-    low.includes("hungry") ||
-    low.includes("weak") ||
-    low.includes("fainting") ||
-    low.includes("poison") ||
-    low.includes("level ") ||
-    low.includes("welcome to experience") ||
-    low.includes("closed door") ||
-    low.includes("fountain")
-  ) {
-    return {
-      id: nextBubbleId++,
-      wx: session.heroX,
-      wy: session.heroY,
-      text: trimmed,
-      tone: "alert",
-      bornAt: nowMs,
-      durationMs: 3600,
-    };
-  }
-
   // 6. Quoted NPC / shopkeeper speech
   if (trimmed.includes('"')) {
-    const npcPos = findNearestAdjacent(
+    const npcPos = findNearestCell(
       session,
       (x, y) => {
         const c = session.getCell(x, y);
@@ -191,5 +232,48 @@ export function classifyMessageToWorldBubble(
     };
   }
 
-  return null;
+  // 7. Failure / Warning / Status feedback -> anchor over last interacted tile or hero
+  const isFailureOrAlert =
+    low.includes("in vain") ||
+    low.includes("can't") ||
+    low.includes("cannot") ||
+    low.includes("fail") ||
+    low.includes("ouch") ||
+    low.includes("hurt") ||
+    low.includes("hungry") ||
+    low.includes("weak") ||
+    low.includes("fainting") ||
+    low.includes("poison") ||
+    low.includes("nothing happens") ||
+    low.includes("welcome to experience") ||
+    low.includes("cursed") ||
+    low.includes("stuck");
+
+  if (isFailureOrAlert) {
+    const anchor =
+      lastTarget &&
+      Math.max(Math.abs(lastTarget.x - session.heroX), Math.abs(lastTarget.y - session.heroY)) <= 1
+        ? lastTarget
+        : { x: session.heroX, y: session.heroY };
+    return {
+      id: nextBubbleId++,
+      wx: anchor.x,
+      wy: anchor.y,
+      text: trimmed,
+      tone: "alert",
+      bornAt: nowMs,
+      durationMs: 3400,
+    };
+  }
+
+  // 8. General gameplay feedback (pickups, level messages, discoveries) -> crisp hero bubble
+  return {
+    id: nextBubbleId++,
+    wx: session.heroX,
+    wy: session.heroY,
+    text: trimmed,
+    tone: "lore",
+    bornAt: nowMs,
+    durationMs: 3000,
+  };
 }

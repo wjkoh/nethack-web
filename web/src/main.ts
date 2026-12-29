@@ -109,8 +109,9 @@ let expandedInvSlot: string | null = null;
 const worldBubbles: WorldOverlayBubble[] = [];
 const bubbleDomMap = new Map<number, HTMLElement>();
 
-// Active Context Bubble state
+// Active Context Bubble state & last interacted tile for anchoring action bubbles
 let activeContextTile: { x: number; y: number } | null = null;
+let lastInteractedTile: { x: number; y: number } | null = null;
 
 // Direction Targeting Mode state (when NetHack asks "In what direction?")
 let directionPromptActive = false;
@@ -153,7 +154,13 @@ const session = new NetHackBrowserSession({
     renderMinimap();
   },
   onMessage(text) {
-    const bubble = classifyMessageToWorldBubble(text, session, performance.now());
+    const bubble = classifyMessageToWorldBubble(
+      text,
+      session,
+      performance.now(),
+      renderer.getAtlasMeta(),
+      lastInteractedTile
+    );
     if (bubble) {
       // Avoid stacking duplicate text right over the same tile
       const dup = worldBubbles.find(
@@ -1215,8 +1222,15 @@ window.addEventListener("keydown", (e) => {
     End: "b",
     PageDown: "n",
   };
+  // Record target tile when stepping with vi-keys or arrow keys so boulder/door failure bubbles anchor directly on that tile!
+  const keyToDelta: Record<string, [number, number]> = {
+    h: [-1, 0], l: [1, 0], k: [0, -1], j: [0, 1],
+    y: [-1, -1], u: [1, -1], b: [-1, 1], n: [1, 1],
+  };
   if (arrowMap[e.key]) {
     e.preventDefault();
+    const d = keyToDelta[arrowMap[e.key]];
+    if (d) lastInteractedTile = { x: session.heroX + d[0], y: session.heroY + d[1] };
     session.sendKey(arrowMap[e.key]);
     return;
   }
@@ -1240,11 +1254,14 @@ window.addEventListener("keydown", (e) => {
   }
   if (!e.metaKey && !e.altKey && e.key.length === 1) {
     e.preventDefault();
+    const d = keyToDelta[e.key];
+    if (d) lastInteractedTile = { x: session.heroX + d[0], y: session.heroY + d[1] };
     session.sendKey(e.key);
   }
 });
 
 function handleSmartTileClick(tx: number, ty: number): void {
+  lastInteractedTile = { x: tx, y: ty };
   // If NetHack is waiting for a direction ("In what direction?"), clicking ANY tile aims along that vector!
   if (directionPromptActive) {
     const dir = tx === session.heroX && ty === session.heroY

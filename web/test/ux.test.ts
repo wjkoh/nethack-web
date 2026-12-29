@@ -4,6 +4,7 @@ import { MAP_COLS, MAP_ROWS, type MapCell } from "../src/engine/session.ts";
 import { findPathAStar, findAutoExploreTarget } from "../src/engine/pathfinding.ts";
 import { buildTileContextActions } from "../src/ui/contextBubble.ts";
 import { parseInventoryItems } from "../src/ui/inventory.ts";
+import { classifyMessageToWorldBubble } from "../src/ui/worldBubbles.ts";
 import type { AtlasMeta } from "../src/render/webgl2.ts";
 
 function makeGrid(): MapCell[] {
@@ -31,6 +32,7 @@ const WALL_ID = 1274;
 const OPEN_DOOR_ID = 1285;
 const CLOSED_DOOR_ID = 1287;
 const FOUNTAIN_ID = 1313;
+const BOULDER_ID = 1265;
 const KOBOLD_ID = 44;
 
 const fakeMeta: AtlasMeta = {
@@ -59,6 +61,8 @@ const fakeMeta: AtlasMeta = {
         ? "vertical closed door"
         : id === FOUNTAIN_ID
         ? "fountain"
+        : id === BOULDER_ID
+        ? "boulder"
         : id === KOBOLD_ID
         ? "kobold,male"
         : "stone",
@@ -125,4 +129,24 @@ assert.ok(parsedInv[0].verbs.some((v) => v.label === "Throw" && v.keys === "ta")
 assert.equal(parsedInv[1].category, "Potions");
 assert.ok(parsedInv[1].verbs.some((v) => v.label === "Drink" && v.keys === "qb" && v.primary));
 
-console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, and inventory unit tests passed.");
+// 5. World-anchored message bubble pins boulder push failure directly over the boulder tile!
+setTile(10, 6, BOULDER_ID);
+const fakeSession = {
+  heroX: 10,
+  heroY: 5,
+  cells,
+  getCell: (x: number, y: number) => cells[y * MAP_COLS + x] || null,
+} as unknown as import("../src/engine/session.ts").NetHackBrowserSession;
+const boulderBubble = classifyMessageToWorldBubble(
+  "You try to move the boulder, but in vain.",
+  fakeSession,
+  1000,
+  fakeMeta,
+  { x: 10, y: 6 }
+);
+assert.ok(boulderBubble, "Expected world bubble for failed boulder push");
+assert.equal(boulderBubble.wx, 10);
+assert.equal(boulderBubble.wy, 6, "Bubble should anchor directly over the boulder tile (10,6)");
+assert.equal(boulderBubble.tone, "alert");
+
+console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, and inventory unit tests passed.");

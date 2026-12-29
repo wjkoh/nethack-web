@@ -91,10 +91,10 @@ async function run() {
     const pet = obs1.nearby_entities.find((e) => e.is_pet);
     assert.ok(pet, "Expected catalog-labeled starting pet in nearby_entities");
 
-    // 3. Send keystrokes via `act`
+    // 3. Send forced-wait/search keystrokes via `act` ('m' bypasses NetHack 5.0 adjacent-monster wait guard)
     const actRes = await client.callTool("act", {
       session_id: obs1.session_id,
-      keys: "....s",
+      keys: "m.m.ms",
     });
     assert.ok(actRes.steps_executed >= 4, `Expected >=4 steps executed, got ${actRes.steps_executed}`);
     assert.ok(
