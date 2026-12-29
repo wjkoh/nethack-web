@@ -137,6 +137,41 @@ export function isCellWalkable(
   return true;
 }
 
+export function isDoorCell(
+  cells: ReadonlyArray<MapCell>,
+  x: number,
+  y: number,
+  meta: AtlasMeta | null
+): boolean {
+  if (x < 1 || x >= MAP_COLS || y < 0 || y >= MAP_ROWS) return false;
+  const c = cells[y * MAP_COLS + x];
+  if (!c.seen) return false;
+  let tid = c.fgTile;
+  if (c.fgTile < 1272 && c.bgTile !== WEB_TILE_NONE) {
+    const bgName = meta?.tiles[c.bgTile]?.name.toLowerCase() || "";
+    if (bgName && bgName !== "stone" && bgName !== "unexplored" && bgName !== "nothing") {
+      tid = c.bgTile;
+    }
+  }
+  const name = tid !== WEB_TILE_NONE ? meta?.tiles[tid]?.name.toLowerCase() || "" : "";
+  if (name.includes("door")) return true;
+  // If an item or monster sits inside an open doorway with placeholder bgTile, infer doorway from flanking walls
+  if (c.fgTile < 1272) {
+    const isWallAt = (wx: number, wy: number): boolean => {
+      if (wx < 1 || wx >= MAP_COLS || wy < 0 || wy >= MAP_ROWS) return false;
+      const wc = cells[wy * MAP_COLS + wx];
+      if (!wc.seen) return false;
+      const wt = wc.fgTile < 1272 && wc.bgTile !== WEB_TILE_NONE ? wc.bgTile : wc.fgTile;
+      const wn = wt !== WEB_TILE_NONE ? meta?.tiles[wt]?.name.toLowerCase() || "" : "";
+      return wn.includes("wall");
+    };
+    const nsWalls = isWallAt(x, y - 1) && isWallAt(x, y + 1) && !isWallAt(x - 1, y) && !isWallAt(x + 1, y);
+    const ewWalls = isWallAt(x - 1, y) && isWallAt(x + 1, y) && !isWallAt(x, y - 1) && !isWallAt(x, y + 1);
+    if (nsWalls || ewWalls) return true;
+  }
+  return false;
+}
+
 /**
  * 8-way A* pathfinder across explored NetHack cells.
  * Prohibits illegal diagonal squeezing through open/closed doorway corners
@@ -157,13 +192,7 @@ export function findPathAStar(
 
   if (!inBounds(goal.x, goal.y)) return [];
 
-  const isDoor = (x: number, y: number): boolean => {
-    if (!inBounds(x, y)) return false;
-    const c = cells[idx(x, y)];
-    const tid = c.fgTile < 1272 && c.bgTile !== WEB_TILE_NONE ? c.bgTile : c.fgTile;
-    const name = tid !== WEB_TILE_NONE ? meta?.tiles[tid]?.name.toLowerCase() || "" : "";
-    return name.includes("door");
-  };
+  const isDoor = (x: number, y: number): boolean => isDoorCell(cells, x, y, meta);
 
   const open: number[] = [idx(start.x, start.y)];
   const inOpen = new Uint8Array(MAP_COLS * MAP_ROWS);
@@ -254,13 +283,7 @@ export function findAutoExploreTarget(
   const idx = (x: number, y: number) => y * MAP_COLS + x;
   const inBounds = (x: number, y: number) =>
     x >= 1 && x < MAP_COLS && y >= 0 && y < MAP_ROWS;
-  const isDoor = (x: number, y: number): boolean => {
-    if (!inBounds(x, y)) return false;
-    const c = cells[idx(x, y)];
-    const tid = c.fgTile < 1272 && c.bgTile !== WEB_TILE_NONE ? c.bgTile : c.fgTile;
-    const name = tid !== WEB_TILE_NONE ? meta?.tiles[tid]?.name.toLowerCase() || "" : "";
-    return name.includes("door");
-  };
+  const isDoor = (x: number, y: number): boolean => isDoorCell(cells, x, y, meta);
 
   const visited = new Uint8Array(MAP_COLS * MAP_ROWS);
   const queue: GridPoint[] = [start];

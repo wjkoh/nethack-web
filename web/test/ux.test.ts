@@ -16,6 +16,7 @@ import {
   findAutoExploreTarget,
   findNearestSeenFeature,
   isCellWalkable,
+  isDoorCell,
   isExploreInterestingCell,
   isMonsterHostileAt,
   snapToNearestWalkable,
@@ -1113,5 +1114,32 @@ assert.equal(
   true,
   "An item on placeholder stone bgTile must never block corridors for Auto-Explore or A*"
 );
+
+// 41. Item sitting inside an open doorway (flanked by walls) is still detected as a doorway so A* enters orthogonally
+const doorGrid: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) => ({
+  x: i % MAP_COLS,
+  y: Math.floor(i / MAP_COLS),
+  seen: false,
+  fgTile: WEB_TILE_NONE,
+  bgTile: WEB_TILE_NONE,
+  mgFlags: 0,
+  ttyChar: 32,
+  ttyColor: 7,
+}));
+const setDG = (x: number, y: number, fg: number, bg = fg) => {
+  const c = doorGrid[y * MAP_COLS + x];
+  c.seen = true;
+  c.fgTile = fg;
+  c.bgTile = bg;
+};
+setDG(10, 4, WALL_ID);
+setDG(10, 6, WALL_ID);
+setDG(9, 5, FLOOR_ID);
+setDG(11, 5, FLOOR_ID);
+setDG(11, 6, FLOOR_ID);
+setDG(10, 5, SHURIKEN_ID, STONE_ID); // dagger/shuriken lying in the doorway
+assert.equal(isDoorCell(doorGrid, 10, 5, fakeMeta), true, "Item flanked by N/S walls must be detected as a doorway");
+const doorPath = findPathAStar(doorGrid, { x: 11, y: 6 }, { x: 9, y: 5 }, fakeMeta, false);
+assert.ok(doorPath.length === 3 && doorPath[0].x === 11 && doorPath[0].y === 5, "A* must step orthogonally before entering item-covered doorway");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

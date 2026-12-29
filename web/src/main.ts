@@ -2504,10 +2504,34 @@ function renderQuickBelt(): void {
     });
   }
 
+  const quivered = items.find((it) => /\(in quiver\)/i.test(it.text));
+  const throwable =
+    quivered ||
+    items.find(
+      (it) =>
+        !it.equipped &&
+        !/\bcursed\b/i.test(it.text) &&
+        /\b(shuriken|darts?|daggers?|knife|knives|spears?|boomerang|athame|scalpel)\b/i.test(it.text)
+    );
+  if (throwable && picks.length < 4 && !picks.some((p) => p.item.slot === throwable.slot)) {
+    picks.push({
+      item: throwable,
+      tag: quivered ? "Fire" : "Throw",
+      action: () =>
+        executeContextAction({
+          id: quivered ? "belt_fire" : "belt_throw",
+          label: quivered ? "Fire" : "Throw",
+          icon: quivered ? "f" : "t",
+          kind: "keys",
+          keys: quivered ? "f" : `t${throwable.slot}`,
+        }),
+    });
+  }
+
   const altWeapon = items.find(
     (it) => it.category === "Weapons" && !it.equipped && /alternate weapon/i.test(it.text)
   );
-  if (altWeapon && picks.length < 4) {
+  if (altWeapon && picks.length < 4 && !picks.some((p) => p.item.slot === altWeapon.slot)) {
     picks.push({
       item: altWeapon,
       tag: "Swap",
