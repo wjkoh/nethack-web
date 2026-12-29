@@ -103,6 +103,7 @@ export interface UnpaidSummary {
 export interface FloorContainerInfo {
   hasRigidContainer: boolean;
   hasLockedRigidContainer: boolean;
+  hasUnlockedRigidContainer: boolean;
   hasSoftBag: boolean;
   hasCorpse: boolean;
 }
@@ -179,18 +180,26 @@ export function classifyFloorContainers(
 ): FloorContainerInfo {
   let hasRigidContainer = false;
   let hasLockedRigidContainer = false;
+  let hasUnlockedRigidContainer = false;
   let hasSoftBag = false;
   let hasCorpse = false;
   for (const fi of floorItems) {
     if (/\b(chest|large box|ice box)\b/i.test(fi.name)) {
       hasRigidContainer = true;
       if (/\blocked\b/i.test(fi.name)) hasLockedRigidContainer = true;
+      if (/\b(broken|unlocked)\b/i.test(fi.name)) hasUnlockedRigidContainer = true;
     } else if (/\b(sack|bag)\b/i.test(fi.name)) {
       hasSoftBag = true;
     }
     if (/\bcorpse\b/i.test(fi.name)) hasCorpse = true;
   }
-  return { hasRigidContainer, hasLockedRigidContainer, hasSoftBag, hasCorpse };
+  return {
+    hasRigidContainer,
+    hasLockedRigidContainer,
+    hasUnlockedRigidContainer,
+    hasSoftBag,
+    hasCorpse,
+  };
 }
 
 /**

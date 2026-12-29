@@ -686,7 +686,11 @@ const session = new NetHackBrowserSession({
     } else if (/\b(chest|box|it)\s+(is|turns out to be)\s+locked\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
       knownLockedContainers.add(`${session.levelEpoch}:${session.heroX},${session.heroY}`);
       renderFloorContextBar();
-    } else if (/\b(unlock the (chest|box)|lid flies open|breaks the lock|contents of)\b/.test(lowSfx)) {
+    } else if (
+      /\b(unlock the (chest|box)|succeed in (forcing|unlocking|picking)|lock is already broken|already unlocked|lid flies open|breaks the lock|contents of)\b/.test(
+        lowSfx
+      )
+    ) {
       knownLockedContainers.delete(`${session.levelEpoch}:${session.heroX},${session.heroY}`);
       renderFloorContextBar();
     } else if (/\b(unpaid items|you owe|please pay)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
@@ -2290,7 +2294,8 @@ function renderFloorContextBar(): void {
     if (containerInfo.hasRigidContainer) {
       const containerKey = `${session.levelEpoch}:${session.heroX},${session.heroY}`;
       const isKnownLockedBox =
-        containerInfo.hasLockedRigidContainer || knownLockedContainers.has(containerKey);
+        containerInfo.hasLockedRigidContainer ||
+        (knownLockedContainers.has(containerKey) && !containerInfo.hasUnlockedRigidContainer);
       const untrapSelfAction = {
         id: "floor_untrap",
         label: "Untrap",

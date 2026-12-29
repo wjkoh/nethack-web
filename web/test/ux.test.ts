@@ -1358,4 +1358,12 @@ assert.equal(
   "Too hungry to rest."
 );
 
+// 51. Broken / unlocked chest or large box clears locked state and restores Open / Loot
+const brokenBoxInfo = classifyFloorContainers([{ name: "a broken large box" }]);
+assert.equal(brokenBoxInfo.hasRigidContainer, true);
+assert.equal(brokenBoxInfo.hasLockedRigidContainer, false);
+assert.equal(brokenBoxInfo.hasUnlockedRigidContainer, true, "Broken box must clear cached locked-container state");
+const unlockedChest2 = classifyFloorContainers([{ name: "an unlocked chest" }]);
+assert.equal(unlockedChest2.hasUnlockedRigidContainer, true);
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
