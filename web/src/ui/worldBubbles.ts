@@ -11,6 +11,8 @@ export interface WorldOverlayBubble {
   wx: number;
   wy: number;
   anchorKey: string;
+  followHero?: boolean;
+  levelEpoch?: number;
   priority: number; // 3 = combat/critical, 2 = notable/loot/lore, 1 = ambient
   text: string;
   tone: BubbleTone;
@@ -174,12 +176,15 @@ export function classifyMessageToWorldBubble(
     tone: BubbleTone,
     priority: number,
     durationMs: number,
-    quickAction?: { label: string; keys: string }
+    quickAction?: { label: string; keys: string },
+    followHero = false
   ): WorldOverlayBubble => ({
     id: nextBubbleId++,
     wx,
     wy,
-    anchorKey: `${wx},${wy}`,
+    anchorKey: followHero ? "hero" : `${wx},${wy}`,
+    followHero,
+    levelEpoch: session.levelEpoch,
     priority,
     text: formatBubbleText(text),
     tone,
@@ -214,7 +219,7 @@ export function classifyMessageToWorldBubble(
 
   // 2. Clean pickup confirmation ("f - a large box." -> "Picked up Large Box", zero key prefix!)
   if (/^\s*[A-Za-z$]\s*-\s+/.test(trimmed)) {
-    return make(session.heroX, session.heroY, trimmed, "loot", 2, 1800);
+    return make(session.heroX, session.heroY, trimmed, "loot", 2, 1800, undefined, true);
   }
 
   // 3. Prayer, divine boons/wrath, sacrifices, spells, potions, item erosion/damage, and magical effects -> Priority 3
@@ -299,7 +304,7 @@ export function classifyMessageToWorldBubble(
       low.includes("explod") ||
       low.includes("turns blank") ||
       /\b(drain|draining|drained|weak|weaker|sick|ill|fever|dizzy|slow|slower|blind|confus|stun|paralyz|slime|stone|petrif|hungry|faint|starv|hurt|pain|poison)\b/.test(low);
-    return make(session.heroX, session.heroY, trimmed, isWrath ? "alert" : "lore", 3, 3000);
+    return make(session.heroX, session.heroY, trimmed, isWrath ? "alert" : "lore", 3, 3000, undefined, true);
   }
 
   // 4. Boulder / Door / Fountain / Altar / Chest / Statue / Trap interaction -> Priority 3 over exact object
@@ -389,15 +394,15 @@ export function classifyMessageToWorldBubble(
     /\b(hungry|weak|faint|starv|satiated|pass out|unconscious|paralyz|frozen|asleep|sleep|wake|awaken|poison|petrif|turn to stone|slowing down|slime|blind|deaf|confus|stun|hallucin|ill|sick|lycan|were|polymorph|levitat|float|invisible|faster|slower|stronger|weaker|confident|welcome to experience|cursed|resist)\b/.test(low);
 
   if (isHazardOrRestrictionOrStatus) {
-    const anchor =
-      lastTarget &&
-      Math.max(Math.abs(lastTarget.x - session.heroX), Math.abs(lastTarget.y - session.heroY)) <= 1
-        ? lastTarget
-        : { x: session.heroX, y: session.heroY };
-    return make(anchor.x, anchor.y, trimmed, "alert", 3, 3200);
+    const isHeroEvent =
+      !lastTarget ||
+      Math.max(Math.abs(lastTarget.x - session.heroX), Math.abs(lastTarget.y - session.heroY)) > 1 ||
+      /\b(pit|trap door|trapdoor|hole|shaft|stairs|teleport|hungry|weak|faint|starv|blind|confus|stun|paralyz|poison|slime|stone|petrif)\b/.test(low);
+    const anchor = isHeroEvent ? { x: session.heroX, y: session.heroY } : lastTarget!;
+    return make(anchor.x, anchor.y, trimmed, "alert", 3, 3200, undefined, isHeroEvent);
   }
 
   // 8. Default-show all other genuine NetHack gameplay events (noise & redundant churn are already
   // filtered above, so no trap, damage, restriction, or status message can ever be silently dropped!)
-  return make(session.heroX, session.heroY, trimmed, "lore", 2, 2200);
+  return make(session.heroX, session.heroY, trimmed, "lore", 2, 2200, undefined, true);
 }

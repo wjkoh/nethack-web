@@ -517,9 +517,14 @@ export class WebGL2DungeonRenderer {
       this.hudCanvas.height = h;
     }
 
-    // Smooth camera follow toward hero
-    this.camX += (session.heroX - this.camX) * 0.18;
-    this.camY += (session.heroY - this.camY) * 0.18;
+    // Smooth camera follow toward hero, snapping immediately on level transitions or teleports!
+    if (Math.hypot(session.heroX - this.camX, session.heroY - this.camY) > 6) {
+      this.camX = session.heroX;
+      this.camY = session.heroY;
+    } else {
+      this.camX += (session.heroX - this.camX) * 0.18;
+      this.camY += (session.heroY - this.camY) * 0.18;
+    }
 
     const tileSize = this.atlasMeta?.tileSize || 24;
     const tilePx = tileSize * this.zoom * dpr;

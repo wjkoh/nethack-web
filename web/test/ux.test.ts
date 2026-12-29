@@ -416,4 +416,16 @@ assert.equal(bubbleHeroX, 25, "PUTSTR bubble in the same flush must see updated 
 // Teleport jump > 2 tiles snaps prevHeroX cleanly (no cross-map sliding)
 assert.equal(testSess.prevHeroX, 25, "Large jump must snap prevHeroX to prevent sliding across map");
 
+// 22. Stairs/level-transition bubbles dynamically follow hero onto the new floor!
+const stairsB = classifyMessageToWorldBubble("You descend the stairs.", fakeSession, 1000, fakeMeta, null);
+assert.ok(stairsB && stairsB.followHero === true, "Stair descent bubble must follow hero onto new floor coordinates");
+const boulderStay = classifyMessageToWorldBubble(
+  "You try to move the boulder, but in vain.",
+  fakeSession,
+  1000,
+  fakeMeta,
+  { x: 10, y: 6 }
+);
+assert.ok(boulderStay && !boulderStay.followHero, "World-object bubbles stay pinned to the object tile");
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

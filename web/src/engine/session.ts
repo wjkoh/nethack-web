@@ -164,6 +164,7 @@ export class NetHackBrowserSession {
   public prevHeroX = 40;
   public prevHeroY = 10;
   public heroStepAt = 0;
+  public levelEpoch = 0;
   public currentReq: InputRequest | null = null;
   public running = false;
 
@@ -226,6 +227,7 @@ export class NetHackBrowserSession {
     this.condMask = 0;
     this.mapWinId = null;
     this.invWinId = null;
+    this.levelEpoch = 0;
     this.currentReq = null;
     this.running = true;
 
@@ -329,6 +331,7 @@ export class NetHackBrowserSession {
           if (ev.winid === this.mapWinId) {
             this.resetGrid();
             this.levelJustCleared = true;
+            this.levelEpoch++;
           } else {
             const tw = this.textWindows.get(ev.winid);
             if (tw) tw.lines.length = 0;

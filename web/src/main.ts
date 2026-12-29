@@ -679,7 +679,8 @@ function syncWorldBubbles(nowMs: number): void {
   for (let i = worldBubbles.length - 1; i >= 0; i--) {
     const b = worldBubbles[i];
     const age = nowMs - b.bornAt;
-    if (age >= b.durationMs) {
+    const staleOldFloor = !b.followHero && b.levelEpoch !== undefined && b.levelEpoch !== session.levelEpoch;
+    if (age >= b.durationMs || staleOldFloor) {
       bubbleDomMap.get(b.id)?.remove();
       bubbleDomMap.delete(b.id);
       worldBubbles.splice(i, 1);
@@ -715,7 +716,9 @@ function syncWorldBubbles(nowMs: number): void {
       bubbleDomMap.set(b.id, el);
     }
 
-    const screen = renderer.tileToScreen(b.wx, b.wy);
+    const anchorX = b.followHero ? session.heroX : b.wx;
+    const anchorY = b.followHero ? session.heroY : b.wy;
+    const screen = renderer.tileToScreen(anchorX, anchorY);
     const w = el.offsetWidth || 180;
     const h = el.offsetHeight || 30;
     const clampedX = Math.max(w / 2 + 12, Math.min(window.innerWidth - w / 2 - 12, screen.x));
