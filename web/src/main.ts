@@ -595,6 +595,10 @@ function executeContextAction(act: ContextAction): void {
   }
 
   if (act.kind === "walk" && act.targetX !== undefined && act.targetY !== undefined) {
+    if (act.targetX === session.heroX && act.targetY === session.heroY) {
+      if (act.onArrive) executeContextAction(act.onArrive);
+      return;
+    }
     const path = findPathAStar(
       session.cells,
       { x: session.heroX, y: session.heroY },
@@ -604,7 +608,12 @@ function executeContextAction(act: ContextAction): void {
     );
     if (path.length > 0) {
       renderer.activePath = path;
-      actionQueue.push({ type: "path", points: path, stopOnHostile: true });
+      actionQueue.push({
+        type: "path",
+        points: path,
+        stopOnHostile: true,
+        onArrive: act.onArrive,
+      });
       pumpActionQueue();
     }
     return;
@@ -1140,8 +1149,30 @@ function renderFloorContextBar(): void {
   actions.className = "floor-actions";
 
   if (items.length > 0) {
+    const hasContainer = items.some((it) => /\b(chest|box|sack|bag)\b/i.test(it.name));
+    if (hasContainer) {
+      const lootBtn = document.createElement("button");
+      lootBtn.className = "primary-btn";
+      lootBtn.textContent = "Open / Loot";
+      lootBtn.onclick = () =>
+        executeContextAction({ id: "floor_loot", label: "Open / Loot", icon: "L", kind: "extcmd", extcmd: "loot" });
+      actions.appendChild(lootBtn);
+
+      const untrapBtn = document.createElement("button");
+      untrapBtn.textContent = "Untrap";
+      untrapBtn.onclick = () =>
+        executeContextAction({ id: "floor_untrap", label: "Untrap", icon: "U", kind: "extcmd", extcmd: "untrap" });
+      actions.appendChild(untrapBtn);
+
+      const forceBtn = document.createElement("button");
+      forceBtn.textContent = "Force Lock";
+      forceBtn.onclick = () =>
+        executeContextAction({ id: "floor_force", label: "Force Lock", icon: "F", kind: "extcmd", extcmd: "force" });
+      actions.appendChild(forceBtn);
+    }
+
     const pickBtn = document.createElement("button");
-    pickBtn.className = "primary-btn";
+    if (!hasContainer) pickBtn.className = "primary-btn";
     pickBtn.textContent = items.length > 1 ? `Pick Up (${items.length})` : "Pick Up";
     pickBtn.onclick = () =>
       executeContextAction({ id: "floor_pick", label: "Pick Up", icon: ",", kind: "keys", keys: "," });

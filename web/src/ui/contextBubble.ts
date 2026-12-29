@@ -37,6 +37,7 @@ export interface ContextAction {
   dirKey?: string;
   targetX?: number;
   targetY?: number;
+  onArrive?: ContextAction;
 }
 
 export interface TileContextMenuModel {
@@ -278,8 +279,68 @@ export function buildTileContextActions(
     return { title: fgName, subtitle: `Hazard · Distance ${dist}`, x: cell.x, y: cell.y, actions };
   }
 
-  // 7. Objects / Loot on floor
+  // 7. Objects / Loot on floor (with dedicated Chest / Box / Container actions!)
   if (cell.fgTile >= 789 && cell.fgTile < 1272) {
+    const isContainer = /\b(chest|box|sack|bag)\b/.test(fgLow);
+    if (isContainer) {
+      actions.push(
+        {
+          id: "open_container",
+          label: "Open / Loot",
+          icon: "L",
+          primary: true,
+          kind: "walk",
+          targetX: cell.x,
+          targetY: cell.y,
+          onArrive: { id: "do_loot", label: "Open / Loot", icon: "L", kind: "extcmd", extcmd: "loot" },
+        },
+        {
+          id: "untrap_container",
+          label: "Check / Untrap",
+          icon: "U",
+          kind: "walk",
+          targetX: cell.x,
+          targetY: cell.y,
+          onArrive: { id: "do_untrap", label: "Untrap", icon: "U", kind: "extcmd", extcmd: "untrap" },
+        },
+        {
+          id: "force_container",
+          label: "Force Lock",
+          icon: "F",
+          kind: "walk",
+          targetX: cell.x,
+          targetY: cell.y,
+          onArrive: { id: "do_force", label: "Force Lock", icon: "F", kind: "extcmd", extcmd: "force" },
+        },
+        {
+          id: "unlock_container",
+          label: "Unlock with Key/Pick",
+          icon: "a",
+          kind: "walk",
+          targetX: cell.x,
+          targetY: cell.y,
+          onArrive: { id: "do_unlock", label: "Apply", icon: "a", kind: "keys", keys: "a" },
+        },
+        {
+          id: "kick",
+          label: "Kick Open",
+          icon: "K",
+          hint: "^D",
+          kind: "walk_then_dir",
+          keys: "\x04",
+          targetX: cell.x,
+          targetY: cell.y,
+        }
+      );
+      return {
+        title: fgName.replace(/\b\w/g, (c) => c.toUpperCase()),
+        subtitle: `Container · Distance ${dist}`,
+        x: cell.x,
+        y: cell.y,
+        actions,
+      };
+    }
+
     actions.push({
       id: "walk",
       label: "Walk & Inspect",
@@ -289,20 +350,8 @@ export function buildTileContextActions(
       targetX: cell.x,
       targetY: cell.y,
     });
-    if (fgLow.includes("chest") || fgLow.includes("box")) {
-      actions.push({
-        id: "kick",
-        label: "Kick Open",
-        icon: "K",
-        hint: "^D",
-        kind: "walk_then_dir",
-        keys: "\x04",
-        targetX: cell.x,
-        targetY: cell.y,
-      });
-    }
     return {
-      title: fgName,
+      title: fgName.replace(/\b\w/g, (c) => c.toUpperCase()),
       subtitle: (cell.mgFlags & MG_FLAGS.OBJPILE) !== 0 ? "Item pile · Walk here to pick up" : `Item · Distance ${dist}`,
       x: cell.x,
       y: cell.y,

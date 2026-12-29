@@ -49,6 +49,7 @@ const OPEN_DOOR_ID = 1285;
 const CLOSED_DOOR_ID = 1287;
 const FOUNTAIN_ID = 1313;
 const BOULDER_ID = 1265;
+const CHEST_ID = 1150;
 const KOBOLD_ID = 44;
 
 const fakeMeta: AtlasMeta = {
@@ -79,6 +80,8 @@ const fakeMeta: AtlasMeta = {
         ? "fountain"
         : id === BOULDER_ID
         ? "boulder"
+        : id === CHEST_ID
+        ? "large box"
         : id === KOBOLD_ID
         ? "kobold,male"
         : "stone",
@@ -306,5 +309,14 @@ assert.ok(rustB && rustB.priority === 3 && rustB.tone === "alert", "Weapon rusti
 assert.equal(isAutoFloorListWindow(["Things that are here:", "a food ration", "a dagger"]), true);
 assert.equal(isAutoFloorListWindow(["Other things that are here:", "a key"]), true);
 assert.equal(isAutoFloorListWindow(["It is written in the Book of Tyr:"]), false);
+
+// 17. Chest / Large Box context menu offers Open / Loot, Check / Untrap, Force Lock, and Unlock!
+setTile(12, 5, CHEST_ID);
+const boxMenu = buildTileContextActions(cells[5 * MAP_COLS + 12], 10, 5, fakeMeta);
+assert.equal(boxMenu.title, "Large Box");
+assert.ok(boxMenu.actions.some((a) => a.id === "open_container" && a.primary && a.onArrive?.extcmd === "loot"));
+assert.ok(boxMenu.actions.some((a) => a.id === "untrap_container"));
+assert.ok(boxMenu.actions.some((a) => a.id === "force_container"));
+assert.ok(boxMenu.actions.some((a) => a.id === "unlock_container"));
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

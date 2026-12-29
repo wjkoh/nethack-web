@@ -85,7 +85,11 @@ export function buildVerbsForItem(category: string, text: string, slot: string):
       else verbs.push({ label: "Remove", hint: "R", keys: `R${slot}`, primary: true });
       break;
     case "Tools":
-      verbs.push({ label: "Use / Apply", hint: "a", keys: `a${slot}`, primary: true });
+      if (/\b(chest|box|sack|bag)\b/.test(low)) {
+        verbs.push({ label: "Open / Loot", hint: "a", keys: `a${slot}`, primary: true });
+      } else {
+        verbs.push({ label: "Use / Apply", hint: "a", keys: `a${slot}`, primary: true });
+      }
       break;
     default:
       verbs.push({ label: "Use", hint: "a", keys: `a${slot}` });
