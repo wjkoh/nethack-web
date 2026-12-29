@@ -1292,10 +1292,72 @@ button.kbd-focus {
 }
 
 .tombstone-wrap {
-  display: flex;
+  position: relative;
+  display: inline-flex;
   justify-content: center;
   align-items: center;
   flex-shrink: 0;
+  width: 310px;
+}
+
+.tombstone-pixel-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.88));
+}
+
+.tombstone-inscription {
+  position: absolute;
+  top: 21%;
+  left: 25%;
+  width: 50%;
+  height: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 7px;
+  padding: 6px 8px;
+  font-family: var(--mono);
+  pointer-events: none;
+}
+
+.tombstone-rip {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+  color: var(--accent-gold);
+  text-shadow: 0 1px 0 rgba(8, 10, 16, 0.95);
+  border-bottom: 1px solid rgba(255, 190, 85, 0.35);
+  padding-bottom: 4px;
+  width: 82%;
+}
+
+.tombstone-name {
+  font-size: 15px;
+  font-weight: 800;
+  color: #f4eee0;
+  text-shadow: 0 2px 0 rgba(8, 10, 16, 0.95);
+  line-height: 1.2;
+  word-break: break-word;
+}
+
+.tombstone-cause {
+  font-size: 11px;
+  color: #cfd8e8;
+  text-shadow: 0 1px 0 rgba(8, 10, 16, 0.95);
+  line-height: 1.35;
+}
+
+.tombstone-meta {
+  font-size: 9.5px;
+  color: #9ba7be;
+  text-shadow: 0 1px 0 rgba(8, 10, 16, 0.95);
+  margin-top: 2px;
 }
 
 .tombstone-svg {
@@ -1310,6 +1372,15 @@ button.kbd-focus {
   gap: 16px;
   margin-bottom: 10px;
 }
+
+.morgue-memorial-row .tombstone-wrap {
+  width: 210px;
+}
+
+.morgue-memorial-row .tombstone-rip { font-size: 9.5px; }
+.morgue-memorial-row .tombstone-name { font-size: 12px; }
+.morgue-memorial-row .tombstone-cause { font-size: 9px; }
+.morgue-memorial-row .tombstone-meta { font-size: 8px; }
 
 .morgue-memorial-row .tombstone-svg {
   width: 200px;
