@@ -228,7 +228,6 @@ let floorActionsList: Array<{ id: string; label: string; act: ContextAction }> =
 let floorActionIndex = 0;
 let lastFloorSignature = "";
 let quickBeltActions: Array<() => void> = [];
-let menuFocusIndex = 0;
 
 function makeKeycapEl(label: string, extraCls = ""): HTMLElement {
   const k = document.createElement("kbd");
@@ -265,6 +264,68 @@ function applyControlMode(mode: ControlMode): void {
     setKbd("kbd-inv", "i");
     setKbd("kbd-search", "s");
     setKbd("kbd-wait", ".");
+  }
+}
+
+function getFocusableButtons(container: HTMLElement): HTMLButtonElement[] {
+  return Array.from(container.querySelectorAll<HTMLButtonElement>("button")).filter(
+    (b) => !b.disabled && b.offsetParent !== null && !b.classList.contains("tab-cycle-btn")
+  );
+}
+
+function setContainerFocusedButton(
+  container: HTMLElement,
+  targetBtn: HTMLButtonElement | null,
+  keyLabel: "Space" | "Enter" = "Space"
+): void {
+  container.querySelectorAll(".dialog-space-keycap").forEach((el) => el.remove());
+  container.querySelectorAll("button.kbd-focus").forEach((el) => el.classList.remove("kbd-focus"));
+  if (!targetBtn) return;
+  targetBtn.classList.add("kbd-focus");
+  // Keep Space/Enter keycap aligned cleanly inside any dialog button
+  targetBtn.appendChild(makeKeycapEl(keyLabel, "primary-keycap dialog-space-keycap"));
+  targetBtn.scrollIntoView({ block: "nearest" });
+}
+
+function cycleContainerFocus(
+  container: HTMLElement,
+  delta: number,
+  keyLabel: "Space" | "Enter" = "Space"
+): HTMLButtonElement | null {
+  const btns = getFocusableButtons(container);
+  if (btns.length === 0) return null;
+  const cur = btns.findIndex((b) => b.classList.contains("kbd-focus"));
+  const nextIdx =
+    cur === -1
+      ? delta > 0
+        ? 0
+        : btns.length - 1
+      : (cur + delta + btns.length) % btns.length;
+  const nextBtn = btns[nextIdx];
+  setContainerFocusedButton(container, nextBtn, keyLabel);
+  return nextBtn;
+}
+
+function initDialogKeyboardFocus(container: HTMLElement, keyLabel: "Space" | "Enter" = "Space"): void {
+  const btns = getFocusableButtons(container);
+  if (btns.length === 0) return;
+  const preferred =
+    btns.find((b) => b.classList.contains("action-primary-row")) ||
+    btns.find((b) => b.classList.contains("active")) ||
+    btns.find((b) => b.classList.contains("primary-btn")) ||
+    btns.find((b) => b.classList.contains("primary")) ||
+    btns.find((b) => b.classList.contains("prologue-cta")) ||
+    btns[0];
+  setContainerFocusedButton(container, preferred, keyLabel);
+
+  // Add a subtle "Tab ⇄" hint on the left of multi-button modal footers
+  const actionsBar = container.querySelector<HTMLElement>(".modal-actions");
+  if (actionsBar && btns.length > 1 && !actionsBar.querySelector(".modal-kbd-hint")) {
+    const hint = document.createElement("span");
+    hint.className = "modal-kbd-hint";
+    hint.appendChild(makeKeycapEl("Tab"));
+    hint.appendChild(document.createTextNode("switch"));
+    actionsBar.prepend(hint);
   }
 }
 
@@ -1018,6 +1079,7 @@ function showContextBubble(model: TileContextMenuModel): void {
   }
   contextBubbleEl.appendChild(list);
   contextBubbleEl.classList.remove("hidden");
+  initDialogKeyboardFocus(contextBubbleEl, "Space");
 }
 
 function hideContextBubble(): void {
@@ -1642,13 +1704,14 @@ function renderMinimap(): void {
 }
 
 function showModal(contentFn: (el: HTMLElement) => void, frameless = false): void {
-  menuFocusIndex = -1;
   modalCardEl.innerHTML = "";
   modalBackdropEl.classList.toggle("cinematic", frameless);
   modalCardEl.classList.toggle("frameless", frameless);
   modalBackdropEl.onclick = null;
   contentFn(modalCardEl);
   modalBackdropEl.classList.remove("hidden");
+  const hasTextInput = Boolean(modalCardEl.querySelector("input.modal-input"));
+  initDialogKeyboardFocus(modalCardEl, hasTextInput ? "Enter" : "Space");
 }
 
 function hideModal(): void {
@@ -1948,8 +2011,26 @@ function renderPromptModal(req: InputRequest): void {
       el.appendChild(actions);
 
       inp.onkeydown = (e) => {
-        if (e.key === "Enter") session.sendLine(inp.value);
-        if (e.key === "Escape") session.sendLine("\x1b");
+        if (e.key === "Escape") {
+          e.preventDefault();
+          session.sendLine("\x1b");
+          return;
+        }
+        if (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          const delta = e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
+          cycleContainerFocus(modalCardEl, delta, "Enter");
+          return;
+        }
+        if (e.key === "Enter") {
+          e.preventDefault();
+          const focused = modalCardEl.querySelector<HTMLButtonElement>("button.kbd-focus");
+          if (focused && !focused.classList.contains("active")) {
+            focused.click();
+          } else {
+            session.sendLine(inp.value);
+          }
+        }
       };
       setTimeout(() => inp.focus(), 10);
     });
@@ -2873,17 +2954,92 @@ minimapCanvas.addEventListener("click", (e) => {
 // =========================================================================
 
 window.addEventListener("keydown", (e) => {
-  if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+  const inInput = (e.target as HTMLElement)?.tagName === "INPUT";
+  if (inInput) {
+    // Allow Tab/Arrow cycling inside Start Modal even when hero name input is focused
+    const modalVisible = !modalBackdropEl.classList.contains("hidden");
+    if (modalVisible && !session.currentReq && (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      (e.target as HTMLInputElement).blur();
+      const delta = e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
+      cycleContainerFocus(modalCardEl, delta, "Enter");
+    } else if (modalVisible && !session.currentReq && e.key === "Enter") {
+      e.preventDefault();
+      const focused = modalCardEl.querySelector<HTMLButtonElement>("button.kbd-focus");
+      focused?.click();
+    }
+    return;
+  }
+
+  // 1. Standalone Modals when engine is idle (Start/Role Select, Save Export, Death Morgue / Ascension Victory)
+  const modalOpen = !modalBackdropEl.classList.contains("hidden");
+  const req = session.currentReq;
+  if (modalOpen && !req) {
+    const keyLbl = modalCardEl.querySelector("input.modal-input") ? "Enter" : "Space";
+    if (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      const delta =
+        e.key === "ArrowUp" || e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
+      cycleContainerFocus(modalCardEl, delta, keyLbl);
+      return;
+    }
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      const focused =
+        modalCardEl.querySelector<HTMLButtonElement>("button.kbd-focus") ||
+        getFocusableButtons(modalCardEl)[0];
+      focused?.click();
+      return;
+    }
+    return;
+  }
+
+  // 2. Open World Context Bubble on the map (Tab / Arrows cycle, Space / Enter executes, Esc closes)
+  if (activeContextTile && !contextBubbleEl.classList.contains("hidden")) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      hideContextBubble();
+      return;
+    }
+    if (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const delta = e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
+      cycleContainerFocus(contextBubbleEl, delta, "Space");
+      return;
+    }
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      const focused =
+        contextBubbleEl.querySelector<HTMLButtonElement>("button.kbd-focus") ||
+        getFocusableButtons(contextBubbleEl)[0];
+      focused?.click();
+      return;
+    }
+  }
+
   clearActionQueue();
   hideContextBubble();
 
-  const req = session.currentReq;
   if (!req) return;
 
   if (req.reqType === WEB_REQ.WAIT_DISPLAY) {
-    if (e.key === " " || e.key === "Enter" || e.key === "Escape") {
+    if (e.key === "Tab" || e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      const delta =
+        e.key === "ArrowUp" || e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
+      cycleContainerFocus(modalCardEl, delta, "Space");
+      return;
+    }
+    if (e.key === "Escape") {
       e.preventDefault();
       session.sendKey(" ");
+      return;
+    }
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      const focused = modalCardEl.querySelector<HTMLButtonElement>("button.kbd-focus");
+      if (focused) focused.click();
+      else session.sendKey(" ");
     }
     return;
   }
@@ -2894,33 +3050,23 @@ window.addEventListener("keydown", (e) => {
       session.sendMenuCancel();
       return;
     }
-    if (req.arg1 === 0 && (e.key === " " || e.key === "Enter")) {
+    if (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
-      session.sendMenuSelection([]);
+      const delta =
+        e.key === "ArrowUp" || e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
+      cycleContainerFocus(modalCardEl, delta, "Space");
       return;
     }
-    // ArrowUp / ArrowDown + Enter/Space navigation across visible modal buttons (works in Modern & Classic!)
-    const navBtns = Array.from(
-      modalCardEl.querySelectorAll<HTMLButtonElement>(".menu-item-btn")
-    ).filter((b) => b.offsetParent !== null);
-    if (navBtns.length > 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
-      navBtns.forEach((b) => b.classList.remove("kbd-focus"));
-      menuFocusIndex =
-        e.key === "ArrowDown"
-          ? (menuFocusIndex + 1) % navBtns.length
-          : (menuFocusIndex - 1 + navBtns.length) % navBtns.length;
-      navBtns[menuFocusIndex].classList.add("kbd-focus");
-      navBtns[menuFocusIndex].scrollIntoView({ block: "nearest" });
-      return;
-    }
-    if (navBtns.length > 0 && (e.key === "Enter" || e.key === " ")) {
-      e.preventDefault();
-      const target =
-        navBtns.find((b) => b.classList.contains("kbd-focus")) ||
-        navBtns.find((b) => b.classList.contains("action-primary-row")) ||
-        navBtns[0];
-      target?.click();
+      if (req.arg1 === 0) {
+        session.sendMenuSelection([]);
+        return;
+      }
+      const focused =
+        modalCardEl.querySelector<HTMLButtonElement>("button.kbd-focus") ||
+        getFocusableButtons(modalCardEl)[0];
+      focused?.click();
       return;
     }
     const menu = session.menus.get(req.arg0);
@@ -2962,20 +3108,22 @@ window.addEventListener("keydown", (e) => {
         }
       }
     }
-    // Allow ArrowLeft / ArrowRight + Enter/Space navigation across YN choice buttons
-    const ynBtns = Array.from(modalCardEl.querySelectorAll<HTMLButtonElement>(".modal-actions button"));
-    if (ynBtns.length > 0 && (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "Tab")) {
+    // Unified Tab / Arrows + Space / Enter navigation across ALL YN dialog buttons (choices, item fallback, counts)
+    const ynAllBtns = getFocusableButtons(modalCardEl);
+    if (ynAllBtns.length > 0 && (e.key === "Tab" || e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "ArrowDown" || e.key === "ArrowUp")) {
       e.preventDefault();
-      const curIdx = Math.max(0, ynBtns.findIndex((b) => b.classList.contains("active")));
-      const delta = e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
-      const nextIdx = (curIdx + delta + ynBtns.length) % ynBtns.length;
-      ynBtns.forEach((b, i) => b.classList.toggle("active", i === nextIdx));
+      const delta =
+        e.key === "ArrowLeft" || e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
+      cycleContainerFocus(modalCardEl, delta, "Space");
       return;
     }
-    if ((e.key === "Enter" || e.key === " ") && ynBtns.length > 0) {
+    if ((e.key === "Enter" || e.key === " ") && ynAllBtns.length > 0) {
       e.preventDefault();
-      const activeBtn = ynBtns.find((b) => b.classList.contains("active")) || ynBtns[0];
-      activeBtn?.click();
+      const focused =
+        modalCardEl.querySelector<HTMLButtonElement>("button.kbd-focus") ||
+        modalCardEl.querySelector<HTMLButtonElement>(".modal-actions button.active") ||
+        ynAllBtns[0];
+      focused?.click();
       return;
     }
     const defChar = req.arg0 ? String.fromCharCode(req.arg0) : "";

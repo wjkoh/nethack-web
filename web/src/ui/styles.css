@@ -694,10 +694,22 @@ body.classic-keys .modern-only {
   border-color: var(--panel-border-hi);
 }
 
-.menu-item-btn.kbd-focus {
-  outline: 2px solid var(--accent-cyan);
+.menu-item-btn.kbd-focus,
+.role-btn.kbd-focus,
+.ctx-btn.kbd-focus,
+button.kbd-focus {
+  outline: 2px solid var(--accent-gold);
   outline-offset: -1px;
-  background: rgba(44, 232, 245, 0.12);
+  border-color: var(--accent-gold);
+}
+
+.modal-kbd-hint {
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-dim);
 }
 
 .dock-sep {
