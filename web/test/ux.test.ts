@@ -1246,7 +1246,7 @@ assert.equal(buildWaitOrSearchKeys(".", true), "m.");
 assert.equal(buildWaitOrSearchKeys("s", false), "s");
 assert.equal(buildWaitOrSearchKeys("s", true), "ms");
 
-// 48. A* and Auto-Explore must not squeeze diagonally between two orthogonal walls or boulders
+// 48. A* penalizes tight wall/boulder diagonal squeezes (rounding corners cleanly) while still crossing legal diagonal corridors unless forbidden (Sokoban)
 const cornerGrid: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) => ({
   x: i % MAP_COLS,
   y: Math.floor(i / MAP_COLS),
@@ -1272,9 +1272,14 @@ setCG(9, 4, FLOOR_ID);
 setCG(9, 5, WALL_ID);
 setCG(10, 4, WALL_ID);
 assert.equal(
-  findPathAStar(cornerGrid, { x: 10, y: 5 }, { x: 9, y: 4 }, fakeMeta).length,
+  findPathAStar(cornerGrid, { x: 10, y: 5 }, { x: 9, y: 4 }, fakeMeta, false, true).length,
   0,
-  "A* must not squeeze diagonally between two orthogonal walls"
+  "A* must strictly block diagonal squeezes when forbidDiagonalSqueeze is enabled (e.g. Sokoban)"
+);
+assert.equal(
+  findPathAStar(cornerGrid, { x: 10, y: 5 }, { x: 9, y: 4 }, fakeMeta).length,
+  1,
+  "A* may cross a sole legal diagonal corridor when no open detour exists"
 );
 setCG(10, 6, FLOOR_ID);
 setCG(9, 6, FLOOR_ID);

@@ -55,9 +55,12 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 12. **A* pathfinding and Auto-Explore attempted illegal diagonal wall-squeezing** (Turn 2836 on Gnomish Mines 1, screenshots `m1_arrived_up.png` and `m1_hover_blocker.png`, commit `416b757`):
    - **Symptom**: Clicking `Go to Stairs Up` on Mines 1 walked Astrid up to a wall corner where both `(x-1, y)` and `(x, y-1)` were solid Mines walls and stalled silently because `findPathAStar` only guarded doorway diagonals, not solid corner squeezes that NetHack forbids.
    - **Fix**: Added `isSolidCornerCell` in `web/src/engine/pathfinding.ts` and blocked diagonal transitions whenever both orthogonal corner neighbors are solid walls, stone, unseen rock, closed doors, boulders, iron bars, trees, or closed drawbridges inside both `findPathAStar` and `findAutoExploreTarget`; added regression tests in `web/test/ux.test.ts`.
-13. **Struggle Free in pits/traps hardcoded NW (`y`) and banged into north walls forever** (Turns 2874 to 2877 on Gnomish Mines 1, screenshot `m1_r2_out_pit.png`):
+13. **Struggle Free in pits/traps hardcoded NW (`y`) and banged into north walls forever** (Turns 2874 to 2877 on Gnomish Mines 1, screenshot `m1_r2_out_pit.png`, commit `1d332d7`):
    - **Symptom**: Pressing `Space` on `Stuck in a pit | Struggle Free` sent hardcoded `keys: "y"` (NW), which slammed repeatedly into a solid Mines wall north-west of the pit without ever climbing out.
    - **Fix**: Added `pickStruggleDirectionKey` in `web/src/engine/pathfinding.ts` to choose a legal, walkable, monster-free diagonal first (or safe orthogonal fallback), wired `struggle_free` in `web/src/main.ts` to use it, and added regression tests in `web/test/ux.test.ts`.
+14. **Hard-blocking diagonal stone squeezes severed legitimate 1-tile diagonal corridors on Dlvl 4** (Turn 2950 on Main Dungeon Dlvl 4, screenshots `dlvl04_walk_down.png` and `dlvl04_diag_test.png`):
+   - **Symptom**: After Bug 12 hard-blocked all diagonal corner squeezes, `Go to Stairs Down` on Dlvl 4 failed with `"Cannot reach that tile from here."` because NetHack's dungeon generator had created a legal 1-tile diagonal stone corridor (`cant_squeeze_thru() == 0` when unencumbered outside Sokoban).
+   - **Fix**: Changed `findPathAStar` in `web/src/engine/pathfinding.ts` to apply a strong avoidance penalty (`+24` cost) to tight corner squeezes instead of hard-blocking them (with an optional `forbidDiagonalSqueeze` strict mode for Sokoban), so A* still rounds corners cleanly whenever an open detour exists while crossing legal diagonal corridors; kept unseen-rock corner filtering in `findAutoExploreTarget`; updated regression tests in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 

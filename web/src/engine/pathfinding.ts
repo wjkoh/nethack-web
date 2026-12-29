@@ -272,7 +272,8 @@ export function findPathAStar(
   start: GridPoint,
   goal: GridPoint,
   meta: AtlasMeta | null,
-  stopAdjacent = false
+  stopAdjacent = false,
+  forbidDiagonalSqueeze = false
 ): GridPoint[] {
   if (start.x === goal.x && start.y === goal.y) return [];
 
@@ -339,18 +340,23 @@ export function findPathAStar(
       const isGoal = nIdx === gIdx;
       if (!isCellWalkable(cells[nIdx], meta, isGoal)) continue;
 
-      // NetHack forbids diagonal movement into/out of doorways and diagonal squeezing between two solid walls/boulders!
+      // NetHack forbids diagonal movement into/out of doorways.
+      // Between two solid walls/rock/boulders, NetHack allows squeezing only when light and outside Sokoban;
+      // penalize tight squeezes heavily so A* always routes around corners when an open detour exists,
+      // while still crossing legitimate 1-tile diagonal stone corridors unless forbidDiagonalSqueeze is set.
+      let squeezePenalty = 0;
       if (d.dx !== 0 && d.dy !== 0) {
         if (isDoor(cx, cy) || isDoor(nx, ny)) continue;
         if (
           isSolidCornerCell(cells, cx + d.dx, cy, meta) &&
           isSolidCornerCell(cells, cx, cy + d.dy, meta)
         ) {
-          continue;
+          if (forbidDiagonalSqueeze) continue;
+          squeezePenalty = 24;
         }
       }
 
-      const stepCost = d.dx !== 0 && d.dy !== 0 ? 1.05 : 1.0;
+      const stepCost = (d.dx !== 0 && d.dy !== 0 ? 1.05 : 1.0) + squeezePenalty;
       const tentative = gScore[curr] + stepCost;
       if (tentative < gScore[nIdx]) {
         cameFrom[nIdx] = curr;
@@ -394,19 +400,17 @@ export function findAutoExploreTarget(
       const ny = cur.y + d.dy;
       if (!inBounds(nx, ny)) continue;
       const isDiag = d.dx !== 0 && d.dy !== 0;
-      if (isDiag) {
-        if (curIsDoor || isDoor(nx, ny)) continue;
-        if (
-          isSolidCornerCell(cells, cur.x + d.dx, cur.y, meta) &&
-          isSolidCornerCell(cells, cur.x, cur.y + d.dy, meta)
-        ) {
-          continue;
-        }
-      }
+      const isTightCorner =
+        isDiag &&
+        isSolidCornerCell(cells, cur.x + d.dx, cur.y, meta) &&
+        isSolidCornerCell(cells, cur.x, cur.y + d.dy, meta);
+      if (isDiag && (curIsDoor || isDoor(nx, ny))) continue;
       const nIdx = idx(nx, ny);
       const nCell = cells[nIdx];
-      // If current walkable cell touches an unseen cell, it is an exploration frontier!
+      // If current walkable cell touches an unseen cell, it is an exploration frontier
+      // (ignore unseen rock diagonally across two solid corner walls)
       if (!nCell.seen) {
+        if (isTightCorner) continue;
         if (cur.x !== start.x || cur.y !== start.y) return cur;
         continue;
       }
