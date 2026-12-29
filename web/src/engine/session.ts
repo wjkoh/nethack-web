@@ -66,6 +66,8 @@ export class NetHackBrowserSession {
   public readonly messages: string[] = [];
   public readonly menus = new Map<number, MenuState>();
   public readonly textWindows = new Map<number, TextWindowState>();
+  public readonly capturedDisclosures: string[] = [];
+  public exitBanner = "";
   public inventory: MenuItemEvent[] = [];
   public heroX = 40;
   public heroY = 10;
@@ -123,6 +125,8 @@ export class NetHackBrowserSession {
     this.messages.length = 0;
     this.menus.clear();
     this.textWindows.clear();
+    this.capturedDisclosures.length = 0;
+    this.exitBanner = "";
     this.inventory = [];
     this.condMask = 0;
     this.mapWinId = null;
@@ -191,7 +195,8 @@ export class NetHackBrowserSession {
           if (ev.type === 4 && this.mapWinId !== null && this.invWinId === null) {
             this.invWinId = ev.winid;
           }
-          if (ev.type === 5) {
+          // Both NHW_TEXT (5) and non-inventory NHW_MENU (4) can receive putstr() text (e.g. RIP tombstone, attributes, topten)
+          if (ev.type === 5 || (ev.type === 4 && ev.winid !== this.invWinId)) {
             this.textWindows.set(ev.winid, { winid: ev.winid, lines: [] });
           }
           break;
@@ -203,9 +208,23 @@ export class NetHackBrowserSession {
             if (tw) tw.lines.length = 0;
           }
           break;
-        case WEB_OP.DESTROY_WIN:
+        case WEB_OP.DESTROY_WIN: {
+          const tw = this.textWindows.get(ev.winid);
+          if (tw && tw.lines.length > 0) {
+            const joined = tw.lines.join("\n").trim();
+            if (joined) {
+              this.capturedDisclosures.push(joined);
+              if (this.capturedDisclosures.length > 8) this.capturedDisclosures.shift();
+            }
+          }
           this.menus.delete(ev.winid);
           this.textWindows.delete(ev.winid);
+          break;
+        }
+        case WEB_OP.EXIT:
+          if (ev.text && ev.text.trim()) {
+            this.exitBanner = ev.text.trim();
+          }
           break;
         case WEB_OP.PRINT_GLYPH:
           this.applyGlyph(ev);

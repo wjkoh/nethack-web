@@ -212,7 +212,7 @@ const session = new NetHackBrowserSession({
     if (keys.length > 0) {
       showSaveExportModal(savedFiles);
     } else {
-      showStartModal(`Game ended cleanly (exit ${code}). Start a new descent below.`);
+      showDeathSummaryModal(code);
     }
   },
   onError(msg) {
@@ -989,6 +989,212 @@ function renderPromptModal(req: InputRequest): void {
       el.appendChild(actions);
     });
   }
+}
+
+interface HallOfFameEntry {
+  hero: string;
+  dlvl: string;
+  turns: number;
+  gold: number;
+  xp: number;
+  cause: string;
+  date: string;
+}
+
+const HOF_KEY = "nethack_web_hall_of_fame_v1";
+
+function recordHallOfFame(entry: HallOfFameEntry): HallOfFameEntry[] {
+  let list: HallOfFameEntry[] = [];
+  try {
+    const raw = localStorage.getItem(HOF_KEY);
+    if (raw) list = JSON.parse(raw) as HallOfFameEntry[];
+  } catch {
+    list = [];
+  }
+  list.unshift(entry);
+  list.sort((a, b) => b.gold + b.turns * 5 + b.xp * 100 - (a.gold + a.turns * 5 + a.xp * 100));
+  const trimmed = list.slice(0, 10);
+  try {
+    localStorage.setItem(HOF_KEY, JSON.stringify(trimmed));
+  } catch {
+    // ignore storage quota errors
+  }
+  return trimmed;
+}
+
+function showDeathSummaryModal(_exitCode: number): void {
+  const title = session.getStatusStr(BL_FIELD.TITLE, activeHeroName);
+  const dlvl = session.getStatusStr(BL_FIELD.LEVELDESC, "Dlvl:1");
+  const [hp, hpMax] = session.getHP();
+  const [pw, pwMax] = session.getPw();
+  const ac = session.getStatusStr(BL_FIELD.AC, "10");
+  const xp = session.getStatusNum(BL_FIELD.XP, 1);
+  const gold = session.getStatusNum(BL_FIELD.GOLD, 0);
+  const turns = session.getStatusNum(BL_FIELD.TIME, 1);
+  const align = session.getStatusStr(BL_FIELD.ALIGN, "");
+  const attrs = [
+    `St:${session.getStatusStr(BL_FIELD.STR, "-")}`,
+    `Dx:${session.getStatusStr(BL_FIELD.DX, "-")}`,
+    `Co:${session.getStatusStr(BL_FIELD.CO, "-")}`,
+    `In:${session.getStatusStr(BL_FIELD.IN, "-")}`,
+    `Wi:${session.getStatusStr(BL_FIELD.WI, "-")}`,
+    `Ch:${session.getStatusStr(BL_FIELD.CH, "-")}`,
+  ].join(" ");
+
+  const ripBlock = session.capturedDisclosures.find((d) => d.includes("REST") || d.includes("IN PEACE"));
+  const recentMsgs = session.messages.slice(-8);
+  const deathMsg =
+    session.exitBanner ||
+    [...recentMsgs]
+      .reverse()
+      .find((m) => /die|killed|slain|quit|ascend|escaped|starved|drowned|petrif/i.test(m)) ||
+    recentMsgs[recentMsgs.length - 1] ||
+    "Perished in the Dungeons of Doom.";
+  const ascended = /ascend/i.test(deathMsg);
+
+  const hof = recordHallOfFame({
+    hero: title,
+    dlvl,
+    turns,
+    gold,
+    xp,
+    cause: deathMsg.slice(0, 80),
+    date: new Date().toISOString().slice(0, 10),
+  });
+
+  const finalItems = parseInventoryItems(session.inventory);
+  const meta = renderer.getAtlasMeta();
+
+  const morgueText = [
+    `=== NetHack 5.0.1 Run Morgue ===`,
+    `Hero:   ${title} (${align})`,
+    `Outcome: ${deathMsg}`,
+    `Depth:  ${dlvl} | Turns: ${turns} | XP: ${xp} | Gold: ${gold} Au`,
+    `Vitals: HP ${hp}/${hpMax} | Pw ${pw}/${pwMax} | AC ${ac}`,
+    `Attrs:  ${attrs}`,
+    "",
+    ripBlock ? ripBlock + "\n" : "",
+    "Final Messages:",
+    ...recentMsgs.map((m) => `  - ${m}`),
+    "",
+    "Final Inventory:",
+    ...(finalItems.length ? finalItems.map((it) => `  ${it.slot} - ${it.text}`) : ["  (empty)"]),
+  ].join("\n");
+
+  showModal((el) => {
+    const h = document.createElement("h3");
+    h.className = "modal-title";
+    h.textContent = ascended ? "Victory! You Ascended!" : "You Have Perished";
+    el.appendChild(h);
+
+    const banner = document.createElement("div");
+    banner.className = ascended ? "morgue-banner ascended" : "morgue-banner";
+    banner.innerHTML = `<div><strong>${title}</strong> · ${dlvl} · Pure Permadeath</div><div class="morgue-cause">${deathMsg}</div>`;
+    el.appendChild(banner);
+
+    const statGrid = document.createElement("div");
+    statGrid.className = "morgue-stats";
+    const stats: Array<[string, string]> = [
+      ["Depth", dlvl],
+      ["Turns", String(turns)],
+      ["HP / Max", `${hp} / ${hpMax}`],
+      ["Pw / Max", `${pw} / ${pwMax}`],
+      ["Armor Class", ac],
+      ["XP Level", String(xp)],
+      ["Gold", `${gold} Au`],
+      ["Alignment", align || "-"],
+    ];
+    for (const [lbl, val] of stats) {
+      const box = document.createElement("div");
+      box.className = "morgue-stat";
+      box.innerHTML = `<div class="morgue-stat-lbl">${lbl}</div><div class="morgue-stat-val">${val}</div>`;
+      statGrid.appendChild(box);
+    }
+    el.appendChild(statGrid);
+
+    const attrLine = document.createElement("div");
+    attrLine.className = "modal-subtitle";
+    attrLine.style.marginBottom = "10px";
+    attrLine.textContent = `Attributes: ${attrs}`;
+    el.appendChild(attrLine);
+
+    if (ripBlock) {
+      const ripHdr = document.createElement("div");
+      ripHdr.className = "morgue-section-hdr";
+      ripHdr.textContent = "Tombstone";
+      el.appendChild(ripHdr);
+      const pre = document.createElement("pre");
+      pre.className = "text-win-pre";
+      pre.style.maxHeight = "180px";
+      pre.textContent = ripBlock;
+      el.appendChild(pre);
+    }
+
+    if (finalItems.length > 0) {
+      const invHdr = document.createElement("div");
+      invHdr.className = "morgue-section-hdr";
+      invHdr.textContent = `Final Possessions (${finalItems.length})`;
+      el.appendChild(invHdr);
+      const invBox = document.createElement("div");
+      invBox.className = "morgue-inv-grid";
+      for (const it of finalItems) {
+        const row = document.createElement("div");
+        row.className = "morgue-inv-row";
+        row.appendChild(makeTileSpriteEl(it.tileId, meta));
+        const sp = document.createElement("span");
+        sp.textContent = `${it.slot} - ${it.text}`;
+        row.appendChild(sp);
+        invBox.appendChild(row);
+      }
+      el.appendChild(invBox);
+    }
+
+    if (recentMsgs.length > 0) {
+      const logHdr = document.createElement("div");
+      logHdr.className = "morgue-section-hdr";
+      logHdr.textContent = "Final Moments";
+      el.appendChild(logHdr);
+      const pre = document.createElement("pre");
+      pre.className = "text-win-pre";
+      pre.style.maxHeight = "110px";
+      pre.textContent = recentMsgs.join("\n");
+      el.appendChild(pre);
+    }
+
+    if (hof.length > 0) {
+      const hofHdr = document.createElement("div");
+      hofHdr.className = "morgue-section-hdr";
+      hofHdr.textContent = "Local Hall of Fame";
+      el.appendChild(hofHdr);
+      const tbl = document.createElement("table");
+      tbl.className = "hof-table";
+      tbl.innerHTML =
+        `<thead><tr><th>Hero</th><th>Depth</th><th>Turns</th><th>Gold</th><th>Outcome</th></tr></thead>` +
+        `<tbody>${hof
+          .slice(0, 5)
+          .map(
+            (r) =>
+              `<tr><td>${r.hero}</td><td>${r.dlvl}</td><td>${r.turns}</td><td>${r.gold}</td><td>${r.cause.slice(0, 36)}</td></tr>`
+          )
+          .join("")}</tbody>`;
+      el.appendChild(tbl);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "modal-actions";
+    const copyBtn = document.createElement("button");
+    copyBtn.textContent = "Copy Morgue Report";
+    copyBtn.onclick = () => {
+      navigator.clipboard?.writeText(morgueText).catch(() => {});
+      copyBtn.textContent = "Copied!";
+    };
+    const againBtn = document.createElement("button");
+    againBtn.className = "active";
+    againBtn.textContent = "New Descent";
+    againBtn.onclick = () => showStartModal();
+    actions.append(copyBtn, againBtn);
+    el.appendChild(actions);
+  });
 }
 
 function showSaveExportModal(savedFiles: Record<string, Uint8Array>): void {
