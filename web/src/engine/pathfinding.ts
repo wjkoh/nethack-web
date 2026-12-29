@@ -671,6 +671,27 @@ export function getPathAbortReason(opts: {
 }
 
 /**
+ * Decide whether a generic travel/rest abort bubble ("Took damage — Auto-Explore paused.")
+ * should replace the currently visible hero bubble. When NetHack has just displayed a
+ * fresh, specific hazard or trap message (e.g. "You fall into a pit! You land on a set of
+ * sharp iron spikes!"), preserve that specific message instead of overwriting it.
+ */
+export function shouldEmitTravelAbortBubble(
+  existingHeroBubbleText: string | null,
+  existingAgeMs: number
+): boolean {
+  if (!existingHeroBubbleText || !existingHeroBubbleText.trim()) return true;
+  if (existingAgeMs > 1800) return true;
+  if (/—\s*(?:Auto-Explore|travel|rest)\s+paused\.?$/i.test(existingHeroBubbleText.trim())) {
+    return true;
+  }
+  if (/^Too hungry to rest\.?$/i.test(existingHeroBubbleText.trim())) {
+    return true;
+  }
+  return false;
+}
+
+/**
  * Classify movement-blocking messages that must immediately abort queued A* auto-travel.
  * "strict_diag" permanently disables diagonal corner squeezes on the current level
  * (e.g., Sokoban), while "abort" halts travel without locking out the squeeze once

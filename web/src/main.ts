@@ -35,6 +35,7 @@ import {
   isTelemetryMonsterRevealed,
   pickStruggleDirectionKey,
   shouldDeferPrefixedKey,
+  shouldEmitTravelAbortBubble,
   snapToNearestWalkable,
   type GridPoint,
 } from "./engine/pathfinding";
@@ -576,6 +577,15 @@ function markMoveAttempt(): void {
   };
 }
 
+function pushTravelAbortBubble(reason: string): void {
+  const existing = worldBubbles.find((b) => b.anchorKey === "hero");
+  const ageMs = existing ? performance.now() - existing.bornAt : Infinity;
+  if (!shouldEmitTravelAbortBubble(existing?.text ?? null, ageMs)) {
+    return;
+  }
+  pushSyntheticHeroBubble(reason, "alert");
+}
+
 function pushSyntheticHeroBubble(text: string, tone: "alert" | "lore" = "alert"): void {
   const now = performance.now();
   const existingIdx = worldBubbles.findIndex((b) => b.anchorKey === "hero");
@@ -1105,7 +1115,7 @@ function pumpActionQueue(): void {
       });
       if (abortReason) {
         clearActionQueue();
-        pushSyntheticHeroBubble(abortReason, "alert");
+        pushTravelAbortBubble(abortReason);
         return;
       }
       if (hp > hpAtQueueStart) hpAtQueueStart = hp;
@@ -1139,7 +1149,7 @@ function pumpActionQueue(): void {
     });
     if (pathAbort) {
       clearActionQueue();
-      pushSyntheticHeroBubble(pathAbort, "alert");
+      pushTravelAbortBubble(pathAbort);
       return;
     }
     if (hp > hpAtQueueStart) hpAtQueueStart = hp;

@@ -29,6 +29,7 @@ import {
   isTelemetryMonsterRevealed,
   pickStruggleDirectionKey,
   shouldDeferPrefixedKey,
+  shouldEmitTravelAbortBubble,
   snapToNearestWalkable,
 } from "../src/engine/pathfinding.ts";
 import {
@@ -1733,6 +1734,28 @@ assert.equal(
   getPathAbortReason({ hp: 103, hpMax: 103, peakHp: 103, uhs: 2, hostileNearby: false, stopOnHostile: true }),
   null,
   "Merely Hungry (uhs=2) with no hostile nearby must continue traveling cleanly"
+);
+
+// 72. Travel/Auto-Explore abort bubbles must not overwrite fresh NetHack trap/hazard hero bubbles
+assert.equal(
+  shouldEmitTravelAbortBubble("You fall into a pit! You land on a set of sharp iron spikes!", 120),
+  false,
+  "Fresh spiked pit message must not be overwritten by generic 'Took damage — Auto-Explore paused.'"
+);
+assert.equal(
+  shouldEmitTravelAbortBubble(null, Infinity),
+  true,
+  "Silent hostile sighting with no active hero bubble must emit the travel-paused alert"
+);
+assert.equal(
+  shouldEmitTravelAbortBubble("You fall into a pit!", 2500),
+  true,
+  "Stale hero bubble older than 1.8s may be replaced by a new travel abort alert"
+);
+assert.equal(
+  shouldEmitTravelAbortBubble("Hostile monster nearby — Auto-Explore paused.", 200),
+  true,
+  "Previous synthetic travel-paused bubble may be updated cleanly"
 );
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
