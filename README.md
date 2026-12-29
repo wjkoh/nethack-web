@@ -2,6 +2,8 @@
 
 Created: Monday, December 28, 2026 · 11:12 PM PST
 
+Last Updated: Monday, December 28, 2026 · 11:20 PM PST
+
 A modern web remake of **NetHack 5.0.1** powered by the authentic C99 and Lua engine compiled to WebAssembly, a real-time **WebGL2 Shader-Core Pixel Art** renderer, and dual-native keyboard, mouse, and touch controls for desktop and mobile browsers.
 
 ## Approved Visual Direction
@@ -11,9 +13,15 @@ Style 4A and 4B share a single 24 by 24 top-down pixel-art WebGL2 renderer with 
 * **CRT Shader-Core Mode:** [style-4a-shadercore-crt.jpg](docs/concepts/style-4a-shadercore-crt.jpg)
 * **Clean High-Contrast Mode:** [style-4b-modern-pixel.jpg](docs/concepts/style-4b-modern-pixel.jpg)
 
-## Key Documents
+## Complete Engineering Plans and Audits
 
-* **Development, Testing, and Deployment Plan:** [docs/PLAN.md](docs/PLAN.md)
+* **Master Plan Index:** [docs/PLAN.md](docs/PLAN.md)
+* **01. Porting and WASM Plan:** [docs/plans/01-PORTING-AND-WASM.md](docs/plans/01-PORTING-AND-WASM.md)
+* **02. Modernizing and Dual-UX Plan:** [docs/plans/02-MODERNIZING-AND-UX.md](docs/plans/02-MODERNIZING-AND-UX.md)
+* **03. Visualizing and WebGL2 Plan:** [docs/plans/03-VISUALIZING-AND-WEBGL2.md](docs/plans/03-VISUALIZING-AND-WEBGL2.md)
+* **04. Asset Generation Pipeline Plan:** [docs/plans/04-ASSET-GENERATION-PIPELINE.md](docs/plans/04-ASSET-GENERATION-PIPELINE.md)
+* **05. Unit, Integration, E2E, and Live Test Plan:** [docs/plans/05-TESTING-STRATEGY.md](docs/plans/05-TESTING-STRATEGY.md)
+* **06. Deployment and Operations Plan:** [docs/plans/06-DEPLOY-AND-OPS.md](docs/plans/06-DEPLOY-AND-OPS.md)
 * **NetHack 5.0.1 Line-by-Line Codebase Audit:** [docs/CODEBASE-AUDIT.md](docs/CODEBASE-AUDIT.md)
 * **Complete Visual and Audio Asset Catalog:** [docs/ASSET-CATALOG.md](docs/ASSET-CATALOG.md)
 * **Machine-Readable Tile Manifest:** [assets/manifest/nethack-5.0.1-catalog.json](assets/manifest/nethack-5.0.1-catalog.json)
@@ -25,7 +33,7 @@ Style 4A and 4B share a single 24 by 24 top-down pixel-art WebGL2 renderer with 
 * `web/` TypeScript, Vite, WebGL2 renderer, shader pipeline, pathfinding controller, and responsive desktop/mobile HUD
 * `assets/` machine-generated asset manifest, 24 by 24 sprite sheets, normal maps, packed GPU texture atlases, and decoded audio
 * `scripts/` deterministic audit, atlas packing, and verification tooling
-* `docs/` architecture plans, codebase audit, asset catalog, and visual concepts
+* `docs/` master plan, 6 workstream plans, codebase audit, asset catalog, and visual concepts
 
 ## Quick Start
 
