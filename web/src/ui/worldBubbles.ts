@@ -488,7 +488,7 @@ export function describeMovementRestriction(
     if (/fall into a (spiked )?pit|still in a (spiked )?pit|sharp iron spikes/i.test(low)) {
       return "Stuck in a pit — keep climbing to escape!";
     }
-    if (/stuck to the web|stumble into a spider web|caught in a web/i.test(low)) {
+    if (/stuck to the web|stumble into a spider web|caught (?:in|by) a (?:spider )?web/i.test(low)) {
       return "Stuck in a spider web — keep struggling to break free!";
     }
     if (/stuck in the lava/i.test(low)) {

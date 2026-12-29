@@ -151,6 +151,11 @@ function formatPrinvAction(rawDesc: string): string {
  */
 export function formatLogLine(rawMsg: string, modernMode = false): string {
   const t = modernMode ? translateModernTutorialText(rawMsg.trim()) : rawMsg.trim();
+  const readyMatch = t.match(/^You ready:\s*[A-Za-z$]\s*-\s+(.+?)\.?$/i);
+  if (readyMatch) {
+    const item = parseItemDescription(readyMatch[1]);
+    return item.qty > 1 ? `Readied ${item.qty}× ${item.name}` : `Readied ${item.name}`;
+  }
   const m = t.match(PRINV_RE);
   if (m) {
     return formatPrinvAction(m[1]);
@@ -618,6 +623,13 @@ export function ynChoiceLabel(ch: string, question: string): string {
 export function formatBubbleText(rawMsg: string): string {
   const t = rawMsg.trim();
   const low = t.toLowerCase();
+
+  // Strip "You ready: d - a shuriken." inventory slot prefix
+  const readyMatch = t.match(/^You ready:\s*[A-Za-z$]\s*-\s+(.+?)\.?$/i);
+  if (readyMatch) {
+    const item = parseItemDescription(readyMatch[1]);
+    return item.qty > 1 ? `Readied ${item.qty}× ${item.name}` : `Readied ${item.name}`;
+  }
 
   // Strip prinv() echo prefix ("f - a large box." -> "Picked up Large Box",
   // "a - a +1 dwarvish spear (weapon in hand)." -> "Wielded Dwarvish Spear")

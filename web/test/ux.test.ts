@@ -1547,4 +1547,19 @@ const glovedInv = parseInventoryItems([
 ]);
 assert.equal(isHeroWearingGloves(glovedInv), true, "Worn leather gloves protect hands");
 
+// 62. Untrap-triggered spider web ("You are caught by a spider web!") restores Struggle Free and "You ready: d - a shuriken." strips slot prefix
+assert.equal(formatBubbleText("You ready: d - a shuriken."), "Readied Shuriken");
+assert.equal(formatLogLine("You ready: y - 3 elven daggers."), "Readied 3× Elven Daggers");
+const webTrapSession = {
+  heroX: 10,
+  heroY: 5,
+  condMask: 0,
+  messages: ["You disentangle yourself.", "Whoops...", "You are caught by a spider web!"],
+  getCell: () => cells[5 * MAP_COLS + 10],
+};
+assert.ok(
+  describeMovementRestriction(webTrapSession, fakeMeta, false)?.includes("Stuck in a spider web"),
+  "Caught by a spider web after failed untrap must surface Stuck in a spider web"
+);
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
