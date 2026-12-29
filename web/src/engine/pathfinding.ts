@@ -150,8 +150,17 @@ export function isCellWalkable(
     if (n.includes("closed door")) {
       return allowGoal;
     }
-    // Avoid walking across known traps during auto-travel unless explicitly clicked as goal
-    if (tMeta.sheet === "other" && n.includes("trap") || n === "pit" || n === "spiked pit" || n === "hole" || n === "web" || n === "land mine" || n === "squeaky board") {
+    // Avoid walking across known traps or gas/vapor clouds during auto-travel unless explicitly clicked as goal
+    if (
+      (tMeta.sheet === "other" && n.includes("trap")) ||
+      n === "pit" ||
+      n === "spiked pit" ||
+      n === "hole" ||
+      n === "web" ||
+      n === "land mine" ||
+      n === "squeaky board" ||
+      n.includes("cloud")
+    ) {
       return allowGoal;
     }
   } else {
@@ -309,7 +318,8 @@ export function findPathAStar(
 export function findAutoExploreTarget(
   cells: ReadonlyArray<MapCell>,
   start: GridPoint,
-  meta: AtlasMeta | null
+  meta: AtlasMeta | null,
+  skipClosedDoors?: ReadonlySet<string>
 ): GridPoint | null {
   const idx = (x: number, y: number) => y * MAP_COLS + x;
   const inBounds = (x: number, y: number) =>
@@ -336,10 +346,11 @@ export function findAutoExploreTarget(
         if (cur.x !== start.x || cur.y !== start.y) return cur;
         continue;
       }
-      // Or if it's a closed door adjacent to explored space, explore it!
+      // Or if it's a closed door adjacent to explored space, explore it — unless already known locked!
       const tid = nCell.fgTile < 1272 && nCell.bgTile !== WEB_TILE_NONE ? nCell.bgTile : nCell.fgTile;
       const name = tid !== WEB_TILE_NONE ? meta?.tiles[tid]?.name.toLowerCase() || "" : "";
       if (name.includes("closed door")) {
+        if (skipClosedDoors && skipClosedDoors.has(`${nx},${ny}`)) continue;
         return { x: nx, y: ny };
       }
       if (!visited[nIdx] && isCellWalkable(nCell, meta, false)) {

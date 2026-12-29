@@ -1182,4 +1182,44 @@ assert.equal(isEdibleItemName("a stone giant corpse"), true, "Corpse containing 
 assert.equal(classifyItemCategory("", "an orange gem"), "Other", "Headerless orange gem must not classify as Food");
 assert.equal(classifyItemCategory("", "a tin whistle"), "Tools", "Headerless tin whistle must classify as Tools");
 
+// 44. Auto-Explore skips known locked doors and avoids gas/vapor clouds
+const CLOUD_ID = 1390;
+fakeMeta.tiles[CLOUD_ID] = { id: CLOUD_ID, x: 0, y: 0, sheet: "other", name: "cloud", light: null };
+const cloudCell: MapCell = {
+  x: 12,
+  y: 6,
+  seen: true,
+  fgTile: CLOUD_ID,
+  bgTile: CLOUD_ID,
+  mgFlags: 0,
+  ttyChar: 35,
+  ttyColor: 7,
+};
+assert.equal(isCellWalkable(cloudCell, fakeMeta, false), false, "Auto-travel must avoid gas/vapor clouds");
+assert.equal(isCellWalkable(cloudCell, fakeMeta, true), true, "Explicit click on cloud may still target it");
+
+const lockGrid: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) => ({
+  x: i % MAP_COLS,
+  y: Math.floor(i / MAP_COLS),
+  seen: false,
+  fgTile: WEB_TILE_NONE,
+  bgTile: WEB_TILE_NONE,
+  mgFlags: 0,
+  ttyChar: 32,
+  ttyColor: 7,
+}));
+const setLG = (x: number, y: number, tile: number) => {
+  const c = lockGrid[y * MAP_COLS + x];
+  c.seen = true;
+  c.fgTile = tile;
+  c.bgTile = tile;
+};
+setLG(10, 5, FLOOR_ID);
+setLG(11, 5, CLOSED_DOOR_ID); // known locked door east of hero
+setLG(9, 5, FLOOR_ID);
+const exploreWithDoor = findAutoExploreTarget(lockGrid, { x: 10, y: 5 }, fakeMeta);
+assert.deepEqual(exploreWithDoor, { x: 11, y: 5 }, "Auto-Explore targets unknown closed door first");
+const exploreSkippingLock = findAutoExploreTarget(lockGrid, { x: 10, y: 5 }, fakeMeta, new Set(["11,5"]));
+assert.deepEqual(exploreSkippingLock, { x: 9, y: 5 }, "Auto-Explore must skip known locked doors and continue to unexplored frontier");
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

@@ -444,6 +444,17 @@ function recordDiscoveredLockedDoor(): void {
   }
 }
 
+function getLockedDoorCoordsForCurrentLevel(): Set<string> {
+  const out = new Set<string>();
+  const prefix = `${session.levelEpoch}:`;
+  for (const key of knownLockedDoors) {
+    if (key.startsWith(prefix)) {
+      out.add(key.slice(prefix.length));
+    }
+  }
+  return out;
+}
+
 function clearResolvedLockedDoorsNearHero(): void {
   const deltas: ReadonlyArray<[number, number]> = [
     [0, -1], [0, 1], [-1, 0], [1, 0],
@@ -1103,7 +1114,8 @@ function pumpActionQueue(): void {
         const nextTarget = findAutoExploreTarget(
           session.cells,
           { x: session.heroX, y: session.heroY },
-          meta
+          meta,
+          getLockedDoorCoordsForCurrentLevel()
         );
         if (!nextTarget) {
           deadEndSearchPos = { levelEpoch: session.levelEpoch, x: session.heroX, y: session.heroY };
@@ -1280,7 +1292,8 @@ function executeContextAction(act: ContextAction): void {
     const target = findAutoExploreTarget(
       session.cells,
       { x: session.heroX, y: session.heroY },
-      renderer.getAtlasMeta()
+      renderer.getAtlasMeta(),
+      getLockedDoorCoordsForCurrentLevel()
     );
     if (!target) {
       deadEndSearchPos = { levelEpoch: session.levelEpoch, x: session.heroX, y: session.heroY };
