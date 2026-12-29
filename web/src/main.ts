@@ -165,10 +165,31 @@ const session = new NetHackBrowserSession({
       lastInteractedTile
     );
     if (bubble) {
-      // Per-anchor coalescing: keep at most 1 live bubble per tile (higher priority or newer wins)
+      // Per-anchor coalescing:
+      // If another message lands on the exact same tile in the same turn burst (< 250ms,
+      // e.g. "You faint from lack of food." -> "You regain consciousness."), merge as a
+      // 2-line bubble instead of erasing the critical cause before it renders!
       const existingIdx = worldBubbles.findIndex((b) => b.anchorKey === bubble.anchorKey);
       if (existingIdx !== -1) {
         const prev = worldBubbles[existingIdx];
+        if (now - prev.bornAt < 250 && !prev.text.includes(bubble.text)) {
+          const lines = prev.text.split("\n");
+          if (lines.length < 3) {
+            prev.text = `${prev.text}\n${bubble.text}`;
+            if (bubble.priority > prev.priority || prev.tone === "lore") {
+              prev.tone = bubble.tone;
+            }
+            prev.priority = Math.max(prev.priority, bubble.priority);
+            prev.durationMs = Math.max(prev.durationMs, bubble.durationMs + 700);
+            const prevEl = bubbleDomMap.get(prev.id);
+            if (prevEl) {
+              const span = prevEl.querySelector("span");
+              if (span) span.textContent = prev.text;
+              prevEl.className = `world-bubble tone-${prev.tone}`;
+            }
+            return;
+          }
+        }
         if (bubble.priority >= prev.priority || now - prev.bornAt > 700) {
           bubbleDomMap.get(prev.id)?.remove();
           bubbleDomMap.delete(prev.id);

@@ -294,7 +294,7 @@ export function classifyMessageToWorldBubble(
     return make(pos.x, pos.y, trimmed, "speech", 2, 3600);
   }
 
-  // 7. Failure / Warning / Status feedback -> Priority 3
+  // 7. Failure / Warning / Critical Status feedback -> Priority 3
   const isFailureOrAlert =
     low.includes("in vain") ||
     low.includes("can't") ||
@@ -304,8 +304,18 @@ export function classifyMessageToWorldBubble(
     low.includes("hurt") ||
     low.includes("hungry") ||
     low.includes("weak") ||
-    low.includes("fainting") ||
+    low.includes("faint") ||
+    low.includes("starv") ||
+    low.includes("pass out") ||
+    low.includes("unconscious") ||
+    low.includes("paralyz") ||
+    low.includes("frozen") ||
+    low.includes("asleep") ||
     low.includes("poison") ||
+    low.includes("petrif") ||
+    low.includes("blind") ||
+    low.includes("confused") ||
+    low.includes("stunned") ||
     low.includes("nothing happens") ||
     low.includes("welcome to experience") ||
     low.includes("cursed") ||

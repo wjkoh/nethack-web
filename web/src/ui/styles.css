@@ -64,11 +64,12 @@ html, body, #app {
 .world-bubble {
   position: absolute;
   transform: translate(-50%, -100%);
-  max-width: 260px;
+  max-width: 280px;
   padding: 5px 10px;
   border-radius: 8px;
   font-size: 12px;
-  line-height: 1.3;
+  line-height: 1.35;
+  white-space: pre-line;
   background: rgba(12, 16, 26, 0.94);
   border: 1px solid var(--panel-border-hi);
   color: var(--text-main);

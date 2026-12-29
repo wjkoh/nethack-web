@@ -163,4 +163,10 @@ const p2 = resolved.get(2)!;
 assert.equal(p1.y, 300, "Highest-priority combat bubble keeps exact tile anchor");
 assert.ok(p2.y <= p1.y - 36 - 6, `Lower-priority bubble must shift cleanly above (p1.y=${p1.y}, p2.y=${p2.y})`);
 
+// 8. Hunger fainting alert gets Priority 3 alert tone (never dropped by lower-priority messages)
+const faintBubble = classifyMessageToWorldBubble("You faint from lack of food.", fakeSession, 1000, fakeMeta, null);
+assert.ok(faintBubble, "Expected world bubble for hunger fainting");
+assert.equal(faintBubble.priority, 3);
+assert.equal(faintBubble.tone, "alert");
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, and inventory unit tests passed.");
