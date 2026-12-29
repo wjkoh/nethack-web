@@ -2941,6 +2941,43 @@ window.addEventListener("keydown", (e) => {
       session.sendKey("\x1b");
       return;
     }
+    // When Direction Pad is active ("In what direction?"), allow Arrow keys and Modern WASD!
+    if (directionPromptActive) {
+      const dirArrows: Record<string, string> = {
+        ArrowLeft: "h", ArrowDown: "j", ArrowUp: "k", ArrowRight: "l",
+        Home: "y", PageUp: "u", End: "b", PageDown: "n",
+      };
+      if (dirArrows[e.key]) {
+        e.preventDefault();
+        session.sendKey(dirArrows[e.key]);
+        return;
+      }
+      if (controlMode === "modern") {
+        const wasdDir: Record<string, string> = { w: "k", a: "h", s: "j", d: "l", " ": "." };
+        const mapped = wasdDir[e.key.toLowerCase()];
+        if (mapped) {
+          e.preventDefault();
+          session.sendKey(mapped);
+          return;
+        }
+      }
+    }
+    // Allow ArrowLeft / ArrowRight + Enter/Space navigation across YN choice buttons
+    const ynBtns = Array.from(modalCardEl.querySelectorAll<HTMLButtonElement>(".modal-actions button"));
+    if (ynBtns.length > 0 && (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "Tab")) {
+      e.preventDefault();
+      const curIdx = Math.max(0, ynBtns.findIndex((b) => b.classList.contains("active")));
+      const delta = e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
+      const nextIdx = (curIdx + delta + ynBtns.length) % ynBtns.length;
+      ynBtns.forEach((b, i) => b.classList.toggle("active", i === nextIdx));
+      return;
+    }
+    if ((e.key === "Enter" || e.key === " ") && ynBtns.length > 0) {
+      e.preventDefault();
+      const activeBtn = ynBtns.find((b) => b.classList.contains("active")) || ynBtns[0];
+      activeBtn?.click();
+      return;
+    }
     const defChar = req.arg0 ? String.fromCharCode(req.arg0) : "";
     if ((e.key === "Enter" || e.key === " ") && defChar) {
       e.preventDefault();
