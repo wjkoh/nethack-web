@@ -1874,13 +1874,32 @@ function showDirectionPad(promptText = "Tap a direction or any target tile"): vo
       : "h j k l y u b n / Click · . self";
   banner.appendChild(hintChip);
 
+  const downBtn = document.createElement("button");
+  downBtn.className = "dir-vert-btn";
+  downBtn.textContent = "Down (>)";
+  downBtn.title = "Aim Downward (>)";
+  downBtn.onclick = (e) => {
+    e.stopPropagation();
+    armZapDirection(">");
+    session.sendKey(">");
+  };
+  const upBtn = document.createElement("button");
+  upBtn.className = "dir-vert-btn";
+  upBtn.textContent = "Up (<)";
+  upBtn.title = "Aim Upward (<)";
+  upBtn.onclick = (e) => {
+    e.stopPropagation();
+    armZapDirection("<");
+    session.sendKey("<");
+  };
+
   const cancel = document.createElement("button");
   cancel.textContent = "Cancel";
   cancel.onclick = () => {
     pendingZapAttempt = null;
     session.sendKey("\x1b");
   };
-  banner.appendChild(cancel);
+  banner.append(downBtn, upBtn, cancel);
   dirPadEl.appendChild(banner);
 
   for (const d of DIR_ARROWS) {

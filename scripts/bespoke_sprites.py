@@ -627,18 +627,29 @@ def paint_sphere(core: tuple[int, int, int], ring: tuple[int, int, int], eyes: b
 
 def paint_serpent(body: tuple[int, int, int], accent: tuple[int, int, int], hood: bool = False) -> tuple[Image.Image, Image.Image]:
     img, emis, d, ed = _new_pair()
-    # Coiled base + raised striking head
-    d.ellipse([5, 14, 18, 20], fill=_tint(body, 0.85))
-    d.ellipse([6, 12, 17, 18], fill=_tint(body, 1.0))
-    d.line([(12, 14), (13, 7)], fill=_tint(body, 1.08), width=3)
+    # Unmistakable S-curved serpentine body with dorsal scale bands & fanged head
+    # Lower tail coil sweeping left-to-right
+    d.line([(4, 18), (9, 19), (16, 17), (19, 15)], fill=_tint(body, 0.80), width=3)
+    # Mid S-bend curving back left
+    d.line([(18, 15), (14, 13), (8, 13), (6, 11)], fill=_tint(body, 1.0), width=3)
+    # Upper neck rising diagonally to strike right
+    d.line([(6, 11), (9, 8), (13, 6)], fill=_tint(body, 1.12), width=3)
+    # Dorsal scale accents along the S-curve
+    for sx, sy in ((8, 18), (13, 17), (15, 13), (10, 12), (8, 9)):
+        d.point([(sx, sy)], fill=_tint(accent, 1.05))
+    # Flared cobra/naga hood behind head
     if hood:
-        d.ellipse([9, 5, 17, 11], fill=_tint(accent, 1.0))
-        d.ellipse([11, 6, 15, 10], fill=_tint(body, 1.1))
-    d.rectangle([11, 5, 16, 9], fill=_tint(body, 1.15))
-    d.point([(15, 6)], fill=(255, 226, 86, 255))
-    d.line([(16, 8), (19, 9)], fill=(236, 52, 72, 255))  # forked tongue
-    ed.point([(15, 6)], fill=(246, 202, 64, 255))
-    return _finalize(img, emis, shadow_box=(5, 18, 18, 22), shadow_alpha=120)
+        d.polygon([(8, 5), (14, 3), (17, 7), (13, 10), (8, 9)], fill=_tint(accent, 0.95))
+        d.polygon([(10, 6), (14, 5), (15, 8), (11, 9)], fill=_tint(body, 1.14))
+    # Angular diamond serpent head
+    d.polygon([(11, 4), (16, 4), (18, 6), (16, 8), (11, 7)], fill=_tint(body, 1.22, 8))
+    d.point([(15, 5)], fill=(255, 226, 86, 255))  # slit eye
+    ed.point([(15, 5)], fill=(246, 202, 64, 255))
+    d.point([(17, 7)], fill=(248, 248, 252, 255))  # white fang
+    # Delicate forked tongue
+    d.line([(18, 6), (20, 6)], fill=(236, 52, 72, 255))
+    d.point([(21, 5), (21, 7)], fill=(236, 52, 72, 255))
+    return _finalize(img, emis, shadow_box=(4, 18, 20, 22), shadow_alpha=115)
 
 
 def paint_elemental_or_vortex(color: tuple[int, int, int], vortex: bool = False) -> tuple[Image.Image, Image.Image]:

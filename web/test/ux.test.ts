@@ -2724,4 +2724,27 @@ assert.deepEqual(
   assert.ok(glSrc.includes("tileStackCount"), "Floating combat callouts must stagger vertically per tile");
 }
 
+// 122. User-called / named items keep their label inside display name so pickup bubbles never drop "water" (Bug #82)
+{
+  const parsedWater = parseItemDescription("2 blessed potions called water");
+  assert.equal(parsedWater.qty, 2);
+  assert.equal(parsedWater.buc, "blessed");
+  assert.ok(parsedWater.name.toLowerCase().includes("water"), `Called label must stay in item name (got ${parsedWater.name})`);
+  const pickupLine = formatLogLine("p - 2 blessed potions called water.");
+  assert.ok(pickupLine.toLowerCase().includes("water"), `Pickup line must preserve called label (got ${pickupLine})`);
+}
+
+// 123. Direction pad exposes clickable Down (>) and Up (<) vertical buttons for mouse-only digging/zapping (Bug #83)
+assert.ok(
+  mainSrc.includes('downBtn.textContent = "Down (>)"') && mainSrc.includes('upBtn.textContent = "Up (<)"'),
+  "showDirectionPad must expose clickable Down (>) and Up (<) vertical direction buttons"
+);
+
+// 124. Tombstone metadata keeps Dlvl · Gold · Year on a single crisp non-wrapping line (Bug #85)
+{
+  const css = fs.readFileSync(nodePath.resolve("web/src/ui/styles.css"), "utf8");
+  const metaRule = css.match(/\.tombstone-meta\s*\{[^}]*\}/)?.[0] ?? "";
+  assert.ok(metaRule.includes("white-space: nowrap"), ".tombstone-meta must stay on one line without orphan year wrap");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

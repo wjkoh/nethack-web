@@ -263,11 +263,13 @@ export function parseItemDescription(rawText: string): ParsedItem {
     s = enchMatch[2].trim();
   }
 
-  // Strip "called ..." or "named ..." cleanly into statusTag if helpful
+  // Preserve "called ..." or "named ..." player/artifact labels inside the display name
+  // so pickup bubbles and inventory rows never drop vital labels like "2 potions called water".
   const namedMatch = s.match(/^(.*?)\s+(?:named|called)\s+(.+)$/i);
   if (namedMatch) {
-    s = namedMatch[1].trim();
-    if (!statusTag) statusTag = namedMatch[2].trim();
+    const basePart = namedMatch[1].trim();
+    const labelPart = namedMatch[2].trim();
+    s = basePart ? `${basePart} (${labelPart})` : labelPart;
   }
 
   return {

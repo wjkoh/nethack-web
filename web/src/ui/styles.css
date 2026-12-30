@@ -1571,7 +1571,9 @@ button.kbd-focus {
 }
 
 .tombstone-meta {
-  font-size: 9.5px;
+  font-size: 9px;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
   color: #9ba7be;
   text-shadow: 0 1px 0 rgba(8, 10, 16, 0.95);
   margin-top: 2px;
