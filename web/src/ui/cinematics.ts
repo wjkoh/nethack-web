@@ -92,6 +92,19 @@ export function parseTombstoneData(
 }
 
 /**
+ * Reconcile pocket gold from the live HUD status with NetHack's tombstone total
+ * gold (which includes coins stored inside bags and containers).
+ */
+export function resolveMorgueGold(pocketGold: number, tombstoneGoldText?: string): number {
+  const base = Number.isFinite(pocketGold) && pocketGold > 0 ? Math.floor(pocketGold) : 0;
+  if (!tombstoneGoldText) return base;
+  const m = tombstoneGoldText.match(/(\d+)/);
+  if (!m) return base;
+  const parsed = Number.parseInt(m[1], 10);
+  return Number.isFinite(parsed) && parsed > base ? parsed : base;
+}
+
+/**
  * Build a crisp Style 4A/4B pixel-art stone Tombstone Memorial using our
  * weathered pixel-art headstone asset with chiseled monospace inscription.
  */

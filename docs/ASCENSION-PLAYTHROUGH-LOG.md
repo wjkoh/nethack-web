@@ -172,6 +172,9 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 51. **Floor `Enormous Meatballs` and `Meat Rings` omitted the `Eat` button on `#floor-bar`** (Turn 14007 on Main Dungeon `Dlvl:8`):
    - **Symptom**: `EDIBLE_ITEM_RE` in `web/src/ui/inventory.ts` matched `\bmeat\b` (missing `meatball`/`meatballs` and `kelp frond`), while `NON_EDIBLE_NOUN_RE` matched `ring` inside `meat ring`, causing `isEdibleItemName` to return `false` for both.
    - **Fix**: Added `meatball(s)`, `kelp frond`, `garlic`, `royal jelly`, and `glob` to `EDIBLE_ITEM_RE`, whitelisted `\bmeat rings?\b` ahead of `NON_EDIBLE_NOUN_RE`, and added regression test #83 in `web/test/ux.test.ts`.
+52. **Morgue modal sticky footer bled scrolling Hall of Fame text behind buttons and disagreed with Tombstone total gold** (Turn 14268 on Main Dungeon `Dlvl:10`):
+   - **Symptom**: `.modal-actions` used semi-transparent `rgba(13, 17, 26, 0.96)`, letting the scrolling `Local Hall of Fame` header and columns bleed through behind `Copy Morgue Report` / `New Descent`. In addition, the Tombstone displayed NetHack's true total gold including coins stored in the Bag of Holding (`3075 Au`), while the Gold stat card, Hall of Fame row, and copied morgue report displayed only pocket gold (`92 Au`).
+   - **Fix**: Made `.modal-actions` fully opaque `#0d111a` with a crisp top drop shadow in `web/src/ui/styles.css`, added `resolveMorgueGold` in `web/src/ui/cinematics.ts` wired into `showMorgueModal` in `web/src/main.ts`, and added regression test #84 in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 

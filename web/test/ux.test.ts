@@ -106,7 +106,13 @@ import {
   ynChoiceLabel,
 } from "../src/ui/textParser.ts";
 import { buildGetlinAssist, findTileIdByName, resolveItemTileId, searchAllMonsters } from "../src/ui/getlinAssist.ts";
-import { isAscensionNarration, isPrologueWindow, isTombstoneWindow, parseTombstoneData } from "../src/ui/cinematics.ts";
+import {
+  isAscensionNarration,
+  isPrologueWindow,
+  isTombstoneWindow,
+  parseTombstoneData,
+  resolveMorgueGold,
+} from "../src/ui/cinematics.ts";
 import type { AtlasMeta } from "../src/render/webgl2.ts";
 
 function makeGrid(): MapCell[] {
@@ -1998,5 +2004,10 @@ assert.equal(isEdibleItemName("a meatball"), true, "Meatball must offer Eat");
 assert.equal(isEdibleItemName("a meat ring"), true, "Meat ring must not be rejected by jewelry 'ring' noun filter");
 assert.equal(isEdibleItemName("a diamond ring"), false, "Actual rings remain non-edible");
 assert.equal(isEdibleItemName("a kelp frond"), true, "Kelp frond must offer Eat");
+
+// 84. Morgue gold must reconcile pocket gold with NetHack tombstone total gold including bagged coins (Bug #52)
+assert.equal(resolveMorgueGold(92, "3075 Au"), 3075, "Tombstone total gold must take precedence over pocket-only gold");
+assert.equal(resolveMorgueGold(500, "200 Au"), 500, "Pocket gold is preserved if higher than tombstone fallback");
+assert.equal(resolveMorgueGold(42, undefined), 42, "Missing tombstone gold falls back cleanly to pocket gold");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

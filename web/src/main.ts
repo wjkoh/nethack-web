@@ -135,6 +135,7 @@ import {
   parseTombstoneData,
   renderCinematicAscension,
   renderCinematicPrologue,
+  resolveMorgueGold,
 } from "./ui/cinematics";
 
 const glCanvas = document.getElementById("gl-canvas") as HTMLCanvasElement;
@@ -3828,11 +3829,17 @@ function showDeathSummaryModal(_exitCode: number): void {
     !ascended &&
     /escaped the dungeon|permits you to live|gains dominion/i.test(deathMsg);
 
+  const stoneInfo =
+    !ascended && !escaped
+      ? parseTombstoneData(ripBlock ? ripBlock.split("\n") : [], title, gold, deathMsg, dlvl)
+      : null;
+  const totalGold = resolveMorgueGold(gold, stoneInfo?.gold);
+
   const hof = recordHallOfFame({
     hero: title,
     dlvl,
     turns,
-    gold,
+    gold: totalGold,
     xp,
     cause: deathMsg.slice(0, 80),
     date: new Date().toISOString().slice(0, 10),
@@ -3849,7 +3856,7 @@ function showDeathSummaryModal(_exitCode: number): void {
       : "=== NetHack 5.0.1 Run Morgue ===",
     `Hero:   ${title} (${align})`,
     `Outcome: ${deathMsg}`,
-    `Depth:  ${dlvl} | Turns: ${turns} | XP: ${xp} | Gold: ${gold} Au`,
+    `Depth:  ${dlvl} | Turns: ${turns} | XP: ${xp} | Gold: ${totalGold} Au`,
     `Vitals: HP ${hp}/${hpMax} | Pw ${pw}/${pwMax} | AC ${ac}`,
     `Attrs:  ${attrs}`,
     "",
@@ -3891,7 +3898,7 @@ function showDeathSummaryModal(_exitCode: number): void {
       ["Pw / Max", `${pw} / ${pwMax}`],
       ["Armor Class", ac],
       ["XP Level", String(xp)],
-      ["Gold", `${gold} Au`],
+      ["Gold", `${totalGold} Au`],
       ["Alignment", align || "-"],
     ];
     for (const [lbl, val] of stats) {
@@ -3923,19 +3930,12 @@ function showDeathSummaryModal(_exitCode: number): void {
         buildAscensionCrestSvg({
           name: title,
           dlvl,
-          gold,
+          gold: totalGold,
           turns,
           year: String(new Date().getFullYear()),
         })
       );
-    } else {
-      const stoneInfo = parseTombstoneData(
-        ripBlock ? ripBlock.split("\n") : [],
-        title,
-        gold,
-        deathMsg,
-        dlvl
-      );
+    } else if (stoneInfo) {
       heroSplit.appendChild(buildCarvedTombstoneSvg(stoneInfo));
     }
     const rightCol = document.createElement("div");
