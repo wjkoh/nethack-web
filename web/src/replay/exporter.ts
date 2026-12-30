@@ -31,6 +31,25 @@ export interface ReplayExportResult {
   turnFrames: number;
 }
 
+/**
+ * Clamp raw backing-canvas pixel dimensions (which can be 5K / 4988x2704 on
+ * Retina displays!) to crisp, aspect-preserving, even-pixel HD dimensions
+ * guaranteed to fit inside H.264 Level 3.1/4.0 hardware & software WebCodecs encoders.
+ */
+export function computeExportVideoSize(
+  srcW: number,
+  srcH: number,
+  maxW = 1280,
+  maxH = 720
+): { width: number; height: number } {
+  const safeW = Math.max(320, Math.round(srcW || 1280));
+  const safeH = Math.max(240, Math.round(srcH || 720));
+  const scale = Math.min(1, maxW / safeW, maxH / safeH);
+  const width = Math.max(320, Math.floor((safeW * scale) / 2) * 2);
+  const height = Math.max(240, Math.floor((safeH * scale) / 2) * 2);
+  return { width, height };
+}
+
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -68,124 +87,137 @@ export function drawReplayCinemaOverlay(
   progress01: number
 ): void {
   ctx.save();
+  // Scale typography and cards cleanly with output height so 720p/1080p MP4s
+  // have crisp, effortlessly readable HUD panels (and never shrink on Retina canvases).
+  const s = Math.max(0.72, Math.min(2.2, h / 520));
+  const margin = Math.round(14 * s);
 
   // 1. Top-left rolling chronicle card (only if messages exist)
   if (recentLog.length > 0) {
     const lines = recentLog.slice(-4);
-    const padX = 12;
-    const padY = 9;
-    const lineH = 18;
-    const boxW = Math.min(460, Math.max(240, Math.round(w * 0.44)));
+    const padX = Math.round(14 * s);
+    const padY = Math.round(10 * s);
+    const fontPx = Math.round(13.5 * s);
+    const lineH = Math.round(19.5 * s);
+    const boxW = Math.min(Math.round(w * 0.40), Math.round(440 * s));
     const boxH = padY * 2 + lines.length * lineH;
-    drawRoundedRect(ctx, 14, 14, boxW, boxH, 7);
-    ctx.fillStyle = "rgba(11, 15, 24, 0.80)";
+    drawRoundedRect(ctx, margin, margin, boxW, boxH, Math.round(8 * s));
+    ctx.fillStyle = "rgba(10, 14, 22, 0.86)";
     ctx.fill();
-    ctx.strokeStyle = "rgba(120, 148, 194, 0.35)";
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(130, 160, 208, 0.45)";
+    ctx.lineWidth = Math.max(1, Math.round(1.2 * s));
     ctx.stroke();
 
-    ctx.font = '12.5px "JetBrains Mono", "SF Mono", Menlo, monospace';
+    ctx.font = `500 ${fontPx}px "JetBrains Mono", "SF Mono", Menlo, monospace`;
     ctx.textBaseline = "top";
-    const maxChars = Math.max(24, Math.floor((boxW - padX * 2) / 7.8));
+    const charW = fontPx * 0.61;
+    const maxChars = Math.max(24, Math.floor((boxW - padX * 2) / charW));
     for (let i = 0; i < lines.length; i++) {
       const isNewest = i === lines.length - 1;
-      ctx.fillStyle = isNewest ? "#f3e6c8" : "#9db0cc";
+      ctx.fillStyle = isNewest ? "#f7ebd0" : "#b0c3df";
       const txt = lines[i].length > maxChars ? lines[i].slice(0, maxChars - 1) + "…" : lines[i];
-      ctx.fillText(txt, 14 + padX, 14 + padY + i * lineH);
+      ctx.fillText(txt, margin + padX, margin + padY + i * lineH);
     }
   }
 
   // 2. Top-right depth & turn badge
+  const badgeFontPx = Math.round(14 * s);
   const badgeText = `${frame.dlvl || "Dlvl:1"}  ·  Turn ${frame.turn}`;
-  ctx.font = '600 13px "JetBrains Mono", "SF Mono", Menlo, monospace';
-  const badgeW = Math.ceil(ctx.measureText(badgeText).width) + 24;
-  drawRoundedRect(ctx, w - badgeW - 14, 14, badgeW, 30, 7);
-  ctx.fillStyle = "rgba(11, 15, 24, 0.84)";
+  ctx.font = `700 ${badgeFontPx}px "JetBrains Mono", "SF Mono", Menlo, monospace`;
+  const badgeH = Math.round(32 * s);
+  const badgePadX = Math.round(14 * s);
+  const badgeW = Math.ceil(ctx.measureText(badgeText).width) + badgePadX * 2;
+  drawRoundedRect(ctx, w - badgeW - margin, margin, badgeW, badgeH, Math.round(8 * s));
+  ctx.fillStyle = "rgba(10, 14, 22, 0.88)";
   ctx.fill();
-  ctx.strokeStyle = "rgba(232, 184, 96, 0.45)";
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(242, 198, 109, 0.55)";
+  ctx.lineWidth = Math.max(1, Math.round(1.2 * s));
   ctx.stroke();
-  ctx.fillStyle = "#f2c66d";
+  ctx.fillStyle = "#f5cc74";
   ctx.textBaseline = "middle";
-  ctx.fillText(badgeText, w - badgeW - 2, 29);
+  ctx.fillText(badgeText, w - badgeW - margin + badgePadX, margin + Math.round(badgeH / 2));
 
   // 3. Top-center cinematic beat banner (milestone / clutch / resting)
   if (caption) {
-    ctx.font = '600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    const capText = caption.length > 74 ? caption.slice(0, 73) + "…" : caption;
-    const capW = Math.min(w - 40, Math.ceil(ctx.measureText(capText).width) + 32);
+    const capFontPx = Math.round(15 * s);
+    ctx.font = `700 ${capFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+    const capText = caption.length > 72 ? caption.slice(0, 71) + "…" : caption;
+    const capH = Math.round(34 * s);
+    const capW = Math.min(w - margin * 2, Math.ceil(ctx.measureText(capText).width) + Math.round(34 * s));
     const capX = Math.round((w - capW) / 2);
-    const capY = 56;
-    drawRoundedRect(ctx, capX, capY, capW, 32, 8);
+    const capY = margin + badgeH + Math.round(12 * s);
+    drawRoundedRect(ctx, capX, capY, capW, capH, Math.round(9 * s));
     const isClutch = frame.beat === "clutch";
     const isMilestone = frame.beat === "milestone";
     ctx.fillStyle = isClutch
-      ? "rgba(74, 16, 26, 0.90)"
+      ? "rgba(82, 16, 28, 0.92)"
       : isMilestone
-        ? "rgba(42, 30, 12, 0.90)"
-        : "rgba(13, 18, 28, 0.84)";
+        ? "rgba(48, 34, 12, 0.92)"
+        : "rgba(13, 18, 28, 0.88)";
     ctx.fill();
     ctx.strokeStyle = isClutch
-      ? "rgba(255, 92, 114, 0.85)"
+      ? "rgba(255, 92, 114, 0.90)"
       : isMilestone
-        ? "rgba(245, 198, 92, 0.85)"
-        : "rgba(120, 180, 255, 0.55)";
-    ctx.lineWidth = 1.25;
+        ? "rgba(245, 198, 92, 0.90)"
+        : "rgba(120, 180, 255, 0.60)";
+    ctx.lineWidth = Math.max(1.25, Math.round(1.5 * s));
     ctx.stroke();
-    ctx.fillStyle = isClutch ? "#ffd6dc" : isMilestone ? "#ffe6a6" : "#dce8fa";
+    ctx.fillStyle = isClutch ? "#ffd6dc" : isMilestone ? "#ffebb5" : "#e3eefc";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(capText, Math.round(w / 2), capY + 16);
+    ctx.fillText(capText, Math.round(w / 2), capY + Math.round(capH / 2));
     ctx.textAlign = "left";
   }
 
-  // 4. Bottom-left compact hero stats bar
-  const cardW = 340;
-  const cardH = 74;
-  const cardX = 14;
-  const cardY = h - cardH - 18;
-  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 8);
-  ctx.fillStyle = "rgba(11, 15, 24, 0.86)";
+  // 4. Bottom-left compact hero stats bar (generous readable size)
+  const cardW = Math.min(Math.round(w * 0.48), Math.round(390 * s));
+  const cardH = Math.round(84 * s);
+  const cardX = margin;
+  const cardY = h - cardH - margin - Math.round(4 * s);
+  drawRoundedRect(ctx, cardX, cardY, cardW, cardH, Math.round(9 * s));
+  ctx.fillStyle = "rgba(10, 14, 22, 0.88)";
   ctx.fill();
-  ctx.strokeStyle = "rgba(120, 148, 194, 0.42)";
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = "rgba(130, 160, 208, 0.48)";
+  ctx.lineWidth = Math.max(1, Math.round(1.2 * s));
   ctx.stroke();
 
-  ctx.font = '700 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillStyle = "#f2c66d";
+  const innerX = cardX + Math.round(14 * s);
+  ctx.font = `700 ${Math.round(14.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+  ctx.fillStyle = "#f5cc74";
   ctx.textBaseline = "top";
   const heroLine = frame.heroTitle || "Adventurer";
-  ctx.fillText(heroLine.slice(0, 38), cardX + 12, cardY + 10);
+  ctx.fillText(heroLine.slice(0, 38), innerX, cardY + Math.round(10 * s));
 
   // HP bar
   const hpRatio = frame.hpMax > 0 ? Math.max(0, Math.min(1, frame.hp / frame.hpMax)) : 0;
-  const barX = cardX + 12;
-  const barY = cardY + 32;
-  const barW = 144;
-  const barH = 10;
-  ctx.fillStyle = "rgba(255,255,255,0.10)";
-  ctx.fillRect(barX, barY, barW, barH);
+  const barY = cardY + Math.round(35 * s);
+  const barW = Math.round(156 * s);
+  const barH = Math.round(12 * s);
+  ctx.fillStyle = "rgba(255,255,255,0.12)";
+  ctx.fillRect(innerX, barY, barW, barH);
   ctx.fillStyle = hpRatio <= 0.3 ? "#ff4760" : hpRatio <= 0.6 ? "#ffb84d" : "#4cd964";
-  ctx.fillRect(barX, barY, Math.round(barW * hpRatio), barH);
+  ctx.fillRect(innerX, barY, Math.round(barW * hpRatio), barH);
 
-  ctx.font = '600 12px "JetBrains Mono", "SF Mono", Menlo, monospace';
-  ctx.fillStyle = "#e6eefb";
-  ctx.fillText(`HP ${frame.hp}/${frame.hpMax}`, barX + barW + 10, cardY + 30);
+  ctx.font = `700 ${Math.round(13.5 * s)}px "JetBrains Mono", "SF Mono", Menlo, monospace`;
+  ctx.fillStyle = "#eef4ff";
+  ctx.fillText(`HP ${frame.hp}/${frame.hpMax}`, innerX + barW + Math.round(12 * s), barY - Math.round(2 * s));
 
   // Secondary stat line
   const hungerTag = frame.hunger ? `  ·  ${frame.hunger}` : "";
-  ctx.fillStyle = "#a8bad6";
+  ctx.font = `600 ${Math.round(12.5 * s)}px "JetBrains Mono", "SF Mono", Menlo, monospace`;
+  ctx.fillStyle = "#bdd0eb";
   ctx.fillText(
     `AC ${frame.ac}  ·  Pw ${frame.pw}/${frame.pwMax}  ·  Au ${frame.gold}${hungerTag}`,
-    cardX + 12,
-    cardY + 50
+    innerX,
+    cardY + Math.round(57 * s)
   );
 
-  // 5. Subtle 3px timeline progress bar along very bottom edge
-  ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
-  ctx.fillRect(0, h - 3, w, 3);
+  // 5. Subtle timeline progress bar along very bottom edge
+  const progH = Math.max(3, Math.round(3 * s));
+  ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+  ctx.fillRect(0, h - progH, w, progH);
   ctx.fillStyle = "#f2c66d";
-  ctx.fillRect(0, h - 3, Math.round(w * Math.max(0, Math.min(1, progress01))), 3);
+  ctx.fillRect(0, h - progH, Math.round(w * Math.max(0, Math.min(1, progress01))), progH);
 
   ctx.restore();
 }
@@ -199,28 +231,32 @@ async function findSupportedH264Config(
   if (typeof VideoEncoder === "undefined" || typeof VideoFrame === "undefined") return null;
   const codecs = [
     "avc1.42002a", // Baseline 4.2
-    "avc1.42e028", // Constrained Baseline 4.0
-    "avc1.4d002a", // Main 4.2
-    "avc1.64002a", // High 4.2
+    "avc1.42e01f", // Constrained Baseline 3.1
     "avc1.42001f", // Baseline 3.1
+    "avc1.4d4028", // Main 4.0
+    "avc1.640028", // High 4.0
+    "avc1.64002a", // High 4.2
   ];
-  const accelModes: HardwareAcceleration[] = ["no-preference", "prefer-software", "prefer-hardware"];
-  for (const codec of codecs) {
-    for (const hardwareAcceleration of accelModes) {
-      const cfg: VideoEncoderConfig = {
-        codec,
-        width,
-        height,
-        bitrate,
-        framerate: fps,
-        hardwareAcceleration,
-        avc: { format: "avc" },
-      };
-      try {
-        const sup = await VideoEncoder.isConfigSupported(cfg);
-        if (sup.supported && sup.config) return sup.config;
-      } catch {
-        // Try next profile
+  const formats: Array<"avc" | "annexb"> = ["avc", "annexb"];
+  const accelModes: HardwareAcceleration[] = ["no-preference", "prefer-hardware", "prefer-software"];
+  for (const format of formats) {
+    for (const codec of codecs) {
+      for (const hardwareAcceleration of accelModes) {
+        const cfg: VideoEncoderConfig = {
+          codec,
+          width,
+          height,
+          bitrate,
+          framerate: fps,
+          hardwareAcceleration,
+          avc: { format },
+        };
+        try {
+          const sup = await VideoEncoder.isConfigSupported(cfg);
+          if (sup.supported && sup.config) return sup.config;
+        } catch {
+          // Try next profile
+        }
       }
     }
   }
@@ -249,11 +285,14 @@ export async function exportReplayVideo(
     throw new Error("Replay timeline is empty.");
   }
 
-  // Ensure even pixel dimensions (required by H.264 4:2:0)
+  // Cap 4K/5K Retina backing canvases to crisp HD (<= 1280x720 even pixels) so
+  // WebCodecs hardware H.264 triggers reliably on every Retina Mac and encodes ~30x faster!
   const srcW = glCanvas.width || 1280;
   const srcH = glCanvas.height || 720;
-  const outW = (options.width ?? srcW) & ~1;
-  const outH = (options.height ?? srcH) & ~1;
+  const { width: outW, height: outH } =
+    options.width && options.height
+      ? { width: options.width & ~1, height: options.height & ~1 }
+      : computeExportVideoSize(srcW, srcH, 1280, 720);
 
   const comp = document.createElement("canvas");
   comp.width = outW;

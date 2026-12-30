@@ -93,7 +93,7 @@ export class ReplayRecorder {
   public recordMessage(text: string): void {
     const clean = text.trim();
     if (!clean) return;
-    if (/^Restoring save file|^Velkommen|^Welcome back to NetHack/i.test(clean)) return;
+    if (/^Restoring save file|^Velkommen|^Welcome back to NetHack|^Saving\.\.\.$/i.test(clean)) return;
     if (this.pendingMessages.length < 8) {
       this.pendingMessages.push(clean);
     }

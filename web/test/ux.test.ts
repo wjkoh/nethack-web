@@ -3,6 +3,7 @@ import fs from "node:fs";
 import nodePath from "node:path";
 import { ALTAR_FLAG, BL_FIELD, MG_FLAGS, WEB_MON, WEB_OP, WEB_TILE_NONE } from "../src/engine/protocol.ts";
 import { buildDirectorTimeline, classifyReplayBeat } from "../src/replay/director.ts";
+import { computeExportVideoSize } from "../src/replay/exporter.ts";
 import { Mp4VideoMuxer, buildAvcC, splitAnnexBNalus } from "../src/replay/mp4Muxer.ts";
 import {
   ReplayRecorder,
@@ -2544,5 +2545,19 @@ assert.equal(rec.frames[1].keyframe, true, "First frame after checkpoint rewind 
     "Diagonal squeeze blocked by a real boulder must still mention boulders"
   );
 }
+
+// 113. Export video size caps 5K Retina canvases (e.g. 4988x2704) to H.264-safe even HD <= 1280x720
+const retina5k = computeExportVideoSize(4988, 2704);
+assert.ok(
+  retina5k.width <= 1280 && retina5k.height <= 720,
+  `5K Retina must cap to <= 1280x720 (got ${retina5k.width}x${retina5k.height})`
+);
+assert.equal(retina5k.width % 2, 0, "Export width must be even for H.264 4:2:0");
+assert.equal(retina5k.height % 2, 0, "Export height must be even for H.264 4:2:0");
+assert.deepEqual(
+  computeExportVideoSize(1280, 720),
+  { width: 1280, height: 720 },
+  "Standard 1280x720 stays untouched"
+);
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
