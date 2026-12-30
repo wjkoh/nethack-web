@@ -127,9 +127,12 @@ export function translateModernTutorialText(rawMsg: string): string {
  * Format a prinv() inventory line ("a - a +1 dwarvish spear (weapon in hand).") into a
  * natural action phrase without mislabeling Wield / Quiver / Equip as "Picked up".
  */
-function formatPrinvAction(rawDesc: string): string {
+function formatPrinvAction(rawDesc: string, actionOverride?: "Identified"): string {
   const item = parseItemDescription(rawDesc);
   const label = item.qty > 1 ? `${item.qty}× ${item.name}` : item.name;
+  if (actionOverride) {
+    return `${actionOverride} ${label}`;
+  }
   switch (item.statusTag) {
     case "Wielded":
       return `Wielded ${label}`;
@@ -144,6 +147,16 @@ function formatPrinvAction(rawDesc: string): string {
     default:
       return `Picked up ${label}`;
   }
+}
+
+/**
+ * Rewrite a prinv() echo line emitted while resolving an Identify prompt so it is
+ * labeled "Identified ..." instead of mislabeled as "Picked up ...".
+ */
+export function rewriteIdentifyPrinv(rawMsg: string): string | null {
+  const m = rawMsg.trim().match(PRINV_RE);
+  if (!m) return null;
+  return formatPrinvAction(m[1], "Identified");
 }
 
 const ENCUMBERED_PICKUP_RE =

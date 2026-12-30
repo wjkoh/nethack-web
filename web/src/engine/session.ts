@@ -17,6 +17,7 @@ import {
   type MenuItemEvent,
   type MonsterTelem,
 } from "./protocol";
+import { rewriteIdentifyPrinv } from "../ui/textParser";
 
 export interface MapCell {
   x: number;
@@ -214,6 +215,7 @@ export class NetHackBrowserSession {
   private sabU8: Uint8Array;
   private mapWinId: number | null = null;
   private invWinId: number | null = null;
+  private identifyReplyActive = false;
   private calloutId = 1;
   private zapEffectSeq = 0;
   private batchTransientCoords = new Map<string, number>();
@@ -417,10 +419,11 @@ export class NetHackBrowserSession {
           } else if (ev.text.trim()) {
             const low = ev.text.trim().toLowerCase();
             if (low.includes("maxplayers") || low.includes("sysconf")) break;
-            this.messages.push(ev.text);
+            const outText = this.identifyReplyActive ? (rewriteIdentifyPrinv(ev.text) ?? ev.text) : ev.text;
+            this.messages.push(outText);
             if (this.messages.length > 80) this.messages.shift();
-            this.maybeEmitCallout(ev.text);
-            this.cb.onMessage?.(ev.text);
+            this.maybeEmitCallout(outText);
+            this.cb.onMessage?.(outText);
           }
           break;
         }
@@ -619,6 +622,7 @@ export class NetHackBrowserSession {
   }
 
   public sendKey(codeOrChar: number | string): void {
+    this.identifyReplyActive = false;
     const code = typeof codeOrChar === "string" ? codeOrChar.charCodeAt(0) : codeOrChar;
     const buf = new ArrayBuffer(4);
     new DataView(buf).setInt32(0, code, true);
@@ -627,6 +631,7 @@ export class NetHackBrowserSession {
 
   public sendPosClick(x: number, y: number, mod = 1): void {
     if (!this.currentReq || this.currentReq.reqType !== WEB_REQ.POSKEY) return;
+    this.identifyReplyActive = false;
     const buf = new ArrayBuffer(16);
     const dv = new DataView(buf);
     dv.setInt32(0, 0, true);
@@ -637,10 +642,16 @@ export class NetHackBrowserSession {
   }
 
   public sendLine(text: string): void {
+    this.identifyReplyActive = false;
     this.sendRawReply(new TextEncoder().encode(text));
   }
 
   public sendMenuSelection(items: Array<{ id: number; qty?: number }>): void {
+    const prompt =
+      this.currentReq?.reqType === WEB_REQ.SELECT_MENU
+        ? this.menus.get(this.currentReq.arg0)?.prompt || ""
+        : "";
+    this.identifyReplyActive = items.length > 0 && /\bidentify\b/i.test(prompt);
     if (items.length === 0) {
       const buf = new ArrayBuffer(4);
       new DataView(buf).setInt32(0, 0, true);
@@ -658,6 +669,7 @@ export class NetHackBrowserSession {
   }
 
   public sendMenuCancel(): void {
+    this.identifyReplyActive = false;
     const buf = new ArrayBuffer(4);
     new DataView(buf).setInt32(0, -1, true);
     this.sendRawReply(new Uint8Array(buf));

@@ -113,6 +113,7 @@ import {
   parseDungeonOverviewWindow,
   parseItemDescription,
   parseMorgueAttributes,
+  rewriteIdentifyPrinv,
   parseShopFloorSaleMessage,
   parseSpellMenuRow,
   parseTextWindowContent,
@@ -1563,6 +1564,14 @@ assert.equal(formatBubbleText("d - 5 elven daggers (in quiver)."), "Quivered 5×
 assert.equal(formatBubbleText("e - a +3 small shield (being worn)."), "Wearing Small Shield");
 assert.equal(formatBubbleText("f - a large box."), "Picked up Large Box");
 assert.equal(formatLogLine("g - 2 scrolls of identify."), "Picked up 2× Scrolls of Identify");
+// Sprint 13 regression: Identify menu prinv() responses must read "Identified ...", not "Picked up ..."
+assert.equal(rewriteIdentifyPrinv("O - an uncursed ring of levitation."), "Identified Ring of Levitation");
+assert.equal(rewriteIdentifyPrinv("K - an uncursed +0 pair of low boots."), "Identified Pair of Low Boots");
+assert.equal(rewriteIdentifyPrinv("g - 2 scrolls of identify."), "Identified 2× Scrolls of Identify");
+assert.equal(rewriteIdentifyPrinv("Not an inventory echo."), null);
+const idSession = new NetHackBrowserSession({});
+const idBubble = classifyMessageToWorldBubble("Identified Ring of Levitation", idSession, 100);
+assert.ok(idBubble && idBubble.tone === "lore" && idBubble.text === "Identified Ring of Levitation", "Identify bubble must use lore tone");
 
 // 61. Petrifying corpses (cockatrice, chickatrice, medusa) must never be offered as edible and detect gloves accurately
 assert.equal(isPetrifyingCorpseName("a cockatrice corpse"), true);

@@ -321,6 +321,9 @@ export function classifyMessageToWorldBubble(
   if (/^\s*[A-Za-z$]\s*-\s+/.test(trimmed)) {
     return make(session.heroX, session.heroY, trimmed, "loot", 2, 1800, undefined, true);
   }
+  if (/^identified\s+/i.test(trimmed)) {
+    return make(session.heroX, session.heroY, trimmed, "lore", 3, 2800, undefined, false, true);
+  }
 
   // 2b. Floor engravings, headstones, and tutorial signs -> Priority 3 lore on Hero tile
   // Checked BEFORE magic/object keyword routing so engravings mentioning "door", "trap",
