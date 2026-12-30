@@ -124,6 +124,7 @@ import {
   parseShopFloorSaleMessage,
   parseSpellMenuRow,
   parseTextWindowContent,
+  parseVanquishedWindow,
   parseYnPromptMeta,
   resolveDisplayTileId,
   resolveEffectiveHudHP,
@@ -3205,6 +3206,33 @@ assert.ok(
     mainSrc.includes("if (deadEndSearchPos) {"),
     "deadEndSearchPos must surface Go to Stairs Down / Search Walls regardless of floor loot"
   );
+}
+
+// 153. Full Morgue auto-harvests Vanquished Creatures, Final Intrinsics, Conducts, and Genocides into 3 tabs
+{
+  const parsedVanq = parseVanquishedWindow([
+    "Vanquished creatures:",
+    "",
+    "  Lord Surtur",
+    "  2 blue dragons",
+    "  14 soldiers",
+    "  a floating eye",
+    "",
+    "18 creatures vanquished.",
+  ]);
+  assert.equal(parsedVanq.total, 18);
+  assert.equal(parsedVanq.entries.length, 4);
+  assert.deepEqual(parsedVanq.entries[0], { name: "Lord Surtur", count: 1, raw: "Lord Surtur" });
+  assert.deepEqual(parsedVanq.entries[1], { name: "Blue Dragons", count: 2, raw: "2 blue dragons" });
+  assert.deepEqual(parsedVanq.entries[2], { name: "Soldiers", count: 14, raw: "14 soldiers" });
+  assert.deepEqual(parsedVanq.entries[3], { name: "Floating Eye", count: 1, raw: "a floating eye" });
+
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(mainSrc.includes('mkTab("vanquished"'), "Morgue must include Vanquished tab");
+  assert.ok(mainSrc.includes('mkTab("intrinsics"'), "Morgue must include Intrinsics & Conducts tab");
+  assert.ok(mainSrc.includes('q.includes("vanquished")'), "Auto-morgue collector must harvest creatures vanquished");
+  assert.equal(isEndgameDisclosurePrompt("Do you want an account of creatures vanquished?"), true);
+  assert.equal(isEndgameDisclosurePrompt("Do you want a list of species genocided?"), true);
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

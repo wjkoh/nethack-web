@@ -617,8 +617,9 @@ export function isEndgameDisclosurePrompt(question: string): boolean {
     low.includes("what you had when you died") ||
     low.includes("what you had when you quit") ||
     low.includes("see your attributes") ||
-    low.includes("vanquished creatures") ||
-    low.includes("genocided species") ||
+    low.includes("vanquished") ||
+    low.includes("genocided") ||
+    low.includes("extinct species") ||
     low.includes("see your conduct") ||
     low.includes("dungeon overview")
   );
@@ -1270,6 +1271,50 @@ export function parseConductsWindow(lines: ReadonlyArray<string>): string[] {
   return lines
     .map((l) => l.trim())
     .filter((l) => l.length > 0 && !/^Voluntary challenges:?$/i.test(l));
+}
+
+export interface VanquishedEntry {
+  name: string;
+  count: number;
+  raw: string;
+}
+
+/**
+ * Parse NetHack's "Vanquished creatures:" disclosure window into structured monster counts
+ * plus the authoritative total kill count.
+ */
+export function parseVanquishedWindow(lines: ReadonlyArray<string>): {
+  total: number;
+  entries: VanquishedEntry[];
+} {
+  const entries: VanquishedEntry[] = [];
+  let reportedTotal: number | null = null;
+  for (const rawLine of lines) {
+    const t = rawLine.trim();
+    if (!t || /^vanquished creatures:?$/i.test(t)) continue;
+    const tot = t.match(/^(\d+)\s+creatures?\s+vanquished\.?$/i);
+    if (tot) {
+      reportedTotal = parseInt(tot[1], 10);
+      continue;
+    }
+    const numMatch = t.match(/^(\d+)\s+(.+)$/);
+    if (numMatch) {
+      entries.push({
+        count: parseInt(numMatch[1], 10),
+        name: titleCase(numMatch[2].trim()),
+        raw: t,
+      });
+      continue;
+    }
+    const artMatch = t.match(/^(?:a|an|the)\s+(.+)$/i);
+    entries.push({
+      count: 1,
+      name: titleCase((artMatch ? artMatch[1] : t).trim()),
+      raw: t,
+    });
+  }
+  const sum = entries.reduce((acc, e) => acc + e.count, 0);
+  return { total: reportedTotal ?? sum, entries };
 }
 
 export function isDungeonOverviewWindow(lines: ReadonlyArray<string>): boolean {

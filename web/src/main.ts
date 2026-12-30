@@ -137,6 +137,7 @@ import {
   parseMorgueAttributes,
   parseSpellMenuRow,
   parseTextWindowContent,
+  parseVanquishedWindow,
   parseYnPromptMeta,
   resolveDisplayTileId,
   resolveEffectiveHudHP,
@@ -1078,11 +1079,12 @@ function handlePromptState(req: InputRequest | null): void {
     return;
   }
 
-  // Harvest NetHack's post-death/post-run identified inventory + container contents automatically!
+  // Harvest NetHack's post-death/post-run disclosures (identified possessions, containers,
+  // final attributes/intrinsics, vanquished creatures, genocided species, and conducts)!
   if (awaitingPossessionCapture) {
     if (req.reqType === WEB_REQ.SELECT_MENU) {
       const menu = session.menus.get(req.arg0);
-      if (menu && menu.items.length > 0) {
+      if (menu && menu.items.length > 0 && session.finalIdentifiedItems.length === 0) {
         session.finalIdentifiedItems = menu.items.filter((it) => it.text.trim().length > 0);
       }
       if (collectingIdentifiedMorgue) {
@@ -1091,24 +1093,48 @@ function handlePromptState(req: InputRequest | null): void {
       }
     } else if (req.reqType === WEB_REQ.WAIT_DISPLAY) {
       const tw = session.textWindows.get(req.arg0);
-      if (tw && tw.lines.length > 0 && /^Contents of .+:$/i.test(tw.lines[0].trim())) {
-        const title = tw.lines[0].trim().replace(/:$/, "");
-        const items = tw.lines
-          .slice(1)
-          .map((l) => l.trim())
-          .filter((l) => l.length > 0);
-        session.finalIdentifiedContainers.push({ title, items });
+      if (tw && tw.lines.length > 0) {
+        const first = tw.lines[0].trim();
+        const nonEmpty = tw.lines.map((l) => l.trim()).filter(Boolean);
+        if (/^Contents of .+:$/i.test(first)) {
+          session.finalIdentifiedContainers.push({
+            title: first.replace(/:$/, ""),
+            items: nonEmpty.slice(1),
+          });
+        } else if (/^Vanquished creatures:?$/i.test(first) || nonEmpty.some((l) => /creatures? vanquished/i.test(l))) {
+          session.finalVanquishedLines = [...tw.lines];
+        } else if (/^(?:Genocided|Extinct) species:?$/i.test(first)) {
+          session.finalGenocidedLines = [...tw.lines];
+        } else if (/^Voluntary challenges:?$/i.test(first) || isConductsWindow(tw.lines)) {
+          session.finalConductLines = [...tw.lines];
+        } else if (/^(?:Final |Base )?Attributes:?$/i.test(first) || isAttributesWindow(tw.lines)) {
+          session.finalAttributesLines = [...tw.lines];
+        }
         if (collectingIdentifiedMorgue) {
           session.sendKey(" ");
           return;
         }
       }
     } else if (req.reqType === WEB_REQ.YN) {
-      awaitingPossessionCapture = false;
+      const q = (req.str0 || "").toLowerCase();
       if (collectingIdentifiedMorgue) {
+        if (
+          q.includes("see your attributes") ||
+          q.includes("vanquished") ||
+          q.includes("genocided") ||
+          q.includes("extinct species") ||
+          q.includes("see your conduct")
+        ) {
+          session.sendKey("y");
+          return;
+        }
+        awaitingPossessionCapture = false;
         collectingIdentifiedMorgue = false;
         session.sendKey("q");
         return;
+      }
+      if (!isEndgameDisclosurePrompt(req.str0 || "")) {
+        awaitingPossessionCapture = false;
       }
     }
   }
@@ -4634,9 +4660,23 @@ function showDeathSummaryModal(_exitCode: number): void {
     date: new Date().toISOString().slice(0, 10),
   });
 
+  awaitingPossessionCapture = false;
+  collectingIdentifiedMorgue = false;
+
   const hasIdentified = session.finalIdentifiedItems.length > 0;
   const finalItems = parseInventoryItems(hasIdentified ? session.finalIdentifiedItems : session.inventory);
   const finalContainers = session.finalIdentifiedContainers;
+  const vanquished = parseVanquishedWindow(session.finalVanquishedLines);
+  const finalAttrSections = parseAttributesWindow(session.finalAttributesLines).sections;
+  const finalConducts = parseConductsWindow(session.finalConductLines);
+  const finalGenocided = session.finalGenocidedLines
+    .map((l) => l.trim())
+    .filter(
+      (l) =>
+        l.length > 0 &&
+        !/^(?:Genocided|Extinct) species:?$/i.test(l) &&
+        !/^\d+\s+species\s+(?:genocided|extinct)\.?$/i.test(l)
+    );
   const meta = renderer.getAtlasMeta();
 
   const morgueText = [
@@ -4647,7 +4687,7 @@ function showDeathSummaryModal(_exitCode: number): void {
       : "=== NetHack 5.0.1 Run Morgue ===",
     `Hero:   ${title} (${align})`,
     `Outcome: ${deathMsg}`,
-    `Depth:  ${dlvl} | Turns: ${turns} | XP: ${xp} | Gold: ${totalGold} Au`,
+    `Depth:  ${dlvl} | Turns: ${turns} | XP: ${xp} | Gold: ${totalGold} Au | Vanquished: ${vanquished.total}`,
     `Vitals: HP ${hp}/${hpMax} | Pw ${pw}/${pwMax} | AC ${ac}`,
     `Attrs:  ${attrs}`,
     "",
@@ -4658,7 +4698,21 @@ function showDeathSummaryModal(_exitCode: number): void {
     hasIdentified ? "Identified Possessions:" : "Final Inventory:",
     ...(finalItems.length ? finalItems.map((it) => `  ${it.slot} - ${it.text}`) : ["  (empty)"]),
     ...finalContainers.flatMap((c) => ["", `${c.title}:`, ...c.items.map((line) => `  - ${line}`)]),
+    ...(vanquished.entries.length
+      ? ["", `Vanquished Creatures (${vanquished.total}):`, ...vanquished.entries.map((v) => `  - ${v.raw}`)]
+      : []),
+    ...(finalAttrSections.length
+      ? [
+          "",
+          "Final Intrinsics & Attributes:",
+          ...finalAttrSections.flatMap((s) => [`  [${s.title}]`, ...s.items.map((i) => `    - ${i}`)]),
+        ]
+      : []),
+    ...(finalConducts.length ? ["", "Voluntary Conducts:", ...finalConducts.map((c) => `  - ${c}`)] : []),
+    ...(finalGenocided.length ? ["", "Genocided Species:", ...finalGenocided.map((g) => `  - ${g}`)] : []),
   ].join("\n");
+
+  let morgueTab: "gear" | "vanquished" | "intrinsics" = "gear";
 
   const renderMorgueModal = () =>
     showModal((el) => {
@@ -4678,7 +4732,8 @@ function showDeathSummaryModal(_exitCode: number): void {
       : escaped
       ? "Survived & Escaped"
       : "Pure Permadeath";
-    banner.innerHTML = `<div><strong>${title}</strong> · ${dlvl} · ${modeTag}</div><div class="morgue-cause">${deathMsg}</div>`;
+    const killTag = vanquished.total > 0 ? ` · ${vanquished.total} Vanquished` : "";
+    banner.innerHTML = `<div><strong>${title}</strong> · ${dlvl}${killTag} · ${modeTag}</div><div class="morgue-cause">${deathMsg}</div>`;
     el.appendChild(banner);
 
     const statGrid = document.createElement("div");
@@ -4738,78 +4793,192 @@ function showDeathSummaryModal(_exitCode: number): void {
     heroSplit.appendChild(rightCol);
     el.appendChild(heroSplit);
 
-    if (finalItems.length > 0) {
-      const invHdr = document.createElement("div");
-      invHdr.className = "morgue-section-hdr";
-      invHdr.textContent = hasIdentified
-        ? `Identified Possessions (${finalItems.length})`
-        : `Final Possessions (${finalItems.length})`;
-      el.appendChild(invHdr);
-      const morgueDupSlots = findDuplicateItemSlots(
-        finalItems.map((it) => ({ slot: it.slot, name: it.parsed.name, customLabel: it.parsed.customLabel }))
-      );
-      const invBox = document.createElement("div");
-      invBox.className = "morgue-inv-grid";
-      for (const it of finalItems) {
-        const row = document.createElement("div");
-        row.className = "morgue-inv-row";
-        row.appendChild(makeTileSpriteEl(it.tileId, meta));
-        row.appendChild(renderParsedItemBlock(it.parsed, morgueDupSlots.has(it.slot) ? it.slot : null));
-        invBox.appendChild(row);
-      }
-      el.appendChild(invBox);
-    }
+    const hasIntrinsicsOrConducts =
+      finalAttrSections.length > 0 || finalConducts.length > 0 || finalGenocided.length > 0;
+    const tabsRow = document.createElement("div");
+    tabsRow.className = "morgue-tabs";
+    const mkTab = (id: "gear" | "vanquished" | "intrinsics", label: string) => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      if (morgueTab === id) b.classList.add("active");
+      b.onclick = () => {
+        morgueTab = id;
+        renderMorgueModal();
+      };
+      return b;
+    };
+    tabsRow.append(
+      mkTab("gear", `Gear & Moments`),
+      mkTab("vanquished", `Vanquished (${vanquished.total})`),
+      mkTab("intrinsics", `Intrinsics & Conducts`)
+    );
+    el.appendChild(tabsRow);
 
-    for (const c of finalContainers) {
-      if (c.items.length === 0) continue;
-      const cHdr = document.createElement("div");
-      cHdr.className = "morgue-section-hdr";
-      cHdr.textContent = `${c.title} (${c.items.length})`;
-      el.appendChild(cHdr);
-      const cBox = document.createElement("div");
-      cBox.className = "morgue-inv-grid";
-      for (const rawLine of c.items) {
-        const row = document.createElement("div");
-        row.className = "morgue-inv-row";
-        row.appendChild(renderParsedItemBlock(parseItemDescription(rawLine)));
-        cBox.appendChild(row);
+    if (morgueTab === "gear") {
+      if (finalItems.length > 0) {
+        const invHdr = document.createElement("div");
+        invHdr.className = "morgue-section-hdr";
+        invHdr.textContent = hasIdentified
+          ? `Identified Possessions (${finalItems.length})`
+          : `Final Possessions (${finalItems.length})`;
+        el.appendChild(invHdr);
+        const morgueDupSlots = findDuplicateItemSlots(
+          finalItems.map((it) => ({ slot: it.slot, name: it.parsed.name, customLabel: it.parsed.customLabel }))
+        );
+        const invBox = document.createElement("div");
+        invBox.className = "morgue-inv-grid";
+        for (const it of finalItems) {
+          const row = document.createElement("div");
+          row.className = "morgue-inv-row";
+          row.appendChild(makeTileSpriteEl(it.tileId, meta));
+          row.appendChild(renderParsedItemBlock(it.parsed, morgueDupSlots.has(it.slot) ? it.slot : null));
+          invBox.appendChild(row);
+        }
+        el.appendChild(invBox);
       }
-      el.appendChild(cBox);
-    }
 
-    if (recentMsgs.length > 0) {
-      const logHdr = document.createElement("div");
-      logHdr.className = "morgue-section-hdr";
-      logHdr.textContent = "Final Moments";
-      el.appendChild(logHdr);
-      const feed = document.createElement("div");
-      feed.className = "morgue-inv-grid";
-      for (const msg of recentMsgs.slice(-6)) {
-        const row = document.createElement("div");
-        row.className = `msg-line cat-${classifyLogCategory(msg)}`;
-        row.textContent = formatLogLine(msg);
-        feed.appendChild(row);
+      for (const c of finalContainers) {
+        if (c.items.length === 0) continue;
+        const cHdr = document.createElement("div");
+        cHdr.className = "morgue-section-hdr";
+        cHdr.textContent = `${c.title} (${c.items.length})`;
+        el.appendChild(cHdr);
+        const cBox = document.createElement("div");
+        cBox.className = "morgue-inv-grid";
+        for (const rawLine of c.items) {
+          const row = document.createElement("div");
+          row.className = "morgue-inv-row";
+          row.appendChild(renderParsedItemBlock(parseItemDescription(rawLine)));
+          cBox.appendChild(row);
+        }
+        el.appendChild(cBox);
       }
-      el.appendChild(feed);
-    }
 
-    if (hof.length > 0) {
-      const hofHdr = document.createElement("div");
-      hofHdr.className = "morgue-section-hdr";
-      hofHdr.textContent = "Local Hall of Fame";
-      el.appendChild(hofHdr);
-      const tbl = document.createElement("table");
-      tbl.className = "hof-table";
-      tbl.innerHTML =
-        `<thead><tr><th>Hero</th><th>Depth</th><th>Turns</th><th>Gold</th><th>Outcome</th></tr></thead>` +
-        `<tbody>${hof
-          .slice(0, 5)
-          .map(
-            (r) =>
-              `<tr><td>${r.hero}</td><td>${r.dlvl}</td><td>${r.turns}</td><td>${r.gold}</td><td>${r.cause.length > 44 ? r.cause.slice(0, 43) + "…" : r.cause}</td></tr>`
-          )
-          .join("")}</tbody>`;
-      el.appendChild(tbl);
+      if (recentMsgs.length > 0) {
+        const logHdr = document.createElement("div");
+        logHdr.className = "morgue-section-hdr";
+        logHdr.textContent = "Final Moments";
+        el.appendChild(logHdr);
+        const feed = document.createElement("div");
+        feed.className = "morgue-inv-grid";
+        for (const msg of recentMsgs.slice(-6)) {
+          const row = document.createElement("div");
+          row.className = `msg-line cat-${classifyLogCategory(msg)}`;
+          row.textContent = formatLogLine(msg);
+          feed.appendChild(row);
+        }
+        el.appendChild(feed);
+      }
+
+      if (hof.length > 0) {
+        const hofHdr = document.createElement("div");
+        hofHdr.className = "morgue-section-hdr";
+        hofHdr.textContent = "Local Hall of Fame";
+        el.appendChild(hofHdr);
+        const tbl = document.createElement("table");
+        tbl.className = "hof-table";
+        tbl.innerHTML =
+          `<thead><tr><th>Hero</th><th>Depth</th><th>Turns</th><th>Gold</th><th>Outcome</th></tr></thead>` +
+          `<tbody>${hof
+            .slice(0, 5)
+            .map(
+              (r) =>
+                `<tr><td>${r.hero}</td><td>${r.dlvl}</td><td>${r.turns}</td><td>${r.gold}</td><td>${r.cause.length > 44 ? r.cause.slice(0, 43) + "…" : r.cause}</td></tr>`
+            )
+            .join("")}</tbody>`;
+        el.appendChild(tbl);
+      }
+    } else if (morgueTab === "vanquished") {
+      const vHdr = document.createElement("div");
+      vHdr.className = "morgue-section-hdr";
+      vHdr.textContent = `Vanquished Creatures (${vanquished.total})`;
+      el.appendChild(vHdr);
+      if (vanquished.entries.length === 0) {
+        const p = document.createElement("p");
+        p.className = "modal-subtitle";
+        p.textContent = "No creatures were vanquished during this run.";
+        el.appendChild(p);
+      } else {
+        const vBox = document.createElement("div");
+        vBox.className = "morgue-inv-grid";
+        for (const v of vanquished.entries) {
+          const row = document.createElement("div");
+          row.className = "morgue-vanq-row";
+          const nm = document.createElement("span");
+          nm.textContent = v.name;
+          const cnt = document.createElement("span");
+          cnt.className = "pill pill-enchant";
+          cnt.textContent = `×${v.count}`;
+          row.append(nm, cnt);
+          vBox.appendChild(row);
+        }
+        el.appendChild(vBox);
+      }
+    } else {
+      if (!hasIntrinsicsOrConducts) {
+        const p = document.createElement("p");
+        p.className = "modal-subtitle";
+        p.textContent = "No final intrinsics or conducts were captured for this run.";
+        el.appendChild(p);
+      } else {
+        const sheet = document.createElement("div");
+        sheet.className = "stat-sheet morgue-stat-sheet";
+        for (const sec of finalAttrSections) {
+          const card = document.createElement("div");
+          card.className = "stat-sheet-card";
+          const st = document.createElement("div");
+          st.className = "stat-sheet-hdr";
+          st.textContent = sec.title;
+          card.appendChild(st);
+          const grid = document.createElement("div");
+          grid.className = "stat-trait-list";
+          for (const line of sec.items) {
+            const pill = document.createElement("span");
+            pill.className = "stat-trait-pill";
+            pill.textContent = line;
+            grid.appendChild(pill);
+          }
+          card.appendChild(grid);
+          sheet.appendChild(card);
+        }
+        if (finalConducts.length > 0) {
+          const card = document.createElement("div");
+          card.className = "stat-sheet-card";
+          const st = document.createElement("div");
+          st.className = "stat-sheet-hdr";
+          st.textContent = "Voluntary Conducts & Achievements";
+          card.appendChild(st);
+          const grid = document.createElement("div");
+          grid.className = "stat-trait-list";
+          for (const c of finalConducts) {
+            const pill = document.createElement("span");
+            pill.className = "stat-trait-pill";
+            pill.textContent = c;
+            grid.appendChild(pill);
+          }
+          card.appendChild(grid);
+          sheet.appendChild(card);
+        }
+        if (finalGenocided.length > 0) {
+          const card = document.createElement("div");
+          card.className = "stat-sheet-card";
+          const st = document.createElement("div");
+          st.className = "stat-sheet-hdr";
+          st.textContent = "Genocided Species";
+          card.appendChild(st);
+          const grid = document.createElement("div");
+          grid.className = "stat-trait-list";
+          for (const g of finalGenocided) {
+            const pill = document.createElement("span");
+            pill.className = "pill pill-cursed";
+            pill.textContent = g;
+            grid.appendChild(pill);
+          }
+          card.appendChild(grid);
+          sheet.appendChild(card);
+        }
+        el.appendChild(sheet);
+      }
     }
 
     const actions = document.createElement("div");

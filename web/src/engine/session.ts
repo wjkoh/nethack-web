@@ -196,6 +196,10 @@ export class NetHackBrowserSession {
   public readonly capturedDisclosures: string[] = [];
   public finalIdentifiedItems: MenuItemEvent[] = [];
   public finalIdentifiedContainers: Array<{ title: string; items: string[] }> = [];
+  public finalAttributesLines: string[] = [];
+  public finalVanquishedLines: string[] = [];
+  public finalGenocidedLines: string[] = [];
+  public finalConductLines: string[] = [];
   public exitBanner = "";
   public inventory: MenuItemEvent[] = [];
   public heroTelem: HeroTelemEvent | null = null;
@@ -266,6 +270,10 @@ export class NetHackBrowserSession {
     this.capturedDisclosures.length = 0;
     this.finalIdentifiedItems = [];
     this.finalIdentifiedContainers = [];
+    this.finalAttributesLines = [];
+    this.finalVanquishedLines = [];
+    this.finalGenocidedLines = [];
+    this.finalConductLines = [];
     this.exitBanner = "";
     this.inventory = [];
     this.heroTelem = null;
