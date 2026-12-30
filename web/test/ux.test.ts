@@ -2837,4 +2837,14 @@ assert.ok(
   );
 }
 
+// 130. Stacked safe floor rations focus Eat (y) while corpses keep No (n) (Bug #92 follow-up to #90)
+{
+  assert.equal(resolveYnPreferredChoice("There are 2 K-rations here; eat one?", "n"), "y");
+  assert.equal(resolveYnPreferredChoice("There are 3 food rations here; eat one?", "n"), "y");
+  assert.equal(resolveYnPreferredChoice("There is a C-ration here; eat it?", "n"), "y");
+  assert.equal(resolveYnPreferredChoice("There is a soldier corpse here; eat it?", "n"), "n");
+  assert.equal(resolveYnPreferredChoice("There is a cockatrice corpse here; eat it?", "n"), "n");
+  assert.equal(resolveYnPreferredChoice("There are 2 tripe rations here; eat one?", "n"), "n");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

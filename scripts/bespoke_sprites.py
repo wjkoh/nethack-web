@@ -671,6 +671,37 @@ def paint_elemental_or_vortex(color: tuple[int, int, int], vortex: bool = False)
     return _finalize(img, emis, shadow_box=(6, 19, 17, 23), shadow_alpha=125)
 
 
+def paint_xorn() -> tuple[Image.Image, Image.Image]:
+    """Three-armed, three-eyed rocky earth monster with glowing amber eyes."""
+    img, emis, d, ed = _new_pair()
+    rock = (142, 108, 76)
+    rock_hi = _tint(rock, 1.24, 10)
+    rock_sh = _tint(rock, 0.72)
+    # Central barrel-shaped rocky boulder body
+    d.ellipse([6, 6, 17, 17], fill=_tint(rock, 1.0))
+    d.ellipse([7, 7, 14, 14], fill=rock_hi)
+    d.arc([6, 6, 17, 17], start=15, end=155, fill=rock_sh)
+    # Three stubby stone legs radiating underneath
+    d.polygon([(7, 16), (9, 16), (8, 21), (5, 21)], fill=rock_sh)
+    d.polygon([(11, 16), (13, 16), (13, 21), (10, 21)], fill=_tint(rock, 0.88))
+    d.polygon([(15, 16), (17, 16), (19, 21), (16, 21)], fill=rock_sh)
+    # Three clawed stone arms (left, right, top-center)
+    d.polygon([(2, 9), (6, 9), (7, 12), (3, 13)], fill=rock_hi)
+    d.polygon([(17, 9), (21, 9), (20, 13), (16, 12)], fill=rock_sh)
+    d.polygon([(10, 2), (14, 2), (13, 6), (11, 6)], fill=rock_hi)
+    # Dark jagged maw across center
+    d.rectangle([8, 12, 15, 14], fill=(38, 26, 22, 255))
+    d.point([(9, 12), (12, 12), (14, 12), (11, 14), (13, 14)], fill=(224, 212, 188, 255))
+    # Three glowing amber eyes arrayed radially
+    eye_col = (255, 206, 68, 255)
+    for ex, ey in ((8, 9), (12, 8), (15, 9)):
+        d.rectangle([ex, ey, ex + 1, ey + 1], fill=eye_col)
+        ed.rectangle([ex, ey, ex + 1, ey + 1], fill=(255, 188, 48, 255))
+    # Rocky cracks / facets
+    d.point([(7, 14), (16, 14), (11, 11)], fill=rock_sh)
+    return _finalize(img, emis, shadow_box=(5, 20, 19, 23), shadow_alpha=130)
+
+
 def paint_demon_or_angel(
     body: tuple[int, int, int],
     wing: tuple[int, int, int],
@@ -1374,6 +1405,8 @@ def maybe_paint_bespoke_sprite(
         if "elemental" in low:
             col = (246, 114, 42) if "fire" in low else ((64, 192, 242) if "water" in low else ((146, 116, 82) if "earth" in low else (206, 236, 252)))
             return paint_elemental_or_vortex(col, vortex=False)
+        if "xorn" in low:
+            return paint_xorn()
         if "mind flayer" in low:
             return paint_mind_flayer()
         if "angel" in low or "archon" in low or "couatl" in low or "ki-rin" in low:

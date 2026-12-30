@@ -1368,7 +1368,7 @@ export function resolveYnPreferredChoice(
   opts?: { isDisclosure?: boolean; isAddEngraving?: boolean }
 ): string {
   if (opts?.isDisclosure) return "q";
-  if (/drink from the (fountain|sink)|(?:unlock|lock) it with|pick the lock|play the passtune\??/i.test(title)) {
+  if (/drink from the (fountain|sink)|(?:unlock|lock) it with|pick the lock|play the passtune\??|there (?:is|are) .+?(?:food ration|k-ration|c-ration|cram ration|lembas wafer|gunyoki)s? here;\s*eat (?:it|one)\?/i.test(title)) {
     return "y";
   }
   if (opts?.isAddEngraving || /^improvise\??$/i.test(title.trim())) {
