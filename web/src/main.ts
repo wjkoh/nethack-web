@@ -45,6 +45,7 @@ import {
   buildInventoryQuickUseYnAuto,
   buildTileContextActions,
   classifyFloorContainers,
+  computeFloorBarPosition,
   describeAltar,
   filterPickableFloorItems,
   findAdjacentDisarmableTrap,
@@ -97,7 +98,10 @@ import {
   isItemListWindowTitle,
   isSpellMenuPrompt,
   looksLikeItemLine,
+  matchCachedShopFloorPrice,
   parseAttributesWindow,
+  parseShopFloorSaleMessage,
+  type CachedShopFloorPrice,
   parseConductsWindow,
   parseDiscoveriesLines,
   parseDungeonOverviewWindow,
@@ -385,7 +389,7 @@ function initDialogKeyboardFocus(container: HTMLElement): void {
 
 const knownLockedDoors = new Set<string>();
 const knownLockedContainers = new Set<string>();
-const knownFloorShopPrices = new Map<string, number>();
+const knownFloorShopPrices = new Map<string, CachedShopFloorPrice>();
 const strictDiagonalEpochs = new Set<number>();
 let recentShopDebtAlert = false;
 let faceDirty = false;
@@ -734,11 +738,14 @@ const session = new NetHackBrowserSession({
       recentShopDebtAlert = true;
       renderFloorContextBar();
     } else if (/^you see here .+\(for sale,\s*\d+\s*zorkmid/i.test(lowSfx)) {
-      const m = lowSfx.match(/\(for sale,\s*(\d+)\s*zorkmid/i);
-      if (m) {
-        knownFloorShopPrices.set(`${session.levelEpoch}:${session.heroX},${session.heroY}`, parseInt(m[1], 10));
+      const parsedSale = parseShopFloorSaleMessage(text);
+      if (parsedSale) {
+        knownFloorShopPrices.set(`${session.levelEpoch}:${session.heroX},${session.heroY}`, parsedSale);
         renderFloorContextBar();
       }
+    } else if (/^you (?:drop|sold)\b|\(no charge\)/i.test(lowSfx)) {
+      knownFloorShopPrices.delete(`${session.levelEpoch}:${session.heroX},${session.heroY}`);
+      renderFloorContextBar();
     } else if (updateFaceDirtyFromMessage(faceDirty, lowSfx) !== faceDirty) {
       faceDirty = updateFaceDirtyFromMessage(faceDirty, lowSfx);
       renderFloorContextBar();
@@ -1609,10 +1616,21 @@ function syncWorldBubbles(nowMs: number): void {
       const bw = floorBarEl.offsetWidth || 200;
       const bh = floorBarEl.offsetHeight || 38;
       const bottomSafe = window.innerWidth < 768 ? 136 : 92;
-      const left = Math.max(bw / 2 + 12, Math.min(window.innerWidth - bw / 2 - 12, pos.x));
-      const top = Math.max(56, Math.min(window.innerHeight - bh - bottomSafe, pos.y + pos.tilePx * 0.65));
-      floorBarEl.style.left = `${left}px`;
-      floorBarEl.style.top = `${top}px`;
+      const anchor = computeFloorBarPosition({
+        heroScreenX: pos.x,
+        heroScreenY: pos.y,
+        tilePx: pos.tilePx,
+        barWidth: bw,
+        barHeight: bh,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        bottomSafe,
+        heroX: session.heroX,
+        heroY: session.heroY,
+        monsters: session.monsters.values(),
+      });
+      floorBarEl.style.left = `${anchor.left}px`;
+      floorBarEl.style.top = `${anchor.top}px`;
     }
   }
 }
@@ -1642,7 +1660,7 @@ function renderParsedItemBlock(item: ParsedItem): HTMLElement {
     addPill(`${item.price} Au`, "pill-shop");
   }
   if (item.enchant) addPill(item.enchant, "pill-enchant");
-  if (item.charges) addPill(`Charges ${item.charges}`, "pill-qty");
+  if (item.charges) addPill(item.charges === "Empty" ? "Empty" : `Charges ${item.charges}`, "pill-qty");
   if (item.buc === "blessed") addPill("Blessed", "pill-blessed");
   else if (item.buc === "cursed") addPill("Cursed", "pill-cursed");
   else if (item.buc === "uncursed") addPill("Uncursed", "pill-uncursed");
@@ -2480,7 +2498,10 @@ function renderFloorContextBar(): void {
       const parsed = parseItemDescription(fi.name);
       const tileShopPrice =
         items.length === 1
-          ? knownFloorShopPrices.get(`${session.levelEpoch}:${session.heroX},${session.heroY}`) ?? null
+          ? matchCachedShopFloorPrice(
+              knownFloorShopPrices.get(`${session.levelEpoch}:${session.heroX},${session.heroY}`),
+              parsed
+            )
           : null;
       const effectivePrice = parsed.price ?? tileShopPrice;
       const sp = document.createElement("span");

@@ -902,3 +902,64 @@ export function buildInventoryQuickUseYnAuto(
   }
   return null;
 }
+
+export interface FloorBarAnchorInput {
+  heroScreenX: number;
+  heroScreenY: number;
+  tilePx: number;
+  barWidth: number;
+  barHeight: number;
+  viewportWidth: number;
+  viewportHeight: number;
+  bottomSafe: number;
+  heroX: number;
+  heroY: number;
+  monsters: Iterable<{ x: number; y: number }>;
+}
+
+/**
+ * Anchor `#floor-bar` directly beneath the hero tile, but automatically shift it below
+ * the south-adjacent row (or above the hero if near the bottom edge) whenever any monster
+ * occupies `(heroX-1..heroX+1, heroY+1)` so adjacent combatants and NPCs are never hidden.
+ */
+export function computeFloorBarPosition(input: FloorBarAnchorInput): { left: number; top: number } {
+  const {
+    heroScreenX,
+    heroScreenY,
+    tilePx,
+    barWidth,
+    barHeight,
+    viewportWidth,
+    viewportHeight,
+    bottomSafe,
+    heroX,
+    heroY,
+    monsters,
+  } = input;
+
+  const left = Math.max(barWidth / 2 + 12, Math.min(viewportWidth - barWidth / 2 - 12, heroScreenX));
+  const maxTop = viewportHeight - barHeight - bottomSafe;
+  const defaultTop = heroScreenY + tilePx * 0.65;
+
+  let southRowOccupied = false;
+  for (const m of monsters) {
+    if (m.y === heroY + 1 && Math.abs(m.x - heroX) <= 1) {
+      southRowOccupied = true;
+      break;
+    }
+  }
+
+  if (!southRowOccupied) {
+    return { left, top: Math.max(56, Math.min(maxTop, defaultTop)) };
+  }
+
+  // Clear the entire south-adjacent tile `[+0.5*tilePx, +1.5*tilePx]` so the monster sprite and HP bar stay visible
+  const shiftedBelow = heroScreenY + tilePx * 1.72;
+  if (shiftedBelow <= maxTop) {
+    return { left, top: Math.max(56, shiftedBelow) };
+  }
+
+  // Fallback near the bottom viewport edge: tuck cleanly above the hero tile
+  const shiftedAbove = heroScreenY - tilePx * 0.65 - barHeight;
+  return { left, top: Math.max(56, Math.min(maxTop, shiftedAbove)) };
+}

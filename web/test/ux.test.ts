@@ -36,6 +36,7 @@ import {
   buildInventoryQuickUseYnAuto,
   buildTileContextActions,
   classifyFloorContainers,
+  computeFloorBarPosition,
   describeAltar,
   filterPickableFloorItems,
   findAdjacentDisarmableTrap,
@@ -86,12 +87,14 @@ import {
   isItemListWindowTitle,
   isSpellMenuPrompt,
   looksLikeItemLine,
+  matchCachedShopFloorPrice,
   parseAttributesWindow,
   parseConductsWindow,
   parseDiscoveriesLines,
   parseDungeonOverviewWindow,
   parseItemDescription,
   parseMorgueAttributes,
+  parseShopFloorSaleMessage,
   parseSpellMenuRow,
   parseTextWindowContent,
   parseYnPromptMeta,
@@ -1834,5 +1837,84 @@ assert.equal(wizSleep.wy, 9);
 const heroPit = classifyMessageToWorldBubble("You fall into a pit!", fakeMonSession, 1000, fakeMeta, null);
 assert.ok(heroPit);
 assert.equal(heroPit.followHero, true, "Hero pit fall must still follow the hero");
+
+// 76. Shop floor price cache must match exact item name & qty and never leak stale prices onto replaced items (Bug #43)
+const cachedCandles = parseShopFloorSaleMessage("You see here 3 candles (for sale, 39 zorkmids).");
+assert.deepEqual(cachedCandles, { itemName: "candles", qty: 3, price: 39 });
+assert.equal(matchCachedShopFloorPrice(cachedCandles!, parseItemDescription("3 candles")), 39);
+assert.equal(
+  matchCachedShopFloorPrice(cachedCandles!, parseItemDescription("a lamp")),
+  null,
+  "Dropping a different item on the same shop tile must not inherit the old item's cached price"
+);
+assert.equal(
+  matchCachedShopFloorPrice(cachedCandles!, parseItemDescription("a candle")),
+  null,
+  "Changed stack size must not inherit the old stack's cached price"
+);
+assert.equal(
+  matchCachedShopFloorPrice(cachedCandles!, parseItemDescription("3 candles (no charge)")),
+  null,
+  "Free/no-charge items must never inherit a shop price tag"
+);
+
+// 77. #floor-bar must shift cleanly clear of monsters occupying the south-adjacent row (Bug #44)
+const clearFloorPos = computeFloorBarPosition({
+  heroScreenX: 640,
+  heroScreenY: 410,
+  tilePx: 48,
+  barWidth: 220,
+  barHeight: 40,
+  viewportWidth: 1280,
+  viewportHeight: 820,
+  bottomSafe: 92,
+  heroX: 10,
+  heroY: 10,
+  monsters: [{ x: 10, y: 9 }],
+});
+assert.equal(Math.round(clearFloorPos.top), Math.round(410 + 48 * 0.65), "No south monster keeps default anchor");
+const combatFloorPos = computeFloorBarPosition({
+  heroScreenX: 640,
+  heroScreenY: 410,
+  tilePx: 48,
+  barWidth: 220,
+  barHeight: 40,
+  viewportWidth: 1280,
+  viewportHeight: 820,
+  bottomSafe: 92,
+  heroX: 10,
+  heroY: 10,
+  monsters: [{ x: 10, y: 11 }],
+});
+assert.ok(
+  combatFloorPos.top >= 410 + 48 * 1.5,
+  `Floor bar (${combatFloorPos.top}) must clear the entire south-adjacent monster tile`
+);
+const bottomEdgeCombatPos = computeFloorBarPosition({
+  heroScreenX: 640,
+  heroScreenY: 670,
+  tilePx: 48,
+  barWidth: 220,
+  barHeight: 40,
+  viewportWidth: 1280,
+  viewportHeight: 820,
+  bottomSafe: 92,
+  heroX: 10,
+  heroY: 10,
+  monsters: [{ x: 10, y: 11 }],
+});
+assert.ok(
+  bottomEdgeCombatPos.top < 670 - 48 * 0.5,
+  `Near bottom edge, floor bar (${bottomEdgeCombatPos.top}) should shift above the hero rather than cover the south monster`
+);
+
+// 78. Shop floor "(no charge)" must parse as Free status, never "Charges no charge" (Bug #45)
+const freeSword = parseItemDescription("a short sword (no charge)");
+assert.equal(freeSword.charges, null, "Shop '(no charge)' must not populate wand charges");
+assert.equal(freeSword.statusTag, "Free");
+const emptyWand = parseItemDescription("a wand of striking (no charges)");
+assert.equal(emptyWand.charges, "Empty", "Plural '(no charges)' should normalize to Empty");
+const chargedWand = parseItemDescription("a wand of striking (0:5)");
+assert.equal(chargedWand.charges, "0:5");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

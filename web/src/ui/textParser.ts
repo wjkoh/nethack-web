@@ -206,8 +206,10 @@ export function parseItemDescription(rawText: string): ParsedItem {
       if (priceMatch) price = parseInt(priceMatch[1], 10);
     } else if (low.includes("for sale") || (priceMatch && (low.includes("cost") || low.includes("each")))) {
       if (priceMatch) price = parseInt(priceMatch[1], 10);
-    } else if (/^\d+:\d+$/.test(inner) || /^no charge/i.test(inner)) {
-      charges = inner;
+    } else if (/^no charge$/i.test(inner)) {
+      if (!statusTag) statusTag = "Free";
+    } else if (/^\d+:\d+$/.test(inner) || /^no charges$/i.test(inner)) {
+      charges = /^no charges$/i.test(inner) ? "Empty" : inner;
     } else if (low.includes("weapon in") || low === "wielded") {
       statusTag = "Wielded";
       isEquipped = true;
@@ -277,6 +279,43 @@ export function parseItemDescription(rawText: string): ParsedItem {
     unpaid,
     price,
   };
+}
+
+export interface CachedShopFloorPrice {
+  itemName: string;
+  qty: number;
+  price: number;
+}
+
+/**
+ * Parse a NetHack shop floor inspection message like
+ *   "You see here 3 candles (for sale, 39 zorkmids)."
+ * into a normalized cache entry bound to the exact item name and stack size.
+ */
+export function parseShopFloorSaleMessage(rawMsg: string): CachedShopFloorPrice | null {
+  const m = rawMsg.trim().match(/^you see here (.+?)\s*\(for sale,\s*(\d+)\s*zorkmids?\)\.?$/i);
+  if (!m) return null;
+  const parsed = parseItemDescription(m[1]);
+  return {
+    itemName: parsed.name.toLowerCase(),
+    qty: parsed.qty,
+    price: parseInt(m[2], 10),
+  };
+}
+
+/**
+ * Return a cached shop floor price only when the item currently on the tile still matches
+ * the cached item name and stack count (and is not explicitly marked Free / no charge).
+ */
+export function matchCachedShopFloorPrice(
+  cached: CachedShopFloorPrice | undefined,
+  parsedItem: ParsedItem
+): number | null {
+  if (!cached) return null;
+  if (parsedItem.statusTag === "Free") return null;
+  if (cached.itemName !== parsedItem.name.toLowerCase()) return null;
+  if (cached.qty !== parsedItem.qty) return null;
+  return cached.price;
 }
 
 /**
