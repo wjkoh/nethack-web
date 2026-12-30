@@ -2,6 +2,7 @@ import { ALTAR_FLAG, LADDER_FLAG, MG_FLAGS, TERRAIN_TYP, WEB_TILE_NONE } from ".
 import type { MapCell } from "../engine/session";
 import { deltaToDirKey, isCellHostile, isCellMonster } from "../engine/pathfinding";
 import type { AtlasMeta } from "../render/webgl2";
+import { formatTileDisplayName } from "./textParser";
 
 export function describeAltar(terrainFlags: number): string {
   const alignBits = terrainFlags & ALTAR_FLAG.MASK;
@@ -832,7 +833,7 @@ export function buildTileContextActions(
         }
       );
       return {
-        title: fgName.replace(/\b\w/g, (c) => c.toUpperCase()),
+        title: formatTileDisplayName(fgName, cell.fgTile),
         subtitle: `Container · Distance ${dist}`,
         x: cell.x,
         y: cell.y,
@@ -850,7 +851,7 @@ export function buildTileContextActions(
       targetY: cell.y,
     });
     return {
-      title: fgName.replace(/\b\w/g, (c) => c.toUpperCase()),
+      title: formatTileDisplayName(fgName, cell.fgTile),
       subtitle: (cell.mgFlags & MG_FLAGS.OBJPILE) !== 0 ? "Item pile · Walk here to pick up" : `Item · Distance ${dist}`,
       x: cell.x,
       y: cell.y,

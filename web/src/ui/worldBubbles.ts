@@ -341,12 +341,53 @@ export function classifyMessageToWorldBubble(
   // 3b. Level-changing and hero-grabbing traps must follow the hero so they survive
   // immediate levelEpoch transitions (e.g. falling through a trap door or hole onto Dlvl+1)
   // instead of matching "door"/"trap" in Step 4 and getting pruned as stale old-floor bubbles.
+  // Require second-person phrasing so third-person monster falls ("The gnome falls into a pit!")
+  // do not hijack the hero's anchor.
+  const isHeroMsg = /\b(you|you're|your|yourself)\b/.test(low);
   if (
+    isHeroMsg &&
     /\b(trap\s*door|trapdoor|opens up under you|fall through|falls through|level teleporter|fall into a (?:spiked )?pit|bear trap closes on|caught in a bear trap)\b/.test(
       low
     )
   ) {
     return make(session.heroX, session.heroY, trimmed, "alert", 3, 3400, undefined, true);
+  }
+
+  // 3c. Third-person monster events (e.g. "The gnome falls into a pit!",
+  // "The gnomish wizard suddenly falls asleep!", "The air crackles around the gnomish wizard.")
+  // should anchor to the matching visible monster (when nearby) and never follow the hero.
+  const findMentionedMonster = (): { x: number; y: number } | null => {
+    if (!session.monsters || session.monsters.size === 0) return null;
+    let best: { x: number; y: number; d: number } | null = null;
+    for (const m of session.monsters.values()) {
+      const mName = (m.name || "").toLowerCase();
+      if (!mName || !low.includes(mName)) continue;
+      const d = Math.max(Math.abs(m.x - session.heroX), Math.abs(m.y - session.heroY));
+      if (d <= 10 && (!best || d < best.d)) {
+        best = { x: m.x, y: m.y, d };
+      }
+    }
+    return best ? { x: best.x, y: best.y } : null;
+  };
+  if (!isHeroMsg && /^(the|a|an|it)\s+/i.test(low)) {
+    const monAnchor = findMentionedMonster();
+    if (monAnchor) {
+      const isMonsterAlert =
+        /\b(falls into|pit|trap|asleep|sleep|casts a spell|zaps|drinks|reads|appears|angry|hostile|paralyz|frozen|blind|confus|stun|poison|stone|petrif)\b/.test(
+          low
+        );
+      return make(
+        monAnchor.x,
+        monAnchor.y,
+        trimmed,
+        isMonsterAlert ? "alert" : "lore",
+        2,
+        2200,
+        undefined,
+        false,
+        false
+      );
+    }
   }
 
   // 4. Boulder / Door / Fountain / Altar / Chest / Statue / Trap interaction -> Priority 3 over exact object
@@ -431,6 +472,10 @@ export function classifyMessageToWorldBubble(
     /\b(hungry|weak|faint|starv|satiated|pass out|unconscious|paralyz|frozen|asleep|sleep|wake|awaken|poison|petrif|turn to stone|slowing down|slime|blind|deaf|confus|stun|hallucin|ill|sick|lycan|were|polymorph|levitat|float|invisible|faster|slower|stronger|weaker|confident|welcome to experience|cursed|resist)\b/.test(low);
 
   if (isHazardOrRestrictionOrStatus) {
+    const isThirdPerson = !isHeroMsg && /^(the|a|an|it)\s+/i.test(low);
+    if (isThirdPerson) {
+      return make(session.heroX, session.heroY, trimmed, "alert", 2, 2200, undefined, false, false);
+    }
     const isHeroEvent =
       !lastTarget ||
       Math.max(Math.abs(lastTarget.x - session.heroX), Math.abs(lastTarget.y - session.heroY)) > 1 ||
@@ -441,7 +486,18 @@ export function classifyMessageToWorldBubble(
 
   // 8. Default-show all other genuine NetHack gameplay events (noise & redundant churn are already
   // filtered above, so no trap, damage, restriction, or status message can ever be silently dropped!)
-  return make(session.heroX, session.heroY, trimmed, "lore", 2, 2200, undefined, true);
+  const isThirdPersonLore = !isHeroMsg && /^(the|a|an|it)\s+/i.test(low);
+  return make(
+    session.heroX,
+    session.heroY,
+    trimmed,
+    "lore",
+    2,
+    2200,
+    undefined,
+    !isThirdPersonLore,
+    !isThirdPersonLore
+  );
 }
 
 const ESCAPE_RE =

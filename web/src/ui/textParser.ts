@@ -1196,6 +1196,91 @@ export function resolveEffectiveHudHP(
 }
 
 /**
+ * Format an atlas tile name for hover tooltips and right-click context headers
+ * without leaking NetHack's hidden unidentified-item identities.
+ *
+ * Atlas object tiles encode NetHack's objects.txt metadata as
+ * "<appearance> / <true identity>" (e.g. "gray / luckstone", "lamp / magic lamp",
+ * "bag / bag of holding", "ruby / gain ability", "ZELGO MER / enchant armor").
+ * Exposing the right-hand side spoils non-randomized items and misleads players
+ * on randomized classes. This helper strips everything after " / " and appends
+ * the proper generic noun ("Stone", "Gem", "Ring", "Amulet", "Potion", "Scroll",
+ * "Spellbook", "Wand") when the appearance is an adjective, material, or label.
+ */
+const SELF_NOUN_APPEARANCE_RE =
+  /\b(arrow|ya|star|spear|dagger|axe|sword|polearm|poleaxe|cleaver|sickle|hook|hammer|corbin|pick|staff|club|bow|hat|cap|helmet|mail|pall|mantelet|cloak|apron|cape|cope|cloth|shield|gloves|shoes|jackboots|boots|amulet|bag|key|candle|lamp|glass|orb|whistle|flute|horn|harp|drum|candelabrum|bell|venom|rock|ball|chain|strange|weapon|armor|ring|tool|food|potion|scroll|spellbook|wand|coin|gem)\b/i;
+
+const GRAY_STONE_ID_RE = /^(luckstone|loadstone|touchstone|flint)$/i;
+const GEM_ID_RE =
+  /^(dilithium crystal|diamond|ruby|jacinth|sapphire|black opal|emerald|turquoise|citrine|aquamarine|amber|topaz|jet|opal|chrysoberyl|garnet|amethyst|jasper|fluorite|obsidian|agate|jade|worthless piece of .+)$/i;
+
+export function formatTileDisplayName(rawName: string, tileId?: number): string {
+  const cleaned = rawName.replace(/,(male|female|nogender)$/i, "").trim();
+  if (!cleaned) return "Dungeon Tile";
+
+  const slashIdx = cleaned.indexOf(" / ");
+  if (slashIdx === -1) {
+    return titleCase(cleaned);
+  }
+
+  const appearance = cleaned.slice(0, slashIdx).trim();
+  const identity = cleaned.slice(slashIdx + 3).trim();
+  if (!appearance) return "Dungeon Tile";
+
+  if (/^generic\s+/i.test(identity) || SELF_NOUN_APPEARANCE_RE.test(appearance)) {
+    return appearance === "Amulet of Yendor" ? appearance : titleCase(appearance);
+  }
+
+  // Scrolls: tile IDs 1114..1156 or ALL-CAPS gibberish / "unlabeled" / "stamped"
+  const isScroll =
+    (typeof tileId === "number" && tileId >= 1114 && tileId <= 1156) ||
+    /^(unlabeled|stamped)$/i.test(appearance) ||
+    /^[A-Z0-9][A-Z0-9 ]+$/.test(appearance);
+  if (isScroll) {
+    if (/^unlabeled$/i.test(appearance)) return "Unlabeled Scroll";
+    if (/^stamped$/i.test(appearance)) return "Stamped Scroll";
+    return `Scroll Labeled ${appearance}`;
+  }
+
+  // Gray stones (luckstone, loadstone, touchstone, flint): tile IDs 1261..1264
+  if ((typeof tileId === "number" && tileId >= 1261 && tileId <= 1264) || GRAY_STONE_ID_RE.test(identity)) {
+    return `${titleCase(appearance)} Stone`;
+  }
+
+  // Gems & colored glass: tile IDs 1230..1260
+  if ((typeof tileId === "number" && tileId >= 1230 && tileId <= 1260) || GEM_ID_RE.test(identity)) {
+    return `${titleCase(appearance)} Gem`;
+  }
+
+  // Amulets: tile IDs 992..1002
+  if ((typeof tileId === "number" && tileId >= 992 && tileId <= 1002) || /^amulet\s+(?:of|versus)\b/i.test(identity)) {
+    return `${titleCase(appearance)} Amulet`;
+  }
+
+  // Rings: tile IDs 964..991
+  if (typeof tileId === "number" && tileId >= 964 && tileId <= 991) {
+    return `${titleCase(appearance)} Ring`;
+  }
+
+  // Potions: tile IDs 1088..1113
+  if (typeof tileId === "number" && tileId >= 1088 && tileId <= 1113) {
+    return `${titleCase(appearance)} Potion`;
+  }
+
+  // Spellbooks: tile IDs 1157..1200
+  if (typeof tileId === "number" && tileId >= 1157 && tileId <= 1200) {
+    return `${titleCase(appearance)} Spellbook`;
+  }
+
+  // Wands: tile IDs 1201..1225
+  if (typeof tileId === "number" && tileId >= 1201 && tileId <= 1225) {
+    return `${titleCase(appearance)} Wand`;
+  }
+
+  return titleCase(appearance);
+}
+
+/**
  * Classify a log message into a semantic visual category for the styled web message feed.
  */
 export function classifyLogCategory(rawMsg: string): "combat" | "loot" | "warn" | "system" {

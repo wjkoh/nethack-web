@@ -83,6 +83,7 @@ import {
   classifyDoWhatOption,
   classifyLogCategory,
   cleanMenuOption,
+  formatTileDisplayName,
   extractDeathCause,
   formatLogLine,
   isAttributesWindow,
@@ -4999,9 +5000,7 @@ glCanvas.addEventListener("mousemove", (e) => {
   const meta = renderer.getAtlasMeta();
   const tileMeta = cell.fgTile !== WEB_TILE_NONE ? meta?.tiles[cell.fgTile] : null;
   if (tileMeta) {
-    const clean = tileMeta.name
-      .replace(/,(male|female|nogender)$/i, "")
-      .replace(/\b\w/g, (c) => c.toUpperCase());
+    const clean = formatTileDisplayName(tileMeta.name, tileMeta.id);
     const petTag = (cell.mgFlags & MG_FLAGS.PET) !== 0 ? " · Pet" : "";
     const statueTag = (cell.mgFlags & MG_FLAGS.STATUE) !== 0 ? " · Statue" : "";
     tooltipEl.innerHTML = `<div class="inspect-name">${clean}${petTag}${statueTag}</div><div class="inspect-hint">Right-click for actions</div>`;

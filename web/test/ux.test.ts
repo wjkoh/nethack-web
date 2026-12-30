@@ -74,6 +74,7 @@ import {
   extractDeathCause,
   formatBubbleText,
   formatLogLine,
+  formatTileDisplayName,
   isAttributesWindow,
   isAutoFloorListWindow,
   isConductsWindow,
@@ -1787,5 +1788,51 @@ assert.equal(
   formatBubbleText("You have trouble lifting m - a dwarf corpse."),
   "You have trouble lifting a dwarf corpse."
 );
+
+// 74. Hover tooltips and right-click titles must never leak hidden unidentified-item identities from atlas.json
+assert.equal(formatTileDisplayName("gray / luckstone", 1261), "Gray Stone");
+assert.equal(formatTileDisplayName("gray / loadstone", 1262), "Gray Stone");
+assert.equal(formatTileDisplayName("lamp / magic lamp", 1019), "Lamp");
+assert.equal(formatTileDisplayName("bag / bag of holding", 1010), "Bag");
+assert.equal(formatTileDisplayName("Amulet of Yendor / cheap plastic imitation of the Amulet of Yendor", 1003), "Amulet of Yendor");
+assert.equal(formatTileDisplayName("ruby / gain ability", 1088), "Ruby Potion");
+assert.equal(formatTileDisplayName("ruby / conflict", 977), "Ruby Ring");
+assert.equal(formatTileDisplayName("ZELGO MER / enchant armor", 1114), "Scroll Labeled ZELGO MER");
+assert.equal(formatTileDisplayName("unlabeled / blank paper", 1156), "Unlabeled Scroll");
+assert.equal(formatTileDisplayName("copper / undead turning", 1212), "Copper Wand");
+assert.equal(formatTileDisplayName("white / worthless piece of white glass", 1252), "White Gem");
+assert.equal(formatTileDisplayName("circular / amulet of ESP", 992), "Circular Amulet");
+assert.equal(formatTileDisplayName("combat boots / speed boots", 957), "Combat Boots");
+const atlasPath = nodePath.resolve(process.cwd(), "web/public/assets/atlas.json");
+const atlasData = JSON.parse(fs.readFileSync(atlasPath, "utf8")) as {
+  tiles: Array<{ id: number; sheet: string; name: string }>;
+};
+for (const tile of atlasData.tiles) {
+  const formatted = formatTileDisplayName(tile.name, tile.id);
+  assert.ok(!formatted.includes("/"), `Tile ${tile.id} (${tile.name}) leaked slash spoiler: ${formatted}`);
+}
+
+// 75. Third-person monster trap/sleep/spell messages must anchor to the monster (or non-following tile) and never follow the hero
+const fakeMonSession = {
+  ...fakeSession,
+  monsters: new Map([
+    [1, { m_id: 1, x: 14, y: 11, name: "gnome", level: 1, hp: 6, hpmax: 6, flags: 0 }],
+    [2, { m_id: 2, x: 16, y: 9, name: "gnomish wizard", level: 3, hp: 14, hpmax: 14, flags: 0 }],
+  ]),
+} as unknown as Parameters<typeof classifyMessageToWorldBubble>[1];
+const gnomePit = classifyMessageToWorldBubble("The gnome falls into a pit!", fakeMonSession, 1000, fakeMeta, null);
+assert.ok(gnomePit);
+assert.equal(gnomePit.followHero, false, "Third-person monster pit fall must not follow the hero");
+assert.equal(gnomePit.persistent, false, "Third-person monster pit fall must not persist across turns");
+assert.equal(gnomePit.wx, 14);
+assert.equal(gnomePit.wy, 11);
+const wizSleep = classifyMessageToWorldBubble("The gnomish wizard suddenly falls asleep!", fakeMonSession, 1000, fakeMeta, null);
+assert.ok(wizSleep);
+assert.equal(wizSleep.followHero, false);
+assert.equal(wizSleep.wx, 16);
+assert.equal(wizSleep.wy, 9);
+const heroPit = classifyMessageToWorldBubble("You fall into a pit!", fakeMonSession, 1000, fakeMeta, null);
+assert.ok(heroPit);
+assert.equal(heroPit.followHero, true, "Hero pit fall must still follow the hero");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
