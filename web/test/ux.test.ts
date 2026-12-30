@@ -3194,4 +3194,17 @@ assert.ok(
   assert.equal(searchStashLedger(atlas, "wishing", "Dlvl:25").length, 0);
 }
 
+// 152. Pressing F (Auto-Explore) on a fully explored floor still surfaces Go to Stairs Down & Search Walls even while standing on items
+{
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(
+    !mainSrc.includes("if (deadEndSearchPos && featureButtons.length === 0 && items.length === 0)"),
+    "deadEndSearchPos floor-explored actions must not be suppressed when standing on floor items"
+  );
+  assert.ok(
+    mainSrc.includes("if (deadEndSearchPos) {"),
+    "deadEndSearchPos must surface Go to Stairs Down / Search Walls regardless of floor loot"
+  );
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

@@ -2627,7 +2627,8 @@ function renderFloorContextBar(): void {
   }
 
   // 8a. Dead-End / Floor-Explored Search Burst (after Auto-Explore finds no reachable unseen floor)
-  if (deadEndSearchPos && featureButtons.length === 0 && items.length === 0) {
+  // Always surface even when standing on floor items or another feature so pressing F on loot still offers Go to Stairs Down!
+  if (deadEndSearchPos) {
     const knownDown = findReachableSeenFeature(
       session.cells,
       { x: session.heroX, y: session.heroY },
@@ -2644,26 +2645,42 @@ function renderFloorContextBar(): void {
           shouldForbidDiagonalSqueeze(meta)
         )
       : null;
-    const hasReachableDown = Boolean(knownDown && (knownDown.x !== session.heroX || knownDown.y !== session.heroY));
-    const hasReachableUp = Boolean(knownUp && (knownUp.x !== session.heroX || knownUp.y !== session.heroY));
+    const hasReachableDown = Boolean(
+      knownDown &&
+        (knownDown.x !== session.heroX || knownDown.y !== session.heroY) &&
+        !featureButtons.some((b) => b.act.id === "desc")
+    );
+    const hasReachableUp = Boolean(
+      knownUp &&
+        (knownUp.x !== session.heroX || knownUp.y !== session.heroY) &&
+        !featureButtons.some((b) => b.act.id === "asc")
+    );
     if (!featureLabel) {
       featureLabel = hasReachableDown || hasReachableUp ? "Floor Explored" : "Dead End";
     }
-    featureButtons.push({
-      label: "Search Walls (5×)",
-      primary: true,
-      act: { id: "search_burst_5", label: "Search Walls (5×)", icon: "s", kind: "search_burst" },
-    });
+    prioritizeFeatureFirst = true;
     if (hasReachableDown) {
       featureButtons.push({
         label: "Go to Stairs Down",
+        primary: true,
         act: { id: "goto_down", label: "Go to Stairs Down", icon: ">", kind: "goto_feature", featureKind: "stairs_down" },
       });
-    } else if (hasReachableUp) {
       featureButtons.push({
-        label: "Go to Stairs Up",
-        act: { id: "goto_up", label: "Go to Stairs Up", icon: "<", kind: "goto_feature", featureKind: "stairs_up" },
+        label: "Search Walls (5×)",
+        act: { id: "search_burst_5", label: "Search Walls (5×)", icon: "s", kind: "search_burst" },
       });
+    } else {
+      featureButtons.push({
+        label: "Search Walls (5×)",
+        primary: true,
+        act: { id: "search_burst_5", label: "Search Walls (5×)", icon: "s", kind: "search_burst" },
+      });
+      if (hasReachableUp) {
+        featureButtons.push({
+          label: "Go to Stairs Up",
+          act: { id: "goto_up", label: "Go to Stairs Up", icon: "<", kind: "goto_feature", featureKind: "stairs_up" },
+        });
+      }
     }
   }
 
