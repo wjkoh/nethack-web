@@ -64,6 +64,7 @@ import {
 } from "../src/ui/inventory.ts";
 import {
   classifyMessageToWorldBubble,
+  computeHeroBubbleLiftMult,
   describeMovementRestriction,
   isWorldBubbleOutOfView,
   describeSilentZapOutcome,
@@ -1975,5 +1976,20 @@ const unidKey = findUnlockToolSlot([{ slot: "f", name: "Key", text: "f - a key" 
 assert.deepEqual(unidKey, { slot: "f", name: "Key" }, "Unidentified skeleton key ('a key') must enable Unlock Door");
 const monkeyFalsePos = findUnlockToolSlot([{ slot: "m", name: "Monkey Corpse", text: "m - a monkey corpse" }]);
 assert.equal(monkeyFalsePos, null, "Word boundary must prevent false positives like 'monkey'");
+
+// 82. Hero-anchored world bubbles must lift clear above monsters standing directly north of the hero (Bug #49)
+assert.equal(
+  computeHeroBubbleLiftMult(10, 10, [{ x: 10, y: 11 }, { x: 12, y: 9 }]),
+  0.96,
+  "Without a monster on the north-adjacent row, hero bubbles keep the compact 0.96 lift"
+);
+assert.ok(
+  computeHeroBubbleLiftMult(10, 10, [{ x: 10, y: 9 }]) >= 1.8,
+  "A monster directly north of the hero must lift hero bubbles clear of its sprite and HP bar"
+);
+assert.ok(
+  computeHeroBubbleLiftMult(10, 10, [{ x: 11, y: 9 }]) >= 1.8,
+  "A monster diagonally north-east of the hero must also lift hero bubbles clear"
+);
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

@@ -681,3 +681,21 @@ export function isWorldBubbleOutOfView(
   if (screenX < 28 || screenX > viewW - 28 || screenY < 48 || screenY > viewH - 64) return true;
   return false;
 }
+
+/**
+ * Compute the vertical lift multiplier for hero-anchored world bubbles so they
+ * never obscure a monster (or its HP bar) standing directly north of the hero
+ * at (heroX - 1..heroX + 1, heroY - 1).
+ */
+export function computeHeroBubbleLiftMult(
+  heroX: number,
+  heroY: number,
+  monsters: Iterable<{ x: number; y: number }>
+): number {
+  for (const m of monsters) {
+    if (m.y === heroY - 1 && Math.abs(m.x - heroX) <= 1) {
+      return 1.88;
+    }
+  }
+  return 0.96;
+}

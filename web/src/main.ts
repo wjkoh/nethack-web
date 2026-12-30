@@ -73,6 +73,7 @@ import {
 } from "./ui/inventory";
 import {
   classifyMessageToWorldBubble,
+  computeHeroBubbleLiftMult,
   describeMovementRestriction,
   describeSilentZapOutcome,
   isWorldBubbleOutOfView,
@@ -1561,7 +1562,10 @@ function syncWorldBubbles(nowMs: number): void {
     const w = el.offsetWidth || 180;
     const h = el.offsetHeight || 30;
     const clampedX = Math.max(w / 2 + 12, Math.min(window.innerWidth - w / 2 - 12, screen.x));
-    const liftMult = onHeroTile || directlySouthOfHero ? 0.96 : 0.62;
+    const liftMult =
+      onHeroTile || directlySouthOfHero
+        ? computeHeroBubbleLiftMult(session.heroX, session.heroY, session.monsters.values())
+        : 0.62;
     const desiredY = Math.max(h + 56, Math.min(window.innerHeight - 96, screen.y - screen.tilePx * liftMult));
 
     boxes.push({

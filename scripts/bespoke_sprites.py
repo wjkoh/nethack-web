@@ -8,10 +8,15 @@ directional 3/4 shading, crisp 1px obsidian outlines, and tailored emissive mask
 
 from __future__ import annotations
 
+import re
 from PIL import Image, ImageDraw
 
 TILE = 24
 OUTLINE = (10, 12, 19, 255)
+
+
+def _has_word(low: str, *words: str) -> bool:
+    return any(re.search(rf"\b{re.escape(w)}\b", low) is not None for w in words)
 
 
 def _clamp(v: float) -> int:
@@ -1255,21 +1260,31 @@ def maybe_paint_bespoke_sprite(
             return paint_blob_or_cube((84, 214, 232), cube=True)
         if "acid blob" in low or "quivering blob" in low:
             return paint_blob_or_cube((132, 232, 76), cube=False)
-        if "kobold" in low:
+        if _has_word(low, "ant", "beetle"):
+            is_fire = _has_word(low, "fire")
+            return paint_insect((216, 72, 42) if is_fire else (96, 72, 54), glow=(255, 116, 46) if is_fire else None)
+        if _has_word(low, "bee", "wasp", "hornet"):
+            return paint_insect((242, 196, 54), stripe=(36, 32, 42), winged=True)
+        if _has_word(low, "spider", "scorpion", "centipede"):
+            return paint_insect((88, 62, 108) if "spider" in low else (164, 92, 52))
+        if _has_word(low, "snake", "viper", "cobra", "python", "naga", "worm", "eel"):
+            col = (156, 78, 192) if "purple" in low else ((58, 168, 82) if _has_word(low, "snake", "naga") else (164, 118, 66))
+            return paint_serpent(col, (226, 186, 74), hood=_has_word(low, "cobra", "naga"))
+        if _has_word(low, "kobold"):
             tunic = (146, 56, 62) if "lord" in low or "shaman" in low else (112, 78, 52)
             return paint_humanoid_monster((134, 112, 74), tunic, (214, 172, 68), ears="horns", weapon="dagger")
-        if "goblin" in low:
+        if _has_word(low, "goblin", "hobgoblin"):
             return paint_humanoid_monster((74, 156, 78), (96, 72, 48), (186, 146, 72), ears="pointy", weapon="dagger")
         if "gnome" in low or "gnomish" in low:
             tunic = (84, 68, 168) if "wizard" in low else (54, 124, 156)
             return paint_humanoid_monster((226, 184, 144), tunic, (232, 188, 72), beard=(216, 216, 226), weapon="staff" if "wizard" in low else "dagger", crown="king" in low)
         if "dwarf" in low or "dwarv" in low:
             return paint_humanoid_monster((228, 184, 142), (146, 68, 56), (232, 188, 72), beard=(168, 96, 46), weapon="axe", crown="king" in low)
-        if "orc" in low or "uruk" in low:
+        if _has_word(low, "orc", "orcish", "uruk", "olog"):
             return paint_humanoid_monster((76, 122, 72), (68, 74, 92), (188, 54, 64), ears="pointy", weapon="sword")
         if "shopkeeper" in low:
             return paint_humanoid_monster((232, 192, 148), (46, 118, 86), (244, 202, 78), beard=(172, 156, 134), weapon="staff")
-        if "watchman" in low or "watch captain" in low or "guard" in low or "soldier" in low:
+        if _has_word(low, "watchman", "guard", "soldier", "sergeant", "lieutenant", "captain") or "watch captain" in low:
             return paint_humanoid_monster((228, 188, 144), (156, 172, 196), (232, 188, 72), weapon="sword")
         if "nymph" in low:
             return paint_humanoid_monster((238, 206, 172), (62, 188, 142), (246, 216, 112), ears="pointy", weapon="none")
@@ -1285,7 +1300,7 @@ def maybe_paint_bespoke_sprite(
             return paint_humanoid_monster((216, 218, 226), robe, (224, 186, 82), weapon="scythe", glow_eyes=eye)
         if "zombie" in low or "skeleton" in low or "ghoul" in low:
             return paint_humanoid_monster((184, 198, 176), (72, 78, 92), (124, 132, 146), weapon="none", glow_eyes=(168, 242, 116))
-        if "vampire" in low:
+        if "vampire" in low or "vlad" in low:
             return paint_humanoid_monster((218, 220, 232), (124, 24, 44), (226, 184, 76), weapon="none", glow_eyes=(255, 58, 78))
         if "troll" in low or "ogre" in low:
             return paint_humanoid_monster((92, 138, 86), (112, 76, 48), (176, 134, 76), ears="horns", weapon="axe")
@@ -1296,13 +1311,6 @@ def maybe_paint_bespoke_sprite(
             return paint_dragon(sc, belly, eye)
         if "mimic" in low:
             return paint_container("chest")
-        if "ant" in low or "beetle" in low:
-            is_fire = "fire" in low
-            return paint_insect((216, 72, 42) if is_fire else (96, 72, 54), glow=(255, 116, 46) if is_fire else None)
-        if "bee" in low or "wasp" in low or "hornet" in low:
-            return paint_insect((242, 196, 54), stripe=(36, 32, 42), winged=True)
-        if "spider" in low or "scorpion" in low or "centipede" in low:
-            return paint_insect((88, 62, 108) if "spider" in low else (164, 92, 52))
         if "gas spore" in low:
             return paint_sphere((146, 212, 134), (92, 148, 86))
         if "freezing sphere" in low:
@@ -1320,9 +1328,6 @@ def maybe_paint_bespoke_sprite(
         if any(k in low for k in ("jaguar", "lynx", "panther", "tiger", "displacer")):
             coat = (48, 52, 68) if ("panther" in low or "displacer" in low) else (226, 146, 58)
             return paint_cat(coat, small=False)
-        if any(k in low for k in ("snake", "viper", "cobra", "python", "naga", "worm", "eel")):
-            col = (156, 78, 192) if "purple" in low else ((58, 168, 82) if "snake" in low or "naga" in low else (164, 118, 66))
-            return paint_serpent(col, (226, 186, 74), hood=("cobra" in low or "naga" in low))
         if "vortex" in low:
             col = (244, 108, 42) if "fire" in low else ((134, 232, 255) if "ice" in low else ((184, 112, 246) if "energy" in low else (176, 188, 206)))
             return paint_elemental_or_vortex(col, vortex=True)
@@ -1333,7 +1338,7 @@ def maybe_paint_bespoke_sprite(
             return paint_mind_flayer()
         if "angel" in low or "archon" in low or "couatl" in low or "ki-rin" in low:
             return paint_demon_or_angel((236, 238, 246), (248, 242, 214), (96, 232, 255), angelic=True)
-        if any(k in low for k in ("balrog", "demon", "devil", "marilith", "vrock", "hezrou", "nalfeshnee", "succubus", "incubus", "imp", "manes", "pit fiend", "horned", "asmodeus", "baalzebub", "orcus", "demogorgon", "gargoyle")):
+        if _has_word(low, "balrog", "demon", "devil", "marilith", "vrock", "hezrou", "nalfeshnee", "succubus", "incubus", "imp", "manes", "horned", "asmodeus", "baalzebub", "orcus", "demogorgon", "gargoyle") or "pit fiend" in low:
             body = (126, 134, 152) if "gargoyle" in low else (186, 42, 54)
             return paint_demon_or_angel(body, (92, 34, 46) if "gargoyle" not in low else (92, 102, 118), (255, 198, 68), angelic=False)
         if any(k in low for k in ("ghost", "wraith", "shade", "barrow wight", "nazgul")):

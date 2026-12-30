@@ -163,6 +163,12 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 48. **Locked doors promoted `Kick Door` instead of `Unlock Door` when carrying an unidentified `"a key"`** (Turn 13441 on Main Dungeon `Dlvl:8`):
    - **Symptom**: `findUnlockToolSlot` in `web/src/ui/contextBubble.ts` only matched `skeleton key` and `master key`, missing NetHack's unidentified skeleton key description (`"f - a key"`).
    - **Fix**: Added `\bkey\b` to `findUnlockToolSlot` and added regression test #81 in `web/test/ux.test.ts`.
+49. **Hero-anchored world bubbles obscured monsters directly north of the hero and intercepted hover tooltips** (Turns 13586 and 13751 on `Dlvl:9` Gargoyle and `Dlvl:8` Soldier Ants, screenshot `bug49_50_proof.png`):
+   - **Symptom**: Hero bubbles anchored at `liftMult = 0.96` with `pointer-events: auto` sat directly over `(hx, hy-1)`, completely hiding north-adjacent enemies and blocking mouse hover tooltips over them.
+   - **Fix**: Added `computeHeroBubbleLiftMult` in `web/src/ui/worldBubbles.ts` (lifting hero bubbles to `1.88×` whenever any live monster occupies `(hx-1..hx+1, hy-1)`), switched `.world-bubble` in `web/src/ui/styles.css` to `pointer-events: none` (preserving `pointer-events: auto` on `.world-bubble-btn`), and added regression test #82 in `web/test/ux.test.ts`.
+50. **Monster sprite substring collisions painted `Soldier Ant` as a human soldier, all `Giants` / `Panthers` / `Sergeants` as insects, `Guardian Naga` as a human guard, `Orcus` as an orc, and `Vlad the Impaler` as a demon** (Turn 13738 on `Dlvl:8`, screenshot `bug49_50_proof.png`):
+   - **Symptom**: `scripts/bespoke_sprites.py` used bare substring checks (`"soldier" in low`, `"guard" in low`, `"ant" in low`, `"orc" in low`, `"imp" in low`) in wrong precedence order, causing 27 monster species (54 atlas slots) to render with the wrong creature art.
+   - **Fix**: Added word-boundary `_has_word` matching and reordered insect, serpent, vampire (`vlad`), soldier/sergeant/lieutenant, and demon (`orcus`) dispatch rules in `scripts/bespoke_sprites.py`, regenerated `web/public/assets/atlas-diffuse.png`, `atlas-emissive.png`, and `atlas.json`, and verified all 1,522 slots pass `audit_upstream.py --check`.
 
 ## Playthrough Chronicle
 
