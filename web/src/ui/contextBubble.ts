@@ -72,13 +72,13 @@ export interface UnlockToolMatch {
 }
 
 /**
- * Find the best unlocking tool in the hero's inventory (skeleton/master key > lock pick > credit card).
+ * Find the best unlocking tool in the hero's inventory (skeleton/master/unidentified key > lock pick > credit card).
  */
 export function findUnlockToolSlot(
   items: ReadonlyArray<{ slot: string; name?: string; text?: string }>
 ): UnlockToolMatch | null {
   const priorities: RegExp[] = [
-    /\b(skeleton key|master key)\b/i,
+    /\b(skeleton key|master key|key)\b/i,
     /\block pick\b/i,
     /\bcredit card\b/i,
   ];

@@ -1970,4 +1970,10 @@ const disarmBear = findAdjacentDisarmableTrap(
 );
 assert.ok(disarmBear && disarmBear.name === "Bear Trap", "Bear traps remain disarmable via one-press Untrap");
 
+// 81. findUnlockToolSlot must recognize unidentified "key" as well as "skeleton key" (Bug #48)
+const unidKey = findUnlockToolSlot([{ slot: "f", name: "Key", text: "f - a key" }]);
+assert.deepEqual(unidKey, { slot: "f", name: "Key" }, "Unidentified skeleton key ('a key') must enable Unlock Door");
+const monkeyFalsePos = findUnlockToolSlot([{ slot: "m", name: "Monkey Corpse", text: "m - a monkey corpse" }]);
+assert.equal(monkeyFalsePos, null, "Word boundary must prevent false positives like 'monkey'");
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

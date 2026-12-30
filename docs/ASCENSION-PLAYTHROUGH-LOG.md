@@ -160,6 +160,9 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 47. **`#floor-bar` promoted `Rust Trap | Untrap` on non-disarmable traps, failing with `"You cannot disable that trap."`** (Turn 13200 on Main Dungeon `Dlvl:4`):
    - **Symptom**: `DISARMABLE_TRAP_RE` in `web/src/ui/contextBubble.ts` listed five trap types that NetHack's `#untrap` rejects (`rust trap`, `rolling boulder trap`, `falling rock trap`, `sleeping gas trap`, `fire trap`).
    - **Fix**: Restricted `DISARMABLE_TRAP_RE` strictly to the six floor trap types `#untrap` can actually disarm (`bear trap`, `dart trap`, `arrow trap`, `land mine`, `squeaky board`, `spider web`), and added regression test #80 in `web/test/ux.test.ts`.
+48. **Locked doors promoted `Kick Door` instead of `Unlock Door` when carrying an unidentified `"a key"`** (Turn 13441 on Main Dungeon `Dlvl:8`):
+   - **Symptom**: `findUnlockToolSlot` in `web/src/ui/contextBubble.ts` only matched `skeleton key` and `master key`, missing NetHack's unidentified skeleton key description (`"f - a key"`).
+   - **Fix**: Added `\bkey\b` to `findUnlockToolSlot` and added regression test #81 in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 
