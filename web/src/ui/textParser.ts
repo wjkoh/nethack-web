@@ -162,6 +162,34 @@ export function rewriteIdentifyPrinv(rawMsg: string): string | null {
 const ENCUMBERED_PICKUP_RE =
   /^You have (a little trouble|trouble|much trouble|extreme difficulty) (lifting|removing)\s+[A-Za-z$]\s*-\s+(.+?)\.?$/i;
 
+const INLINE_PRINV_RE = /^(.+?[!?.:])\s+[A-Za-z$]\s*-\s+(.+?)\.?$/i;
+
+function formatInlinePrinv(rawText: string): string | null {
+  const low = rawText.toLowerCase();
+  if (low.startsWith("you read:") || low.startsWith("you feel the words:")) {
+    return null;
+  }
+  const m = rawText.match(INLINE_PRINV_RE);
+  if (!m) return null;
+  const lead = m[1].trim();
+  const item = parseItemDescription(m[2]);
+  const label = item.qty > 1 ? `${item.qty}× ${item.name}` : item.name;
+  if (
+    /^you catch\b/i.test(lead) &&
+    !item.buc &&
+    !item.enchant &&
+    lead.toLowerCase().includes(item.name.toLowerCase())
+  ) {
+    return lead;
+  }
+  const parts: string[] = [];
+  if (item.buc === "blessed") parts.push("Blessed");
+  else if (item.buc === "cursed") parts.push("Cursed");
+  if (item.enchant) parts.push(item.enchant);
+  parts.push(label);
+  return `${lead} ${parts.join(" ")}`;
+}
+
 /**
  * Format a raw Chronicle Log line into clean human text without terminal inventory slot prefixes.
  */
@@ -179,6 +207,10 @@ export function formatLogLine(rawMsg: string, modernMode = false): string {
   const m = t.match(PRINV_RE);
   if (m) {
     return formatPrinvAction(m[1]);
+  }
+  const inlinePrinv = formatInlinePrinv(t);
+  if (inlinePrinv) {
+    return inlinePrinv;
   }
   return t;
 }
@@ -708,6 +740,10 @@ export function formatBubbleText(rawMsg: string): string {
   const prinvMatch = t.match(PRINV_RE);
   if (prinvMatch) {
     return formatPrinvAction(prinvMatch[1]);
+  }
+  const inlinePrinv = formatInlinePrinv(t);
+  if (inlinePrinv) {
+    return inlinePrinv;
   }
 
   // Never truncate or rewrite floor engravings, headstones, or tutorial signs!
@@ -1252,7 +1288,7 @@ export function resolveEffectiveHudHP(
     /ascend to the status|demigod|immortality|went to your reward|escaped the dungeon|permits you to live|gains dominion|\bquit\b/i.test(
       `${exitBanner || ""} ${tail.join(" ")}`
     );
-  const diedInTail = tail.some((m) => /\byou die\b|\byou turn to stone\b|\byou are dead\b|\bdrowns? you\b|\bchokes? you\b|\bsuffocates?\b|\bstarves?\b/i.test(m));
+  const diedInTail = tail.some((m) => /\byou die\b|\byou (?:have )?turn(?:ed)? to stone\b|\byou are (?:dead|a statue)\b|\bdrowns? you\b|\bchokes? you\b|\bsuffocates?\b|\bstarves?\b/i.test(m));
   if (!quitOrWin && (diedInTail || isDisclosure)) {
     return [0, hpMax];
   }

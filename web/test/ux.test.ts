@@ -2870,4 +2870,34 @@ assert.ok(
   );
 }
 
+// 132. Inline trailing prinv() echo ("You catch the dagger! s - a dagger.") strips slot prefix (Bug #94)
+{
+  assert.equal(formatBubbleText("You catch the dagger! s - a dagger."), "You catch the dagger!");
+  assert.equal(formatLogLine("You catch the dagger! s - a dagger."), "You catch the dagger!");
+  assert.equal(
+    formatBubbleText("You catch the dagger! f - a blessed +2 dagger."),
+    "You catch the dagger! Blessed +2 Dagger"
+  );
+  assert.equal(
+    formatLogLine("You catch the potion! k - a blessed potion of healing."),
+    "You catch the potion! Blessed Potion of Healing"
+  );
+  assert.equal(
+    formatBubbleText("You read: \"a - Elbereth\"."),
+    "You read: \"a - Elbereth\"."
+  );
+}
+
+// 133. Petrification death ("You have turned to stone." / "You are a statue.") keeps HUD HP at 0/hpMax (Bug #95)
+{
+  const [hpStone, maxStone] = resolveEffectiveHudHP(
+    99,
+    136,
+    ["Your limbs have turned to stone.", "You have turned to stone.", "You are a statue."],
+    "Dungeon Messages"
+  );
+  assert.equal(hpStone, 0);
+  assert.equal(maxStone, 136);
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
