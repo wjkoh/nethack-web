@@ -199,8 +199,32 @@ export function buildVerbsForItem(category: string, text: string, slot: string):
   if (["Potions", "Scrolls", "Wands", "Spellbooks", "Jewelry", "Tools"].includes(category)) {
     verbs.push({ label: "Call / Name", hint: "C", keys: `Co${slot}` });
   }
+  verbs.push({ label: "Rename", hint: "c", keys: `Ci${slot}` });
   verbs.push({ label: "Drop", hint: "d", keys: `d${slot}` });
   return verbs;
+}
+
+/**
+ * Find inventory/menu slots whose visible (name, customLabel) collides with at least one other
+ * entry in the same list so Modern mode can surface NetHack's persistent slot ID ("Slot f")
+ * strictly on duplicates without cluttering unique items.
+ */
+export function findDuplicateItemSlots(
+  items: ReadonlyArray<{ slot: string; name: string; customLabel?: string | null }>
+): Set<string> {
+  const counts = new Map<string, number>();
+  for (const it of items) {
+    if (!it.slot) continue;
+    const key = `${it.name.trim().toLowerCase()}::${(it.customLabel || "").trim().toLowerCase()}`;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  const dups = new Set<string>();
+  for (const it of items) {
+    if (!it.slot) continue;
+    const key = `${it.name.trim().toLowerCase()}::${(it.customLabel || "").trim().toLowerCase()}`;
+    if ((counts.get(key) || 0) > 1) dups.add(it.slot);
+  }
+  return dups;
 }
 
 export function parseInventoryItems(rawItems: ReadonlyArray<MenuItemEvent>): InventoryItemModel[] {

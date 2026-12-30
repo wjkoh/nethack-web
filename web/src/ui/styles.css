@@ -1324,6 +1324,8 @@ button.kbd-focus {
 .pill-enchant { background: rgba(255, 190, 85, 0.16); border: 1px solid rgba(255, 190, 85, 0.55); color: var(--accent-gold); }
 .pill-qty { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.25); color: var(--text-main); }
 .pill-empty { background: rgba(120, 130, 148, 0.12); border: 1px solid rgba(120, 130, 148, 0.3); color: #8c99b0; }
+.pill-slot { background: rgba(180, 198, 224, 0.13); border: 1px solid rgba(180, 198, 224, 0.36); color: #d5e2f5; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.pill-named { background: rgba(88, 208, 240, 0.16); border: 1px solid rgba(88, 208, 240, 0.48); color: #9de8ff; }
 
 .menu-opt-body {
   display: flex;

@@ -84,6 +84,7 @@ import {
   shouldHideFloorBarForOverlay,
 } from "./ui/contextBubble";
 import {
+  findDuplicateItemSlots,
   isEdibleItemName,
   isHeroWearingGloves,
   isPetrifyingCorpseName,
@@ -1826,7 +1827,7 @@ function positionFloorBar(): void {
   floorBarEl.style.top = `${anchor.top}px`;
 }
 
-function renderParsedItemBlock(item: ParsedItem): HTMLElement {
+function renderParsedItemBlock(item: ParsedItem, duplicateSlot?: string | null): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = "inv-item-text";
 
@@ -1845,6 +1846,16 @@ function renderParsedItemBlock(item: ParsedItem): HTMLElement {
     badges.appendChild(sp);
   };
 
+  if (duplicateSlot && controlMode === "modern") {
+    addPill(
+      `Slot ${duplicateSlot}`,
+      "pill-slot",
+      `Inventory slot ${duplicateSlot} — stays pinned to this exact item across turns`
+    );
+  }
+  if (item.customLabel) {
+    addPill(item.customLabel, "pill-named", `Named "${item.customLabel}"`);
+  }
   if (item.statusTag) addPill(item.statusTag, item.isEquipped ? "pill-equipped" : "pill-uncursed");
   if (item.unpaid) {
     addPill(item.price !== null ? `Unpaid · ${item.price} Au` : "Unpaid", "pill-shop");
@@ -2052,6 +2063,9 @@ function renderInventoryDrawer(): void {
   }
 
   const meta = renderer.getAtlasMeta();
+  const invDupSlots = findDuplicateItemSlots(
+    items.map((it) => ({ slot: it.slot, name: it.parsed.name, customLabel: it.parsed.customLabel }))
+  );
   for (const item of visible) {
     const card = document.createElement("div");
     const isExp = expandedInvSlot === item.slot;
@@ -2061,7 +2075,7 @@ function renderInventoryDrawer(): void {
     top.className = "inv-item-top";
     top.appendChild(makeKeycapEl(item.slot, "slot-keycap classic-only"));
     top.appendChild(makeTileSpriteEl(item.tileId, meta));
-    top.appendChild(renderParsedItemBlock(item.parsed));
+    top.appendChild(renderParsedItemBlock(item.parsed, invDupSlots.has(item.slot) ? item.slot : null));
     card.appendChild(top);
 
     card.onclick = () => {
@@ -2784,6 +2798,12 @@ function renderFloorContextBar(): void {
       const sp = document.createElement("span");
       sp.textContent = formatItemStackLabel(parsed);
       chip.appendChild(sp);
+      if (parsed.customLabel) {
+        const nm = document.createElement("span");
+        nm.className = "pill pill-named";
+        nm.textContent = parsed.customLabel;
+        chip.appendChild(nm);
+      }
       if (isPetrifyingCorpseName(fi.name)) {
         const warn = document.createElement("span");
         warn.className = "pill pill-cursed";
@@ -3106,11 +3126,14 @@ function renderPromptModal(req: InputRequest): void {
           empty.textContent = "No matching items in your pack.";
           list.appendChild(empty);
         } else {
+          const candDupSlots = findDuplicateItemSlots(
+            candidates.map((c) => ({ slot: c.slot, name: c.parsed.name, customLabel: c.parsed.customLabel }))
+          );
           for (const item of candidates) {
             const btn = document.createElement("button");
             btn.className = "menu-item-btn";
             btn.appendChild(makeTileSpriteEl(item.tileId, atlas));
-            btn.appendChild(renderParsedItemBlock(item.parsed));
+            btn.appendChild(renderParsedItemBlock(item.parsed, candDupSlots.has(item.slot) ? item.slot : null));
             btn.onclick = () => {
               if (/\bzap\b/i.test(metaYn.title)) markZapAttempt();
               session.sendKey(item.slot);
@@ -3693,6 +3716,24 @@ function renderPromptModal(req: InputRequest): void {
         return;
       }
 
+      // Pre-compute duplicate slots across selectable item rows so identical-looking items
+      // in Centered Bag (E), Zap, Drop, Loot, and Put-In menus show persistent Slot badges!
+      const menuItemRowsForDups: Array<{ slot: string; name: string; customLabel?: string | null }> = [];
+      for (const it of menu?.items || []) {
+        if (it.id === 0 || how === 0 || !it.accel) continue;
+        const hasExp = it.tileId !== WEB_TILE_NONE;
+        const tid = hasExp ? it.tileId : resolveItemTileId(meta, it.text);
+        const opt = cleanMenuOption(it.text, hasExp || (tid !== null && looksLikeItemLine(it.text)));
+        if (opt.parsedItem) {
+          menuItemRowsForDups.push({
+            slot: String.fromCharCode(it.accel),
+            name: opt.parsedItem.name,
+            customLabel: opt.parsedItem.customLabel,
+          });
+        }
+      }
+      const menuDupSlots = findDuplicateItemSlots(menuItemRowsForDups);
+
       for (const it of menu?.items || []) {
         if (it.id === 0 || how === 0) {
           if (shouldHideTerminalHint(it.text)) continue;
@@ -3736,7 +3777,10 @@ function renderPromptModal(req: InputRequest): void {
           }
           const opt = cleanMenuOption(it.text, hasExplicitTile || (resolvedTid !== null && looksLikeItemLine(it.text)));
           if (opt.parsedItem) {
-            btn.appendChild(renderParsedItemBlock(opt.parsedItem));
+            const slotCh = it.accel ? String.fromCharCode(it.accel) : "";
+            btn.appendChild(
+              renderParsedItemBlock(opt.parsedItem, slotCh && menuDupSlots.has(slotCh) ? slotCh : null)
+            );
           } else {
             const body = document.createElement("div");
             body.className = "menu-opt-body";
@@ -4245,13 +4289,16 @@ function showDeathSummaryModal(_exitCode: number): void {
         ? `Identified Possessions (${finalItems.length})`
         : `Final Possessions (${finalItems.length})`;
       el.appendChild(invHdr);
+      const morgueDupSlots = findDuplicateItemSlots(
+        finalItems.map((it) => ({ slot: it.slot, name: it.parsed.name, customLabel: it.parsed.customLabel }))
+      );
       const invBox = document.createElement("div");
       invBox.className = "morgue-inv-grid";
       for (const it of finalItems) {
         const row = document.createElement("div");
         row.className = "morgue-inv-row";
         row.appendChild(makeTileSpriteEl(it.tileId, meta));
-        row.appendChild(renderParsedItemBlock(it.parsed));
+        row.appendChild(renderParsedItemBlock(it.parsed, morgueDupSlots.has(it.slot) ? it.slot : null));
         invBox.appendChild(row);
       }
       el.appendChild(invBox);

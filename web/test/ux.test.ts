@@ -70,6 +70,7 @@ import {
 import {
   buildVerbsForItem,
   classifyItemCategory,
+  findDuplicateItemSlots,
   isCannibalisticCorpseName,
   isEdibleItemName,
   isHeroWearingGloves,
@@ -3023,6 +3024,34 @@ assert.ok(
   });
   const negWand = parseItemDescription("d - a wand of wishing (-1:0)");
   assert.equal(negWand.charges, "-1:0");
+}
+
+// 145. Duplicate-item persistent slot disambiguation, named tag pill extraction, and 1-click Rename verb
+{
+  const namedBag = parseItemDescription("H - an uncursed sack named Main Loot");
+  assert.equal(namedBag.name, "Sack");
+  assert.equal(namedBag.customLabel, "Main Loot");
+  assert.equal(namedBag.buc, "uncursed");
+
+  const dupSet = findDuplicateItemSlots([
+    { slot: "a", name: "Excalibur", customLabel: null },
+    { slot: "f", name: "Glass Wand", customLabel: null },
+    { slot: "k", name: "Glass Wand", customLabel: null },
+    { slot: "H", name: "Sack", customLabel: "Main Loot" },
+    { slot: "M", name: "Sack", customLabel: null },
+  ]);
+  assert.equal(dupSet.has("a"), false, "Unique item should not show duplicate slot pill");
+  assert.equal(dupSet.has("f"), true, "First duplicate glass wand must show persistent slot f");
+  assert.equal(dupSet.has("k"), true, "Second duplicate glass wand must show persistent slot k");
+  assert.equal(dupSet.has("H"), false, "Custom-named sack is distinct from unnamed sack");
+  assert.equal(dupSet.has("M"), false, "Unnamed sack is distinct once the other sack is named");
+
+  const sackVerbs = buildVerbsForItem("Tools", "an uncursed sack", "H");
+  assert.ok(sackVerbs.some((v) => v.label === "Rename" && v.keys === "CiH"), "Bag items must include 1-click Rename verb");
+
+  const renameOpt = classifyDoWhatOption("Name this specific sack", "c", "Do what with the sack?");
+  assert.equal(renameOpt.label, "Rename");
+  assert.equal(renameOpt.tier, "secondary");
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

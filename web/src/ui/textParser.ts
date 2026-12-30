@@ -9,6 +9,7 @@ export type BucStatus = "blessed" | "uncursed" | "cursed" | null;
 export interface ParsedItem {
   raw: string;
   name: string;
+  customLabel: string | null;
   qty: number;
   buc: BucStatus;
   enchant: string | null;
@@ -316,18 +317,26 @@ export function parseItemDescription(rawText: string): ParsedItem {
     s = enchMatch[2].trim();
   }
 
-  // Preserve "called ..." or "named ..." player/artifact labels inside the display name
-  // so pickup bubbles and inventory rows never drop vital labels like "2 potions called water".
-  const namedMatch = s.match(/^(.*?)\s+(?:named|called)\s+(.+)$/i);
+  // Preserve "called ..." (item-type label) inside display name and extract "named ..." (individual
+  // object christening like "a sack named Loot") as a dedicated customLabel badge!
+  let customLabel: string | null = null;
+  const namedMatch = s.match(/^(.*?)\s+(named|called)\s+(.+)$/i);
   if (namedMatch) {
     const basePart = namedMatch[1].trim();
-    const labelPart = namedMatch[2].trim();
-    s = basePart ? `${basePart} (${labelPart})` : labelPart;
+    const kindWord = namedMatch[2].toLowerCase();
+    const labelPart = namedMatch[3].trim();
+    if (kindWord === "named" && basePart && labelPart) {
+      s = basePart;
+      customLabel = labelPart;
+    } else {
+      s = basePart ? `${basePart} (${labelPart})` : labelPart;
+    }
   }
 
   return {
     raw: rawText,
     name: titleCase(s || rawText),
+    customLabel,
     qty,
     buc,
     enchant,
@@ -1183,7 +1192,13 @@ export function classifyDoWhatOption(
   if (low.startsWith("break this wand")) {
     return { label: "Break Wand", tier: "more", rank: 47 };
   }
-  if (accelChar === "c" || accelChar === "C" || low.includes("name ") || low.includes("call ")) {
+  if (
+    accelChar === "c" ||
+    /^(?:name|rename or un-name)\s+(?:this specific|this stack of|the)\b/i.test(low)
+  ) {
+    return { label: "Rename", tier: "secondary", rank: 11 };
+  }
+  if (accelChar === "C" || low.includes("name ") || low.includes("call ")) {
     return { label: stripped, tier: "more", rank: 42 };
   }
 
