@@ -43,6 +43,20 @@ import {
 import { DungeonAudio } from "./render/audio";
 import { WebGL2DungeonRenderer, type RenderMode } from "./render/webgl2";
 import {
+  ReplayRecorder,
+  createReplaySessionView,
+  decodeReplayBytes,
+  encodeReplayBlob,
+  reconstructSessionViewAt,
+} from "./replay/recorder";
+import { buildDirectorTimeline } from "./replay/director";
+import {
+  drawReplayCinemaOverlay,
+  exportReplayVideo,
+  triggerBlobDownload,
+} from "./replay/exporter";
+import type { ReplayPacingMode } from "./replay/types";
+import {
   buildInventoryQuickUseYnAuto,
   buildTileContextActions,
   classifyFloorContainers,
@@ -187,6 +201,9 @@ const modalCardEl = document.getElementById("modal-card")!;
 
 const audio = new DungeonAudio();
 const renderer = new WebGL2DungeonRenderer(glCanvas, hudCanvas);
+const replayRecorder = new ReplayRecorder();
+let replayPlaybackActive = false;
+let replayPacingMode: ReplayPacingMode = "smart";
 
 const STARTER_ROLES: ReadonlyArray<{
   role: string;
@@ -708,9 +725,13 @@ const session = new NetHackBrowserSession({
   onUpdate() {
     renderHud();
     renderMinimap();
+    if (!replayPlaybackActive) {
+      replayRecorder.captureIfChanged(session, performance.now());
+    }
   },
   onMessage(text) {
     if (isEngineNoiseMessage(text)) return;
+    replayRecorder.recordMessage(text);
     if (isRestoreFinishedMessage(text)) {
       let dismissedRestore = false;
       for (let i = worldBubbles.length - 1; i >= 0; i--) {
@@ -909,6 +930,14 @@ const session = new NetHackBrowserSession({
   },
   onZapEffect(fx) {
     renderer.addZapEffect(fx);
+    replayRecorder.recordZap({
+      x: fx.x,
+      y: fx.y,
+      tileId: fx.tileId,
+      kind: fx.kind,
+      label: fx.label,
+      color: fx.color,
+    });
     if (fx.seq === 0 && (fx.kind === "beam" || fx.kind === "explosion")) {
       audio.playWand();
     }
@@ -930,6 +959,7 @@ const session = new NetHackBrowserSession({
   },
   onCallout(c) {
     renderer.addCallout(c);
+    replayRecorder.recordCallout({ x: c.x, y: c.y, text: c.text, color: c.color });
     if (c.text === "MISS!") {
       audio.playMiss();
     } else if (c.text === "HIT!" || c.text === "SLAIN!") {
@@ -959,6 +989,7 @@ const session = new NetHackBrowserSession({
     renderer.spawnBurst(tx, ty, "#ffbe55", 3);
   },
   onExit(code, savedFiles) {
+    void replayRecorder.persistToIndexedDb();
     clearActionQueue();
     clearAllWorldBubbles();
     resetContextHints();
@@ -4115,6 +4146,10 @@ function showDeathSummaryModal(_exitCode: number): void {
 
     const actions = document.createElement("div");
     actions.className = "modal-actions";
+    const replayBtn = document.createElement("button");
+    replayBtn.id = "btn-morgue-replay";
+    replayBtn.textContent = "Replay & Export MP4";
+    replayBtn.onclick = () => showReplayModal();
     const copyBtn = document.createElement("button");
     copyBtn.textContent = ascended ? "Copy Ascension Record" : "Copy Morgue Report";
     copyBtn.onclick = () => {
@@ -4125,7 +4160,7 @@ function showDeathSummaryModal(_exitCode: number): void {
     againBtn.className = "active";
     againBtn.textContent = "New Descent";
     againBtn.onclick = () => showStartModal();
-    actions.append(copyBtn, againBtn);
+    actions.append(replayBtn, copyBtn, againBtn);
     el.appendChild(actions);
   });
 }
@@ -4172,14 +4207,19 @@ function showSaveExportModal(savedFiles: Record<string, Uint8Array>): void {
     resume.textContent = "Resume Saved Run";
     resume.onclick = () => {
       hideModal();
+      void replayRecorder.restoreFromIndexedDb(activeHeroName);
       session.start(["-u", activeHeroName]);
     };
+
+    const replayBtn = document.createElement("button");
+    replayBtn.textContent = "Replay & Export MP4";
+    replayBtn.onclick = () => showReplayModal(() => showSaveExportModal(savedFiles));
 
     const newRun = document.createElement("button");
     newRun.textContent = "New Game";
     newRun.onclick = () => showStartModal();
 
-    actions.append(newRun, dl, resume);
+    actions.append(newRun, replayBtn, dl, resume);
     el.appendChild(actions);
   });
 }
@@ -4308,6 +4348,7 @@ function showStartModal(notice?: string): void {
         activeHeroRaceRole = `${r.race} ${r.role}`;
         skipEndgameMessagePause = false;
         hideModal();
+        replayRecorder.reset(activeHeroName);
         const argv = isWizardQA
           ? ["-D", "-u", "root", "-p", r.role, "-r", r.race, "-@"]
           : ["-u", activeHeroName, "-p", r.role, "-r", r.race, "-@"];
@@ -4341,6 +4382,8 @@ function showStartModal(notice?: string): void {
       }
       activeHeroName = parsed.hero || activeHeroName;
       hideModal();
+      replayRecorder.heroName = activeHeroName;
+      void replayRecorder.restoreFromIndexedDb(activeHeroName);
       session.start(["-u", activeHeroName], files);
     };
 
@@ -4348,15 +4391,24 @@ function showStartModal(notice?: string): void {
     importBtn.textContent = "Import .nhsav";
     importBtn.onclick = () => importInput.click();
 
+    const replayBtn = document.createElement("button");
+    replayBtn.id = "btn-watch-replay";
+    replayBtn.textContent = "Watch Replay";
+    replayBtn.onclick = () => {
+      void replayRecorder.restoreFromIndexedDb().then(() => showReplayModal(() => showStartModal()));
+    };
+
     const resumeBtn = document.createElement("button");
     resumeBtn.textContent = "Resume Browser Save";
     resumeBtn.onclick = () => {
       activeHeroName = nameInput.value.trim() || "Astrid";
       hideModal();
+      replayRecorder.heroName = activeHeroName;
+      void replayRecorder.restoreFromIndexedDb(activeHeroName);
       session.start(["-u", activeHeroName]);
     };
 
-    actions.append(importInput, importBtn, resumeBtn);
+    actions.append(importInput, importBtn, replayBtn, resumeBtn);
     el.appendChild(actions);
   });
 }
@@ -4387,7 +4439,11 @@ function showSettingsModal(): void {
     const list = document.createElement("div");
     list.className = "settings-list";
 
-    const makeRow = (label: string, desc: string, buttons: Array<{ text: string; active: boolean; id?: string; onClick: () => void }>) => {
+    const makeRow = (
+      label: string,
+      desc: string,
+      buttons: Array<{ text: string; active: boolean; id?: string; navigates?: boolean; onClick: () => void }>
+    ) => {
       const row = document.createElement("div");
       row.className = "settings-row";
       const meta = document.createElement("div");
@@ -4409,7 +4465,7 @@ function showSettingsModal(): void {
         if (spec.active) b.classList.add("active");
         b.onclick = () => {
           spec.onClick();
-          renderBody(el);
+          if (!spec.navigates) renderBody(el);
         };
         seg.appendChild(b);
       }
@@ -4449,6 +4505,20 @@ function showSettingsModal(): void {
       },
     ]);
 
+    makeRow(
+      "Replay & Video Export",
+      `${replayRecorder.frames.length} turns recorded · Watch continuously or download client-side MP4.`,
+      [
+        {
+          text: "Replay Studio",
+          id: "btn-open-replay-studio",
+          active: false,
+          navigates: true,
+          onClick: () => showReplayModal(() => showSettingsModal()),
+        },
+      ]
+    );
+
     el.appendChild(list);
 
     const actions = document.createElement("div");
@@ -4459,6 +4529,320 @@ function showSettingsModal(): void {
     closeBtn.onclick = () => hideModal();
     actions.appendChild(closeBtn);
     el.appendChild(actions);
+  };
+
+  showModal(renderBody);
+}
+
+function showReplayModal(returnTo?: () => void): void {
+  hideContextBubble();
+  closeActionsDeck();
+  let playing = false;
+  let speedMult = 1;
+  let curIdx = Math.max(0, replayRecorder.frames.length - 1);
+  let playTimer: number | null = null;
+  let exporting = false;
+  let abortCtrl: AbortController | null = null;
+  const view = createReplaySessionView();
+
+  const stopPreview = () => {
+    playing = false;
+    if (playTimer !== null) {
+      window.clearTimeout(playTimer);
+      playTimer = null;
+    }
+    replayPlaybackActive = false;
+  };
+
+  const renderBody = (el: HTMLElement) => {
+    stopPreview();
+    el.innerHTML = "";
+    const frames = replayRecorder.frames;
+    const plan = buildDirectorTimeline(frames, replayPacingMode, 30);
+
+    const h = document.createElement("h3");
+    h.className = "modal-title";
+    h.textContent = "Replay Studio & Video Export";
+    el.appendChild(h);
+
+    const summary = document.createElement("p");
+    summary.className = "modal-subtitle";
+    summary.textContent =
+      frames.length > 0
+        ? `${frames.length} continuous turns recorded for ${replayRecorder.heroName} · Estimated ${plan.durationSec}s video (${plan.totalVideoFrames} frames @ 30 fps).`
+        : "No turns recorded yet in this session. Play a few turns or load a .nhrep file to watch or export an MP4 video.";
+    el.appendChild(summary);
+
+    const previewWrap = document.createElement("div");
+    previewWrap.className = "replay-preview-wrap";
+    const previewCanvas = document.createElement("canvas");
+    previewCanvas.className = "replay-preview-canvas";
+    previewCanvas.width = 640;
+    previewCanvas.height = 410;
+    previewWrap.appendChild(previewCanvas);
+    el.appendChild(previewWrap);
+
+    const pCtx = previewCanvas.getContext("2d", { alpha: false })!;
+    const drawPreviewAt = (idx: number) => {
+      if (frames.length === 0) {
+        pCtx.fillStyle = "#0a0d14";
+        pCtx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
+        pCtx.fillStyle = "#8a9bb8";
+        pCtx.font = "14px sans-serif";
+        pCtx.textAlign = "center";
+        pCtx.fillText("Load a .nhrep file or play turns to preview continuous WebGL2 replay", 320, 205);
+        pCtx.textAlign = "left";
+        return;
+      }
+      const clamped = Math.max(0, Math.min(frames.length - 1, idx));
+      curIdx = clamped;
+      const savedCamX = renderer.camX;
+      const savedCamY = renderer.camY;
+      const savedHover = renderer.hoverTile;
+      const savedPath = renderer.activePath;
+      replayPlaybackActive = true;
+      try {
+        reconstructSessionViewAt(frames, clamped, view, performance.now());
+        const f = frames[clamped];
+        renderer.camX = f.heroX;
+        renderer.camY = f.heroY;
+        renderer.hoverTile = null;
+        renderer.activePath = [];
+        renderer.render(view as unknown as NetHackBrowserSession, performance.now());
+        pCtx.fillStyle = "#0a0d14";
+        pCtx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
+        pCtx.drawImage(glCanvas, 0, 0, glCanvas.width, glCanvas.height, 0, 0, previewCanvas.width, previewCanvas.height);
+        pCtx.drawImage(hudCanvas, 0, 0, hudCanvas.width, hudCanvas.height, 0, 0, previewCanvas.width, previewCanvas.height);
+        const logSlice: string[] = [];
+        for (let k = Math.max(0, clamped - 6); k <= clamped; k++) {
+          if (frames[k].messages) logSlice.push(...frames[k].messages!);
+        }
+        drawReplayCinemaOverlay(
+          pCtx,
+          previewCanvas.width,
+          previewCanvas.height,
+          f,
+          logSlice.slice(-4),
+          f.caption ?? null,
+          frames.length > 1 ? clamped / (frames.length - 1) : 1
+        );
+      } finally {
+        renderer.camX = savedCamX;
+        renderer.camY = savedCamY;
+        renderer.hoverTile = savedHover;
+        renderer.activePath = savedPath;
+        if (!playing && !exporting) replayPlaybackActive = false;
+      }
+    };
+
+    // Scrubber + playback controls
+    const scrubRow = document.createElement("div");
+    scrubRow.className = "replay-controls-row";
+
+    const playBtn = document.createElement("button");
+    playBtn.id = "btn-replay-play";
+    playBtn.textContent = "Play";
+    playBtn.disabled = frames.length === 0;
+
+    const speedBtn = document.createElement("button");
+    speedBtn.textContent = `${speedMult}×`;
+    speedBtn.onclick = () => {
+      speedMult = speedMult === 1 ? 2 : speedMult === 2 ? 4 : 1;
+      speedBtn.textContent = `${speedMult}×`;
+    };
+
+    const slider = document.createElement("input");
+    slider.type = "range";
+    slider.className = "replay-slider";
+    slider.min = "0";
+    slider.max = String(Math.max(0, frames.length - 1));
+    slider.value = String(curIdx);
+    slider.disabled = frames.length === 0;
+
+    const frameBadge = document.createElement("span");
+    frameBadge.className = "replay-frame-badge";
+    const updateBadge = () => {
+      const f = frames[curIdx];
+      frameBadge.textContent = f ? `T${f.turn} · ${f.dlvl} (${curIdx + 1}/${frames.length})` : "0/0";
+      slider.value = String(curIdx);
+    };
+
+    slider.oninput = () => {
+      stopPreview();
+      playBtn.textContent = "Play";
+      drawPreviewAt(Number(slider.value));
+      updateBadge();
+    };
+
+    const stepPlayback = () => {
+      if (!playing || frames.length === 0) return;
+      drawPreviewAt(curIdx);
+      updateBadge();
+      if (curIdx >= frames.length - 1) {
+        stopPreview();
+        playBtn.textContent = "Play";
+        return;
+      }
+      const curBeat = frames[curIdx].beat;
+      const baseMs = curBeat === "milestone" ? 750 : curBeat === "clutch" ? 500 : curBeat === "combat" ? 170 : curBeat === "rest" ? 45 : 105;
+      curIdx++;
+      playTimer = window.setTimeout(stepPlayback, Math.max(25, Math.round(baseMs / speedMult)));
+    };
+
+    playBtn.onclick = () => {
+      if (playing) {
+        stopPreview();
+        playBtn.textContent = "Play";
+        return;
+      }
+      if (curIdx >= frames.length - 1) curIdx = 0;
+      playing = true;
+      playBtn.textContent = "Pause";
+      stepPlayback();
+    };
+
+    scrubRow.append(playBtn, speedBtn, slider, frameBadge);
+    el.appendChild(scrubRow);
+
+    // Pacing mode selector
+    const pacingRow = document.createElement("div");
+    pacingRow.className = "settings-row replay-pacing-row";
+    const pMeta = document.createElement("div");
+    pMeta.className = "settings-meta";
+    const pLabel = document.createElement("div");
+    pLabel.className = "settings-label";
+    pLabel.textContent = "Video Pacing";
+    const pDesc = document.createElement("div");
+    pDesc.className = "settings-desc";
+    pDesc.textContent = "Smart Pacing collapses rest spam and holds on bosses, artifacts, and low-HP moments.";
+    pMeta.append(pLabel, pDesc);
+
+    const pSeg = document.createElement("div");
+    pSeg.className = "settings-seg";
+    const modes: Array<{ id: ReplayPacingMode; label: string }> = [
+      { id: "smart", label: "Smart Pacing" },
+      { id: "realtime", label: "Real-Time" },
+      { id: "timelapse", label: "Fast Timelapse" },
+    ];
+    for (const m of modes) {
+      const b = document.createElement("button");
+      b.textContent = m.label;
+      if (replayPacingMode === m.id) b.classList.add("active");
+      b.onclick = () => {
+        replayPacingMode = m.id;
+        renderBody(el);
+      };
+      pSeg.appendChild(b);
+    }
+    pacingRow.append(pMeta, pSeg);
+    el.appendChild(pacingRow);
+
+    // Export status & progress bar
+    const statusBox = document.createElement("div");
+    statusBox.className = "replay-export-status hidden";
+    const statusText = document.createElement("div");
+    statusText.className = "replay-export-text";
+    const progTrack = document.createElement("div");
+    progTrack.className = "replay-prog-track";
+    const progFill = document.createElement("div");
+    progFill.className = "replay-prog-fill";
+    progTrack.appendChild(progFill);
+    statusBox.append(statusText, progTrack);
+    el.appendChild(statusBox);
+
+    // Hidden .nhrep file loader
+    const loadInput = document.createElement("input");
+    loadInput.type = "file";
+    loadInput.accept = ".nhrep,.gz,.json,application/gzip,application/json";
+    loadInput.className = "hidden";
+    loadInput.onchange = async () => {
+      const f = loadInput.files?.[0];
+      if (!f) return;
+      try {
+        const bytes = new Uint8Array(await f.arrayBuffer());
+        const parsed = await decodeReplayBytes(bytes);
+        replayRecorder.loadReplayFile(parsed);
+        curIdx = 0;
+        renderBody(el);
+      } catch (err) {
+        statusBox.classList.remove("hidden");
+        statusText.textContent = `Could not load replay: ${String(err)}`;
+      }
+    };
+
+    // Action footer
+    const actions = document.createElement("div");
+    actions.className = "modal-actions";
+
+    const loadBtn = document.createElement("button");
+    loadBtn.textContent = "Load .nhrep";
+    loadBtn.onclick = () => loadInput.click();
+
+    const saveLogBtn = document.createElement("button");
+    saveLogBtn.id = "btn-save-nhrep";
+    saveLogBtn.textContent = "Save .nhrep";
+    saveLogBtn.disabled = frames.length === 0;
+    saveLogBtn.onclick = async () => {
+      const { blob, ext } = await encodeReplayBlob(replayRecorder.toReplayFile());
+      const slug = (replayRecorder.heroName || "nethack").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      triggerBlobDownload(blob, `${slug}-replay.${ext}`);
+    };
+
+    const exportBtn = document.createElement("button");
+    exportBtn.id = "btn-export-mp4";
+    exportBtn.className = "active";
+    exportBtn.textContent = "Download MP4 Video";
+    exportBtn.disabled = frames.length === 0;
+    exportBtn.onclick = async () => {
+      if (exporting) return;
+      stopPreview();
+      exporting = true;
+      replayPlaybackActive = true;
+      abortCtrl = new AbortController();
+      exportBtn.disabled = true;
+      statusBox.classList.remove("hidden");
+      statusText.textContent = "Initializing client-side H.264 encoder…";
+      progFill.style.width = "2%";
+      try {
+        const res = await exportReplayVideo(frames, renderer, glCanvas, hudCanvas, {
+          mode: replayPacingMode,
+          fps: 30,
+          signal: abortCtrl.signal,
+          onProgress: (pct, detail) => {
+            progFill.style.width = `${pct}%`;
+            statusText.textContent = detail;
+          },
+        });
+        const slug = (replayRecorder.heroName || "nethack").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+        const lastDlvl = (frames[frames.length - 1]?.dlvl || "run").toLowerCase().replace(/[^a-z0-9]+/g, "");
+        const fname = `${slug}-${lastDlvl}-replay.${res.ext}`;
+        triggerBlobDownload(res.blob, fname);
+        const mb = (res.blob.size / (1024 * 1024)).toFixed(2);
+        statusText.textContent = `Downloaded ${fname} (${res.width}×${res.height}, ${res.durationSec}s, ${mb} MB, ${res.codec})`;
+      } catch (err) {
+        statusText.textContent = `Video export failed: ${err instanceof Error ? err.message : String(err)}`;
+      } finally {
+        exporting = false;
+        replayPlaybackActive = false;
+        exportBtn.disabled = frames.length === 0;
+        drawPreviewAt(curIdx);
+      }
+    };
+
+    const doneBtn = document.createElement("button");
+    doneBtn.textContent = "Done";
+    doneBtn.onclick = () => {
+      abortCtrl?.abort();
+      stopPreview();
+      if (returnTo) returnTo();
+      else hideModal();
+    };
+
+    actions.append(loadInput, loadBtn, saveLogBtn, exportBtn, doneBtn);
+    el.appendChild(actions);
+
+    drawPreviewAt(curIdx);
+    updateBadge();
   };
 
   showModal(renderBody);
@@ -5345,8 +5729,10 @@ async function boot(): Promise<void> {
   await renderer.loadAssets();
   showStartModal();
   const loop = (now: number) => {
-    renderer.render(session, now);
-    syncWorldBubbles(now);
+    if (!replayPlaybackActive) {
+      renderer.render(session, now);
+      syncWorldBubbles(now);
+    }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);

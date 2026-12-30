@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import nodePath from "node:path";
-import { ALTAR_FLAG, MG_FLAGS, WEB_MON, WEB_OP, WEB_TILE_NONE } from "../src/engine/protocol.ts";
+import { ALTAR_FLAG, BL_FIELD, MG_FLAGS, WEB_MON, WEB_OP, WEB_TILE_NONE } from "../src/engine/protocol.ts";
+import { buildDirectorTimeline, classifyReplayBeat } from "../src/replay/director.ts";
+import { Mp4VideoMuxer, buildAvcC, splitAnnexBNalus } from "../src/replay/mp4Muxer.ts";
+import {
+  ReplayRecorder,
+  createReplaySessionView,
+  reconstructSessionViewAt,
+} from "../src/replay/recorder.ts";
+import type { ReplayFrame } from "../src/replay/types.ts";
 import {
   classifyZapTile,
   diffConditionMask,
@@ -2304,5 +2312,180 @@ assert.equal(
   getRestAbortReason({ hp: 50, peakHp: 50, uhs: 0, hostileNearby: false, hazardMessage: "You wait calmly." }),
   null
 );
+
+// 107. Replay Director classifies beats and collapses rest spam while holding milestones/clutch moments
+const makeReplayFrame = (overrides: Partial<ReplayFrame>): ReplayFrame => ({
+  seq: 0,
+  dtMs: 120,
+  turn: 1,
+  dlvl: "Dlvl:1",
+  levelEpoch: 0,
+  heroTitle: "Astrid the Stripling",
+  heroX: 10,
+  heroY: 10,
+  prevHeroX: 10,
+  prevHeroY: 10,
+  hp: 100,
+  hpMax: 100,
+  pw: 10,
+  pwMax: 10,
+  ac: 4,
+  gold: 0,
+  xpLvl: 1,
+  condMask: 0,
+  hunger: "",
+  beat: "walk",
+  cells: [],
+  monsters: [],
+  ...overrides,
+});
+const f0 = makeReplayFrame({ seq: 0, turn: 100, dlvl: "Dlvl:14", hp: 100, hpMax: 100 });
+assert.equal(
+  classifyReplayBeat(f0, { ...f0, seq: 1, turn: 101, dlvl: "Dlvl:15" }).beat,
+  "milestone",
+  "Floor transitions must classify as milestone beats"
+);
+assert.equal(
+  classifyReplayBeat(f0, { ...f0, seq: 2, turn: 102, hp: 18, hpMax: 100 }).beat,
+  "clutch",
+  "HP drops below 28% must classify as clutch beats"
+);
+assert.equal(
+  classifyReplayBeat(f0, { ...f0, seq: 3, turn: 103, messages: ["From the murky depths, a hand reaches up to bless the sword — Excalibur!"] }).beat,
+  "milestone",
+  "Artifact forging messages must classify as milestone beats"
+);
+assert.equal(
+  classifyReplayBeat(f0, { ...f0, seq: 4, turn: 104 }).beat,
+  "rest",
+  "Stationary silent wait turns must classify as rest"
+);
+
+const spamRun: ReplayFrame[] = [
+  makeReplayFrame({ seq: 0, turn: 1, beat: "milestone", caption: "Entered Dlvl:14" }),
+  ...Array.from({ length: 40 }, (_, i) => makeReplayFrame({ seq: i + 1, turn: 2 + i, beat: "rest", hp: 40 + i })),
+  makeReplayFrame({ seq: 41, turn: 42, beat: "combat", caption: "You kill the wraith!" }),
+];
+const smartPlan = buildDirectorTimeline(spamRun, "smart", 30);
+assert.ok(
+  smartPlan.segments.length <= 10,
+  `Smart pacing must collapse 40 rest turns into a compact glide (got ${smartPlan.segments.length} segments)`
+);
+assert.ok(
+  smartPlan.segments[0].videoFrames >= 25,
+  "Smart pacing must hold milestone frames for ~0.9s+ readability"
+);
+const rtPlan = buildDirectorTimeline(
+  [makeReplayFrame({ seq: 0, dtMs: 10, beat: "walk" }), makeReplayFrame({ seq: 1, dtMs: 9000, beat: "walk" })],
+  "realtime",
+  30
+);
+assert.ok(rtPlan.segments[0].videoFrames >= 2, "Realtime mode clamps key-spam to readable minimum");
+assert.ok(rtPlan.segments[1].videoFrames <= 40, "Realtime mode trims long AFK pauses");
+
+// 108. ReplayRecorder captures compact cell diffs + periodic keyframes and reconstructs exact tiles
+const rec = new ReplayRecorder();
+rec.reset("Astrid");
+const fakeRecCells: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) => ({
+  x: i % MAP_COLS,
+  y: Math.floor(i / MAP_COLS),
+  fgTile: WEB_TILE_NONE,
+  bgTile: WEB_TILE_NONE,
+  ttyChar: 32,
+  color: 7,
+  mgFlags: 0,
+  seen: false,
+  visible: false,
+}));
+const fakeRecStatus = new Map<number, string>([
+  [BL_FIELD.TIME, "100"],
+  [BL_FIELD.LEVELDESC, "Dlvl:14"],
+  [BL_FIELD.AC, "-4"],
+  [BL_FIELD.GOLD, "500"],
+  [BL_FIELD.XP, "11"],
+  [BL_FIELD.TITLE, "Astrid the Woman-at-arms"],
+]);
+const fakeRecSession = {
+  running: true,
+  cells: fakeRecCells,
+  monsters: new Map(),
+  status: fakeRecStatus,
+  heroX: 20,
+  heroY: 10,
+  levelEpoch: 0,
+  condMask: 0,
+  getHP: (): [number, number] => [90, 118],
+  getPw: (): [number, number] => [16, 16],
+} as unknown as NetHackBrowserSession;
+
+fakeRecCells[10 * MAP_COLS + 20].bgTile = FLOOR_ID;
+fakeRecCells[10 * MAP_COLS + 20].seen = true;
+fakeRecCells[10 * MAP_COLS + 20].visible = true;
+assert.equal(rec.captureIfChanged(fakeRecSession, 1000), true);
+assert.equal(rec.frames[0].keyframe, true, "First recorded frame must be a keyframe");
+
+fakeRecStatus.set(BL_FIELD.TIME, "101");
+fakeRecSession.heroX = 21;
+fakeRecCells[10 * MAP_COLS + 21].bgTile = FLOOR_ID;
+fakeRecCells[10 * MAP_COLS + 21].seen = true;
+fakeRecCells[10 * MAP_COLS + 21].visible = true;
+assert.equal(rec.captureIfChanged(fakeRecSession, 1150), true);
+assert.equal(rec.frames[1].cells.length, 1, "Incremental frame must only store changed cells");
+
+const reconView = createReplaySessionView();
+reconstructSessionViewAt(rec.frames, 1, reconView, 2000);
+assert.equal(reconView.getCell(20, 10)?.bgTile, FLOOR_ID);
+assert.equal(reconView.getCell(21, 10)?.bgTile, FLOOR_ID);
+assert.equal(reconView.heroX, 21);
+
+// 109. Pure-TS ISO-BMFF Mp4VideoMuxer builds valid fast-start ftyp -> moov -> mdat container
+const fakeSps = new Uint8Array([0x67, 0x42, 0x00, 0x28, 0xab, 0x40]);
+const fakePps = new Uint8Array([0x68, 0xce, 0x3c, 0x80]);
+const fakeIdr = new Uint8Array([0x65, 0x88, 0x84, 0x21, 0xa0]);
+const annexBFrame = new Uint8Array([
+  0, 0, 0, 1, ...fakeSps,
+  0, 0, 0, 1, ...fakePps,
+  0, 0, 0, 1, ...fakeIdr,
+]);
+const nalus = splitAnnexBNalus(annexBFrame);
+assert.equal(nalus?.length, 3, "Annex-B splitter must extract SPS, PPS, and IDR NALUs");
+const avcC = buildAvcC(fakeSps, fakePps);
+assert.equal(avcC[0], 1, "avcC configurationVersion must be 1");
+
+const muxer = new Mp4VideoMuxer(640, 410, 90000);
+muxer.addSample(annexBFrame, 3000, true);
+muxer.addSample(new Uint8Array([0, 0, 0, 1, 0x41, 0x9a, 0x22]), 3000, false);
+const mp4Bytes = muxer.finalize();
+const mp4Ascii = Buffer.from(mp4Bytes).toString("latin1");
+assert.equal(mp4Ascii.slice(4, 8), "ftyp", "MP4 must begin with ftyp box");
+assert.ok(mp4Ascii.includes("moov") && mp4Ascii.includes("avc1") && mp4Ascii.includes("avcC"), "MP4 must include moov/avc1/avcC");
+assert.ok(mp4Ascii.indexOf("moov") < mp4Ascii.indexOf("mdat"), "MP4 must use fast-start moov-before-mdat layout");
+
+// 110. Native AVCC stream samples of length 256..511 (prefix 00 00 01 XX) must NOT be misparsed as Annex-B
+const avccMuxer = new Mp4VideoMuxer(1280, 732, 90000);
+avccMuxer.setAvcDecoderConfig(avcC);
+const pFrameLen = 393; // 0x00000189 -> starts with 00 00 01!
+const avccPFrame = new Uint8Array(4 + pFrameLen);
+new DataView(avccPFrame.buffer).setUint32(0, pFrameLen, false);
+avccPFrame[4] = 0x41; // non-IDR slice
+avccMuxer.addSample(avccPFrame, 3000, false);
+const avccOut = avccMuxer.finalize();
+// Verify the exact 397-byte sample appears intact inside mdat
+const mdatIdx = Buffer.from(avccOut).indexOf("mdat");
+assert.ok(mdatIdx > 0);
+assert.equal(avccOut.byteLength - (mdatIdx + 4), avccPFrame.byteLength, "AVCC 393-byte sample must be preserved byte-for-byte");
+
+// 111. Reloading an earlier .nhsav checkpoint prunes the discarded future branch so replays stay chronological
+fakeRecStatus.set(BL_FIELD.TIME, "105");
+fakeRecSession.heroX = 22;
+assert.equal(rec.captureIfChanged(fakeRecSession, 1300), true);
+assert.equal(rec.frames.length, 3);
+// Now simulate reloading checkpoint at Turn 101 -> Turn 101..105 branch is pruned cleanly
+fakeRecStatus.set(BL_FIELD.TIME, "101");
+fakeRecSession.heroX = 20;
+assert.equal(rec.captureIfChanged(fakeRecSession, 1400), true);
+assert.equal(rec.frames.length, 2, "Reloading an earlier checkpoint must prune future turns from the replay");
+assert.equal(rec.frames[1].turn, 101);
+assert.equal(rec.frames[1].keyframe, true, "First frame after checkpoint rewind must be a clean keyframe");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

@@ -2046,3 +2046,77 @@ button:disabled {
     max-height: calc(100vh - 140px);
   }
 }
+
+/* =========================================================================
+   Replay Studio & Client-Side MP4 Exporter
+   ========================================================================= */
+.replay-preview-wrap {
+  display: flex;
+  justify-content: center;
+  background: #070a10;
+  border: 1px solid rgba(120, 148, 194, 0.35);
+  border-radius: 8px;
+  padding: 6px;
+  margin-bottom: 10px;
+}
+
+.replay-preview-canvas {
+  width: 100%;
+  max-width: 520px;
+  max-height: 290px;
+  aspect-ratio: 640 / 410;
+  border-radius: 5px;
+  display: block;
+}
+
+.replay-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.replay-slider {
+  flex: 1;
+  accent-color: #f2c66d;
+  cursor: pointer;
+}
+
+.replay-frame-badge {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #a9bad4;
+  white-space: nowrap;
+}
+
+.replay-pacing-row {
+  margin-bottom: 10px;
+}
+
+.replay-export-status {
+  background: rgba(16, 22, 34, 0.88);
+  border: 1px solid rgba(242, 198, 109, 0.35);
+  border-radius: 7px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+
+.replay-export-text {
+  font-size: 12px;
+  color: #f3e6c8;
+  margin-bottom: 6px;
+}
+
+.replay-prog-track {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.replay-prog-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #e5a93c, #f7d97e);
+  transition: width 80ms linear;
+}
