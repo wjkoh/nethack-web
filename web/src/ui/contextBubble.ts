@@ -1068,3 +1068,9 @@ export function shouldHideFloorBarForOverlay(state: {
     state.modalOpen
   );
 }
+
+/** Auto-confirm pattern when clicking #floor-bar Eat on a safe non-corpse food item. */
+export const FLOOR_EAT_YN_AUTO: { match: RegExp; key: string } = {
+  match: /^there is\b(?!.*\b(?:cockatrice|chickatrice|medusa|corpse)\b).+here;\s*eat it\??$/i,
+  key: "y",
+};

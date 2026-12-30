@@ -1359,6 +1359,25 @@ export function resolveDisplayTileId(tileId: number, mgFlags: number, decalOffse
 }
 
 /**
+ * Resolve the preferred primary/focused choice key for yes/no/quit prompts.
+ * Preserves NetHack's safe defaults except where Modern-mode players explicitly expect forward action.
+ */
+export function resolveYnPreferredChoice(
+  title: string,
+  defChar: string,
+  opts?: { isDisclosure?: boolean; isAddEngraving?: boolean }
+): string {
+  if (opts?.isDisclosure) return "q";
+  if (/drink from the (fountain|sink)|(?:unlock|lock) it with|pick the lock|play the passtune\??/i.test(title)) {
+    return "y";
+  }
+  if (opts?.isAddEngraving || /^improvise\??$/i.test(title.trim())) {
+    return "n";
+  }
+  return defChar;
+}
+
+/**
  * Classify a log message into a semantic visual category for the styled web message feed.
  */
 export function classifyLogCategory(rawMsg: string): "combat" | "loot" | "warn" | "system" {

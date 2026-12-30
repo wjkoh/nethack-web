@@ -60,6 +60,7 @@ import {
   findStashBagSlot,
   findStatusCureAction,
   findUnlockToolSlot,
+  FLOOR_EAT_YN_AUTO,
   hasNearbyShopkeeper,
   isHeroLevitating,
   shouldHideFloorBarForOverlay,
@@ -122,6 +123,7 @@ import {
   parseYnPromptMeta,
   resolveDisplayTileId,
   resolveEffectiveHudHP,
+  resolveYnPreferredChoice,
   shouldHideTerminalHint,
   stripKeyPrefix,
   translateModernTutorialText,
@@ -2239,7 +2241,10 @@ assert.equal(wandBelt[0].item.slot, "d", "Empty named wands ((empty), (0), :0)) 
 
 // 101. Unlock/lock prompts default to Yes and cross-aligned altars promote Offer ahead of Pray (Bug #70)
 assert.ok(
-  mainSrc.includes("(?:unlock|lock) it with|pick the lock"),
+  mainSrc.includes("resolveYnPreferredChoice(") &&
+    resolveYnPreferredChoice("Unlock it with your key?", "n") === "y" &&
+    resolveYnPreferredChoice("Lock it with your key?", "n") === "y" &&
+    resolveYnPreferredChoice("Pick the lock?", "n") === "y",
   "Unlock/lock/pick-lock prompts must default focus to Yes"
 );
 assert.equal(isCrossAlignedAltar(ALTAR_FLAG.NEUTRAL, "Lawful"), true, "Neutral altar is cross-aligned for Lawful hero");
@@ -2803,6 +2808,32 @@ assert.ok(
   assert.ok(
     mainSrc.includes("floorBarEl.classList.remove(\"hidden\");\n  positionFloorBar();"),
     "renderFloorContextBar must call positionFloorBar() immediately after removing hidden class"
+  );
+}
+
+// 128. Bugle Improvise? focuses No and Play the passtune? focuses Yes instead of Cancel (Bug #89)
+{
+  assert.equal(resolveYnPreferredChoice("Improvise?", "q"), "n");
+  assert.equal(resolveYnPreferredChoice("Play the passtune?", "q"), "y");
+  assert.equal(resolveYnPreferredChoice("Are you sure you want to pray?", "n"), "n");
+  assert.equal(resolveYnPreferredChoice("Drink from the fountain?", "n"), "y");
+  assert.equal(
+    resolveYnPreferredChoice("Do you want your possessions identified?", "y", { isDisclosure: true }),
+    "q"
+  );
+}
+
+// 129. #floor-bar Eat auto-confirms safe single non-corpse rations without auto-eating corpses (Bug #90)
+{
+  assert.equal(FLOOR_EAT_YN_AUTO.match.test("There is a tripe ration here; eat it?"), true);
+  assert.equal(FLOOR_EAT_YN_AUTO.match.test("There is a food ration here; eat it?"), true);
+  assert.equal(FLOOR_EAT_YN_AUTO.match.test("There is a C-ration here; eat it?"), true);
+  assert.equal(FLOOR_EAT_YN_AUTO.match.test("There is a cockatrice corpse here; eat it?"), false);
+  assert.equal(FLOOR_EAT_YN_AUTO.match.test("There is a soldier corpse here; eat it?"), false);
+  assert.equal(FLOOR_EAT_YN_AUTO.key, "y");
+  assert.ok(
+    mainSrc.includes("ynAuto: FLOOR_EAT_YN_AUTO"),
+    "floor_eat action must attach FLOOR_EAT_YN_AUTO"
   );
 }
 

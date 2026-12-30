@@ -74,6 +74,7 @@ import {
   findStashBagSlot,
   findStatusCureAction,
   findUnlockToolSlot,
+  FLOOR_EAT_YN_AUTO,
   hasNearbyShopkeeper,
   isHeroLevitating,
   summarizeUnpaidItems,
@@ -136,6 +137,7 @@ import {
   parseYnPromptMeta,
   resolveDisplayTileId,
   resolveEffectiveHudHP,
+  resolveYnPreferredChoice,
   shouldHideTerminalHint,
   stripKeyPrefix,
   translateModernTutorialText,
@@ -2662,7 +2664,14 @@ function renderFloorContextBar(): void {
       itemActions.push({
         id: "floor_eat",
         label: "Eat",
-        act: { id: "floor_eat", label: "Eat", icon: "e", kind: "keys", keys: "e" },
+        act: {
+          id: "floor_eat",
+          label: "Eat",
+          icon: "e",
+          kind: "keys",
+          keys: "e",
+          ynAuto: FLOOR_EAT_YN_AUTO,
+        },
       });
     }
   }
@@ -3146,8 +3155,10 @@ function renderPromptModal(req: InputRequest): void {
 
       const actions = document.createElement("div");
       actions.className = "modal-actions";
-      const preferYes = /drink from the (fountain|sink)|(?:unlock|lock) it with|pick the lock/i.test(metaYn.title);
-      const preferNo = isAddEngraving;
+      const preferredChoice = resolveYnPreferredChoice(metaYn.title, defChar, {
+        isDisclosure,
+        isAddEngraving,
+      });
       for (const ch of metaYn.choices) {
         const b = document.createElement("button");
         let label = ynChoiceLabel(ch, metaYn.title);
@@ -3156,13 +3167,7 @@ function renderPromptModal(req: InputRequest): void {
         }
         b.appendChild(document.createTextNode(label));
         b.appendChild(makeKeycapEl(ch, "classic-only"));
-        const isPrimary = isDisclosure
-          ? ch === "q"
-          : preferYes
-          ? ch === "y"
-          : preferNo
-          ? ch === "n"
-          : ch === defChar;
+        const isPrimary = ch === preferredChoice;
         if (isPrimary) b.classList.add("active");
         b.onclick = () => {
           if (isDisclosure && ch === "q" && h.textContent !== "Victory! You Ascended!") {
