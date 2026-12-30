@@ -23,18 +23,12 @@
       <!-- Zero-typing 8-direction compass overlay when NetHack asks "In what direction?" -->
       <div id="dir-pad" class="hidden"></div>
 
-      <!-- Top-left native vitals + collapsible Chronicle Log toggle -->
+      <!-- Top-left collapsible Chronicle Log toggle (kept minimal so map stays unobstructed) -->
       <div id="top-left-bar">
-        <button id="btn-log-toggle" class="hud-card top-pill" title="Toggle Event Chronicle">
+        <button id="btn-log-toggle" class="hud-card top-pill log-pill" title="Toggle Event Chronicle">
           <span>Log</span>
           <span id="log-unread" class="unread-badge hidden">0</span>
         </button>
-        <div id="hunger-pill" class="hud-card top-pill hidden">
-          <span id="hunger-label">Full</span>
-          <div class="mini-track"><div id="hunger-fill" class="mini-fill"></div></div>
-          <button id="btn-quick-eat" class="quick-chip hidden">Eat</button>
-        </div>
-        <div id="cap-pill" class="hud-card top-pill warn hidden"></div>
       </div>
 
       <!-- Collapsible Chronicle Log drawer (hidden by default so viewport stays 100% native game) -->
@@ -108,6 +102,14 @@
           <span class="stat-chip">Au <strong id="gold-val">0</strong></span>
           <span class="stat-chip">T <strong id="time-val">1</strong></span>
         </div>
+        <div class="status-vitals-row">
+          <div id="hunger-pill" class="status-vital-pill hidden">
+            <span id="hunger-label">Fed</span>
+            <div class="mini-track"><div id="hunger-fill" class="mini-fill"></div></div>
+            <button id="btn-quick-eat" class="quick-chip hidden">Eat</button>
+          </div>
+          <div id="cap-pill" class="status-vital-pill warn hidden"></div>
+        </div>
         <div id="quick-belt" class="quick-belt hidden"></div>
       </section>
 
@@ -124,22 +126,16 @@
         <button data-dir="n" title="Move SE">↘</button>
       </div>
 
-      <!-- Bottom-right zero-keyboard action & display dock -->
+      <!-- Bottom-right zero-keyboard action dock + standalone Settings modal trigger -->
       <section id="dock-panel" class="hud-card">
         <button id="btn-actions" class="primary-btn" title="All Dungeon Actions">Actions <kbd class="keycap" id="kbd-actions">Q</kbd></button>
         <button id="btn-explore" title="Auto-Explore nearest unseen room">Explore <kbd class="keycap" id="kbd-explore">F</kbd></button>
         <button id="btn-inv" title="Visual Inventory">Bag <kbd class="keycap" id="kbd-inv">E</kbd></button>
         <button id="btn-search" title="Search Nearby">Search <kbd class="keycap" id="kbd-search">R</kbd></button>
         <button id="btn-wait" title="Wait One Turn">Wait <kbd class="keycap" id="kbd-wait">.</kbd></button>
-        <button id="btn-dpad" class="dpad-toggle-btn" title="Toggle 8-Way Touch D-Pad">Pad</button>
         <button id="btn-save" title="Save & Export">Save</button>
         <span class="dock-sep"></span>
-        <button id="btn-keys-mode" title="Toggle Modern (WASD + Space/Tab) vs Classic NetHack keyboard">Keys: Modern</button>
-        <span class="dock-sep"></span>
-        <button id="btn-mode-crt" class="mode-btn active" title="Style 4A CRT Shader">CRT</button>
-        <button id="btn-mode-clean" class="mode-btn" title="Style 4B Clean Pixel">Clean</button>
-        <button id="btn-mode-ascii" class="mode-btn" title="Neo-ASCII">ASCII</button>
-        <button id="btn-mute" title="Toggle Sound">SFX</button>
+        <button id="btn-settings" title="Display, Controls, Audio & Touch Settings">Settings</button>
       </section>
 
       <!-- Modal container for role selection, menus, YN, getlin, text -->

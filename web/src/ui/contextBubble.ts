@@ -2,7 +2,7 @@ import { ALTAR_FLAG, LADDER_FLAG, MG_FLAGS, TERRAIN_TYP, WEB_TILE_NONE } from ".
 import type { MapCell } from "../engine/session";
 import { deltaToDirKey, isCellHostile, isCellMonster } from "../engine/pathfinding";
 import type { AtlasMeta } from "../render/webgl2";
-import { formatTileDisplayName } from "./textParser";
+import { formatTileDisplayName, resolveDisplayTileId } from "./textParser";
 
 export function describeAltar(terrainFlags: number): string {
   const alignBits = terrainFlags & ALTAR_FLAG.MASK;
@@ -46,7 +46,7 @@ export interface ContextAction {
   hint?: string;
   primary?: boolean;
   /** Either a raw key sequence, an extended command name, or a special client macro */
-  kind: "keys" | "extcmd" | "walk" | "walk_then_dir" | "auto_explore" | "goto_feature" | "rest" | "open_inv" | "help";
+  kind: "keys" | "extcmd" | "walk" | "walk_then_dir" | "auto_explore" | "goto_feature" | "rest" | "search_burst" | "open_inv" | "help";
   keys?: string;
   extcmd?: string;
   dirKey?: string;
@@ -462,7 +462,9 @@ export function buildTileContextActions(
   const dist = Math.max(Math.abs(dx), Math.abs(dy));
   const dirKey = deltaToDirKey(dx, dy);
 
-  const fgMeta = cell.fgTile !== WEB_TILE_NONE ? meta?.tiles[cell.fgTile] : null;
+  const isStatueCell = (cell.mgFlags & MG_FLAGS.STATUE) !== 0;
+  const displayFg = resolveDisplayTileId(cell.fgTile, cell.mgFlags, meta?.decalOffset ?? 1515);
+  const fgMeta = displayFg !== WEB_TILE_NONE ? meta?.tiles[displayFg] : null;
   const bgMeta = cell.bgTile !== WEB_TILE_NONE ? meta?.tiles[cell.bgTile] : null;
   const fgName = fgMeta?.name || "Dungeon Tile";
   const fgLow = fgName.toLowerCase();
@@ -773,8 +775,8 @@ export function buildTileContextActions(
     return { title: fgName, subtitle: `Hazard · Distance ${dist}`, x: cell.x, y: cell.y, actions };
   }
 
-  // 7. Objects / Loot on floor (with dedicated Chest / Box / Container actions!)
-  if (cell.fgTile >= 789 && cell.fgTile < 1272) {
+  // 7. Objects / Loot on floor (with dedicated Chest / Box / Container actions, plus Statues!)
+  if ((displayFg >= 789 && displayFg < 1272) || isStatueCell) {
     const isContainer = /\b(chest|box|sack|bag)\b/.test(fgLow);
     if (isContainer) {
       actions.push(
@@ -835,7 +837,7 @@ export function buildTileContextActions(
         }
       );
       return {
-        title: formatTileDisplayName(fgName, cell.fgTile),
+        title: `${formatTileDisplayName(fgName, displayFg)}${isStatueCell ? " · Statue" : ""}`,
         subtitle: `Container · Distance ${dist}`,
         x: cell.x,
         y: cell.y,
@@ -853,8 +855,12 @@ export function buildTileContextActions(
       targetY: cell.y,
     });
     return {
-      title: formatTileDisplayName(fgName, cell.fgTile),
-      subtitle: (cell.mgFlags & MG_FLAGS.OBJPILE) !== 0 ? "Item pile · Walk here to pick up" : `Item · Distance ${dist}`,
+      title: `${formatTileDisplayName(fgName, displayFg)}${isStatueCell ? " · Statue" : ""}`,
+      subtitle: isStatueCell
+        ? `Statue · Distance ${dist}`
+        : (cell.mgFlags & MG_FLAGS.OBJPILE) !== 0
+        ? "Item pile · Walk here to pick up"
+        : `Item · Distance ${dist}`,
       x: cell.x,
       y: cell.y,
       actions,

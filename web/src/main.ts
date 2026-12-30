@@ -111,6 +111,7 @@ import {
   parseSpellMenuRow,
   parseTextWindowContent,
   parseYnPromptMeta,
+  resolveDisplayTileId,
   resolveEffectiveHudHP,
   shouldHideTerminalHint,
   stripKeyPrefix,
@@ -627,7 +628,14 @@ let tileTargetMode = false;
 
 // Automated step / compound macro queue
 type QueuedStep =
-  | { type: "key"; key: string; stopOnDanger?: boolean; atomic?: boolean }
+  | {
+      type: "key";
+      key: string;
+      stopOnDanger?: boolean;
+      atomic?: boolean;
+      searchPulse?: boolean;
+      searchBurstLast?: boolean;
+    }
   | {
       type: "path";
       points: GridPoint[];
@@ -642,6 +650,7 @@ let pendingExtCmdName: string | null = null;
 let pendingYnAuto: { match: RegExp; key: string; repeat?: boolean } | null = null;
 let queueTimer: number | null = null;
 let hpAtQueueStart = 999;
+let activeSearchBurstDiscovered = false;
 
 function clearAllWorldBubbles(): void {
   for (const b of worldBubbles) {
@@ -721,6 +730,12 @@ const session = new NetHackBrowserSession({
       )
     ) {
       deadEndSearchPos = null;
+      if (/\b(find a hidden|secret door|secret corridor|hidden passage)\b/.test(lowSfx)) {
+        activeSearchBurstDiscovered = true;
+        if (actionQueue.some((st) => st.type === "key" && st.searchPulse)) {
+          clearActionQueue();
+        }
+      }
       renderFloorContextBar();
     } else if (/\bdoor is locked\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
       stuckDoor = null;
@@ -776,8 +791,8 @@ const session = new NetHackBrowserSession({
       renderer.triggerShake(0.18, 170);
     }
     if (msgPanelEl.classList.contains("hidden")) {
-      unreadLogCount = Math.min(99, unreadLogCount + 1);
-      logUnreadEl.textContent = String(unreadLogCount);
+      unreadLogCount = Math.min(100, unreadLogCount + 1);
+      logUnreadEl.textContent = unreadLogCount >= 100 ? "99+" : String(unreadLogCount);
       logUnreadEl.classList.remove("hidden");
     }
     const now = performance.now();
@@ -1130,9 +1145,20 @@ function pumpActionQueue(): void {
       }
       if (hp > hpAtQueueStart) hpAtQueueStart = hp;
     }
+    if (head.searchPulse) {
+      renderer.triggerSearchPulse(session.heroX, session.heroY);
+    }
     actionQueue.shift();
     if (/^[hjklyubn]$/.test(head.key)) markMoveAttempt();
     session.sendKey(head.key);
+    if (head.searchBurstLast) {
+      const msgCountBefore = session.messages.length;
+      window.setTimeout(() => {
+        if (!activeSearchBurstDiscovered && session.messages.length === msgCountBefore) {
+          pushSyntheticHeroBubble("Searched nearby walls (5×) — nothing hidden found.", "lore");
+        }
+      }, 90);
+    }
     return;
   }
 
@@ -1301,6 +1327,26 @@ function executeContextAction(act: ContextAction): void {
   if (act.kind === "rest") {
     const pts: QueuedStep[] = [];
     for (let i = 0; i < 15; i++) pts.push({ type: "key", key: ".", stopOnDanger: true });
+    actionQueue.push(...pts);
+    pumpActionQueue();
+    return;
+  }
+
+  if (act.kind === "search_burst") {
+    activeSearchBurstDiscovered = false;
+    audio.playSearch();
+    renderer.triggerSearchPulse(session.heroX, session.heroY);
+    const seq = buildWaitOrSearchKeys("s", hasNearbyHostile(1));
+    const pts: QueuedStep[] = [];
+    for (let i = 0; i < 5; i++) {
+      const isLast = i === 4;
+      if (seq.length === 2) {
+        pts.push({ type: "key", key: seq[0], stopOnDanger: i > 0, searchPulse: i > 0 });
+        pts.push({ type: "key", key: seq[1], atomic: true, searchBurstLast: isLast });
+      } else {
+        pts.push({ type: "key", key: "s", stopOnDanger: true, searchPulse: i > 0, searchBurstLast: isLast });
+      }
+    }
     actionQueue.push(...pts);
     pumpActionQueue();
     return;
@@ -2331,7 +2377,7 @@ function renderFloorContextBar(): void {
     featureButtons.push({
       label: "Search Walls (5×)",
       primary: true,
-      act: { id: "search_burst_5", label: "Search Walls (5×)", icon: "s", kind: "keys", keys: "sssss" },
+      act: { id: "search_burst_5", label: "Search Walls (5×)", icon: "s", kind: "search_burst" },
     });
     const knownDown = findNearestSeenFeature(
       session.cells,
@@ -2671,18 +2717,19 @@ function renderHud(): void {
     hungerLabelEl.textContent = uhsLabel === "Not Hungry" ? "Fed" : uhsLabel;
     const hungerPct = Math.max(0, Math.min(100, (telem.uhunger / 1000) * 100));
     hungerFillEl.style.width = `${hungerPct}%`;
-    hungerPillEl.className = "hud-card top-pill";
+    hungerPillEl.className = "status-vital-pill";
     if (telem.uhs >= 4) hungerPillEl.classList.add("danger");
     else if (telem.uhs >= 2) hungerPillEl.classList.add("warn");
 
     const invItems = parseInventoryItems(session.inventory);
-    const hasFood = invItems.some((it) => it.category === "Food");
+    const safeBeltFood = selectQuickBeltItems(invItems, activeHeroRaceRole).find((b) => b.id === "qb_eat");
+    const hasFood = Boolean(safeBeltFood) || invItems.some((it) => it.category === "Food");
     btnQuickEatEl.classList.toggle("hidden", !(telem.uhs >= 2 && hasFood));
     hungerPillEl.classList.remove("hidden");
 
     if (telem.cap > 0) {
       capPillEl.textContent = CAPACITY_STATES[telem.cap] ?? "Burdened";
-      capPillEl.className = telem.cap >= 3 ? "hud-card top-pill danger" : "hud-card top-pill warn";
+      capPillEl.className = telem.cap >= 3 ? "status-vital-pill danger" : "status-vital-pill warn";
     } else {
       capPillEl.classList.add("hidden");
     }
@@ -2971,9 +3018,18 @@ function renderPromptModal(req: InputRequest): void {
         el.appendChild(qSub);
       }
 
+      const isAddEngraving = /add to the current engraving/i.test(metaYn.title);
+      if (isAddEngraving) {
+        const tip = document.createElement("p");
+        tip.className = "modal-subtitle";
+        tip.textContent = "Wiping and rewriting cleanly is recommended when refreshing eroded Elbereth.";
+        el.appendChild(tip);
+      }
+
       const actions = document.createElement("div");
       actions.className = "modal-actions";
       const preferYes = /drink from the (fountain|sink)/i.test(metaYn.title);
+      const preferNo = isAddEngraving;
       for (const ch of metaYn.choices) {
         const b = document.createElement("button");
         let label = ynChoiceLabel(ch, metaYn.title);
@@ -2982,7 +3038,13 @@ function renderPromptModal(req: InputRequest): void {
         }
         b.appendChild(document.createTextNode(label));
         b.appendChild(makeKeycapEl(ch, "classic-only"));
-        const isPrimary = isDisclosure ? ch === "q" : preferYes ? ch === "y" : ch === defChar;
+        const isPrimary = isDisclosure
+          ? ch === "q"
+          : preferYes
+          ? ch === "y"
+          : preferNo
+          ? ch === "n"
+          : ch === defChar;
         if (isPrimary) b.classList.add("active");
         b.onclick = () => {
           if (isDisclosure && ch === "q" && h.textContent !== "Victory! You Ascended!") {
@@ -4246,25 +4308,109 @@ function showStartModal(notice?: string): void {
 }
 
 // =========================================================================
-// Dock Controls & Mode Switcher
+// Dock Controls & Standalone Settings Modal
 // =========================================================================
 
 function setMode(m: RenderMode): void {
   renderer.mode = m;
-  document.getElementById("btn-mode-crt")!.classList.toggle("active", m === "crt");
-  document.getElementById("btn-mode-clean")!.classList.toggle("active", m === "clean");
-  document.getElementById("btn-mode-ascii")!.classList.toggle("active", m === "ascii");
+  document.getElementById("btn-mode-crt")?.classList.toggle("active", m === "crt");
+  document.getElementById("btn-mode-clean")?.classList.toggle("active", m === "clean");
+  document.getElementById("btn-mode-ascii")?.classList.toggle("active", m === "ascii");
 }
 
-document.getElementById("btn-mode-crt")!.onclick = () => setMode("crt");
-document.getElementById("btn-mode-clean")!.onclick = () => setMode("clean");
-document.getElementById("btn-mode-ascii")!.onclick = () => setMode("ascii");
-document.getElementById("btn-keys-mode")!.onclick = () =>
-  applyControlMode(controlMode === "modern" ? "classic" : "modern");
-document.getElementById("btn-mute")!.onclick = (e) => {
-  audio.setMuted(!audio.muted);
-  (e.currentTarget as HTMLButtonElement).textContent = audio.muted ? "Muted" : "SFX";
-};
+function showSettingsModal(): void {
+  hideContextBubble();
+  closeActionsDeck();
+  const touchDpadEl = document.getElementById("touch-dpad");
+
+  const renderBody = (el: HTMLElement) => {
+    el.innerHTML = "";
+    const h = document.createElement("h3");
+    h.className = "modal-title";
+    h.textContent = "Settings";
+    el.appendChild(h);
+
+    const list = document.createElement("div");
+    list.className = "settings-list";
+
+    const makeRow = (label: string, desc: string, buttons: Array<{ text: string; active: boolean; id?: string; onClick: () => void }>) => {
+      const row = document.createElement("div");
+      row.className = "settings-row";
+      const meta = document.createElement("div");
+      meta.className = "settings-meta";
+      const l = document.createElement("div");
+      l.className = "settings-label";
+      l.textContent = label;
+      const d = document.createElement("div");
+      d.className = "settings-desc";
+      d.textContent = desc;
+      meta.append(l, d);
+
+      const seg = document.createElement("div");
+      seg.className = "settings-seg";
+      for (const spec of buttons) {
+        const b = document.createElement("button");
+        if (spec.id) b.id = spec.id;
+        b.textContent = spec.text;
+        if (spec.active) b.classList.add("active");
+        b.onclick = () => {
+          spec.onClick();
+          renderBody(el);
+        };
+        seg.appendChild(b);
+      }
+      row.append(meta, seg);
+      list.appendChild(row);
+    };
+
+    makeRow("Keyboard Controls", "Modern uses WASD + Space/Tab; Classic uses full NetHack hjkl keybinds.", [
+      { text: "Modern", id: "btn-keys-modern", active: controlMode === "modern", onClick: () => applyControlMode("modern") },
+      { text: "Classic", id: "btn-keys-classic", active: controlMode === "classic", onClick: () => applyControlMode("classic") },
+    ]);
+
+    makeRow("Visual Style", "Switch between Shader-Core CRT, crisp pixel art, or Neo-ASCII.", [
+      { text: "CRT", id: "btn-mode-crt", active: renderer.mode === "crt", onClick: () => setMode("crt") },
+      { text: "Clean", id: "btn-mode-clean", active: renderer.mode === "clean", onClick: () => setMode("clean") },
+      { text: "ASCII", id: "btn-mode-ascii", active: renderer.mode === "ascii", onClick: () => setMode("ascii") },
+    ]);
+
+    makeRow("Sound & Ambient Audio", "Procedural dungeon sound effects and subtle biome ambience.", [
+      { text: "On", id: "btn-sfx-on", active: !audio.muted, onClick: () => audio.setMuted(false) },
+      { text: "Muted", id: "btn-sfx-muted", active: audio.muted, onClick: () => audio.setMuted(true) },
+    ]);
+
+    const dpadVisible = Boolean(touchDpadEl && !touchDpadEl.classList.contains("hidden"));
+    makeRow("8-Way Touch D-Pad", "On-screen directional pad for one-handed mobile or tablet play.", [
+      {
+        text: "Hidden",
+        id: "btn-dpad-off",
+        active: !dpadVisible,
+        onClick: () => touchDpadEl?.classList.add("hidden"),
+      },
+      {
+        text: "Visible",
+        id: "btn-dpad-on",
+        active: dpadVisible,
+        onClick: () => touchDpadEl?.classList.remove("hidden"),
+      },
+    ]);
+
+    el.appendChild(list);
+
+    const actions = document.createElement("div");
+    actions.className = "modal-actions";
+    const closeBtn = document.createElement("button");
+    closeBtn.className = "active";
+    closeBtn.textContent = "Done";
+    closeBtn.onclick = () => hideModal();
+    actions.appendChild(closeBtn);
+    el.appendChild(actions);
+  };
+
+  showModal(renderBody);
+}
+
+document.getElementById("btn-settings")!.onclick = () => showSettingsModal();
 document.getElementById("btn-actions")!.onclick = () => toggleActionsDeck();
 document.getElementById("btn-actions-close")!.onclick = () => closeActionsDeck();
 // Blur HUD / dock buttons immediately after mouse click so Space/Enter never re-triggers them
@@ -4395,13 +4541,16 @@ document.getElementById("btn-log-close")!.onclick = () => {
   msgPanelEl.classList.add("hidden");
 };
 btnQuickEatEl.onclick = () => {
-  const food = parseInventoryItems(session.inventory).find((it) => it.category === "Food");
+  const invItems = parseInventoryItems(session.inventory);
+  const safeFood = selectQuickBeltItems(invItems, activeHeroRaceRole).find((b) => b.id === "qb_eat");
+  const fallbackFood = invItems.find((it) => it.category === "Food");
+  const slot = safeFood?.item.slot ?? fallbackFood?.slot;
   executeContextAction({
     id: "quick_eat",
     label: "Eat",
     icon: "e",
     kind: "keys",
-    keys: food ? `e${food.slot}` : "e",
+    keys: slot ? `e${slot}` : "e",
   });
 };
 
@@ -5023,7 +5172,8 @@ glCanvas.addEventListener("mousemove", (e) => {
   }
 
   const meta = renderer.getAtlasMeta();
-  const tileMeta = cell.fgTile !== WEB_TILE_NONE ? meta?.tiles[cell.fgTile] : null;
+  const displayFg = resolveDisplayTileId(cell.fgTile, cell.mgFlags, meta?.decalOffset ?? 1515);
+  const tileMeta = displayFg !== WEB_TILE_NONE ? meta?.tiles[displayFg] : null;
   if (tileMeta) {
     const clean = formatTileDisplayName(tileMeta.name, tileMeta.id);
     const petTag = (cell.mgFlags & MG_FLAGS.PET) !== 0 ? " · Pet" : "";

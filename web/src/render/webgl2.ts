@@ -1,5 +1,6 @@
 import { isTelemetryMonsterRevealed } from "../engine/pathfinding";
 import { computeMonsterHudAnchor } from "../ui/worldBubbles";
+import { resolveDisplayTileId } from "../ui/textParser";
 import {
   MG_FLAGS,
   WEB_MON,
@@ -165,6 +166,7 @@ void main() {
   if (isStatue) {
     float g = dot(col, vec3(0.30, 0.59, 0.11));
     col = vec3(g * 0.92, g * 0.94, g * 1.02) + vec3(0.06);
+    emis.rgb = vec3(0.0);
   }
   if (isCorpse) {
     float g = dot(col, vec3(0.3, 0.59, 0.11));
@@ -787,14 +789,16 @@ export class WebGL2DungeonRenderer {
     for (const cell of session.cells) {
       if (!cell.seen) continue;
       let bgId = cell.bgTile;
-      const isFgSprite = cell.fgTile !== WEB_TILE_NONE && cell.fgTile < 1272;
+      const isStatue = (cell.mgFlags & MG_FLAGS.STATUE) !== 0;
+      const displayFg = resolveDisplayTileId(cell.fgTile, cell.mgFlags, meta.decalOffset);
+      const isFgSprite = displayFg !== WEB_TILE_NONE && (displayFg < 1272 || isStatue);
       if (isFgSprite) {
         const bgNm = bgId !== WEB_TILE_NONE ? (meta.tiles[bgId]?.name.toLowerCase() || "") : "";
         if (bgId === WEB_TILE_NONE || bgNm === "stone" || bgNm === "unexplored" || bgNm === "nothing") {
           bgId = defaultFloorTile;
         }
       }
-      if (bgId !== WEB_TILE_NONE && bgId !== cell.fgTile) {
+      if (bgId !== WEB_TILE_NONE && bgId !== displayFg) {
         const bgMeta = meta.tiles[bgId];
         const isLiquid = bgMeta && /lava|water|pool|fountain/.test(bgMeta.name.toLowerCase());
         const aoBits = computeFloorAo(cell.x, cell.y, bgId);
@@ -808,12 +812,14 @@ export class WebGL2DungeonRenderer {
       const isHero = (cell.mgFlags & MG_FLAGS.HERO) !== 0;
       const isPet = (cell.mgFlags & MG_FLAGS.PET) !== 0;
       const isPile = (cell.mgFlags & MG_FLAGS.OBJPILE) !== 0;
-      const tMeta = meta.tiles[cell.fgTile];
+      const isStatue = (cell.mgFlags & MG_FLAGS.STATUE) !== 0;
+      const displayFg = resolveDisplayTileId(cell.fgTile, cell.mgFlags, meta.decalOffset);
+      const tMeta = meta.tiles[displayFg];
       const tNameLow = tMeta?.name.toLowerCase() || "";
-      const isLiquid = /lava|water|pool|fountain/.test(tNameLow);
+      const isLiquid = !isStatue && /lava|water|pool|fountain/.test(tNameLow);
       const isPureFloor =
-        cell.bgTile === WEB_TILE_NONE || cell.bgTile === cell.fgTile;
-      const aoBits = isPureFloor ? computeFloorAo(cell.x, cell.y, cell.fgTile) : 0;
+        !isStatue && (cell.bgTile === WEB_TILE_NONE || cell.bgTile === displayFg);
+      const aoBits = isPureFloor ? computeFloorAo(cell.x, cell.y, displayFg) : 0;
 
       const wx = isHero ? interpHeroX : cell.x;
       const wy = isHero ? interpHeroY : cell.y;
@@ -824,6 +830,7 @@ export class WebGL2DungeonRenderer {
       if (
         !isHero &&
         !isPet &&
+        !isStatue &&
         tNameLow.endsWith("walls horizontal") &&
         isRoomFloorCell(cell.x, cell.y + 1)
       ) {
@@ -857,7 +864,7 @@ export class WebGL2DungeonRenderer {
       }
 
       if (!drewWallVariant) {
-        pushFloorOrTile(wx, wy, cell.x, cell.y, cell.fgTile, cell.mgFlags | aoBits, 1.0, anim, aoBits ? 0 : 1);
+        pushFloorOrTile(wx, wy, cell.x, cell.y, displayFg, cell.mgFlags | aoBits, 1.0, anim, aoBits ? 0 : 1);
       }
 
       if (isPet) {
@@ -867,7 +874,7 @@ export class WebGL2DungeonRenderer {
         pushTile(wx, wy, decalPileId, 0, 0.9, 0, 2);
       }
 
-      if (tMeta?.light) {
+      if (tMeta?.light && !isStatue) {
         const dx = cell.x - session.heroX;
         const dy = cell.y - session.heroY;
         const dist = Math.hypot(dx, dy);

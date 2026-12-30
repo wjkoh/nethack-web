@@ -1258,6 +1258,12 @@ def maybe_paint_bespoke_sprite(
             return paint_cockatrice()
         if "gelatinous cube" in low:
             return paint_blob_or_cube((84, 214, 232), cube=True)
+        if "black pudding" in low:
+            return paint_blob_or_cube((72, 64, 96), cube=False)
+        if "black light" in low:
+            return paint_sphere((92, 68, 136), (176, 128, 255), eyes=False)
+        if "dark one" in low:
+            return paint_humanoid_monster((128, 118, 152), (56, 48, 86), (184, 156, 232), weapon="staff", glow_eyes=(216, 128, 255), crown=True)
         if "acid blob" in low or "quivering blob" in low:
             return paint_blob_or_cube((132, 232, 76), cube=False)
         if _has_word(low, "ant", "beetle"):

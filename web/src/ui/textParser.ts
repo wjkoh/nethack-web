@@ -577,6 +577,13 @@ export function ynChoiceLabel(ch: string, question: string): string {
     if (ch === "q") return "Open Full Morgue";
   }
 
+  // Existing engraving prompt (engrave.c): wiping & rewriting cleanly is needed for Elbereth in 5.0.1
+  if (q.includes("add to the current engraving")) {
+    if (ch === "n") return "No (Wipe & Rewrite)";
+    if (ch === "y") return "Yes (Append)";
+    if (ch === "q") return "Cancel";
+  }
+
   // Ring finger selection (do_wear.c: rightleftchars "rl")
   if (q.includes("ring-finger") || q.includes("which finger") || q.includes("right or left")) {
     if (ch === "r") return "Right Hand";
@@ -1320,6 +1327,20 @@ export function formatTileDisplayName(rawName: string, tileId?: number): string 
   }
 
   return titleCase(appearance);
+}
+
+/**
+ * Resolve NetHack 5.0.1's generated per-monster statue tile indices (1515..2310)
+ * back to the corresponding base monster sprite index (0..795) so the WebGL2
+ * MG_STATUE stone-chisel shader renders every statue over dungeon floor instead
+ * of missing atlas slots or colliding with decals.
+ */
+export function resolveDisplayTileId(tileId: number, mgFlags: number, decalOffset = 1515): number {
+  if (tileId < 0 || tileId === 0xffff) return tileId;
+  if ((mgFlags & 0x00040) !== 0 && tileId >= decalOffset && tileId < decalOffset + 900) {
+    return tileId - decalOffset;
+  }
+  return tileId;
 }
 
 /**

@@ -100,6 +100,7 @@ import {
   parseSpellMenuRow,
   parseTextWindowContent,
   parseYnPromptMeta,
+  resolveDisplayTileId,
   resolveEffectiveHudHP,
   shouldHideTerminalHint,
   stripKeyPrefix,
@@ -2016,5 +2017,42 @@ const clearNorthHud = computeMonsterHudAnchor(200, 6, false);
 assert.ok(clearNorthHud.barY < 200 && clearNorthHud.tagBaseline === "bottom", "Clear north cell keeps floating HP bar and tag above the tile");
 const packedNorthHud = computeMonsterHudAnchor(200, 6, true);
 assert.ok(packedNorthHud.barY >= 200 && packedNorthHud.tagY >= packedNorthHud.barY + 6 && packedNorthHud.tagBaseline === "top", "Occupied north cell tucks HP bar and status tags inside the monster's own tile");
+
+// 86. Generated per-monster statue tile indices (1515..2310) must remap to base monster sprites (Bug #54)
+assert.equal(resolveDisplayTileId(1515, MG_FLAGS.STATUE, 1515), 0, "Statue of male giant ant (1515) remaps to monster tile 0");
+assert.equal(resolveDisplayTileId(1665, MG_FLAGS.STATUE, 1515), 150, "Generated monster statue index remaps cleanly");
+assert.equal(resolveDisplayTileId(1515, 0, 1515), 1515, "Non-statue decal tile 1515 is left untouched");
+assert.equal(resolveDisplayTileId(1267, MG_FLAGS.STATUE, 1515), 1267, "Generic object statue tile 1267 stays 1267");
+const CENTAUR_TILE_ID = 150;
+fakeMeta.tiles[CENTAUR_TILE_ID] = { id: CENTAUR_TILE_ID, x: 0, y: 0, sheet: "monsters", name: "forest centaur,male", light: null };
+const statueCtx = buildTileContextActions(
+  {
+    x: 11,
+    y: 10,
+    seen: true,
+    fgTile: 1515 + CENTAUR_TILE_ID,
+    bgTile: FLOOR_ID,
+    mgFlags: MG_FLAGS.STATUE,
+    ttyChar: 96,
+    ttyColor: 7,
+  },
+  10,
+  10,
+  fakeMeta
+);
+assert.equal(statueCtx.title, "Forest Centaur · Statue", "Right-clicking a generated monster statue resolves its clean species name + Statue tag");
+
+// 87. Engraving refresh prompt must label No as Wipe & Rewrite and Yes as Append (Bug #57)
+assert.equal(ynChoiceLabel("n", "Do you want to add to the current engraving?"), "No (Wipe & Rewrite)");
+assert.equal(ynChoiceLabel("y", "Do you want to add to the current engraving?"), "Yes (Append)");
+
+// 88. HUD declutter: Hunger & Encumbrance live inside #status-panel and Settings live behind #btn-settings (Bug #56)
+const htmlSrc = fs.readFileSync(nodePath.resolve("web/index.html"), "utf8");
+const topLeftSlice = htmlSrc.slice(htmlSrc.indexOf('id="top-left-bar"'), htmlSrc.indexOf('id="msg-panel"'));
+const statusPanelSlice = htmlSrc.slice(htmlSrc.indexOf('id="status-panel"'), htmlSrc.indexOf('id="touch-dpad"'));
+const dockSlice = htmlSrc.slice(htmlSrc.indexOf('id="dock-panel"'), htmlSrc.indexOf('id="modal-backdrop"'));
+assert.ok(!topLeftSlice.includes('id="hunger-pill"'), "Hunger gauge must no longer float in top-left bar");
+assert.ok(statusPanelSlice.includes('id="hunger-pill"') && statusPanelSlice.includes('id="cap-pill"'), "Hunger and encumbrance gauges live inside bottom-left #status-panel");
+assert.ok(dockSlice.includes('id="btn-settings"') && !dockSlice.includes('id="btn-mode-crt"'), "Display and key toggles are consolidated behind #btn-settings");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
