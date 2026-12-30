@@ -136,20 +136,31 @@ export function resolveBubbleCollisions(
       if (!moved) break;
     }
 
-    const left = cx - box.w / 2;
-    const right = cx + box.w / 2;
-
-    // Iteratively nudge upward until completely free of all placed rects
+    // Iteratively nudge upward until completely free of all placed rects, then re-verify against blockedRects
     let changed = true;
     let guard = 0;
-    while (changed && guard++ < 12) {
+    while (changed && guard++ < 14) {
       changed = false;
+      const curLeft = cx - box.w / 2;
+      const curRight = cx + box.w / 2;
       const top = bottom - box.h;
       for (const p of placed) {
-        if (overlapsRect(left, top, right, bottom, p)) {
+        if (overlapsRect(curLeft, top, curRight, bottom, p)) {
           bottom = p.top - gapPx;
           changed = true;
           break;
+        }
+      }
+      if (!changed) {
+        for (const r of blockedRects) {
+          if (overlapsRect(curLeft, bottom - box.h, curRight, bottom, r)) {
+            const rightCx = r.right + gapPx + box.w / 2;
+            if (rightCx + box.w / 2 <= viewportWidth - 12 && Math.abs(rightCx - cx) > 1) {
+              cx = rightCx;
+              changed = true;
+              break;
+            }
+          }
         }
       }
     }
@@ -312,7 +323,9 @@ export function classifyMessageToWorldBubble(
     low.includes("hits!") ||
     low.includes("bites!") ||
     low.includes("claws!") ||
-    low.includes("stings!")
+    low.includes("stings!") ||
+    /^the (?:knife|dagger|spear|arrow|dart|bolt|rock|stone|shuriken|axe|boomerang|sling bullet)\s+(?:misses|hits)\s+the\b/.test(low) ||
+    /^the .+\s+(?:throws|fires|shoots)\s+(?:a|an)\b/.test(low)
   ) {
     return null;
   }

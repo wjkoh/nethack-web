@@ -3235,4 +3235,23 @@ assert.ok(
   assert.equal(isEndgameDisclosurePrompt("Do you want a list of species genocided?"), true);
 }
 
+// 154. Suppress NPC-vs-NPC projectile bubble spam and coalesce reflected rays cleanly (Sprint 25 QA)
+{
+  assert.equal(
+    classifyMessageToWorldBubble("The knife misses the owlbear.", fakeSession, 1000, fakeMeta, null),
+    null,
+    "NPC-vs-NPC projectile misses belong in Event Chronicle, not overlapping world bubbles"
+  );
+  assert.equal(
+    classifyMessageToWorldBubble("The knife hits the soldier.", fakeSession, 1000, fakeMeta, null),
+    null,
+    "NPC-vs-NPC projectile hits belong in Event Chronicle + damage callouts, not world bubbles"
+  );
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(
+    mainSrc.includes('prev.text = isReflectedHit ? "Reflected off your shield!" : bubble.text;'),
+    "Reflected rays must replace preceding 'hits you!' text cleanly"
+  );
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

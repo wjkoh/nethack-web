@@ -915,9 +915,14 @@ const session = new NetHackBrowserSession({
             /\b(is engraved here|is written here|been burned into the|been melted into the|graffiti on the|scrawled in blood here|entering the tutorial|armor has been removed for the tutorial)\b/i.test(
               prev.text
             ) && /^you (read|feel the words):/i.test(bubble.text);
-          if (isEngrPreamble) {
-            prev.text = bubble.text;
-            prev.tone = bubble.tone;
+          // When a ray/bolt reflects off the hero's shield/amulet right after "hits you!",
+          // replace the alarming hit text cleanly with the reflection message!
+          const isReflectedHit =
+            /\bhits you\b/i.test(prev.text) &&
+            /\b(reflects? (?:from|off)|bounces? off)\b/i.test(bubble.text);
+          if (isEngrPreamble || isReflectedHit) {
+            prev.text = isReflectedHit ? "Reflected off your shield!" : bubble.text;
+            prev.tone = isReflectedHit ? "lore" : bubble.tone;
             prev.priority = Math.max(prev.priority, bubble.priority);
             prev.durationMs = Math.max(prev.durationMs, bubble.durationMs);
             const prevEl = bubbleDomMap.get(prev.id);
