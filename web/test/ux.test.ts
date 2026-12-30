@@ -2190,4 +2190,10 @@ assert.ok(
   ".world-bubble must set width: max-content alongside max-width: 280px"
 );
 
+// 98. Dead-end Auto-Explore bubble must deduplicate via pushSyntheticHeroBubble instead of stacking 3x identical bubbles (Bug #67)
+assert.ok(
+  !mainSrc.includes('text: "No unexplored floor visible — search walls or take stairs!"'),
+  "Auto-Explore dead-end message must go through pushSyntheticHeroBubble so repeated presses replace instead of stacking"
+);
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

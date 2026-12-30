@@ -1240,17 +1240,7 @@ function pumpActionQueue(): void {
         );
         if (!nextTarget) {
           deadEndSearchPos = { levelEpoch: session.levelEpoch, x: session.heroX, y: session.heroY };
-          worldBubbles.push({
-            id: Date.now(),
-            wx: session.heroX,
-            wy: session.heroY,
-            anchorKey: `${session.heroX},${session.heroY}`,
-            priority: 2,
-            text: "No unexplored floor visible — search walls or take stairs!",
-            tone: "lore",
-            bornAt: performance.now(),
-            durationMs: 3200,
-          });
+          pushSyntheticHeroBubble("No unexplored floor visible — search walls or take stairs!", "lore");
           renderFloorContextBar();
           return;
         }
@@ -1442,17 +1432,7 @@ function executeContextAction(act: ContextAction): void {
     );
     if (!target) {
       deadEndSearchPos = { levelEpoch: session.levelEpoch, x: session.heroX, y: session.heroY };
-      worldBubbles.push({
-        id: Date.now(),
-        wx: session.heroX,
-        wy: session.heroY,
-        anchorKey: `${session.heroX},${session.heroY}`,
-        priority: 2,
-        text: "No unexplored floor visible — search walls or take stairs!",
-        tone: "lore",
-        bornAt: performance.now(),
-        durationMs: 3200,
-      });
+      pushSyntheticHeroBubble("No unexplored floor visible — search walls or take stairs!", "lore");
       renderFloorContextBar();
       return;
     }
