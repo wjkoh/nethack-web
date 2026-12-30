@@ -33,6 +33,7 @@ import {
   isDoorCell,
   isExploreInterestingCell,
   isMonsterHostileAt,
+  resolveBlockedWalkMessage,
   isRestHazardMessage,
   isSokobanLikeLevel,
   isTelemetryMonsterRevealed,
@@ -2487,5 +2488,61 @@ assert.equal(rec.captureIfChanged(fakeRecSession, 1400), true);
 assert.equal(rec.frames.length, 2, "Reloading an earlier checkpoint must prune future turns from the replay");
 assert.equal(rec.frames[1].turn, 101);
 assert.equal(rec.frames[1].keyframe, true, "First frame after checkpoint rewind must be a clean keyframe");
+
+// 112. Bug #76: resolveBlockedWalkMessage must not blame boulders on solid rock or overloaded diagonal squeezes
+{
+  const stoneMeta = {
+    tiles: [
+      { name: "dark part of a room" },
+      { name: "stone" },
+      { name: "boulder" },
+    ],
+  } as any;
+  const cells76: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) => ({
+    x: i % MAP_COLS,
+    y: Math.floor(i / MAP_COLS),
+    fgTile: 1, // stone
+    bgTile: 1,
+    ttyChar: 32,
+    color: 7,
+    mgFlags: 0,
+    seen: true,
+    visible: true,
+  }));
+  const setFloor = (x: number, y: number, fg = 0) => {
+    cells76[y * MAP_COLS + x].fgTile = fg;
+    cells76[y * MAP_COLS + x].bgTile = 0;
+  };
+  setFloor(5, 5);
+  setFloor(6, 6);
+  // Clicking solid stone while overloaded must return null (no false boulder bubble)
+  assert.equal(
+    resolveBlockedWalkMessage(cells76, { x: 5, y: 5 }, { x: 4, y: 5 }, stoneMeta, {
+      overloaded: true,
+      strictOrSokoban: false,
+    }),
+    null,
+    "Clicking solid stone while overloaded must not emit a boulder bubble"
+  );
+  // Clicking diagonal floor blocked by stone walls while overloaded must cite carrying weight, not boulders
+  assert.equal(
+    resolveBlockedWalkMessage(cells76, { x: 5, y: 5 }, { x: 6, y: 6 }, stoneMeta, {
+      overloaded: true,
+      strictOrSokoban: false,
+    }),
+    "Carrying too much to squeeze diagonally.",
+    "Overloaded diagonal squeeze between walls must explain carrying weight instead of boulders"
+  );
+  // Clicking diagonal floor blocked by an actual boulder must still mention boulders
+  setFloor(6, 5, 2); // boulder corner
+  assert.equal(
+    resolveBlockedWalkMessage(cells76, { x: 5, y: 5 }, { x: 6, y: 6 }, stoneMeta, {
+      overloaded: true,
+      strictOrSokoban: true,
+    }),
+    "Path blocked by boulders — push one to pass.",
+    "Diagonal squeeze blocked by a real boulder must still mention boulders"
+  );
+}
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

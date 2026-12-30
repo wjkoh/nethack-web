@@ -440,6 +440,59 @@ export function findPathAStar(
 }
 
 /**
+ * Explain why a click-to-walk target returned an empty A* path without falsely
+ * blaming boulders when the player clicked solid rock/walls or is carrying too
+ * much to squeeze diagonally.
+ */
+export function resolveBlockedWalkMessage(
+  cells: ReadonlyArray<MapCell>,
+  start: GridPoint,
+  goal: GridPoint,
+  meta: AtlasMeta | null,
+  flags: { overloaded: boolean; strictOrSokoban: boolean }
+): string | null {
+  if (goal.x < 0 || goal.x >= MAP_COLS || goal.y < 0 || goal.y >= MAP_ROWS) return null;
+  const gCell = cells[goal.y * MAP_COLS + goal.x];
+  if (!gCell || !isCellWalkable(gCell, meta, true)) return null;
+  if (!flags.overloaded && !flags.strictOrSokoban) return null;
+
+  const isBoulder = (pt: GridPoint): boolean => {
+    if (pt.x < 0 || pt.x >= MAP_COLS || pt.y < 0 || pt.y >= MAP_ROWS) return false;
+    const c = cells[pt.y * MAP_COLS + pt.x];
+    if (!c || c.fgTile === WEB_TILE_NONE) return false;
+    return meta?.tiles[c.fgTile]?.name.toLowerCase() === "boulder";
+  };
+
+  const relaxed = findPathAStar(cells, start, goal, meta, false, false);
+  if (relaxed.length > 0) {
+    let touchesBoulderCorner = false;
+    let prev = start;
+    for (const step of relaxed) {
+      const dx = step.x - prev.x;
+      const dy = step.y - prev.y;
+      if (dx !== 0 && dy !== 0) {
+        if (isBoulder({ x: prev.x + dx, y: prev.y }) || isBoulder({ x: prev.x, y: prev.y + dy })) {
+          touchesBoulderCorner = true;
+          break;
+        }
+      }
+      prev = step;
+    }
+    if (!touchesBoulderCorner && flags.overloaded) {
+      return "Carrying too much to squeeze diagonally.";
+    }
+    return "Path blocked by boulders — push one to pass.";
+  }
+
+  for (const c of cells) {
+    if (c.seen && c.fgTile !== WEB_TILE_NONE && meta?.tiles[c.fgTile]?.name.toLowerCase() === "boulder") {
+      return "Path blocked by boulders — push one to pass.";
+    }
+  }
+  return null;
+}
+
+/**
  * Find the nearest unexplored frontier tile for one-click Auto-Explore!
  */
 export function findAutoExploreTarget(

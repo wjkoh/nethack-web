@@ -35,6 +35,7 @@ import {
   isSokobanLikeLevel,
   isTelemetryMonsterRevealed,
   pickStruggleDirectionKey,
+  resolveBlockedWalkMessage,
   shouldDeferPrefixedKey,
   shouldEmitTravelAbortBubble,
   snapToNearestWalkable,
@@ -1537,7 +1538,19 @@ function executeContextAction(act: ContextAction): void {
       });
       pumpActionQueue();
     } else if (shouldForbidDiagonalSqueeze(walkMeta)) {
-      pushSyntheticHeroBubble("Path blocked by boulders — push one to pass.", "lore");
+      const blockedMsg = resolveBlockedWalkMessage(
+        session.cells,
+        { x: session.heroX, y: session.heroY },
+        { x: act.targetX, y: act.targetY },
+        walkMeta,
+        {
+          overloaded: overloadedDiagonalEpochs.has(session.levelEpoch),
+          strictOrSokoban:
+            strictDiagonalEpochs.has(session.levelEpoch) ||
+            isSokobanLikeLevel(session.cells, walkMeta),
+        }
+      );
+      if (blockedMsg) pushSyntheticHeroBubble(blockedMsg, "lore");
     }
     return;
   }
