@@ -1917,4 +1917,57 @@ assert.equal(emptyWand.charges, "Empty", "Plural '(no charges)' should normalize
 const chargedWand = parseItemDescription("a wand of striking (0:5)");
 assert.equal(chargedWand.charges, "0:5");
 
+// 79. All four encumbered pickup/remove variants must strip inventory slot prefixes (Bug #46)
+assert.equal(
+  formatLogLine("You have a little trouble lifting g - a jackal corpse."),
+  "You have a little trouble lifting a jackal corpse."
+);
+assert.equal(
+  formatBubbleText("You have a little trouble lifting g - a jackal corpse."),
+  "You have a little trouble lifting a jackal corpse."
+);
+assert.equal(
+  formatLogLine("You have much trouble removing b - a crystal plate mail."),
+  "You have much trouble removing a crystal plate mail."
+);
+assert.equal(
+  formatBubbleText("You have extreme difficulty lifting z - a heavy iron ball."),
+  "You have extreme difficulty lifting a heavy iron ball."
+);
+
+// 80. findAdjacentDisarmableTrap must ignore non-disarmable traps such as rust/fire/falling rock traps (Bug #47)
+const RUST_TRAP_ID = 1410;
+const FIRE_TRAP_ID = 1411;
+const BEAR_TRAP_ID = 1412;
+fakeMeta.tiles[RUST_TRAP_ID] = { id: RUST_TRAP_ID, x: 0, y: 0, sheet: "other", name: "rust trap", light: null };
+fakeMeta.tiles[FIRE_TRAP_ID] = { id: FIRE_TRAP_ID, x: 0, y: 0, sheet: "other", name: "fire trap", light: null };
+fakeMeta.tiles[BEAR_TRAP_ID] = { id: BEAR_TRAP_ID, x: 0, y: 0, sheet: "other", name: "bear trap", light: null };
+const trapCellAt = (tileId: number): MapCell => ({
+  x: 11,
+  y: 10,
+  seen: true,
+  fgTile: tileId,
+  bgTile: FLOOR_ID,
+  mgFlags: 0,
+  ttyChar: 94,
+  ttyColor: 7,
+});
+assert.equal(
+  findAdjacentDisarmableTrap(10, 10, (x, y) => (x === 11 && y === 10 ? trapCellAt(RUST_TRAP_ID) : null), fakeMeta),
+  null,
+  "Rust traps cannot be disarmed in NetHack and must not offer Untrap"
+);
+assert.equal(
+  findAdjacentDisarmableTrap(10, 10, (x, y) => (x === 11 && y === 10 ? trapCellAt(FIRE_TRAP_ID) : null), fakeMeta),
+  null,
+  "Fire traps cannot be disarmed in NetHack and must not offer Untrap"
+);
+const disarmBear = findAdjacentDisarmableTrap(
+  10,
+  10,
+  (x, y) => (x === 11 && y === 10 ? trapCellAt(BEAR_TRAP_ID) : null),
+  fakeMeta
+);
+assert.ok(disarmBear && disarmBear.name === "Bear Trap", "Bear traps remain disarmable via one-press Untrap");
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

@@ -346,9 +346,11 @@ export function findAdjacentStuckBoulder(
 
 /**
  * 7. Find an adjacent visible disarmable trap so hero can Untrap it without the compass picker.
+ * Matches only the 6 floor trap types NetHack's #untrap actually disarms (trap.c):
+ * bear trap, dart trap, arrow trap, land mine, squeaky board, and spider web.
  */
 const DISARMABLE_TRAP_RE =
-  /\b(bear ?trap|dart trap|arrow trap|land mine|squeaky board|rolling boulder trap|rust trap|falling rock trap|sleeping gas trap|fire trap|spider web|web)\b/i;
+  /\b(bear ?trap|dart trap|arrow trap|land mine|squeaky board|spider web|web)\b/i;
 
 export function findAdjacentDisarmableTrap(
   heroX: number,

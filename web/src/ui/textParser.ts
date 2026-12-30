@@ -146,6 +146,9 @@ function formatPrinvAction(rawDesc: string): string {
   }
 }
 
+const ENCUMBERED_PICKUP_RE =
+  /^You have (a little trouble|trouble|much trouble|extreme difficulty) (lifting|removing)\s+[A-Za-z$]\s*-\s+(.+?)\.?$/i;
+
 /**
  * Format a raw Chronicle Log line into clean human text without terminal inventory slot prefixes.
  */
@@ -156,9 +159,9 @@ export function formatLogLine(rawMsg: string, modernMode = false): string {
     const item = parseItemDescription(readyMatch[1]);
     return item.qty > 1 ? `Readied ${item.qty}× ${item.name}` : `Readied ${item.name}`;
   }
-  const liftMatch = t.match(/^You have trouble lifting\s+[A-Za-z$]\s*-\s+(.+?)\.?$/i);
+  const liftMatch = t.match(ENCUMBERED_PICKUP_RE);
   if (liftMatch) {
-    return `You have trouble lifting ${liftMatch[1]}.`;
+    return `You have ${liftMatch[1].toLowerCase()} ${liftMatch[2].toLowerCase()} ${liftMatch[3]}.`;
   }
   const m = t.match(PRINV_RE);
   if (m) {
@@ -673,9 +676,9 @@ export function formatBubbleText(rawMsg: string): string {
     const item = parseItemDescription(readyMatch[1]);
     return item.qty > 1 ? `Readied ${item.qty}× ${item.name}` : `Readied ${item.name}`;
   }
-  const liftMatch = t.match(/^You have trouble lifting\s+[A-Za-z$]\s*-\s+(.+?)\.?$/i);
+  const liftMatch = t.match(ENCUMBERED_PICKUP_RE);
   if (liftMatch) {
-    return `You have trouble lifting ${liftMatch[1]}.`;
+    return `You have ${liftMatch[1].toLowerCase()} ${liftMatch[2].toLowerCase()} ${liftMatch[3]}.`;
   }
 
   // Strip prinv() echo prefix ("f - a large box." -> "Picked up Large Box",

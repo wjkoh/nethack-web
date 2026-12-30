@@ -154,6 +154,12 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 45. **Shop-floor `(no charge)` items rendered nonsense `Charges no charge` wand pills** (Turns 12685 and 12836 in Izchak's and Manlobbi's stores):
    - **Symptom**: Free monster-dropped and player-dropped items on shop floors carry NetHack's `(no charge)` annotation, which `parseItemDescription` matched via `/^no charge/i` as wand charges and rendered as `Charges no charge` on `Short Sword`, `Helmet`, `K-ration`, `Soldier Corpse`, and `Red Gem`.
    - **Fix**: Distinguished singular `/^no charge$/i` as `statusTag = "Free"` from plural `/^no charges$/i` (`Empty`) in `web/src/ui/textParser.ts` and `web/src/main.ts`, and added regression test #78 in `web/test/ux.test.ts`.
+46. **Encumbered pickup/remove messages (`"You have a little trouble lifting g - ..."`) leaked inventory slot prefixes** (Turn 13194 on Main Dungeon `Dlvl:4`):
+   - **Symptom**: `formatLogLine` and `formatBubbleText` only stripped slots from `"You have trouble lifting <slot> - ..."` and missed NetHack's other three encumbrance prefixes (`a little trouble`, `much trouble`, `extreme difficulty`) and container `"removing"` messages.
+   - **Fix**: Unified both functions on `ENCUMBERED_PICKUP_RE` in `web/src/ui/textParser.ts` covering all four encumbrance severity prefixes plus `lifting`/`removing`, and added regression test #79 in `web/test/ux.test.ts`.
+47. **`#floor-bar` promoted `Rust Trap | Untrap` on non-disarmable traps, failing with `"You cannot disable that trap."`** (Turn 13200 on Main Dungeon `Dlvl:4`):
+   - **Symptom**: `DISARMABLE_TRAP_RE` in `web/src/ui/contextBubble.ts` listed five trap types that NetHack's `#untrap` rejects (`rust trap`, `rolling boulder trap`, `falling rock trap`, `sleeping gas trap`, `fire trap`).
+   - **Fix**: Restricted `DISARMABLE_TRAP_RE` strictly to the six floor trap types `#untrap` can actually disarm (`bear trap`, `dart trap`, `arrow trap`, `land mine`, `squeaky board`, `spider web`), and added regression test #80 in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 
