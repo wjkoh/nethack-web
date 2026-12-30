@@ -2152,4 +2152,42 @@ assert.equal(
   "Hero bubble without overhead tags keeps compact 0.96 lift"
 );
 
+// 96. Auto-Explore must skip tight diagonal squeezes when forbidDiagonalSqueeze is active (Bug #65)
+const squeezeCells = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) => ({
+  x: i % MAP_COLS,
+  y: Math.floor(i / MAP_COLS),
+  seen: true,
+  fgTile: STONE_ID,
+  bgTile: STONE_ID,
+  mgFlags: 0,
+  ttyChar: 32,
+  ttyColor: 7,
+}));
+const setFloor = (x: number, y: number, seen = true) => {
+  const c = squeezeCells[y * MAP_COLS + x];
+  c.fgTile = FLOOR_ID;
+  c.bgTile = FLOOR_ID;
+  c.seen = seen;
+};
+setFloor(10, 10);
+setFloor(11, 11);
+setFloor(12, 11, false);
+assert.ok(
+  findAutoExploreTarget(squeezeCells, { x: 10, y: 10 }, fakeMeta, undefined, false),
+  "Unencumbered Auto-Explore may still consider diagonal stone squeeze"
+);
+assert.equal(
+  findAutoExploreTarget(squeezeCells, { x: 10, y: 10 }, fakeMeta, undefined, true),
+  null,
+  "Overloaded/strict-diagonal Auto-Explore must skip tight diagonal squeezes instead of retrying forever"
+);
+
+// 97. .world-bubble CSS must keep width: max-content so edge-clamped teleport bubbles never squish and clip vertically (Bug #66)
+const cssSrc = fs.readFileSync(nodePath.resolve("web/src/ui/styles.css"), "utf8");
+const bubbleRule = cssSrc.match(/\.world-bubble\s*\{[^}]*\}/)?.[0] ?? "";
+assert.ok(
+  bubbleRule.includes("width: max-content"),
+  ".world-bubble must set width: max-content alongside max-width: 280px"
+);
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

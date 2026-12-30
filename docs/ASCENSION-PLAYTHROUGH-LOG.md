@@ -211,6 +211,12 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 64. **Lifted hero world bubble grazed overhead status tags (`HUNGRY` / `WEAK` / `TRAPPED`)**:
    - **Symptom**: Hero bubbles used a fixed `0.96×` vertical lift whenever the north-adjacent row was clear, grazing overhead micro-tags drawn above the hero's HP/Pw bar by `webgl2.ts`.
    - **Fix**: Added `hasHeroOverheadStatusTag(condMask, uhs)` and extended `computeHeroBubbleLiftMult` and `computeBubbleLiftMult` in `web/src/ui/worldBubbles.ts` to lift hero bubbles to `1.36×` whenever an overhead status tag is active (keeping `1.88×` when north-adjacent monsters are present); wired into `syncWorldBubbles` in `web/src/main.ts` and added regression test #95 in `web/test/ux.test.ts`.
+65. **Auto-Explore repeatedly retried blocked diagonal squeezes when carrying too much (Turn 17077–17158 on `Dlvl:12`, screenshots `dlvl12_r4.png`, `dlvl12_south.png`)**:
+   - **Symptom**: When `"You are carrying too much to get through."` aborted movement at a 1-tile diagonal stone corner, `main.ts` cleared `actionQueue` without marking diagonal squeezes forbidden, and `findAutoExploreTarget` ignored `forbidDiagonalSqueeze`, causing consecutive Auto-Explore presses to retry the exact blocked squeeze `4–6×` in a row.
+   - **Fix**: Added optional `forbidDiagonalSqueeze` to `findAutoExploreTarget` in `web/src/engine/pathfinding.ts`, tracked `overloadedDiagonalEpochs` in `web/src/main.ts` on `"carrying too much to get through"` (clearing it when the player drops, bags, eats, drinks, or throws items), wired both `findAutoExploreTarget` calls through `shouldForbidDiagonalSqueeze(meta)`, and added regression test #96 in `web/test/ux.test.ts`.
+66. **Teleported coalesced hero bubble squished along right edge and clipped above top viewport (Turn 17542 on `Dlvl:13`, screenshot `qa_violation_1798608146065_s1_f7.png`)**:
+   - **Symptom**: When a Quantum Mechanic teleported Astrid, the 3-line coalesced hero bubble measured `103×208px` at `left: 1125px` without `width: max-content`, wrapping vertically and clipping off the top edge (`top: -41px`).
+   - **Fix**: Added `width: max-content;` alongside `max-width: 280px;` on `.world-bubble` in `web/src/ui/styles.css` so moving `left` near viewport edges never shrinks or re-wraps the bubble; added regression test #97 in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 

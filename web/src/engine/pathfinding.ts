@@ -446,7 +446,8 @@ export function findAutoExploreTarget(
   cells: ReadonlyArray<MapCell>,
   start: GridPoint,
   meta: AtlasMeta | null,
-  skipClosedDoors?: ReadonlySet<string>
+  skipClosedDoors?: ReadonlySet<string>,
+  forbidDiagonalSqueeze = false
 ): GridPoint | null {
   const idx = (x: number, y: number) => y * MAP_COLS + x;
   const inBounds = (x: number, y: number) =>
@@ -486,6 +487,7 @@ export function findAutoExploreTarget(
         if (skipClosedDoors && skipClosedDoors.has(`${nx},${ny}`)) continue;
         return { x: nx, y: ny };
       }
+      if (isTightCorner && forbidDiagonalSqueeze) continue;
       if (!visited[nIdx] && isCellWalkable(nCell, meta, false)) {
         visited[nIdx] = 1;
         queue.push({ x: nx, y: ny });

@@ -397,6 +397,7 @@ const knownLockedDoors = new Set<string>();
 const knownLockedContainers = new Set<string>();
 const knownFloorShopPrices = new Map<string, CachedShopFloorPrice>();
 const strictDiagonalEpochs = new Set<number>();
+const overloadedDiagonalEpochs = new Set<number>();
 let recentShopDebtAlert = false;
 let faceDirty = false;
 let stuckBoulder: { levelEpoch: number; x: number; y: number } | null = null;
@@ -406,13 +407,18 @@ let lastTileWasDark = false;
 let offerExtinguishPos: { levelEpoch: number; x: number; y: number } | null = null;
 
 function shouldForbidDiagonalSqueeze(meta: ReturnType<typeof renderer.getAtlasMeta>): boolean {
-  return strictDiagonalEpochs.has(session.levelEpoch) || isSokobanLikeLevel(session.cells, meta);
+  return (
+    strictDiagonalEpochs.has(session.levelEpoch) ||
+    overloadedDiagonalEpochs.has(session.levelEpoch) ||
+    isSokobanLikeLevel(session.cells, meta)
+  );
 }
 
 function resetContextHints(): void {
   knownLockedDoors.clear();
   knownLockedContainers.clear();
   strictDiagonalEpochs.clear();
+  overloadedDiagonalEpochs.clear();
   recentShopDebtAlert = false;
   faceDirty = false;
   stuckBoulder = null;
@@ -788,8 +794,12 @@ const session = new NetHackBrowserSession({
       const blockKind = classifyTravelBlockMessage(lowSfx);
       if (blockKind === "strict_diag") {
         strictDiagonalEpochs.add(session.levelEpoch);
+      } else if (blockKind === "abort") {
+        overloadedDiagonalEpochs.add(session.levelEpoch);
       }
       clearActionQueue();
+    } else if (/^you (?:drop|put .* into|eat|finish eating|drink|quaff|throw)\b/.test(lowSfx)) {
+      overloadedDiagonalEpochs.delete(session.levelEpoch);
     } else if (/\bboulder (shatters|breaks|crumbles|disintegrates)\b/.test(lowSfx)) {
       stuckBoulder = null;
       renderFloorContextBar();
@@ -1225,7 +1235,8 @@ function pumpActionQueue(): void {
           session.cells,
           { x: session.heroX, y: session.heroY },
           meta,
-          getLockedDoorCoordsForCurrentLevel()
+          getLockedDoorCoordsForCurrentLevel(),
+          shouldForbidDiagonalSqueeze(meta)
         );
         if (!nextTarget) {
           deadEndSearchPos = { levelEpoch: session.levelEpoch, x: session.heroX, y: session.heroY };
@@ -1426,7 +1437,8 @@ function executeContextAction(act: ContextAction): void {
       session.cells,
       { x: session.heroX, y: session.heroY },
       renderer.getAtlasMeta(),
-      getLockedDoorCoordsForCurrentLevel()
+      getLockedDoorCoordsForCurrentLevel(),
+      shouldForbidDiagonalSqueeze(renderer.getAtlasMeta())
     );
     if (!target) {
       deadEndSearchPos = { levelEpoch: session.levelEpoch, x: session.heroX, y: session.heroY };

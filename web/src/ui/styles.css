@@ -116,6 +116,7 @@ html, body, #app {
 .world-bubble {
   position: absolute;
   transform: translate(-50%, -100%);
+  width: max-content;
   max-width: 280px;
   padding: 5px 10px;
   border-radius: 3px;
