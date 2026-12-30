@@ -194,6 +194,8 @@ export class NetHackBrowserSession {
   public readonly menus = new Map<number, MenuState>();
   public readonly textWindows = new Map<number, TextWindowState>();
   public readonly capturedDisclosures: string[] = [];
+  public finalIdentifiedItems: MenuItemEvent[] = [];
+  public finalIdentifiedContainers: Array<{ title: string; items: string[] }> = [];
   public exitBanner = "";
   public inventory: MenuItemEvent[] = [];
   public heroTelem: HeroTelemEvent | null = null;
@@ -262,6 +264,8 @@ export class NetHackBrowserSession {
     this.menus.clear();
     this.textWindows.clear();
     this.capturedDisclosures.length = 0;
+    this.finalIdentifiedItems = [];
+    this.finalIdentifiedContainers = [];
     this.exitBanner = "";
     this.inventory = [];
     this.heroTelem = null;

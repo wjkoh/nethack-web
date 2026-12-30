@@ -2937,4 +2937,45 @@ assert.ok(
   assert.equal(ringOpt.label, "Put On this ring");
 }
 
+// 138. Modern mode binds `/` alongside `Q` to open the Dungeon Actions command palette (while Classic preserves `/`)
+{
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(mainSrc.includes('if (low === "q" || e.key === "/")'), "Modern mode must open Actions palette on `/`");
+}
+
+// 139. Item-labeling GETLIN modals render recent Event Chronicle lines for naming context
+{
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(mainSrc.includes('box.className = "modal-recent-log"'), "Item-labeling GETLIN must show recent events box");
+  assert.ok(mainSrc.includes('hdr.textContent = "Recent Events"'), "Recent events box must include clear header");
+}
+
+// 140. Post-death Replay Studio never strands the user on a dead canvas (backdrop click / Done / Escape return cleanly)
+{
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(mainSrc.includes("replayBtn.onclick = () => showReplayModal(renderMorgueModal)"), "Morgue Replay button must pass returnTo callback");
+  assert.ok(mainSrc.includes("else if (!session.running) showStartModal()"), "Closing Replay Studio after death must fall back to Start Modal if no returnTo");
+  assert.ok(mainSrc.includes("if (ev.target === modalBackdropEl) closeReplay()"), "Clicking outside Replay Studio must invoke closeReplay cleanly");
+}
+
+// 141. Floor item bar uses frosted card polish, clickable item chips, and caps inline preview to 2 items + more pill
+{
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  const cssSrc = fs.readFileSync(nodePath.resolve("web/src/ui/styles.css"), "utf8");
+  assert.ok(mainSrc.includes("const maxPreview = 2;"), "Floor bar should cap inline preview chips to 2 items");
+  assert.ok(mainSrc.includes("floor-chip clickable"), "Floor item chips should be clickable");
+  assert.ok(mainSrc.includes("floor-more-pill"), "Overflow items should render as a compact +N more pill");
+  assert.ok(cssSrc.includes("floorBarPopIn"), "Floor bar CSS should include subtle pop-in animation");
+}
+
+// 142. Post-death Morgue automatically harvests NetHack's identified possessions and container contents
+{
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  const sessionSrc = fs.readFileSync(nodePath.resolve("web/src/engine/session.ts"), "utf8");
+  assert.ok(sessionSrc.includes("finalIdentifiedItems"), "Session must store identified post-death inventory items");
+  assert.ok(sessionSrc.includes("finalIdentifiedContainers"), "Session must store identified container contents");
+  assert.ok(mainSrc.includes("collectingIdentifiedMorgue = true;"), "Opening Full Morgue must auto-collect identified possessions");
+  assert.ok(mainSrc.includes("Identified Possessions ("), "Morgue must display identified possessions header when captured");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

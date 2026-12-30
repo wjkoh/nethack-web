@@ -541,6 +541,8 @@ let selectedInvCategory = "All";
 let expandedInvSlot: string | null = null;
 let unreadLogCount = 0;
 let skipEndgameMessagePause = false;
+let awaitingPossessionCapture = false;
+let collectingIdentifiedMorgue = false;
 
 // Active World-Anchored Overlay Bubbles
 const worldBubbles: WorldOverlayBubble[] = [];
@@ -1045,6 +1047,41 @@ function handlePromptState(req: InputRequest | null): void {
   if (!req) {
     hideModal();
     return;
+  }
+
+  // Harvest NetHack's post-death/post-run identified inventory + container contents automatically!
+  if (awaitingPossessionCapture) {
+    if (req.reqType === WEB_REQ.SELECT_MENU) {
+      const menu = session.menus.get(req.arg0);
+      if (menu && menu.items.length > 0) {
+        session.finalIdentifiedItems = menu.items.filter((it) => it.text.trim().length > 0);
+      }
+      if (collectingIdentifiedMorgue) {
+        session.sendMenuSelection([]);
+        return;
+      }
+    } else if (req.reqType === WEB_REQ.WAIT_DISPLAY) {
+      const tw = session.textWindows.get(req.arg0);
+      if (tw && tw.lines.length > 0 && /^Contents of .+:$/i.test(tw.lines[0].trim())) {
+        const title = tw.lines[0].trim().replace(/:$/, "");
+        const items = tw.lines
+          .slice(1)
+          .map((l) => l.trim())
+          .filter((l) => l.length > 0);
+        session.finalIdentifiedContainers.push({ title, items });
+        if (collectingIdentifiedMorgue) {
+          session.sendKey(" ");
+          return;
+        }
+      }
+    } else if (req.reqType === WEB_REQ.YN) {
+      awaitingPossessionCapture = false;
+      if (collectingIdentifiedMorgue) {
+        collectingIdentifiedMorgue = false;
+        session.sendKey("q");
+        return;
+      }
+    }
   }
 
   // Auto-dismiss NetHack's redundant "Things that are here:" blocking popup when stepping on loot piles
@@ -2712,9 +2749,21 @@ function renderFloorContextBar(): void {
   if (items.length > 0 && !levitating) {
     const strip = document.createElement("div");
     strip.className = "floor-items-strip";
-    for (const fi of items.slice(0, 3)) {
+    const maxPreview = 2;
+    const itemClickEntry =
+      floorActionsList.find(
+        (a) =>
+          a.act.id === "floor_loot" ||
+          a.act.id === "floor_unlock_box" ||
+          a.act.id === "floor_pick"
+      ) || floorActionsList[0];
+    for (const fi of items.slice(0, maxPreview)) {
       const chip = document.createElement("div");
-      chip.className = "floor-chip";
+      chip.className = itemClickEntry ? "floor-chip clickable" : "floor-chip";
+      if (itemClickEntry) {
+        chip.title = itemClickEntry.label;
+        chip.onclick = () => executeContextAction(itemClickEntry.act);
+      }
       if (fi.tileId !== WEB_TILE_NONE) {
         chip.appendChild(makeTileSpriteEl(fi.tileId, meta));
       }
@@ -2760,10 +2809,14 @@ function renderFloorContextBar(): void {
       }
       strip.appendChild(chip);
     }
-    if (items.length > 3) {
+    if (items.length > maxPreview) {
       const more = document.createElement("span");
-      more.className = "stat-chip";
-      more.textContent = `+${items.length - 3} more`;
+      more.className = itemClickEntry ? "floor-more-pill clickable" : "floor-more-pill";
+      more.textContent = `+${items.length - maxPreview} more`;
+      if (itemClickEntry) {
+        more.title = itemClickEntry.label;
+        more.onclick = () => executeContextAction(itemClickEntry.act);
+      }
       strip.appendChild(more);
     }
     summary.appendChild(strip);
@@ -3172,6 +3225,24 @@ function renderPromptModal(req: InputRequest): void {
         const isPrimary = ch === preferredChoice;
         if (isPrimary) b.classList.add("active");
         b.onclick = () => {
+          const isPossessionsPrompt =
+            isDisclosure &&
+            /possessions identified|what you had when you (?:died|quit)/i.test(metaYn.title);
+          if (isPossessionsPrompt && ch === "q") {
+            awaitingPossessionCapture = true;
+            collectingIdentifiedMorgue = true;
+            if (h.textContent !== "Victory! You Ascended!") {
+              skipEndgameMessagePause = true;
+            }
+            session.sendKey("y");
+            return;
+          }
+          if (isPossessionsPrompt && ch === "y") {
+            awaitingPossessionCapture = true;
+            collectingIdentifiedMorgue = false;
+            session.sendKey("y");
+            return;
+          }
           if (isDisclosure && ch === "q" && h.textContent !== "Victory! You Ascended!") {
             skipEndgameMessagePause = true;
           }
@@ -3200,6 +3271,32 @@ function renderPromptModal(req: InputRequest): void {
         sub.className = "modal-subtitle";
         sub.textContent = assist.subtitle;
         el.appendChild(sub);
+      }
+
+      if (
+        /^(?:call\s+(?:a|an|the)\b|what do you want to (?:call|name)\b|name\s+(?:a|an|the)\b)/i.test(
+          (req.str0 || "").trim()
+        )
+      ) {
+        const recentLines = session.messages
+          .filter((l) => !isEngineNoiseMessage(l))
+          .slice(-4);
+        if (recentLines.length > 0) {
+          const box = document.createElement("div");
+          box.className = "modal-recent-log";
+          const hdr = document.createElement("div");
+          hdr.className = "modal-recent-log-hdr";
+          hdr.textContent = "Recent Events";
+          box.appendChild(hdr);
+          recentLines.forEach((line, idx) => {
+            const row = document.createElement("div");
+            const cat = classifyLogCategory(line);
+            row.className = `msg-line cat-${cat}${idx === recentLines.length - 1 ? " latest" : ""}`;
+            row.textContent = formatLogLine(line, controlMode === "modern");
+            box.appendChild(row);
+          });
+          el.appendChild(box);
+        }
       }
 
       const inp = document.createElement("input");
@@ -4032,7 +4129,9 @@ function showDeathSummaryModal(_exitCode: number): void {
     date: new Date().toISOString().slice(0, 10),
   });
 
-  const finalItems = parseInventoryItems(session.inventory);
+  const hasIdentified = session.finalIdentifiedItems.length > 0;
+  const finalItems = parseInventoryItems(hasIdentified ? session.finalIdentifiedItems : session.inventory);
+  const finalContainers = session.finalIdentifiedContainers;
   const meta = renderer.getAtlasMeta();
 
   const morgueText = [
@@ -4051,11 +4150,13 @@ function showDeathSummaryModal(_exitCode: number): void {
     "Final Messages:",
     ...recentMsgs.map((m) => `  - ${m}`),
     "",
-    "Final Inventory:",
+    hasIdentified ? "Identified Possessions:" : "Final Inventory:",
     ...(finalItems.length ? finalItems.map((it) => `  ${it.slot} - ${it.text}`) : ["  (empty)"]),
+    ...finalContainers.flatMap((c) => ["", `${c.title}:`, ...c.items.map((line) => `  - ${line}`)]),
   ].join("\n");
 
-  showModal((el) => {
+  const renderMorgueModal = () =>
+    showModal((el) => {
     const h = document.createElement("h3");
     h.className = "modal-title";
     h.textContent = ascended
@@ -4135,7 +4236,9 @@ function showDeathSummaryModal(_exitCode: number): void {
     if (finalItems.length > 0) {
       const invHdr = document.createElement("div");
       invHdr.className = "morgue-section-hdr";
-      invHdr.textContent = `Final Possessions (${finalItems.length})`;
+      invHdr.textContent = hasIdentified
+        ? `Identified Possessions (${finalItems.length})`
+        : `Final Possessions (${finalItems.length})`;
       el.appendChild(invHdr);
       const invBox = document.createElement("div");
       invBox.className = "morgue-inv-grid";
@@ -4147,6 +4250,23 @@ function showDeathSummaryModal(_exitCode: number): void {
         invBox.appendChild(row);
       }
       el.appendChild(invBox);
+    }
+
+    for (const c of finalContainers) {
+      if (c.items.length === 0) continue;
+      const cHdr = document.createElement("div");
+      cHdr.className = "morgue-section-hdr";
+      cHdr.textContent = `${c.title} (${c.items.length})`;
+      el.appendChild(cHdr);
+      const cBox = document.createElement("div");
+      cBox.className = "morgue-inv-grid";
+      for (const rawLine of c.items) {
+        const row = document.createElement("div");
+        row.className = "morgue-inv-row";
+        row.appendChild(renderParsedItemBlock(parseItemDescription(rawLine)));
+        cBox.appendChild(row);
+      }
+      el.appendChild(cBox);
     }
 
     if (recentMsgs.length > 0) {
@@ -4189,7 +4309,7 @@ function showDeathSummaryModal(_exitCode: number): void {
     const replayBtn = document.createElement("button");
     replayBtn.id = "btn-morgue-replay";
     replayBtn.textContent = "Replay & Export MP4";
-    replayBtn.onclick = () => showReplayModal();
+    replayBtn.onclick = () => showReplayModal(renderMorgueModal);
     const copyBtn = document.createElement("button");
     copyBtn.textContent = ascended ? "Copy Ascension Record" : "Copy Morgue Report";
     copyBtn.onclick = () => {
@@ -4202,7 +4322,8 @@ function showDeathSummaryModal(_exitCode: number): void {
     againBtn.onclick = () => showStartModal();
     actions.append(replayBtn, copyBtn, againBtn);
     el.appendChild(actions);
-  });
+    });
+  renderMorgueModal();
 }
 
 function showSaveExportModal(savedFiles: Record<string, Uint8Array>): void {
@@ -4246,6 +4367,9 @@ function showSaveExportModal(savedFiles: Record<string, Uint8Array>): void {
     const resume = document.createElement("button");
     resume.textContent = "Resume Saved Run";
     resume.onclick = () => {
+      skipEndgameMessagePause = false;
+      awaitingPossessionCapture = false;
+      collectingIdentifiedMorgue = false;
       hideModal();
       void replayRecorder.restoreFromIndexedDb(activeHeroName);
       session.start(["-u", activeHeroName]);
@@ -4295,10 +4419,9 @@ function showControlsGuideModal(): void {
       ["Home / PgUp / End / PgDn", "Move diagonally"],
       ["Space / Enter", "Run context action or wait"],
       ["Tab", "Switch actions & buttons"],
-      ["Q", "Command palette"],
+      ["Q / /", "Command palette"],
       ["E", "Visual Bag"],
       ["F / R / .", "Auto-Explore / Search / Wait"],
-      ["1 – 4", "Quick-Belt items"],
     ]);
 
     addSection("Mouse & Touch", [
@@ -4387,6 +4510,8 @@ function showStartModal(notice?: string): void {
         activeHeroName = isWizardQA ? "root" : nameInput.value.trim() || "Astrid";
         activeHeroRaceRole = `${r.race} ${r.role}`;
         skipEndgameMessagePause = false;
+        awaitingPossessionCapture = false;
+        collectingIdentifiedMorgue = false;
         hideModal();
         replayRecorder.reset(activeHeroName);
         const argv = isWizardQA
@@ -4421,6 +4546,9 @@ function showStartModal(notice?: string): void {
         files[k] = u8;
       }
       activeHeroName = parsed.hero || activeHeroName;
+      skipEndgameMessagePause = false;
+      awaitingPossessionCapture = false;
+      collectingIdentifiedMorgue = false;
       hideModal();
       replayRecorder.heroName = activeHeroName;
       void replayRecorder.restoreFromIndexedDb(activeHeroName);
@@ -4442,6 +4570,9 @@ function showStartModal(notice?: string): void {
     resumeBtn.textContent = "Resume Browser Save";
     resumeBtn.onclick = () => {
       activeHeroName = nameInput.value.trim() || "Astrid";
+      skipEndgameMessagePause = false;
+      awaitingPossessionCapture = false;
+      collectingIdentifiedMorgue = false;
       hideModal();
       replayRecorder.heroName = activeHeroName;
       void replayRecorder.restoreFromIndexedDb(activeHeroName);
@@ -4563,12 +4694,19 @@ function showSettingsModal(): void {
 
     const actions = document.createElement("div");
     actions.className = "modal-actions";
+    const closeSettings = () => {
+      if (!session.running) showStartModal();
+      else hideModal();
+    };
     const closeBtn = document.createElement("button");
     closeBtn.className = "active";
     closeBtn.textContent = "Done";
-    closeBtn.onclick = () => hideModal();
+    closeBtn.onclick = closeSettings;
     actions.appendChild(closeBtn);
     el.appendChild(actions);
+    modalBackdropEl.onclick = (ev) => {
+      if (ev.target === modalBackdropEl) closeSettings();
+    };
   };
 
   showModal(renderBody);
@@ -4869,20 +5007,27 @@ function showReplayModal(returnTo?: () => void): void {
       }
     };
 
-    const doneBtn = document.createElement("button");
-    doneBtn.textContent = "Done";
-    doneBtn.onclick = () => {
+    const closeReplay = () => {
       abortCtrl?.abort();
       stopPreview();
       if (returnTo) returnTo();
+      else if (!session.running) showStartModal();
       else hideModal();
     };
+
+    const doneBtn = document.createElement("button");
+    doneBtn.id = "btn-replay-done";
+    doneBtn.textContent = "Done";
+    doneBtn.onclick = closeReplay;
 
     actions.append(loadInput, loadBtn, saveLogBtn, exportBtn, doneBtn);
     el.appendChild(actions);
 
     drawPreviewAt(curIdx);
     updateBadge();
+    modalBackdropEl.onclick = (ev) => {
+      if (ev.target === modalBackdropEl) closeReplay();
+    };
   };
 
   showModal(renderBody);
@@ -5073,6 +5218,16 @@ window.addEventListener("keydown", (e) => {
   const modalOpen = !modalBackdropEl.classList.contains("hidden");
   const req = session.currentReq;
   if (modalOpen && !req) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      const replayDone = modalCardEl.querySelector<HTMLButtonElement>("#btn-replay-done");
+      if (replayDone) {
+        replayDone.click();
+      } else if (session.running) {
+        hideModal();
+      }
+      return;
+    }
     if (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
       const delta =
@@ -5387,7 +5542,7 @@ window.addEventListener("keydown", (e) => {
       showControlsGuideModal();
       return;
     }
-    if (low === "q") {
+    if (low === "q" || e.key === "/") {
       e.preventDefault();
       toggleActionsDeck();
       return;
