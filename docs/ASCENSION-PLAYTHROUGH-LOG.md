@@ -169,6 +169,9 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 50. **Monster sprite substring collisions painted `Soldier Ant` as a human soldier, all `Giants` / `Panthers` / `Sergeants` as insects, `Guardian Naga` as a human guard, `Orcus` as an orc, and `Vlad the Impaler` as a demon** (Turn 13738 on `Dlvl:8`, screenshot `bug49_50_proof.png`):
    - **Symptom**: `scripts/bespoke_sprites.py` used bare substring checks (`"soldier" in low`, `"guard" in low`, `"ant" in low`, `"orc" in low`, `"imp" in low`) in wrong precedence order, causing 27 monster species (54 atlas slots) to render with the wrong creature art.
    - **Fix**: Added word-boundary `_has_word` matching and reordered insect, serpent, vampire (`vlad`), soldier/sergeant/lieutenant, and demon (`orcus`) dispatch rules in `scripts/bespoke_sprites.py`, regenerated `web/public/assets/atlas-diffuse.png`, `atlas-emissive.png`, and `atlas.json`, and verified all 1,522 slots pass `audit_upstream.py --check`.
+51. **Floor `Enormous Meatballs` and `Meat Rings` omitted the `Eat` button on `#floor-bar`** (Turn 14007 on Main Dungeon `Dlvl:8`):
+   - **Symptom**: `EDIBLE_ITEM_RE` in `web/src/ui/inventory.ts` matched `\bmeat\b` (missing `meatball`/`meatballs` and `kelp frond`), while `NON_EDIBLE_NOUN_RE` matched `ring` inside `meat ring`, causing `isEdibleItemName` to return `false` for both.
+   - **Fix**: Added `meatball(s)`, `kelp frond`, `garlic`, `royal jelly`, and `glob` to `EDIBLE_ITEM_RE`, whitelisted `\bmeat rings?\b` ahead of `NON_EDIBLE_NOUN_RE`, and added regression test #83 in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 

@@ -26,7 +26,7 @@ const NON_EDIBLE_NOUN_RE =
   /\b(gem|gems|stone|stones|rock|rocks|potion|potions|scroll|scrolls|spellbook|spellbooks|wand|wands|ring|rings|amulet|amulets|whistle|opener|kit|lamp|lantern|armor|armour|helm|helmet|cloak|boots|shield|gloves|gauntlets|mail|plate|sword|dagger|spear|axe|bow|arrow|dart|box|chest|bag|sack|key|statue|figurine|mirror|crystal)\b/i;
 
 const EDIBLE_ITEM_RE =
-  /\b(corpse|ration|rations|apple|apples|orange|oranges|pear|pears|melon|melons|banana|bananas|carrot|carrots|clove|lembas|pancake|pancakes|cream pie|pie|tin|tins|lichen|slime mold|candy|cookie|tripe|meat|egg|eggs|lump of royal jelly|sprig of wolfsbane|eucalyptus)\b/i;
+  /\b(corpse|ration|rations|apple|apples|orange|oranges|pear|pears|melon|melons|banana|bananas|carrot|carrots|clove|garlic|kelp frond|lembas|pancake|pancakes|cream pie|pie|tin|tins|lichen|slime mold|candy|cookie|tripe|meat|meatball|meatballs|egg|eggs|royal jelly|wolfsbane|eucalyptus|glob)\b/i;
 
 const PETRIFYING_CORPSE_RE = /\b(cockatrice|chickatrice|medusa)\s+corpse\b/i;
 
@@ -99,6 +99,7 @@ export function isEdibleItemName(itemText: string, heroRaceRole?: string): boole
   const t = itemText.toLowerCase();
   if (isPetrifyingCorpseName(t)) return false;
   if (isCannibalisticCorpseName(t, heroRaceRole)) return false;
+  if (/\bmeat rings?\b/.test(t)) return true;
   if (NON_EDIBLE_NOUN_RE.test(t) && !/\bcorpse\b/.test(t)) return false;
   return EDIBLE_ITEM_RE.test(t);
 }

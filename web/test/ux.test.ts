@@ -1992,4 +1992,11 @@ assert.ok(
   "A monster diagonally north-east of the hero must also lift hero bubbles clear"
 );
 
+// 83. Meatballs and meat rings must be recognized as edible floor/pack food (Bug #51)
+assert.equal(isEdibleItemName("2 enormous meatballs"), true, "Enormous meatballs must offer Eat");
+assert.equal(isEdibleItemName("a meatball"), true, "Meatball must offer Eat");
+assert.equal(isEdibleItemName("a meat ring"), true, "Meat ring must not be rejected by jewelry 'ring' noun filter");
+assert.equal(isEdibleItemName("a diamond ring"), false, "Actual rings remain non-edible");
+assert.equal(isEdibleItemName("a kelp frond"), true, "Kelp frond must offer Eat");
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
