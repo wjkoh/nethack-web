@@ -1046,7 +1046,10 @@ export function classifyDoWhatOption(
     return { label: "Take Off Armor", tier: "primary", rank: 1 };
   }
   if (low.startsWith("put this ") || low.startsWith("put these ")) {
-    return { label: stripped.replace(/\s+on$/, "").replace(/^Put /, "Put On "), tier: "primary", rank: 1 };
+    if (/^put (?:this|these) on\s+to\s+/i.test(stripped)) {
+      return { label: stripped.replace(/^put (?:this|these) on\s+to\s+/i, "Put On to "), tier: "primary", rank: 1 };
+    }
+    return { label: stripped.replace(/\s+on$/i, "").replace(/^put /i, "Put On "), tier: "primary", rank: 1 };
   }
   if (low.startsWith("remove this ")) {
     return { label: stripped, tier: "primary", rank: 1 };

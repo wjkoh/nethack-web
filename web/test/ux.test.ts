@@ -2929,4 +2929,12 @@ assert.ok(
   assert.equal(formatItemStackLabel({ qty: 4, name: "Scrolls of Blank Paper" }), "4× Scrolls of Blank Paper");
 }
 
+// 137. Towel/blindfold "put this on to..." action avoids duplicated "Put On this on to" phrasing (Bug #99)
+{
+  const towelOpt = classifyDoWhatOption("put this on to blindfold yourself", "P", "Do what with the towel?");
+  assert.equal(towelOpt.label, "Put On to blindfold yourself");
+  const ringOpt = classifyDoWhatOption("put this ring on", "P", "Do what with the ring?");
+  assert.equal(ringOpt.label, "Put On this ring");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
