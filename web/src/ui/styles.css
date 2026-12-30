@@ -1326,6 +1326,244 @@ button.kbd-focus {
 .pill-empty { background: rgba(120, 130, 148, 0.12); border: 1px solid rgba(120, 130, 148, 0.3); color: #8c99b0; }
 .pill-slot { background: rgba(180, 198, 224, 0.13); border: 1px solid rgba(180, 198, 224, 0.36); color: #d5e2f5; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .pill-named { background: rgba(88, 208, 240, 0.16); border: 1px solid rgba(88, 208, 240, 0.48); color: #9de8ff; }
+.pill-priceid { background: rgba(180, 132, 255, 0.16); border: 1px solid rgba(180, 132, 255, 0.48); color: #d8beff; }
+
+.inspect-threat {
+  margin-top: 6px;
+  padding: 5px 7px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  line-height: 1.32;
+  max-width: 240px;
+  white-space: normal;
+}
+.inspect-threat.sev-lethal {
+  background: rgba(242, 75, 98, 0.16);
+  border-left: 3px solid #f24b62;
+  color: #ffd0d7;
+}
+.inspect-threat.sev-warn {
+  background: rgba(255, 190, 85, 0.14);
+  border-left: 3px solid #ffbe55;
+  color: #ffe7bd;
+}
+.inspect-threat.sev-info {
+  background: rgba(88, 208, 240, 0.14);
+  border-left: 3px solid #58d0f0;
+  color: #c9f0fc;
+}
+.inspect-threat-hdr {
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+.inspect-threat-tip {
+  opacity: 0.9;
+}
+
+/* Compact HUD button inside #status-panel and #minimap-panel */
+.mini-hud-btn {
+  margin-left: auto;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(180, 198, 224, 0.24);
+  color: #cbd7eb;
+  cursor: pointer;
+}
+.mini-hud-btn:hover,
+.mini-hud-btn.active {
+  background: rgba(255, 190, 85, 0.16);
+  border-color: rgba(255, 190, 85, 0.55);
+  color: #ffe8b8;
+}
+
+#hero-title {
+  cursor: pointer;
+}
+#hero-title:hover {
+  color: #ffe8b8;
+}
+
+/* Floating Hero Gear Paperdoll & Observed Intrinsics Sheet */
+#hero-sheet {
+  position: absolute;
+  left: 12px;
+  bottom: 138px;
+  width: min(410px, calc(100vw - 24px));
+  max-height: min(440px, calc(100vh - 200px));
+  overflow-y: auto;
+  padding: 10px 12px;
+  z-index: 22;
+  background: rgba(12, 16, 25, 0.96);
+  border: 1px solid rgba(255, 190, 85, 0.35);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hero-sheet-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #f4cc77;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.hero-sheet-hdr-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.hero-gear-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.hero-gear-slot {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: rgba(24, 31, 48, 0.85);
+  border: 1px solid rgba(180, 198, 224, 0.16);
+  text-align: left;
+  cursor: pointer;
+}
+.hero-gear-slot:hover {
+  border-color: rgba(255, 190, 85, 0.5);
+  background: rgba(34, 44, 66, 0.95);
+}
+.hero-gear-slot.empty {
+  opacity: 0.56;
+  cursor: default;
+}
+.hero-gear-slot.empty:hover {
+  border-color: rgba(180, 198, 224, 0.16);
+  background: rgba(24, 31, 48, 0.85);
+}
+
+.hero-gear-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hero-gear-lbl {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #8fa3c2;
+}
+.hero-gear-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: #edf3fc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hero-intrinsics-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pill-intr-core { background: rgba(255, 190, 85, 0.16); border: 1px solid rgba(255, 190, 85, 0.48); color: #ffe299; }
+.pill-intr-resist { background: rgba(76, 217, 100, 0.15); border: 1px solid rgba(76, 217, 100, 0.44); color: #a7f3b5; }
+.pill-intr-sense { background: rgba(88, 208, 240, 0.15); border: 1px solid rgba(88, 208, 240, 0.44); color: #a6ecff; }
+
+/* Interactive Dungeon Atlas & Cross-Floor Stash Ledger Modal */
+#minimap-canvas {
+  cursor: pointer;
+}
+
+.atlas-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.atlas-branch-card {
+  background: rgba(16, 21, 33, 0.85);
+  border: 1px solid rgba(180, 198, 224, 0.18);
+  border-radius: 7px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+
+.atlas-branch-hdr {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #f4cc77;
+  margin-bottom: 6px;
+}
+
+.atlas-level-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.atlas-level-row:first-of-type {
+  border-top: none;
+  padding-top: 0;
+}
+.atlas-level-row.current {
+  background: rgba(255, 190, 85, 0.08);
+  margin: 0 -6px;
+  padding: 5px 6px;
+  border-radius: 5px;
+}
+
+.atlas-dlvl-tag {
+  font-weight: 700;
+  font-size: 12.5px;
+  color: #eef3fb;
+  min-width: 68px;
+}
+
+.atlas-stash-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(20, 26, 40, 0.86);
+  border: 1px solid rgba(180, 198, 224, 0.14);
+}
+.atlas-stash-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.atlas-stash-item {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #edf3fc;
+}
+.atlas-stash-meta {
+  font-size: 11px;
+  color: #9bb0cf;
+}
 
 .menu-opt-body {
   display: flex;

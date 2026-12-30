@@ -135,6 +135,22 @@ import {
 } from "../src/ui/textParser.ts";
 import { buildGetlinAssist, findTileIdByName, resolveItemTileId, searchAllMonsters } from "../src/ui/getlinAssist.ts";
 import {
+  buildHoverPathPreview,
+  classifyCellHazard,
+  traceLineOfFire,
+} from "../src/ui/tacticalOverlays.ts";
+import { checkMapClickHazard, getMonsterThreatProfile } from "../src/ui/threatGuide.ts";
+import { deducePriceCandidates } from "../src/ui/priceId.ts";
+import { buildHeroEquipmentSlots, inferObservedIntrinsics } from "../src/ui/heroSheet.ts";
+import {
+  classifyDungeonBranch,
+  createEmptyAtlas,
+  recordContainerStash,
+  recordFloorStash,
+  searchStashLedger,
+  updateAtlasLevelFeatures,
+} from "../src/ui/dungeonAtlas.ts";
+import {
   isAscensionNarration,
   isPrologueWindow,
   isTombstoneWindow,
@@ -3052,6 +3068,130 @@ assert.ok(
   const renameOpt = classifyDoWhatOption("Name this specific sack", "c", "Do what with the sack?");
   assert.equal(renameOpt.label, "Rename");
   assert.equal(renameOpt.tier, "secondary");
+}
+
+// 146. Line-of-Fire ray tracer computes wall reflection and flags self-hit bounce danger
+{
+  const grid = makeGrid();
+  for (let x = 10; x <= 13; x++) {
+    grid[5 * 80 + x].seen = true;
+    grid[5 * 80 + x].fgTile = FLOOR_ID;
+  }
+  grid[5 * 80 + 14].seen = true;
+  grid[5 * 80 + 14].fgTile = WALL_ID;
+  const ray = traceLineOfFire(grid, 11, 5, 1, 0, fakeMeta, { maxRange: 6, allowBounce: true });
+  assert.ok(ray, "Ray must trace east");
+  assert.equal(ray!.bounced, true, "Ray must bounce off east wall at x=14");
+  assert.equal(ray!.selfHitWarning, true, "Orthogonal wall bounce back through hero must flag selfHitWarning");
+  const throwRay = traceLineOfFire(grid, 11, 5, 1, 0, fakeMeta, { maxRange: 6, allowBounce: false });
+  assert.equal(throwRay!.bounced, false, "Thrown weapon ray must stop at wall without bouncing");
+}
+
+// 147. Hover A* path preview flags visible traps and closed doors along the route
+{
+  const grid = makeGrid();
+  for (let x = 10; x <= 13; x++) {
+    grid[6 * 80 + x].seen = true;
+    grid[6 * 80 + x].fgTile = FLOOR_ID;
+  }
+  const trapMeta = {
+    ...fakeMeta,
+    tiles: {
+      ...fakeMeta.tiles,
+      1410: { id: 1410, sheet: "other", name: "spiked pit", x: 0, y: 0 },
+    },
+  } as unknown as AtlasMeta;
+  grid[6 * 80 + 12].fgTile = 1410;
+  assert.equal(classifyCellHazard(grid[6 * 80 + 12], trapMeta), "trap");
+  const preview = buildHoverPathPreview(grid, { x: 10, y: 6 }, { x: 12, y: 6 }, trapMeta);
+  assert.equal(preview.length, 2);
+  assert.equal(preview[1].hazard, "trap");
+}
+
+// 148. Non-spoiler Monster Threat Cards and Map-Click Hazard Guardrail
+{
+  const eye = getMonsterThreatProfile("floating eye");
+  assert.ok(eye && eye.severity === "lethal", "Floating eye must have lethal threat card");
+  const cock = getMonsterThreatProfile("cockatrice");
+  assert.ok(cock && /petrif/i.test(cock.headline), "Cockatrice must warn of petrification");
+  const rust = getMonsterThreatProfile("rust monster");
+  assert.ok(rust && rust.severity === "warn", "Rust monster must warn of iron corrosion");
+  assert.equal(getMonsterThreatProfile("newt"), null, "Harmless early newt should not spam a threat card");
+
+  const trapWarn = checkMapClickHazard("Spiked Pit", "trap", false);
+  assert.ok(trapWarn && trapWarn.title.includes("Spiked Pit"), "Clicking visible trap must confirm");
+  assert.equal(checkMapClickHazard("Spiked Pit", "trap", true), null, "Levitating hero safely floats over traps");
+}
+
+// 149. Legal Shop Price-ID Deduction Helper (Charisma + base price + discovery filtering)
+{
+  const idScroll = deducePriceCandidates("Scroll labeled KIRJE", 20, { charisma: 12 });
+  assert.ok(idScroll && idScroll.candidates.includes("Identify"), "20 Au scroll at Ch 12 must deduce Identify");
+  const enchScroll = deducePriceCandidates("Scroll labeled VELOX NEB", 80, { charisma: 12 });
+  assert.ok(
+    enchScroll && enchScroll.candidates.includes("Enchant Armor") && enchScroll.candidates.includes("Remove Curse"),
+    "80 Au scroll at Ch 12 must deduce Enchant Armor / Remove Curse"
+  );
+  const narrowed = deducePriceCandidates("Scroll labeled VELOX NEB", 80, {
+    charisma: 12,
+    discoveredNames: new Set(["scroll:remove curse"]),
+  });
+  assert.ok(
+    narrowed &&
+      !narrowed.candidates.includes("Remove Curse") &&
+      !narrowed.candidates.includes("Blank Paper") &&
+      narrowed.candidates.includes("Enchant Armor") &&
+      narrowed.candidates.includes("Enchant Weapon"),
+    "Discovered items and unlabeled Blank Paper must be filtered out while keeping legal surcharge matches (60 * 4/3 = 80)"
+  );
+  assert.equal(
+    deducePriceCandidates("Scroll of Identify", 20, { charisma: 12 }),
+    null,
+    "Already formally identified items must not show Price ID pills"
+  );
+}
+
+// 150. Hero Gear Paperdoll & Observed Intrinsics (strictly from equipped gear + messages)
+{
+  const inv = parseInventoryItems([
+    { op: WEB_OP.MENU_ITEM, winid: 2, tileId: 0xffff, id: 0, accel: 0, groupAcc: 0, attr: 0, color: 0, itemFlags: 0, text: "Weapons" },
+    { op: WEB_OP.MENU_ITEM, winid: 2, tileId: 800, id: 1, accel: "a".charCodeAt(0), groupAcc: 0, attr: 0, color: 0, itemFlags: 0, text: "a blessed rustproof +2 Excalibur (weapon in right hand)" },
+    { op: WEB_OP.MENU_ITEM, winid: 2, tileId: 0xffff, id: 0, accel: 0, groupAcc: 0, attr: 0, color: 0, itemFlags: 0, text: "Armor" },
+    { op: WEB_OP.MENU_ITEM, winid: 2, tileId: 810, id: 2, accel: "b".charCodeAt(0), groupAcc: 0, attr: 0, color: 0, itemFlags: 0, text: "an uncursed +0 shield of reflection (being worn)" },
+    { op: WEB_OP.MENU_ITEM, winid: 2, tileId: 811, id: 3, accel: "c".charCodeAt(0), groupAcc: 0, attr: 0, color: 0, itemFlags: 0, text: "an uncursed +2 gray dragon scale mail (being worn)" },
+    { op: WEB_OP.MENU_ITEM, winid: 2, tileId: 812, id: 4, accel: "d".charCodeAt(0), groupAcc: 0, attr: 0, color: 0, itemFlags: 0, text: "an uncursed +1 pair of speed boots (being worn)" },
+  ]);
+  const slots = buildHeroEquipmentSlots(inv);
+  assert.equal(slots.find((s) => s.id === "weapon")?.item?.parsed.name, "Rustproof +2 Excalibur");
+  assert.equal(slots.find((s) => s.id === "shield")?.item?.parsed.name, "Shield of Reflection");
+  assert.equal(slots.find((s) => s.id === "armor")?.item?.parsed.name, "Gray Dragon Scale Mail");
+  assert.equal(slots.find((s) => s.id === "boots")?.item?.parsed.name, "Pair of Speed Boots");
+  assert.equal(slots.find((s) => s.id === "gloves")?.item, null);
+
+  const intr = inferObservedIntrinsics(inv, 0x2000, ["You feel warm."]);
+  const labels = intr.map((i) => i.label);
+  assert.ok(labels.includes("Reflection") && labels.includes("Magic Res") && labels.includes("Very Fast") && labels.includes("Levitation") && labels.includes("Fire Res") && labels.includes("Drain Res"));
+}
+
+// 151. Interactive Dungeon Branch Atlas & Cross-Floor Stash Ledger
+{
+  const atlas = createEmptyAtlas("Astrid");
+  assert.equal(classifyDungeonBranch("Dlvl:16"), "Main Dungeon");
+  assert.equal(classifyDungeonBranch("Mines' End"), "Gnomish Mines");
+  assert.equal(classifyDungeonBranch("Home 1"), "Quest");
+  assert.equal(classifyDungeonBranch("Dlvl:25", "castle"), "Castle & Fort");
+
+  updateAtlasLevelFeatures(atlas, "Dlvl:6", ["Altar", "Fountain"], 1200);
+  recordContainerStash(atlas, "Dlvl:6", "Contents of the chest", ["2× Scrolls of Charging", "7× Candles"], 1205, { x: 20, y: 8 });
+  recordFloorStash(atlas, "Dlvl:25", 34, 11, ["Wand of Wishing"], 28900);
+
+  const hits = searchStashLedger(atlas, "charging", "Dlvl:25");
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].dlvl, "Dlvl:6");
+  assert.equal(hits[0].spotTitle, "Contents of the chest");
+
+  recordFloorStash(atlas, "Dlvl:25", 34, 11, [], 28905);
+  assert.equal(searchStashLedger(atlas, "wishing", "Dlvl:25").length, 0);
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

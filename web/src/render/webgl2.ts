@@ -337,6 +337,13 @@ export class WebGL2DungeonRenderer {
   public camY = 10;
   public hoverTile: { x: number; y: number } | null = null;
   public activePath: ReadonlyArray<{ x: number; y: number }> = [];
+  public hoverPath: ReadonlyArray<{ x: number; y: number; hazard?: "trap" | "door" | null }> = [];
+  public aimRay: {
+    originX: number;
+    originY: number;
+    points: ReadonlyArray<{ x: number; y: number; bounced: boolean; hitMonster: boolean; hitHero: boolean }>;
+    selfHitWarning: boolean;
+  } | null = null;
   public readonly callouts: FloatingCallout[] = [];
 
   private readonly glCanvas: HTMLCanvasElement;
@@ -1212,6 +1219,106 @@ export class WebGL2DungeonRenderer {
         ctx.arc(px, py, Math.max(3, tilePx * 0.1), 0, Math.PI * 2);
         ctx.fill();
       }
+    } else if (this.hoverPath.length > 0 && !this.aimRay) {
+      // Quiet web-native A* hover route preview (soft stepping-stone dots + hazard rings)
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 214, 102, 0.24)";
+      ctx.lineWidth = Math.max(1.5, tilePx * 0.045);
+      ctx.setLineDash([Math.max(3, tilePx * 0.11), Math.max(3, tilePx * 0.11)]);
+      ctx.beginPath();
+      ctx.moveTo((session.heroX - camLeft + 0.5) * tilePx, (session.heroY - camTop + 0.5) * tilePx);
+      for (const pt of this.hoverPath) {
+        ctx.lineTo((pt.x - camLeft + 0.5) * tilePx, (pt.y - camTop + 0.5) * tilePx);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      for (let i = 0; i < this.hoverPath.length; i++) {
+        const pt = this.hoverPath[i];
+        const px = (pt.x - camLeft + 0.5) * tilePx;
+        const py = (pt.y - camTop + 0.5) * tilePx;
+        if (pt.hazard === "trap") {
+          ctx.strokeStyle = "rgba(255, 118, 72, 0.92)";
+          ctx.lineWidth = Math.max(2, tilePx * 0.06);
+          const r = tilePx * 0.3;
+          ctx.beginPath();
+          ctx.moveTo(px, py - r);
+          ctx.lineTo(px + r, py);
+          ctx.lineTo(px, py + r);
+          ctx.lineTo(px - r, py);
+          ctx.closePath();
+          ctx.stroke();
+        } else if (pt.hazard === "door") {
+          ctx.strokeStyle = "rgba(88, 208, 240, 0.72)";
+          ctx.lineWidth = Math.max(1.5, tilePx * 0.05);
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(4, tilePx * 0.2), 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          const isLast = i === this.hoverPath.length - 1;
+          ctx.fillStyle = isLast ? "rgba(255, 214, 102, 0.68)" : "rgba(255, 214, 102, 0.38)";
+          ctx.beginPath();
+          ctx.arc(px, py, isLast ? Math.max(3.5, tilePx * 0.11) : Math.max(2.2, tilePx * 0.075), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // Line-of-Fire & Wall-Bounce Trajectory Preview when aiming wands, spells, or thrown items
+    if (this.aimRay && this.aimRay.points.length > 0) {
+      ctx.save();
+      const ox = (this.aimRay.originX - camLeft + 0.5) * tilePx;
+      const oy = (this.aimRay.originY - camTop + 0.5) * tilePx;
+      let prevX = ox;
+      let prevY = oy;
+      for (const pt of this.aimRay.points) {
+        const px = (pt.x - camLeft + 0.5) * tilePx;
+        const py = (pt.y - camTop + 0.5) * tilePx;
+        ctx.strokeStyle = pt.bounced
+          ? this.aimRay.selfHitWarning
+            ? "rgba(255, 92, 108, 0.88)"
+            : "rgba(255, 190, 85, 0.82)"
+          : "rgba(88, 224, 248, 0.8)";
+        ctx.lineWidth = Math.max(2, tilePx * 0.065);
+        ctx.setLineDash([Math.max(4, tilePx * 0.14), Math.max(3, tilePx * 0.1)]);
+        ctx.beginPath();
+        ctx.moveTo(prevX, prevY);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = pt.bounced ? "rgba(255, 190, 85, 0.85)" : "rgba(120, 236, 255, 0.85)";
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(2.5, tilePx * 0.08), 0, Math.PI * 2);
+        ctx.fill();
+
+        if (pt.hitMonster) {
+          ctx.strokeStyle = "rgba(255, 110, 110, 0.92)";
+          ctx.lineWidth = Math.max(2, tilePx * 0.07);
+          ctx.beginPath();
+          ctx.arc(px, py, tilePx * 0.36, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        prevX = px;
+        prevY = py;
+      }
+      if (this.aimRay.selfHitWarning) {
+        const pulse = 0.72 + 0.28 * Math.sin(nowMs * 0.012);
+        ctx.strokeStyle = `rgba(255, 76, 98, ${pulse.toFixed(2)})`;
+        ctx.lineWidth = Math.max(2.5, tilePx * 0.08);
+        ctx.beginPath();
+        ctx.arc(ox, oy, tilePx * 0.44, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.font = `800 ${Math.max(10, Math.floor(tilePx * 0.26))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        ctx.fillStyle = "#080a0f";
+        ctx.fillText("BOUNCE HIT!", ox + 1, oy - tilePx * 0.52 + 1);
+        ctx.fillStyle = "#ff6478";
+        ctx.fillText("BOUNCE HIT!", ox, oy - tilePx * 0.52);
+      }
+      ctx.restore();
     }
 
     // Animated corner-bracket hover cursor

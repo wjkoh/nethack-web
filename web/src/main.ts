@@ -156,6 +156,26 @@ import {
   type AssistOption,
 } from "./ui/getlinAssist";
 import {
+  buildHoverPathPreview,
+  classifyCellHazard,
+  traceLineOfFire,
+} from "./ui/tacticalOverlays";
+import { checkMapClickHazard, getMonsterThreatProfile, type MisclickWarning } from "./ui/threatGuide";
+import { deducePriceCandidates } from "./ui/priceId";
+import { buildHeroEquipmentSlots, compactGearDisplayName, inferObservedIntrinsics } from "./ui/heroSheet";
+import {
+  createEmptyAtlas,
+  loadAtlasFromStorage,
+  recordContainerStash,
+  recordFloorStash,
+  saveAtlasToStorage,
+  scanLevelFeaturesFromCells,
+  searchStashLedger,
+  updateAtlasLevelFeatures,
+  type AtlasBranchName,
+  type DungeonAtlasState,
+} from "./ui/dungeonAtlas";
+import {
   buildAscensionCrestSvg,
   buildCarvedTombstoneSvg,
   isAscensionNarration,
@@ -189,6 +209,9 @@ const capPillEl = document.getElementById("cap-pill")!;
 const floorBarEl = document.getElementById("floor-bar")!;
 const dlvlBadgeEl = document.getElementById("dlvl-badge")!;
 const heroTitleEl = document.getElementById("hero-title")!;
+const heroSheetEl = document.getElementById("hero-sheet")!;
+const btnHeroSheetEl = document.getElementById("btn-hero-sheet")!;
+const btnAtlasEl = document.getElementById("btn-atlas")!;
 const condPillsEl = document.getElementById("cond-pills")!;
 const hpFillEl = document.getElementById("hp-fill") as HTMLDivElement;
 const hpTextEl = document.getElementById("hp-text")!;
@@ -213,6 +236,9 @@ const renderer = new WebGL2DungeonRenderer(glCanvas, hudCanvas);
 const replayRecorder = new ReplayRecorder();
 let replayPlaybackActive = false;
 let replayPacingMode: ReplayPacingMode = "smart";
+let dungeonAtlas: DungeonAtlasState = createEmptyAtlas("Astrid");
+let lastAtlasSaveSig = "";
+let atlasActiveTab: "branches" | "stash" = "branches";
 
 const STARTER_ROLES: ReadonlyArray<{
   role: string;
@@ -299,6 +325,7 @@ const DECK_ACTIONS: ReadonlyArray<{
   // Hero & Journal
   { category: "Hero", label: "Skills / Enhance", action: { id: "enh", label: "Skills", icon: "E", kind: "extcmd", extcmd: "enhance" } },
   { category: "Hero", label: "Attributes", action: { id: "attrs", label: "Attributes", icon: "A", kind: "keys", keys: "\x18" } },
+  { category: "Hero", label: "Dungeon Atlas & Stash", action: { id: "atlas", label: "Dungeon Atlas & Stash", icon: "M", kind: "help" } },
   { category: "Hero", label: "Discoveries", action: { id: "disc", label: "Discoveries", icon: "\\", kind: "keys", keys: "\\" } },
   { category: "Hero", label: "Dungeon Overview", action: { id: "over", label: "Overview", icon: "O", kind: "keys", keys: "\x0f" } },
   { category: "Hero", label: "Conducts", action: { id: "cond", label: "Conducts", icon: "C", kind: "extcmd", extcmd: "conduct" } },
@@ -1404,6 +1431,11 @@ function executeContextAction(act: ContextAction): void {
     return;
   }
 
+  if (act.id === "atlas") {
+    showDungeonAtlasModal();
+    return;
+  }
+
   if (act.kind === "help") {
     showControlsGuideModal();
     return;
@@ -1862,6 +1894,12 @@ function renderParsedItemBlock(item: ParsedItem, duplicateSlot?: string | null):
   } else if (item.price !== null) {
     addPill(`${item.price} Au`, "pill-shop");
   }
+  if (item.price !== null) {
+    const unitPrice = Math.round(item.price / Math.max(1, item.qty));
+    const ch = session.getStatusNum(BL_FIELD.CH, 0) || null;
+    const hint = deducePriceCandidates(item.name, unitPrice, { charisma: ch });
+    if (hint) addPill(hint.summary, "pill-priceid", hint.tooltip);
+  }
   if (item.enchant) addPill(item.enchant, "pill-enchant");
   if (item.charges) {
     const cb = formatChargeBadge(item.charges);
@@ -1974,8 +2012,30 @@ function showDirectionPad(promptText = "Tap a direction or any target tile"): vo
     b.dataset.dy = String(d.dy);
     b.textContent = d.glyph;
     b.title = `Direction (${d.key})`;
+    const previewRay = () => {
+      if (d.dx === 0 && d.dy === 0) {
+        renderer.aimRay = null;
+        return;
+      }
+      const allowBounce = !/throw|shoot|fire|kick|open|close|force|untrap/i.test(cleanPrompt);
+      renderer.aimRay = traceLineOfFire(
+        session.cells,
+        session.heroX,
+        session.heroY,
+        d.dx,
+        d.dy,
+        renderer.getAtlasMeta(),
+        { maxRange: allowBounce ? 11 : 8, allowBounce, monsters: session.monsters.values() }
+      );
+    };
+    b.onmouseenter = previewRay;
+    b.onfocus = previewRay;
+    b.onmouseleave = () => {
+      renderer.aimRay = null;
+    };
     b.onclick = (e) => {
       e.stopPropagation();
+      renderer.aimRay = null;
       armZapDirection(d.key);
       session.sendKey(d.key);
     };
@@ -1999,6 +2059,7 @@ function positionDirectionPad(): void {
 function hideDirectionPad(): void {
   dirPadEl.classList.add("hidden");
   dirPadEl.innerHTML = "";
+  renderer.aimRay = null;
 }
 
 function showTileTargetBanner(): void {
@@ -2819,6 +2880,18 @@ function renderFloorContextBar(): void {
             : "Unpaid"
           : `${effectivePrice} Au`;
         chip.appendChild(pb);
+        if (effectivePrice !== null) {
+          const unitPrice = Math.round(effectivePrice / Math.max(1, parsed.qty));
+          const ch = session.getStatusNum(BL_FIELD.CH, 0) || null;
+          const hint = deducePriceCandidates(parsed.name, unitPrice, { charisma: ch });
+          if (hint) {
+            const ph = document.createElement("span");
+            ph.className = "pill pill-priceid";
+            ph.textContent = hint.summary;
+            ph.title = hint.tooltip;
+            chip.appendChild(ph);
+          }
+        }
       }
       if ((fi.flags & WEB_OBJ.BKNOWN) !== 0) {
         const b = document.createElement("span");
@@ -2859,7 +2932,24 @@ function renderFloorContextBar(): void {
     const isSelected = idx === floorActionIndex;
     if (isSelected) btn.className = "primary-btn kbd-focus";
     btn.textContent = entry.label;
-    btn.onclick = () => executeContextAction(entry.act);
+    btn.onclick = () => {
+      const bareHandedPetrify =
+        (entry.act.id === "floor_pick" || entry.act.id === "floor_eat") &&
+        items.some((fi) => isPetrifyingCorpseName(fi.name)) &&
+        !isHeroWearingGloves(invItems);
+      if (bareHandedPetrify) {
+        showMisclickConfirmModal(
+          {
+            title: "Touch Petrifying Corpse Bare-Handed?",
+            body: "Handling or eating a cockatrice corpse without gloves causes instant petrification.",
+            confirmLabel: "Proceed Anyway",
+          },
+          () => executeContextAction(entry.act)
+        );
+        return;
+      }
+      executeContextAction(entry.act);
+    };
     actions.appendChild(btn);
   });
 
@@ -2948,6 +3038,339 @@ function renderHud(): void {
 
   renderFloorContextBar();
   renderInventoryDrawer();
+  if (!heroSheetEl.classList.contains("hidden")) {
+    renderHeroSheet();
+  }
+  syncDungeonAtlasState(dlvl);
+}
+
+function syncDungeonAtlasState(dlvl: string): void {
+  if (!session.running || !dlvl.trim() || !session.status.has(BL_FIELD.LEVELDESC)) return;
+  if (dungeonAtlas.hero !== activeHeroName) {
+    dungeonAtlas = loadAtlasFromStorage(activeHeroName);
+  }
+  const turn = session.heroTelem?.moves ?? session.getStatusNum(BL_FIELD.TIME, 1);
+  const meta = renderer.getAtlasMeta();
+  const hasShop = hasNearbyShopkeeper(session.heroX, session.heroY, session.monsters.values(), 40);
+  const features = scanLevelFeaturesFromCells(session.cells, meta, hasShop);
+  updateAtlasLevelFeatures(dungeonAtlas, dlvl, features, turn);
+
+  const floorNames = session.floorItems.map((fi) => formatItemStackLabel(parseItemDescription(fi.name)));
+  recordFloorStash(dungeonAtlas, dlvl, session.heroX, session.heroY, floorNames, turn);
+
+  const sig = `${activeHeroName}|${dlvl}|${features.join(",")}|${session.heroX},${session.heroY}:${floorNames.join(";")}`;
+  if (sig !== lastAtlasSaveSig) {
+    lastAtlasSaveSig = sig;
+    saveAtlasToStorage(dungeonAtlas);
+  }
+}
+
+function renderHeroSheet(): void {
+  const items = parseInventoryItems(session.inventory);
+  const slots = buildHeroEquipmentSlots(items);
+  const intrinsics = inferObservedIntrinsics(items, session.condMask, session.messages);
+  const meta = renderer.getAtlasMeta();
+
+  heroSheetEl.innerHTML = "";
+  const hdr = document.createElement("div");
+  hdr.className = "hero-sheet-hdr";
+  const titleSpan = document.createElement("span");
+  titleSpan.textContent = "Equipped Gear & Intrinsics";
+  const hdrBtns = document.createElement("div");
+  hdrBtns.className = "hero-sheet-hdr-btns";
+  const fullAttrBtn = document.createElement("button");
+  fullAttrBtn.className = "mini-hud-btn";
+  fullAttrBtn.textContent = "Full Attributes";
+  fullAttrBtn.onclick = () => {
+    heroSheetEl.classList.add("hidden");
+    btnHeroSheetEl.classList.remove("active");
+    session.sendKey("\x18");
+  };
+  const closeBtn = document.createElement("button");
+  closeBtn.className = "mini-hud-btn";
+  closeBtn.textContent = "×";
+  closeBtn.onclick = () => {
+    heroSheetEl.classList.add("hidden");
+    btnHeroSheetEl.classList.remove("active");
+  };
+  hdrBtns.append(fullAttrBtn, closeBtn);
+  hdr.append(titleSpan, hdrBtns);
+  heroSheetEl.appendChild(hdr);
+
+  const grid = document.createElement("div");
+  grid.className = "hero-gear-grid";
+  for (const s of slots) {
+    const card = document.createElement("button");
+    card.className = s.item ? "hero-gear-slot" : "hero-gear-slot empty";
+    if (s.item) {
+      card.appendChild(makeTileSpriteEl(s.item.tileId, meta));
+      card.title = `${s.item.parsed.name} — Click to open Bag`;
+      card.onclick = () => {
+        heroSheetEl.classList.add("hidden");
+        btnHeroSheetEl.classList.remove("active");
+        openCenteredInventory();
+      };
+    }
+    const body = document.createElement("div");
+    body.className = "hero-gear-body";
+    const lbl = document.createElement("div");
+    lbl.className = "hero-gear-lbl";
+    lbl.textContent = s.label;
+    const nm = document.createElement("div");
+    nm.className = "hero-gear-name";
+    if (s.item) {
+      nm.textContent = compactGearDisplayName(s.item.parsed.name, s.item.parsed.enchant);
+    } else {
+      nm.textContent = "Empty";
+    }
+    body.append(lbl, nm);
+    card.appendChild(body);
+    grid.appendChild(card);
+  }
+  heroSheetEl.appendChild(grid);
+
+  const intrWrap = document.createElement("div");
+  intrWrap.className = "hero-intrinsics-wrap";
+  if (intrinsics.length === 0) {
+    const none = document.createElement("span");
+    none.className = "modal-subtitle";
+    none.style.margin = "0";
+    none.textContent = "No resistances or special intrinsics observed yet.";
+    intrWrap.appendChild(none);
+  } else {
+    for (const intr of intrinsics) {
+      const pill = document.createElement("span");
+      pill.className = `pill pill-intr-${intr.tier}`;
+      pill.textContent = intr.label;
+      pill.title = `Source: ${intr.source}`;
+      intrWrap.appendChild(pill);
+    }
+  }
+  heroSheetEl.appendChild(intrWrap);
+}
+
+function toggleHeroSheet(): void {
+  const opening = heroSheetEl.classList.contains("hidden");
+  heroSheetEl.classList.toggle("hidden", !opening);
+  btnHeroSheetEl.classList.toggle("active", opening);
+  if (opening) renderHeroSheet();
+}
+
+function showDungeonAtlasModal(): void {
+  hideContextBubble();
+  closeActionsDeck();
+  heroSheetEl.classList.add("hidden");
+  btnHeroSheetEl.classList.remove("active");
+
+  const curDlvl = session.getStatusStr(BL_FIELD.LEVELDESC, "Dlvl:1");
+  syncDungeonAtlasState(curDlvl);
+
+  const renderBody = (el: HTMLElement) => {
+    el.innerHTML = "";
+    const h = document.createElement("h3");
+    h.className = "modal-title";
+    h.textContent = "Dungeon Atlas & Stash Ledger";
+    el.appendChild(h);
+
+    const tabs = document.createElement("div");
+    tabs.className = "atlas-tabs";
+    const mkTab = (id: "branches" | "stash", label: string) => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      if (atlasActiveTab === id) b.classList.add("active");
+      b.onclick = () => {
+        atlasActiveTab = id;
+        renderBody(el);
+      };
+      return b;
+    };
+    const totalStashItems = searchStashLedger(dungeonAtlas, "", curDlvl).length;
+    tabs.append(
+      mkTab("branches", `Branches (${Object.keys(dungeonAtlas.levels).length})`),
+      mkTab("stash", `Stash Search (${totalStashItems})`)
+    );
+    el.appendChild(tabs);
+
+    if (atlasActiveTab === "branches") {
+      const branchOrder: AtlasBranchName[] = [
+        "Main Dungeon",
+        "Gnomish Mines",
+        "Sokoban",
+        "Quest",
+        "Castle & Fort",
+        "Gehennom",
+        "Endgame Planes",
+      ];
+      const byBranch = new Map<AtlasBranchName, typeof dungeonAtlas.levels[string][]>();
+      for (const rec of Object.values(dungeonAtlas.levels)) {
+        const list = byBranch.get(rec.branch) || [];
+        list.push(rec);
+        byBranch.set(rec.branch, list);
+      }
+      const scrollBox = document.createElement("div");
+      scrollBox.className = "menu-list";
+      for (const br of branchOrder) {
+        const list = byBranch.get(br);
+        if (!list || list.length === 0) continue;
+        list.sort((a, b) => a.depthOrder - b.depthOrder || a.dlvl.localeCompare(b.dlvl));
+        const card = document.createElement("div");
+        card.className = "atlas-branch-card";
+        const bh = document.createElement("div");
+        bh.className = "atlas-branch-hdr";
+        bh.textContent = br;
+        card.appendChild(bh);
+
+        for (const lv of list) {
+          const isCur = lv.dlvl === curDlvl;
+          const row = document.createElement("div");
+          row.className = isCur ? "atlas-level-row current" : "atlas-level-row";
+          const dTag = document.createElement("span");
+          dTag.className = "atlas-dlvl-tag";
+          dTag.textContent = isCur ? `${lv.dlvl} ●` : lv.dlvl;
+          row.appendChild(dTag);
+
+          for (const feat of lv.features) {
+            const p = document.createElement("span");
+            p.className =
+              feat === "Altar"
+                ? "pill pill-blessed"
+                : feat === "Shop"
+                ? "pill pill-shop"
+                : "pill pill-uncursed";
+            p.textContent = feat;
+            row.appendChild(p);
+          }
+
+          const stashCount = Object.values(lv.stashes).reduce((acc, s) => acc + s.items.length, 0);
+          if (stashCount > 0) {
+            const sp = document.createElement("span");
+            sp.className = "pill pill-named";
+            sp.textContent = `${stashCount} stashed`;
+            sp.style.cursor = "pointer";
+            sp.onclick = () => {
+              atlasActiveTab = "stash";
+              renderBody(el);
+            };
+            row.appendChild(sp);
+          }
+
+          if (isCur) {
+            const quickGo = (label: string, featureKind: "stairs_down" | "stairs_up") => {
+              const gb = document.createElement("button");
+              gb.className = "mini-hud-btn";
+              gb.style.marginLeft = "4px";
+              gb.textContent = label;
+              gb.onclick = () => {
+                hideModal();
+                executeContextAction({
+                  id: `atlas_${featureKind}`,
+                  label,
+                  icon: featureKind === "stairs_down" ? ">" : "<",
+                  kind: "goto_feature",
+                  featureKind,
+                });
+              };
+              row.appendChild(gb);
+            };
+            if (lv.features.includes("Stairs Down")) quickGo("Go Down", "stairs_down");
+            if (lv.features.includes("Stairs Up")) quickGo("Go Up", "stairs_up");
+          }
+
+          card.appendChild(row);
+        }
+        scrollBox.appendChild(card);
+      }
+      if (scrollBox.childElementCount === 0) {
+        const empty = document.createElement("p");
+        empty.className = "modal-subtitle";
+        empty.textContent = "Explore dungeon rooms to populate your branch atlas automatically.";
+        scrollBox.appendChild(empty);
+      }
+      el.appendChild(scrollBox);
+    } else {
+      const searchInp = document.createElement("input");
+      searchInp.className = "modal-input";
+      searchInp.type = "text";
+      searchInp.placeholder = "Search floor piles & opened containers (e.g. wand, candle, ring)...";
+      el.appendChild(searchInp);
+
+      const listEl = document.createElement("div");
+      listEl.className = "menu-list";
+      el.appendChild(listEl);
+
+      const renderHits = (q: string) => {
+        listEl.innerHTML = "";
+        const hits = searchStashLedger(dungeonAtlas, q, curDlvl).slice(0, 60);
+        if (hits.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "modal-subtitle";
+          empty.textContent = q
+            ? `No stashed items matching "${q}".`
+            : "Step onto floor loot or open chests/bags to build your cross-floor Stash Ledger.";
+          listEl.appendChild(empty);
+          return;
+        }
+        for (const hit of hits) {
+          const row = document.createElement("div");
+          row.className = "atlas-stash-row";
+          const main = document.createElement("div");
+          main.className = "atlas-stash-main";
+          const itEl = document.createElement("div");
+          itEl.className = "atlas-stash-item";
+          itEl.textContent = hit.item;
+          const metaEl = document.createElement("div");
+          metaEl.className = "atlas-stash-meta";
+          metaEl.textContent = `${hit.dlvl} (${hit.branch}) · ${hit.spotTitle}`;
+          main.append(itEl, metaEl);
+          row.appendChild(main);
+
+          if (hit.isCurrentLevel && typeof hit.x === "number" && typeof hit.y === "number") {
+            const walkBtn = document.createElement("button");
+            walkBtn.className = "mini-hud-btn";
+            walkBtn.textContent = "Walk There";
+            walkBtn.onclick = () => {
+              hideModal();
+              executeContextAction({
+                id: "atlas_walk_stash",
+                label: "Walk to Stash",
+                icon: ">",
+                kind: "walk",
+                targetX: hit.x,
+                targetY: hit.y,
+              });
+            };
+            row.appendChild(walkBtn);
+          }
+          listEl.appendChild(row);
+        }
+      };
+
+      searchInp.oninput = () => renderHits(searchInp.value);
+      renderHits("");
+      window.setTimeout(() => searchInp.focus(), 10);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "modal-actions";
+    const nhOverBtn = document.createElement("button");
+    nhOverBtn.textContent = "NetHack Overview (Ctrl+O)";
+    nhOverBtn.onclick = () => {
+      hideModal();
+      session.sendKey("\x0f");
+    };
+    const doneBtn = document.createElement("button");
+    doneBtn.className = "active";
+    doneBtn.textContent = "Close";
+    doneBtn.onclick = () => hideModal();
+    actions.append(nhOverBtn, doneBtn);
+    el.appendChild(actions);
+
+    modalBackdropEl.onclick = (ev) => {
+      if (ev.target === modalBackdropEl) hideModal();
+    };
+  };
+
+  showModal(renderBody);
 }
 
 function renderMinimap(): void {
@@ -3941,6 +4364,22 @@ function renderPromptModal(req: InputRequest): void {
         el.appendChild(actions);
       });
       return;
+    }
+
+    if (tw && tw.lines.length > 0 && /^Contents of .+:$/i.test(tw.lines[0].trim())) {
+      const boxTitle = tw.lines[0].trim().replace(/:$/, "");
+      const boxItems = tw.lines
+        .slice(1)
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .map((l) => formatItemStackLabel(parseItemDescription(l)));
+      const curDlvl = session.getStatusStr(BL_FIELD.LEVELDESC, "Dlvl:1");
+      const curTurn = session.heroTelem?.moves ?? session.getStatusNum(BL_FIELD.TIME, 1);
+      recordContainerStash(dungeonAtlas, curDlvl, boxTitle, boxItems, curTurn, {
+        x: session.heroX,
+        y: session.heroY,
+      });
+      saveAtlasToStorage(dungeonAtlas);
     }
 
     // 2. Frameless full-viewport Mythic Prologue ("It is written in the Book of Tyr")
@@ -5086,6 +5525,10 @@ function showReplayModal(returnTo?: () => void): void {
 }
 
 document.getElementById("btn-settings")!.onclick = () => showSettingsModal();
+btnHeroSheetEl.onclick = () => toggleHeroSheet();
+heroTitleEl.onclick = () => toggleHeroSheet();
+btnAtlasEl.onclick = () => showDungeonAtlasModal();
+minimapCanvas.onclick = () => showDungeonAtlasModal();
 document.getElementById("btn-actions")!.onclick = () => toggleActionsDeck();
 document.getElementById("btn-actions-close")!.onclick = () => closeActionsDeck();
 // Blur HUD / dock buttons immediately after mouse click so Space/Enter never re-triggers them
@@ -5266,10 +5709,11 @@ window.addEventListener("keydown", (e) => {
     return;
   }
 
-  // 1. Standalone Modals when engine is idle (Start/Role Select, Save Export, Death Morgue / Ascension Victory)
+  // 1. Standalone / UI-only Modals (Start, Settings, Controls, Replay Studio, Dungeon Atlas, Misclick Guardrail, Morgue)
   const modalOpen = !modalBackdropEl.classList.contains("hidden");
   const req = session.currentReq;
-  if (modalOpen && !req) {
+  if (modalOpen && (!req || req.reqType === WEB_REQ.POSKEY)) {
+    const activeTag = (document.activeElement as HTMLElement | null)?.tagName;
     if (e.key === "Escape") {
       e.preventDefault();
       const replayDone = modalCardEl.querySelector<HTMLButtonElement>("#btn-replay-done");
@@ -5278,6 +5722,9 @@ window.addEventListener("keydown", (e) => {
       } else if (session.running) {
         hideModal();
       }
+      return;
+    }
+    if (activeTag === "INPUT" || activeTag === "TEXTAREA") {
       return;
     }
     if (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -5295,6 +5742,14 @@ window.addEventListener("keydown", (e) => {
       focused?.click();
       return;
     }
+    return;
+  }
+
+  // Close floating Hero Gear Sheet on Escape
+  if (!heroSheetEl.classList.contains("hidden") && e.key === "Escape") {
+    e.preventDefault();
+    heroSheetEl.classList.add("hidden");
+    btnHeroSheetEl.classList.remove("active");
     return;
   }
 
@@ -5742,27 +6197,72 @@ function handleSmartTileClick(tx: number, ty: number): void {
     return;
   }
 
-  // Adjacent hostile / pet / tile -> instant single-step or attack
-  if (dist === 1) {
-    const dir = deltaToDirKey(dx, dy);
-    if (dir) {
-      clearActionQueue();
-      clearPersistentBubbles();
-      markMoveAttempt();
-      lastInteractedTile = { x: tx, y: ty };
-      session.sendKey(dir);
+  const proceedWalkOrStep = () => {
+    if (dist === 1) {
+      const dir = deltaToDirKey(dx, dy);
+      if (dir) {
+        clearActionQueue();
+        clearPersistentBubbles();
+        markMoveAttempt();
+        lastInteractedTile = { x: tx, y: ty };
+        if (isCellHostile(cell)) renderer.triggerHeroLunge(Math.sign(dx), Math.sign(dy));
+        session.sendKey(dir);
+      }
       return;
     }
+    executeContextAction({
+      id: "smart_walk",
+      label: "Walk",
+      icon: ">",
+      kind: "walk",
+      targetX: tx,
+      targetY: ty,
+    });
+  };
+
+  // Misclick guardrail: confirm before walking directly onto a visible trap, pit, or liquid hazard
+  const hazardKind = classifyCellHazard(cell, meta);
+  const rawTileName =
+    cell.bgTile !== WEB_TILE_NONE && meta?.tiles[cell.bgTile]?.name
+      ? formatTileDisplayName(meta.tiles[cell.bgTile].name, cell.bgTile)
+      : cell.fgTile !== WEB_TILE_NONE && meta?.tiles[cell.fgTile]?.name
+      ? formatTileDisplayName(meta.tiles[cell.fgTile].name, cell.fgTile)
+      : "Trap";
+  const hazardWarn = checkMapClickHazard(rawTileName, hazardKind, isHeroLevitating(session.condMask));
+  if (hazardWarn && !isCellHostile(cell)) {
+    showMisclickConfirmModal(hazardWarn, proceedWalkOrStep);
+    return;
   }
 
-  // Distant explored tile -> smooth client-side A* auto-travel!
-  executeContextAction({
-    id: "smart_walk",
-    label: "Walk",
-    icon: ">",
-    kind: "walk",
-    targetX: tx,
-    targetY: ty,
+  proceedWalkOrStep();
+}
+
+function showMisclickConfirmModal(warn: MisclickWarning, onConfirm: () => void): void {
+  showModal((el) => {
+    const h = document.createElement("h3");
+    h.className = "modal-title";
+    h.textContent = warn.title;
+    el.appendChild(h);
+
+    const p = document.createElement("p");
+    p.className = "modal-subtitle";
+    p.textContent = warn.body;
+    el.appendChild(p);
+
+    const actions = document.createElement("div");
+    actions.className = "modal-actions";
+    const cancelBtn = document.createElement("button");
+    cancelBtn.className = "active";
+    cancelBtn.textContent = "Cancel";
+    cancelBtn.onclick = () => hideModal();
+    const goBtn = document.createElement("button");
+    goBtn.textContent = warn.confirmLabel;
+    goBtn.onclick = () => {
+      hideModal();
+      onConfirm();
+    };
+    actions.append(cancelBtn, goBtn);
+    el.appendChild(actions);
   });
 }
 
@@ -5806,15 +6306,65 @@ function scheduleTooltipAutoHide(ms: number): void {
   }, ms);
 }
 
+let lastHoverPathKey = "";
+
 glCanvas.addEventListener("mousemove", (e) => {
   const t = renderer.screenToTile(e.clientX, e.clientY);
   const cell = session.getCell(t.x, t.y);
   if (!cell || !cell.seen) {
     renderer.hoverTile = null;
+    renderer.hoverPath = [];
+    renderer.aimRay = null;
+    lastHoverPathKey = "";
     hideTileTooltip();
     return;
   }
   renderer.hoverTile = t;
+
+  if (directionPromptActive) {
+    renderer.hoverPath = [];
+    lastHoverPathKey = "";
+    const dx = Math.sign(t.x - session.heroX);
+    const dy = Math.sign(t.y - session.heroY);
+    if (dx !== 0 || dy !== 0) {
+      const promptStr = session.currentReq?.str0 || "";
+      const allowBounce = !/throw|shoot|fire|kick|open|close|force|untrap/i.test(promptStr);
+      renderer.aimRay = traceLineOfFire(
+        session.cells,
+        session.heroX,
+        session.heroY,
+        dx,
+        dy,
+        renderer.getAtlasMeta(),
+        { maxRange: allowBounce ? 11 : 8, allowBounce, monsters: session.monsters.values() }
+      );
+    } else {
+      renderer.aimRay = null;
+    }
+  } else {
+    renderer.aimRay = null;
+    const overlayOpen =
+      !modalBackdropEl.classList.contains("hidden") ||
+      !actionsDeckEl.classList.contains("hidden") ||
+      !invDrawerEl.classList.contains("hidden") ||
+      tileTargetMode;
+    if (overlayOpen || !session.running || (t.x === session.heroX && t.y === session.heroY)) {
+      renderer.hoverPath = [];
+      lastHoverPathKey = "";
+    } else {
+      const pKey = `${session.levelEpoch}:${session.heroX},${session.heroY}->${t.x},${t.y}`;
+      if (pKey !== lastHoverPathKey) {
+        lastHoverPathKey = pKey;
+        renderer.hoverPath = buildHoverPathPreview(
+          session.cells,
+          { x: session.heroX, y: session.heroY },
+          { x: t.x, y: t.y },
+          renderer.getAtlasMeta(),
+          28
+        );
+      }
+    }
+  }
   const rawMon = session.getMonsterAt(t.x, t.y);
   const mon = rawMon && isTelemetryMonsterRevealed(cell) ? rawMon : null;
   if (mon) {
@@ -5836,19 +6386,29 @@ glCanvas.addEventListener("mousemove", (e) => {
     if ((mon.flags & WEB_MON.FLEEING) !== 0) statuses.push("Fleeing");
     if ((mon.flags & WEB_MON.BLIND) !== 0) statuses.push("Blind");
 
+    const dist = Math.max(Math.abs(mon.x - session.heroX), Math.abs(mon.y - session.heroY));
+    const threat = getMonsterThreatProfile(mon.name);
+    const threatHtml = threat
+      ? `<div class="inspect-threat sev-${threat.severity}">` +
+        `<div class="inspect-threat-hdr">${threat.headline}</div>` +
+        `<div class="inspect-threat-tip">${threat.tip}</div>` +
+        `</div>`
+      : "";
+
     tooltipEl.innerHTML =
       `<div class="inspect-card">` +
       `<div class="inspect-hdr"><span class="inspect-name">${displayName}</span>` +
       `<span class="pill ${attCls}">${attLbl} · Lv ${mon.level}</span></div>` +
-      `<div class="inspect-hp-row"><span>HP ${mon.hp}/${mon.hpmax}</span>` +
+      `<div class="inspect-hp-row"><span>HP ${mon.hp}/${mon.hpmax} · Dist ${dist}</span>` +
       `<div class="inspect-hp-track"><div class="inspect-hp-fill" style="width:${pct}%;background:${barColor}"></div></div></div>` +
       (statuses.length ? `<div class="item-badges">${statuses.map((s) => `<span class="pill pill-enchant">${s}</span>`).join("")}</div>` : "") +
+      threatHtml +
       `<div class="inspect-hint">Click to interact · Right-click for actions</div>` +
       `</div>`;
-    tooltipEl.style.left = `${Math.min(window.innerWidth - 220, e.clientX + 14)}px`;
-    tooltipEl.style.top = `${Math.min(window.innerHeight - 110, e.clientY + 14)}px`;
+    tooltipEl.style.left = `${Math.min(window.innerWidth - 260, e.clientX + 14)}px`;
+    tooltipEl.style.top = `${Math.min(window.innerHeight - (threat ? 165 : 115), e.clientY + 14)}px`;
     tooltipEl.classList.remove("hidden");
-    scheduleTooltipAutoHide(2200);
+    scheduleTooltipAutoHide(threat ? 3200 : 2200);
     return;
   }
 
@@ -5871,6 +6431,9 @@ glCanvas.addEventListener("mousemove", (e) => {
 
 glCanvas.addEventListener("mouseleave", () => {
   renderer.hoverTile = null;
+  renderer.hoverPath = [];
+  renderer.aimRay = null;
+  lastHoverPathKey = "";
   hideTileTooltip();
 });
 
