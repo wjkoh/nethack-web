@@ -365,8 +365,8 @@ html, body, #app {
   position: absolute;
   top: 52px;
   left: 12px;
-  width: min(440px, calc(100vw - 24px));
-  max-height: 240px;
+  width: min(390px, calc(100vw - 24px));
+  max-height: 205px;
   display: flex;
   flex-direction: column;
   z-index: 16;

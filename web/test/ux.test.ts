@@ -2055,4 +2055,8 @@ assert.ok(!topLeftSlice.includes('id="hunger-pill"'), "Hunger gauge must no long
 assert.ok(statusPanelSlice.includes('id="hunger-pill"') && statusPanelSlice.includes('id="cap-pill"'), "Hunger and encumbrance gauges live inside bottom-left #status-panel");
 assert.ok(dockSlice.includes('id="btn-settings"') && !dockSlice.includes('id="btn-mode-crt"'), "Display and key toggles are consolidated behind #btn-settings");
 
+// 89. Event Chronicle (#msg-panel) stays open by default while remaining collapsible
+const msgPanelTag = htmlSrc.match(/<section[^>]*id="msg-panel"[^>]*>/)?.[0] ?? "";
+assert.ok(msgPanelTag.includes('class="hud-card"') && !msgPanelTag.includes("hidden"), "Event Chronicle (#msg-panel) must be open by default");
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

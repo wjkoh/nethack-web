@@ -4857,10 +4857,6 @@ window.addEventListener("keydown", (e) => {
       closeActionsDeck();
       return;
     }
-    if (!msgPanelEl.classList.contains("hidden")) {
-      msgPanelEl.classList.add("hidden");
-      return;
-    }
     clearPersistentBubbles();
     session.sendKey("\x1b");
     return;
