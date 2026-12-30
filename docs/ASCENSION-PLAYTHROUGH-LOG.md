@@ -193,6 +193,12 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 58. **Near-black monster sprites (`black light`, `black pudding`, `Dark One`) blended into dark corridors**:
    - **Symptom**: Atlas luminance audit found `black light`, `black pudding`, and `Dark One` averaged `<14/255` luminance, making them nearly invisible in unlit corridors.
    - **Fix**: Added rim-lit dark-silhouette bespoke 24×24 sprites with subtle violet/slate contrast in `scripts/bespoke_sprites.py` and regenerated `atlas-diffuse.png`, `atlas-emissive.png`, and `atlas.json` (1,082 bespoke sprites, 1,522 slots verified).
+59. **Non-hero monster bubbles obscured Astrid and north-adjacent monsters (Turns 16006 to 16200 on Dlvl:10)**:
+   - **Symptom**: In `d10_r2_healed.png`, `d10_r3_f1.png`, `d10_r3_f2.png`, and `d10_r3_centaur.png`, monster-anchored bubbles (`"The forest centaur picks up 22 gold pieces."`, `"The bugbear picks up 2 oranges."`) used a fixed `0.62×` lift, covering the hero or monster standing on the row directly north.
+   - **Fix**: Added `computeBubbleLiftMult` in `web/src/ui/worldBubbles.ts` (wired into `web/src/main.ts`) so any world bubble checks whether the hero or any live monster sits within its horizontal footprint on `anchorY - 1` and lifts to `1.88×` when occupied; added regression test #90 in `web/test/ux.test.ts`.
+60. **Wide multi-chip `#floor-bar` covered monsters beyond `heroX ± 1` on the south row (Turn 16199 on Dlvl:10)**:
+   - **Symptom**: In `d10_r3_glady.png`, the 4-item pile bar (`Orcish Helm | Orcish Helm | Uruk-hai Shield | +1 more`) spanned wider than 3 tiles and covered south-row actors at `heroX ± 2`, leaving disembodied HP bars poking out above the top edge.
+   - **Fix**: Updated `computeFloorBarPosition` in `web/src/ui/contextBubble.ts` to compute `halfSpanTiles = Math.max(1, Math.ceil(barWidth / (2 * tilePx)))` when checking `heroY + 1` occupancy; added regression test #91 in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 

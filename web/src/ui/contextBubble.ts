@@ -950,8 +950,9 @@ export function computeFloorBarPosition(input: FloorBarAnchorInput): { left: num
   const defaultTop = heroScreenY + tilePx * 0.65;
 
   let southRowOccupied = false;
+  const halfSpanTiles = Math.max(1, Math.ceil(barWidth / (2 * Math.max(1, tilePx))));
   for (const m of monsters) {
-    if (m.y === heroY + 1 && Math.abs(m.x - heroX) <= 1) {
+    if (m.y === heroY + 1 && Math.abs(m.x - heroX) <= halfSpanTiles) {
       southRowOccupied = true;
       break;
     }

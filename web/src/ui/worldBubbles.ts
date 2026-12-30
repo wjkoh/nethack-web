@@ -700,6 +700,33 @@ export function computeHeroBubbleLiftMult(
   return 0.96;
 }
 
+/**
+ * Compute the vertical lift multiplier for any world bubble (hero or monster)
+ * so its body never masks the hero or a live monster standing within its
+ * horizontal span on the row directly north (`anchorY - 1`).
+ */
+export function computeBubbleLiftMult(
+  anchorX: number,
+  anchorY: number,
+  heroX: number,
+  heroY: number,
+  monsters: Iterable<{ x: number; y: number }>,
+  horizontalSpan = 1,
+  isHeroAnchor = false
+): number {
+  const span = Math.max(1, Math.ceil(horizontalSpan));
+  const northY = anchorY - 1;
+  if (heroY === northY && Math.abs(heroX - anchorX) <= span) {
+    return 1.88;
+  }
+  for (const m of monsters) {
+    if (m.y === northY && Math.abs(m.x - anchorX) <= span) {
+      return 1.88;
+    }
+  }
+  return isHeroAnchor ? 0.96 : 0.62;
+}
+
 export interface MonsterHudAnchor {
   barY: number;
   tagY: number;

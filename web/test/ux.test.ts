@@ -64,6 +64,7 @@ import {
 } from "../src/ui/inventory.ts";
 import {
   classifyMessageToWorldBubble,
+  computeBubbleLiftMult,
   computeHeroBubbleLiftMult,
   computeMonsterHudAnchor,
   describeMovementRestriction,
@@ -2058,5 +2059,39 @@ assert.ok(dockSlice.includes('id="btn-settings"') && !dockSlice.includes('id="bt
 // 89. Event Chronicle (#msg-panel) stays open by default while remaining collapsible
 const msgPanelTag = htmlSrc.match(/<section[^>]*id="msg-panel"[^>]*>/)?.[0] ?? "";
 assert.ok(msgPanelTag.includes('class="hud-card"') && !msgPanelTag.includes("hidden"), "Event Chronicle (#msg-panel) must be open by default");
+
+// 90. Non-hero monster bubbles must lift clear above the hero or monsters inside their horizontal span on the north row
+assert.equal(
+  computeBubbleLiftMult(10, 11, 12, 10, [{ x: 10, y: 12 }], 1, false),
+  0.62,
+  "Unobstructed monster bubble keeps compact 0.62 lift"
+);
+assert.ok(
+  computeBubbleLiftMult(11, 11, 10, 10, [], 2, false) >= 1.8,
+  "Monster bubble south-east of hero must lift clear so it never covers the hero sprite"
+);
+assert.ok(
+  computeBubbleLiftMult(10, 10, 8, 12, [{ x: 12, y: 9 }], 3, false) >= 1.8,
+  "Wide monster bubble must lift clear of monsters within its horizontal span on the row above"
+);
+
+// 91. Wide multi-chip #floor-bar must shift clear of monsters underneath its full horizontal footprint on the south row
+const wideLootClear = computeFloorBarPosition({
+  heroScreenX: 640,
+  heroScreenY: 410,
+  tilePx: 48,
+  barWidth: 480,
+  barHeight: 40,
+  viewportWidth: 1280,
+  viewportHeight: 820,
+  bottomSafe: 92,
+  heroX: 10,
+  heroY: 10,
+  monsters: [{ x: 12, y: 11 }],
+});
+assert.ok(
+  wideLootClear.top >= 410 + 48 * 1.5,
+  `Wide floor bar (${wideLootClear.top}) must shift below south-row monster at x=heroX+2`
+);
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
