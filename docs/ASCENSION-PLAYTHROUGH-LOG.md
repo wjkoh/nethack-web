@@ -12,7 +12,7 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 | 1. Early Dungeon (Dlvl 1 to 5) | Done | Dlvl 5 reached, XP Lv 3, AC 2, HP 34/34 | `dlvl05_entry.nhsav` |
 | 2. Gnomish Mines and Minetown | Done | Claimed the **Mine's End Luckstone** on `Dlvl:12` (`minend-1`), returned safely to Minetown (`Dlvl:7`, Turn 12869, XP Lv 9, 89/103 HP, `AC 2`, `2979 Au`), bought **7 candles** from Izchak + **Food Ration** from Tringanoe + **Scroll of Identify** (`ZLORFIK`) from Manlobbi, slew the hostile soldiers, cockatrice, and mimics, BUC-verified all core gear (Luckstone, Bag of Holding, Unicorn Horn, High Boots, Leather Gloves) on Odin's Altar, and equipped uncursed **Leather Gloves + High Boots** (`AC 5 → AC 2`) | `minetown_luckstone_ac2.nhsav` |
 | 3. Oracle, Excalibur, and Sokoban | In progress | Reached **Oracle of Delphi on Main Dungeon Dlvl 7** (`oracle_reached.nhsav`); solved **all 4 Sokoban levels (Levels 1, 2, 3, and all 16 holes of Level 4 `soko4-1.des`)**; **claimed Bag of Holding + Unicorn Horn + Elven Cloak + Intrinsic Fire Resistance + 3068 Au** at XP Level 8 (`93 Max HP`, Spear Expert), exited Sokoban cleanly back to **Main Dungeon Dlvl 8** (`main_dlvl08_post_sokoban.nhsav`). Heading to Minetown Temple (AC protection) + Mine's End (Luckstone) + Excalibur forge. | `main_dlvl08_post_sokoban.nhsav` |
-| 4. Mid-Game, Valkyrie Quest, and Medusa | Pending | — | — |
+| 4. Mid-Game, Valkyrie Quest, and Medusa | In progress | Cleared `Dlvl:10` Throne Room approach (`Ogre Lady`, `Bugbears`, `Forest Centaur`, `Dust Vortex`, `Paper/Wood Golems`, `Rothes`), gained `+1 Str` and `+1 Dex`, polymorphed on a trap into **Astrid the Vampire (`AC -7`, `Fly`, `43/43 HP`, life-drain bite!)**, descended to **`Dlvl:11`**, looted locked chest (`ASHPD SODALG` scroll, 2 potions, white gem), and found `Dlvl:11` Stairs Down (`dlvl11_pre_bug61.nhsav`, Turn 16964). Next: descend `Dlvl:12 → 14+` for Lawful Altar / Valkyrie Quest Portal! | `dlvl11_pre_bug61.nhsav` |
 | 5. Castle and Valley of the Dead | Pending | — | — |
 | 6. Gehennom, Vlad, Wizard, and Ritual | Pending | — | — |
 | 7. Ascension Run and Endgame Planes | Pending | — | — |
@@ -199,6 +199,9 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 60. **Wide multi-chip `#floor-bar` covered monsters beyond `heroX ± 1` on the south row (Turn 16199 on Dlvl:10)**:
    - **Symptom**: In `d10_r3_glady.png`, the 4-item pile bar (`Orcish Helm | Orcish Helm | Uruk-hai Shield | +1 more`) spanned wider than 3 tiles and covered south-row actors at `heroX ± 2`, leaving disembodied HP bars poking out above the top edge.
    - **Fix**: Updated `computeFloorBarPosition` in `web/src/ui/contextBubble.ts` to compute `halfSpanTiles = Math.max(1, Math.ceil(barWidth / (2 * tilePx)))` when checking `heroY + 1` occupancy; added regression test #91 in `web/test/ux.test.ts`.
+61. **Coalesced multiline world bubbles overlapped for 1 frame before `rAF` ran `syncWorldBubbles` (Turn 16964 on Dlvl:11)**:
+   - **Symptom**: In `qa_violation_1798606823923_s0_k2.png`, `onMessage` synchronously appended `"The soldier wields a scimitar!"` onto `"A spear misses you."`, growing the bottom-anchored red bubble upward into `"The soldier throws a spear!"` (`1456 px²` overlap) before the next `requestAnimationFrame` re-ran `resolveBubbleCollisions`.
+   - **Fix**: Called `syncWorldBubbles(now)` immediately inside `onMessage` in `web/src/main.ts` after preamble replacement, coalesced append, and new-bubble insertion so DOM dimensions and 2D collision placement stay synchronized on the same frame; added regression test #92 in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 

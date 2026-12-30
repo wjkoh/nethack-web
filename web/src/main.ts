@@ -833,6 +833,7 @@ const session = new NetHackBrowserSession({
               if (span) span.textContent = prev.text;
               prevEl.className = `world-bubble tone-${prev.tone}${prev.persistent ? " persistent" : ""}`;
             }
+            syncWorldBubbles(now);
             return;
           }
           const lines = prev.text.split("\n");
@@ -853,6 +854,7 @@ const session = new NetHackBrowserSession({
               if (span) span.textContent = prev.text;
               prevEl.className = `world-bubble tone-${prev.tone}`;
             }
+            syncWorldBubbles(now);
             return;
           }
         }
@@ -870,6 +872,7 @@ const session = new NetHackBrowserSession({
         bubbleDomMap.get(old.id)?.remove();
         bubbleDomMap.delete(old.id);
       }
+      syncWorldBubbles(now);
     }
   },
   onZapEffect(fx) {

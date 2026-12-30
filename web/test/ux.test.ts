@@ -2094,4 +2094,12 @@ assert.ok(
   `Wide floor bar (${wideLootClear.top}) must shift below south-row monster at x=heroX+2`
 );
 
+// 92. Coalesced multiline bubble updates must re-run syncWorldBubbles(now) immediately to avoid 1-frame overlaps
+const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+const syncCallCount = (mainSrc.match(/syncWorldBubbles\(now\);/g) ?? []).length;
+assert.ok(
+  syncCallCount >= 3,
+  `Expected syncWorldBubbles(now) immediately after preamble replace, coalesce append, and push (found ${syncCallCount})`
+);
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
