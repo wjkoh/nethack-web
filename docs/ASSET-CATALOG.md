@@ -16,9 +16,9 @@ Every count below is extracted directly from `upstream/nethack/win/share/{monste
 | :--- | ---: | ---: | ---: | ---: | :--- |
 | **Monsters and Heroes** | 789 | 432 | 126 | 21 | 392 species across 58 classes, 36 distinct male/female pairs, plus invisible monster |
 | **Objects and Loot** | 483 | 399 | 61 | 30 | 16 object classes; 34 named artifacts can receive optional aura overlays |
-| **Terrain, Traps, and FX** | 243 | 209 | 42 | 48 | 5 dungeon wall biomes, 25 traps, 32 zap beams, 63 explosion tiles, 8 swallow frames, 6 warnings |
+| **Terrain, Traps, and FX** | 243 | 209 | 42 | 47 | 5 dungeon wall biomes, 25 traps, 32 zap beams, 63 explosion tiles, 8 swallow frames, 6 warnings |
 | **Tile Decals** | 7 | 7 | 7 | 0 | Pet heart, multi-item pile badge, and 4 highlight frames from `decals.txt` |
-| **Total Core Tile Art** | **1522** | **1047** | **236** | **99** | 100% coverage guaranteed via palette-matched fallback until every P1 to P3 sprite is painted |
+| **Total Core Tile Art** | **1522** | **1047** | **236** | **98** | 100% coverage guaranteed via palette-matched fallback until every P1 to P3 sprite is painted |
 
 ### Priority Rollout Tiers
 

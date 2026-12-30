@@ -685,6 +685,37 @@ def paint_water_tile(is_pool: bool = False) -> tuple[Image.Image, Image.Image]:
     return img, emis
 
 
+def paint_ice_tile() -> tuple[Image.Image, Image.Image]:
+    """Crisp dark-fantasy glacial ice slab: cool slate-blue sheet with subtle sheen and hairline frost cracks."""
+    img = Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (42, 74, 102, 255))
+    emis = Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (0, 0, 0, 0))
+    px = img.load()
+    epx = emis.load()
+    for y in range(TILE_SIZE):
+        for x in range(TILE_SIZE):
+            diag = (x + y) % 12
+            grain = math.sin(x * 0.42 + y * 0.31)
+            if x == 0 or y == 0:
+                px[x, y] = (74, 122, 158, 255)
+            elif x == TILE_SIZE - 1 or y == TILE_SIZE - 1:
+                px[x, y] = (28, 50, 72, 255)
+            elif diag == 2 and grain > 0.25:
+                px[x, y] = (104, 158, 196, 255)
+                epx[x, y] = (16, 34, 48, 255)
+            elif diag == 3 and grain > 0.4:
+                px[x, y] = (78, 128, 166, 255)
+            elif grain < -0.45:
+                px[x, y] = (34, 62, 88, 255)
+            else:
+                px[x, y] = (46, 80, 110, 255)
+    d = ImageDraw.Draw(img)
+    # Subtle crystalline hairline cracks and corner glint
+    d.line([(4, 6), (9, 9), (12, 7)], fill=(122, 178, 214, 255))
+    d.line([(15, 13), (19, 17)], fill=(108, 162, 198, 255))
+    d.point([(5, 4), (6, 4), (17, 19)], fill=(154, 206, 236, 255))
+    return img, emis
+
+
 def paint_pit_tile(spiked: bool = False, hole: bool = False) -> tuple[Image.Image, Image.Image]:
     img, emis = paint_flagstone_floor(dark=False)
     d = ImageDraw.Draw(img)
@@ -770,6 +801,8 @@ def maybe_paint_bespoke_terrain(name: str) -> tuple[Image.Image, Image.Image] | 
         return paint_water_tile(is_pool=False)
     if low == "pool":
         return paint_water_tile(is_pool=True)
+    if low == "ice":
+        return paint_ice_tile()
     if low == "pit":
         return paint_pit_tile(spiked=False, hole=False)
     if low == "spiked pit":

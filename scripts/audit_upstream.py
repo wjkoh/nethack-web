@@ -207,7 +207,7 @@ def light_emitter_for_tile(sheet: str, name: str, category: str) -> dict | None:
             return {"color": "#b84dff", "radius": 3.5, "flicker": True}
         if "fire" in low or "fiery" in low:
             return {"color": "#ff7a1a", "radius": 3.5, "flicker": True}
-        if "frost" in low or "frosty" in low or "ice" in low:
+        if "frost" in low or "frosty" in low:
             return {"color": "#7ce8ff", "radius": 2.2, "flicker": False}
         if "lightning" in low or "magical" in low or "flash" in low:
             return {"color": "#ffe159", "radius": 3.2, "flicker": True}

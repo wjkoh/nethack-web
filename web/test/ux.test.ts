@@ -2613,4 +2613,15 @@ assert.deepEqual(
   assert.equal(overlapTop, false, "Two bubbles hitting minTopY must separate horizontally or vertically without overlapping");
 }
 
+// 116. Terrain "ice" tile must not emit a stacked point light (prevents blinding white halo blowout on Home 1 / Medusa) (Bug #79)
+{
+  const iceAtlasPath = nodePath.resolve(process.cwd(), "web/public/assets/atlas.json");
+  const atlas = JSON.parse(fs.readFileSync(iceAtlasPath, "utf8")) as {
+    tiles: Array<{ id: number; sheet: string; name: string; light: unknown }>;
+  };
+  const iceTile = atlas.tiles.find((t) => t.sheet === "other" && t.name.toLowerCase() === "ice");
+  assert.ok(iceTile, "atlas.json must contain the other/ice terrain tile");
+  assert.equal(iceTile.light, null, "ice floor tile must not emit a point light that blows out large glaciers");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

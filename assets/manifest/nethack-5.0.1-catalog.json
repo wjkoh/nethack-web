@@ -262,7 +262,7 @@
         "P1": 77,
         "P2": 90
       },
-      "canonical_light_emitters": 48
+      "canonical_light_emitters": 47
     },
     "decals": {
       "total_slots": 7,
@@ -16635,11 +16635,7 @@
       "canonical_tile_id": 1315,
       "is_canonical_sprite": true,
       "priority": "P2",
-      "light_emitter": {
-        "color": "#7ce8ff",
-        "radius": 2.2,
-        "flicker": false
-      }
+      "light_emitter": null
     },
     {
       "global_tile_id": 1316,
