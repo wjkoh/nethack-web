@@ -75,6 +75,7 @@ import {
   findStatusCureAction,
   findUnlockToolSlot,
   hasNearbyShopkeeper,
+  isHeroLevitating,
   summarizeUnpaidItems,
   updateFaceDirtyFromMessage,
   type ContextAction,
@@ -2179,8 +2180,11 @@ function renderFloorContextBar(): void {
   }
 
   let prioritizeFeatureFirst = false;
+  const levitating = isHeroLevitating(session.condMask);
 
-  if (ttyp === TERRAIN_TYP.STAIRS || ttyp === TERRAIN_TYP.LADDER) {
+  if (levitating) {
+    // Levitating heroes cannot reach stairs, fountains, altars, sinks, thrones, headstones, or floor items.
+  } else if (ttyp === TERRAIN_TYP.STAIRS || ttyp === TERRAIN_TYP.LADDER) {
     const isUp = (tflags & LADDER_FLAG.UP) !== 0;
     const isDown = (tflags & LADDER_FLAG.DOWN) !== 0;
     if (isUp) {
@@ -2494,14 +2498,8 @@ function renderFloorContextBar(): void {
     }
   }
 
-  // 8a. Dead-End Search Burst (after Auto-Explore finds no reachable unseen floor)
+  // 8a. Dead-End / Floor-Explored Search Burst (after Auto-Explore finds no reachable unseen floor)
   if (deadEndSearchPos && featureButtons.length === 0 && items.length === 0) {
-    if (!featureLabel) featureLabel = "Dead End";
-    featureButtons.push({
-      label: "Search Walls (5×)",
-      primary: true,
-      act: { id: "search_burst_5", label: "Search Walls (5×)", icon: "s", kind: "search_burst" },
-    });
     const knownDown = findReachableSeenFeature(
       session.cells,
       { x: session.heroX, y: session.heroY },
@@ -2509,10 +2507,34 @@ function renderFloorContextBar(): void {
       "stairs_down",
       shouldForbidDiagonalSqueeze(meta)
     );
-    if (knownDown && (knownDown.x !== session.heroX || knownDown.y !== session.heroY)) {
+    const knownUp = !knownDown
+      ? findReachableSeenFeature(
+          session.cells,
+          { x: session.heroX, y: session.heroY },
+          meta,
+          "stairs_up",
+          shouldForbidDiagonalSqueeze(meta)
+        )
+      : null;
+    const hasReachableDown = Boolean(knownDown && (knownDown.x !== session.heroX || knownDown.y !== session.heroY));
+    const hasReachableUp = Boolean(knownUp && (knownUp.x !== session.heroX || knownUp.y !== session.heroY));
+    if (!featureLabel) {
+      featureLabel = hasReachableDown || hasReachableUp ? "Floor Explored" : "Dead End";
+    }
+    featureButtons.push({
+      label: "Search Walls (5×)",
+      primary: true,
+      act: { id: "search_burst_5", label: "Search Walls (5×)", icon: "s", kind: "search_burst" },
+    });
+    if (hasReachableDown) {
       featureButtons.push({
         label: "Go to Stairs Down",
         act: { id: "goto_down", label: "Go to Stairs Down", icon: ">", kind: "goto_feature", featureKind: "stairs_down" },
+      });
+    } else if (hasReachableUp) {
+      featureButtons.push({
+        label: "Go to Stairs Up",
+        act: { id: "goto_up", label: "Go to Stairs Up", icon: "<", kind: "goto_feature", featureKind: "stairs_up" },
       });
     }
   }
@@ -2536,6 +2558,14 @@ function renderFloorContextBar(): void {
     });
   }
 
+  if (levitating && featureButtons.length === 0) {
+    floorActionsList = [];
+    lastFloorSignature = "";
+    floorActionIndex = 0;
+    floorBarEl.classList.add("hidden");
+    return;
+  }
+
   if (items.length === 0 && featureButtons.length === 0) {
     floorActionsList = [];
     lastFloorSignature = "";
@@ -2547,7 +2577,7 @@ function renderFloorContextBar(): void {
   floorBarEl.innerHTML = "";
 
   const itemActions: Array<{ id: string; label: string; act: ContextAction }> = [];
-  if (items.length > 0) {
+  if (items.length > 0 && !levitating) {
     // 2. Smart Containers & Locked Chests
     if (containerInfo.hasRigidContainer) {
       const containerKey = `${session.levelEpoch}:${session.heroX},${session.heroY}`;
@@ -2646,8 +2676,8 @@ function renderFloorContextBar(): void {
   // Smart hybrid layout: single compact row for simple tiles (1 item/feature, <= 2 actions);
   // clean 2-row stack (summary row + action row) for piles, containers, or combined tiles.
   const isBusy =
-    items.length > 1 ||
-    (items.length > 0 && Boolean(featureLabel)) ||
+    (!levitating && items.length > 1) ||
+    (!levitating && items.length > 0 && Boolean(featureLabel)) ||
     floorActionsList.length >= 3;
   floorBarEl.classList.toggle("floor-stacked", isBusy);
 
@@ -2661,7 +2691,7 @@ function renderFloorContextBar(): void {
     summary.appendChild(lbl);
   }
 
-  if (items.length > 0) {
+  if (items.length > 0 && !levitating) {
     const strip = document.createElement("div");
     strip.className = "floor-items-strip";
     for (const fi of items.slice(0, 3)) {

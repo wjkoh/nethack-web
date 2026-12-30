@@ -287,6 +287,15 @@ export function updateFaceDirtyFromMessage(current: boolean, rawMsg: string): bo
   return current;
 }
 
+export const LEVITATION_MASK = 0x00004000;
+
+/**
+ * Return true when the hero is levitating (cannot reach floor items, bags, traps, or stairs).
+ */
+export function isHeroLevitating(condMask: number): boolean {
+  return (condMask & LEVITATION_MASK) !== 0;
+}
+
 /**
  * 5. Find a one-press status cure (Wipe Face when blinded by cream/venom, or Apply Unicorn Horn).
  */

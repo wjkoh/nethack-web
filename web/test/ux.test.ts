@@ -61,6 +61,7 @@ import {
   findStatusCureAction,
   findUnlockToolSlot,
   hasNearbyShopkeeper,
+  isHeroLevitating,
   summarizeUnpaidItems,
   updateFaceDirtyFromMessage,
 } from "../src/ui/contextBubble.ts";
@@ -2754,6 +2755,26 @@ assert.ok(
   const css = fs.readFileSync(nodePath.resolve("web/src/ui/styles.css"), "utf8");
   const metaRule = css.match(/\.tombstone-meta\s*\{[^}]*\}/)?.[0] ?? "";
   assert.ok(metaRule.includes("white-space: nowrap"), ".tombstone-meta must stay on one line without orphan year wrap");
+}
+
+// 125. Levitating heroes hide unreachable floor item, bag, and stair actions in #floor-bar (Bug #86)
+{
+  assert.equal(isHeroLevitating(0x00004000), true, "LEVITATION_MASK (0x4000) must report levitating");
+  assert.equal(isHeroLevitating(0x00000002), false, "Blind-only condMask must not report levitating");
+  assert.ok(
+    mainSrc.includes("const levitating = isHeroLevitating(session.condMask);") &&
+      mainSrc.includes("if (items.length > 0 && !levitating)"),
+    "renderFloorContextBar must gate floor items, bags, and stair actions when levitating"
+  );
+}
+
+// 126. Auto-Explore labels cleared floors with reachable stairs 'Floor Explored' and falls back to Stairs Up (Bug #87)
+{
+  assert.ok(
+    mainSrc.includes('hasReachableDown || hasReachableUp ? "Floor Explored" : "Dead End"') &&
+      mainSrc.includes('"Go to Stairs Up"'),
+    "Auto-Explore stop bar must check stairs_up fallback and label reachable-stair floors 'Floor Explored'"
+  );
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
