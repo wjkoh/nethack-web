@@ -304,7 +304,7 @@ export function selectQuickBeltItems(
     picks.push({ item: potion, tag: "Drink", id: "belt_drink", icon: "q", keys: `q${potion.slot}` });
   }
 
-  const wand = items.find((it) => it.category === "Wands" && !/:\s*0\)/.test(it.text));
+  const wand = items.find((it) => it.category === "Wands" && !/\bempty\b|\(0\)|:\s*0\)/i.test(it.text));
   if (wand && picks.length < 4 && !hasSlot(wand.slot)) {
     picks.push({ item: wand, tag: "Zap", id: "belt_zap", icon: "z", keys: `z${wand.slot}`, isZap: true });
   }

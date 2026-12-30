@@ -74,16 +74,27 @@ function findTileByName(
   );
 }
 
+export interface ScreenRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 /**
  * Pure 2D AABB collision resolver for floating world bubbles.
  * Highest-priority / newest bubbles claim their exact tile anchor first;
- * older or lower-priority bubbles shift cleanly upward with a 6px margin
- * so two bubbles can never overlap visually.
+ * older or lower-priority bubbles shift cleanly upward with a gap margin
+ * so two bubbles can never overlap visually. When blockedRects (such as an
+ * open #msg-panel in the top-left corner) are provided, intersecting bubbles
+ * nudge cleanly right or below the panel so they never slide behind it.
  */
 export function resolveBubbleCollisions(
   boxes: ReadonlyArray<BubbleBox>,
   minTopY = 56,
-  gapPx = 6
+  gapPx = 6,
+  blockedRects: ReadonlyArray<ScreenRect> = [],
+  viewportWidth = 1280
 ): Map<number, { x: number; y: number }> {
   // Sort highest priority first, then newest first
   const sorted = [...boxes].sort((a, b) => {
@@ -91,13 +102,42 @@ export function resolveBubbleCollisions(
     return b.bornAt - a.bornAt;
   });
 
-  const placed: Array<{ left: number; right: number; top: number; bottom: number }> = [];
+  const placed: Array<ScreenRect> = [];
   const result = new Map<number, { x: number; y: number }>();
 
+  const overlapsRect = (left: number, top: number, right: number, bottom: number, r: ScreenRect) =>
+    left < r.right + gapPx && right > r.left - gapPx && top < r.bottom + gapPx && bottom > r.top - gapPx;
+
   for (const box of sorted) {
+    let cx = box.x;
     let bottom = box.y;
-    const left = box.x - box.w / 2;
-    const right = box.x + box.w / 2;
+
+    // First keep clear of fixed blocked UI panels (e.g. open #msg-panel)
+    for (let bGuard = 0; bGuard < 4; bGuard++) {
+      let moved = false;
+      const left = cx - box.w / 2;
+      const right = cx + box.w / 2;
+      const top = bottom - box.h;
+      for (const r of blockedRects) {
+        if (!overlapsRect(left, top, right, bottom, r)) continue;
+        const rightCx = r.right + gapPx + box.w / 2;
+        const canGoRight = rightCx + box.w / 2 <= viewportWidth - 12;
+        const downBottom = r.bottom + gapPx + box.h;
+        const dx = canGoRight ? Math.abs(rightCx - cx) : Number.POSITIVE_INFINITY;
+        const dy = Math.abs(downBottom - bottom);
+        if (canGoRight && dx <= dy) {
+          cx = rightCx;
+        } else {
+          bottom = downBottom;
+        }
+        moved = true;
+        break;
+      }
+      if (!moved) break;
+    }
+
+    const left = cx - box.w / 2;
+    const right = cx + box.w / 2;
 
     // Iteratively nudge upward until completely free of all placed rects
     let changed = true;
@@ -106,9 +146,7 @@ export function resolveBubbleCollisions(
       changed = false;
       const top = bottom - box.h;
       for (const p of placed) {
-        const overlapX = left < p.right + gapPx && right > p.left - gapPx;
-        const overlapY = top < p.bottom + gapPx && bottom > p.top - gapPx;
-        if (overlapX && overlapY) {
+        if (overlapsRect(left, top, right, bottom, p)) {
           bottom = p.top - gapPx;
           changed = true;
           break;
@@ -120,8 +158,24 @@ export function resolveBubbleCollisions(
       bottom = minTopY + box.h;
     }
 
-    placed.push({ left, right, top: bottom - box.h, bottom });
-    result.set(box.id, { x: box.x, y: bottom });
+    // Re-check blockedRects after minTopY clamp so upward nudges never push back behind #msg-panel
+    for (const r of blockedRects) {
+      const curLeft = cx - box.w / 2;
+      const curRight = cx + box.w / 2;
+      const top = bottom - box.h;
+      if (!overlapsRect(curLeft, top, curRight, bottom, r)) continue;
+      const rightCx = r.right + gapPx + box.w / 2;
+      if (rightCx + box.w / 2 <= viewportWidth - 12) {
+        cx = rightCx;
+      } else {
+        bottom = r.bottom + gapPx + box.h;
+      }
+    }
+
+    const finalLeft = cx - box.w / 2;
+    const finalRight = cx + box.w / 2;
+    placed.push({ left: finalLeft, right: finalRight, top: bottom - box.h, bottom });
+    result.set(box.id, { x: cx, y: bottom });
   }
 
   return result;

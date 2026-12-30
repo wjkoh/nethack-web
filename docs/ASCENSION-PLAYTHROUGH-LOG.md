@@ -220,6 +220,18 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 67. **Repeated dead-end Auto-Explore presses stacked 3 identical `"No unexplored floor visible"` bubbles (Turn 17883 on `Dlvl:15`, screenshot `dlvl15_r1.png`)**:
    - **Symptom**: Both dead-end branches in `web/src/main.ts` pushed directly to `worldBubbles` with `id: Date.now()` instead of calling `pushSyntheticHeroBubble`, stacking duplicate identical bubbles up the screen on consecutive `F` presses.
    - **Fix**: Routed both dead-end notices through `pushSyntheticHeroBubble` so repeated presses replace cleanly; added regression test #98 in `web/test/ux.test.ts`.
+68. **Red naga and hatchling sprites painted bright green (Sprint 2 visual QA)**:
+   - **Symptom**: `scripts/bespoke_sprites.py` matched every `"naga"` to snake green `(58, 168, 82)` regardless of color prefix (`red naga`, `black naga`, `golden naga`).
+   - **Fix**: Added explicit crimson red `(198, 48, 48)` palette for `red naga` / `red naga hatchling` (plus dark slate, golden, and emerald palettes for `black`, `golden`, and `guardian` nagas), regenerated `atlas-diffuse.png`, `atlas-emissive.png`, and `atlas.json`, and added regression test #99 in `web/test/ux.test.ts`.
+69. **Named empty wands (`Wand of Cold (empty)`) wasted a Quick-Belt slot (Sprint 2 QA)**:
+   - **Symptom**: `selectQuickBeltItems` only filtered `/:\s*0\)/`, allowing named depleted wands such as `a wand of cold (empty)` or `a wand of light (0)` to occupy a Quick-Belt slot.
+   - **Fix**: Expanded the depleted-wand filter in `web/src/ui/inventory.ts` to `/\bempty\b|\(0\)|:\s*0\)/i` and added regression test #100 in `web/test/ux.test.ts`.
+70. **Unlock/lock prompt default focus and cross-aligned altar `Pray` safety (Sprint 2 QA)**:
+   - **Symptom**: `"Unlock it with your key?"` defaulted focus to `Cancel` instead of `Yes`, and standing on a cross-aligned altar focused `Pray` ahead of `Offer`, risking accidental divine wrath on `Space`.
+   - **Fix**: Added `(?:unlock|lock) it with|pick the lock` to `preferYes` in `web/src/main.ts`, added `isCrossAlignedAltar` in `web/src/ui/contextBubble.ts` to promote `Offer` ahead of `Pray` whenever an altar's alignment differs from the hero's alignment, and added regression test #101 in `web/test/ux.test.ts`.
+71. **World bubbles slid behind open `#msg-panel` in the top-left corner (Sprint 2 visual QA)**:
+   - **Symptom**: `resolveBubbleCollisions` clamped bubbles only against `minTopY = 56`, letting top-left world bubbles sit invisibly behind the open Chronicle Log drawer (`#msg-panel`).
+   - **Fix**: Extended `resolveBubbleCollisions` in `web/src/ui/worldBubbles.ts` with `blockedRects` avoidance (nudging colliding bubbles cleanly right or below the panel, and re-checking after `minTopY`), wired `#msg-panel`'s bounding rect from `syncWorldBubbles` in `web/src/main.ts`, and added regression test #102 in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 

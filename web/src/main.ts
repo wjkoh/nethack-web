@@ -47,6 +47,7 @@ import {
   classifyFloorContainers,
   computeFloorBarPosition,
   describeAltar,
+  isCrossAlignedAltar,
   filterPickableFloorItems,
   findAdjacentDisarmableTrap,
   findAdjacentKnownLockedDoor,
@@ -1645,8 +1646,15 @@ function syncWorldBubbles(nowMs: number): void {
     });
   }
 
-  // Resolve real 2D AABB collisions so bubbles never overlap each other
-  const resolved = resolveBubbleCollisions(boxes, 56, 8);
+  // Resolve real 2D AABB collisions so bubbles never overlap each other or hide behind open #msg-panel
+  const blockedRects: Array<{ left: number; top: number; right: number; bottom: number }> = [];
+  if (!msgPanelEl.classList.contains("hidden")) {
+    const r = msgPanelEl.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      blockedRects.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+    }
+  }
+  const resolved = resolveBubbleCollisions(boxes, 56, 8, blockedRects, window.innerWidth);
   for (const b of worldBubbles) {
     const el = bubbleDomMap.get(b.id);
     const pos = resolved.get(b.id);
@@ -2128,7 +2136,9 @@ function renderFloorContextBar(): void {
     );
   } else if (ttyp === TERRAIN_TYP.ALTAR) {
     featureLabel = describeAltar(tflags);
+    const crossAligned = isCrossAlignedAltar(tflags, session.getStatusStr(BL_FIELD.ALIGN, ""));
     // 3. Altar Sacrifice Priority: promote Offer Corpse ahead of Pray when a corpse lies on the altar
+    //    or whenever standing on a cross-aligned altar so Space never accidentally angers a rival deity.
     if (containerInfo.hasCorpse) {
       prioritizeFeatureFirst = true;
       featureButtons.push(
@@ -2144,6 +2154,11 @@ function renderFloorContextBar(): void {
             ynAuto: { match: /sacrifice|offer.*corpse/i, key: "y" },
           },
         },
+        { label: "Pray", act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } }
+      );
+    } else if (crossAligned) {
+      featureButtons.push(
+        { label: "Offer", primary: true, act: { id: "aoffer", label: "Offer", icon: "O", kind: "extcmd", extcmd: "offer" } },
         { label: "Pray", act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } }
       );
     } else {
@@ -3047,7 +3062,7 @@ function renderPromptModal(req: InputRequest): void {
 
       const actions = document.createElement("div");
       actions.className = "modal-actions";
-      const preferYes = /drink from the (fountain|sink)/i.test(metaYn.title);
+      const preferYes = /drink from the (fountain|sink)|(?:unlock|lock) it with|pick the lock/i.test(metaYn.title);
       const preferNo = isAddEngraving;
       for (const ch of metaYn.choices) {
         const b = document.createElement("button");

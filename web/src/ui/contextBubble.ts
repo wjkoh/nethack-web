@@ -18,6 +18,24 @@ export function describeAltar(terrainFlags: number): string {
   return isHigh ? `${alignLabel} High Altar` : `${alignLabel} Altar`;
 }
 
+/**
+ * Return true when an altar's alignment differs from the hero's alignment so
+ * floor-bar controls can promote Offer ahead of Pray and avoid angering a rival deity.
+ */
+export function isCrossAlignedAltar(terrainFlags: number, heroAlign: string): boolean {
+  const alignBits = terrainFlags & ALTAR_FLAG.MASK;
+  const altarAlign =
+    alignBits === ALTAR_FLAG.LAWFUL
+      ? "lawful"
+      : alignBits === ALTAR_FLAG.NEUTRAL
+      ? "neutral"
+      : alignBits === ALTAR_FLAG.CHAOTIC
+      ? "chaotic"
+      : "";
+  const hero = heroAlign.trim().toLowerCase();
+  return Boolean(altarAlign && hero && altarAlign !== hero);
+}
+
 function describeHeroTerrain(terrainTyp?: number, terrainFlags = 0, fallbackBg?: string): string {
   if (terrainTyp === TERRAIN_TYP.STAIRS) {
     return (terrainFlags & LADDER_FLAG.UP) !== 0 ? "Stairs Up" : "Stairs Down";

@@ -38,6 +38,7 @@ import {
   classifyFloorContainers,
   computeFloorBarPosition,
   describeAltar,
+  isCrossAlignedAltar,
   filterPickableFloorItems,
   findAdjacentDisarmableTrap,
   findAdjacentKnownLockedDoor,
@@ -2195,5 +2196,49 @@ assert.ok(
   !mainSrc.includes('text: "No unexplored floor visible — search walls or take stairs!"'),
   "Auto-Explore dead-end message must go through pushSyntheticHeroBubble so repeated presses replace instead of stacking"
 );
+
+// 99. Red naga and hatchling bespoke sprite branch must paint crimson/red, never bright green (Bug #68)
+const spriteSrc = fs.readFileSync(nodePath.resolve("scripts/bespoke_sprites.py"), "utf8");
+assert.ok(
+  spriteSrc.includes('if "red naga" in low:') && spriteSrc.includes("(198, 48, 48)"),
+  "scripts/bespoke_sprites.py must paint red naga / red naga hatchling crimson red"
+);
+
+// 100. Named empty wands must not waste a Quick-Belt slot (Bug #69)
+const wandBelt = selectQuickBeltItems([
+  { slot: "a", id: 1, tileId: 100, text: "a wand of cold (empty)", category: "Wands", equipped: false },
+  { slot: "b", id: 2, tileId: 101, text: "a wand of light (0)", category: "Wands", equipped: false },
+  { slot: "c", id: 3, tileId: 102, text: "a wand of digging (0:0)", category: "Wands", equipped: false },
+  { slot: "d", id: 4, tileId: 103, text: "a wand of magic missile (0:4)", category: "Wands", equipped: false },
+]);
+assert.equal(wandBelt.length, 1, "Quick-Belt should pick only the charged wand");
+assert.equal(wandBelt[0].item.slot, "d", "Empty named wands ((empty), (0), :0)) must be skipped");
+
+// 101. Unlock/lock prompts default to Yes and cross-aligned altars promote Offer ahead of Pray (Bug #70)
+assert.ok(
+  mainSrc.includes("(?:unlock|lock) it with|pick the lock"),
+  "Unlock/lock/pick-lock prompts must default focus to Yes"
+);
+assert.equal(isCrossAlignedAltar(ALTAR_FLAG.NEUTRAL, "Lawful"), true, "Neutral altar is cross-aligned for Lawful hero");
+assert.equal(isCrossAlignedAltar(ALTAR_FLAG.CHAOTIC, "Lawful"), true, "Chaotic altar is cross-aligned for Lawful hero");
+assert.equal(isCrossAlignedAltar(ALTAR_FLAG.LAWFUL, "Lawful"), false, "Lawful altar matches Lawful hero");
+assert.equal(isCrossAlignedAltar(ALTAR_FLAG.LAWFUL, ""), false, "Unknown hero alignment does not falsely trigger cross-aligned");
+
+// 102. World bubbles intersecting open #msg-panel nudge cleanly right or below it (Bug #71)
+const msgPanelRect = { left: 12, top: 52, right: 402, bottom: 257 };
+const cleared = resolveBubbleCollisions(
+  [{ id: 901, x: 200, y: 120, w: 180, h: 32, priority: 2, bornAt: 100 }],
+  56,
+  8,
+  [msgPanelRect],
+  1280
+);
+const pos901 = cleared.get(901)!;
+const overlapsMsgPanel =
+  pos901.x - 90 < msgPanelRect.right + 8 &&
+  pos901.x + 90 > msgPanelRect.left - 8 &&
+  pos901.y - 32 < msgPanelRect.bottom + 8 &&
+  pos901.y > msgPanelRect.top - 8;
+assert.equal(overlapsMsgPanel, false, "World bubble intersecting open #msg-panel must be nudged clear of the panel");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

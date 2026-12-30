@@ -1274,8 +1274,21 @@ def maybe_paint_bespoke_sprite(
         if _has_word(low, "spider", "scorpion", "centipede"):
             return paint_insect((88, 62, 108) if "spider" in low else (164, 92, 52))
         if _has_word(low, "snake", "viper", "cobra", "python", "naga", "worm", "eel"):
-            col = (156, 78, 192) if "purple" in low else ((58, 168, 82) if _has_word(low, "snake", "naga") else (164, 118, 66))
-            return paint_serpent(col, (226, 186, 74), hood=_has_word(low, "cobra", "naga"))
+            if "red naga" in low:
+                col, accent = (198, 48, 48), (238, 188, 68)
+            elif "black naga" in low:
+                col, accent = (74, 68, 96), (168, 154, 206)
+            elif "golden naga" in low:
+                col, accent = (218, 174, 52), (248, 224, 118)
+            elif "guardian naga" in low:
+                col, accent = (46, 168, 86), (226, 186, 74)
+            elif "purple" in low:
+                col, accent = (156, 78, 192), (226, 186, 74)
+            elif _has_word(low, "snake", "naga"):
+                col, accent = (58, 168, 82), (226, 186, 74)
+            else:
+                col, accent = (164, 118, 66), (226, 186, 74)
+            return paint_serpent(col, accent, hood=_has_word(low, "cobra", "naga"))
         if _has_word(low, "kobold"):
             tunic = (146, 56, 62) if "lord" in low or "shaman" in low else (112, 78, 52)
             return paint_humanoid_monster((134, 112, 74), tunic, (214, 172, 68), ears="horns", weapon="dagger")
