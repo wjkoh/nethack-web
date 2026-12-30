@@ -962,12 +962,15 @@ export interface FloorBarAnchorInput {
   heroX: number;
   heroY: number;
   monsters: Iterable<{ x: number; y: number }>;
+  /** Bounding boxes (e.g. `#status-panel`) that `#floor-bar` must never overlap. */
+  avoidRects?: ReadonlyArray<{ left: number; top: number; right: number; bottom: number }>;
 }
 
 /**
- * Anchor `#floor-bar` directly beneath the hero tile, but automatically shift it below
+ * Anchor `#floor-bar` directly beneath the hero tile, automatically shifting it below
  * the south-adjacent row (or above the hero if near the bottom edge) whenever any monster
- * occupies `(heroX-1..heroX+1, heroY+1)` so adjacent combatants and NPCs are never hidden.
+ * occupies `(heroX-halfSpan..heroX+halfSpan, heroY+1)`, and nudging clear of `avoidRects`
+ * such as `#status-panel` so docked HUD panels are never clipped.
  */
 export function computeFloorBarPosition(input: FloorBarAnchorInput): { left: number; top: number } {
   const {
@@ -982,9 +985,12 @@ export function computeFloorBarPosition(input: FloorBarAnchorInput): { left: num
     heroX,
     heroY,
     monsters,
+    avoidRects = [],
   } = input;
 
-  const left = Math.max(barWidth / 2 + 12, Math.min(viewportWidth - barWidth / 2 - 12, heroScreenX));
+  const minLeft = barWidth / 2 + 12;
+  const maxLeft = Math.max(minLeft, viewportWidth - barWidth / 2 - 12);
+  let left = Math.max(minLeft, Math.min(maxLeft, heroScreenX));
   const maxTop = viewportHeight - barHeight - bottomSafe;
   const defaultTop = heroScreenY + tilePx * 0.65;
 
@@ -997,17 +1003,44 @@ export function computeFloorBarPosition(input: FloorBarAnchorInput): { left: num
     }
   }
 
+  let top: number;
   if (!southRowOccupied) {
-    return { left, top: Math.max(56, Math.min(maxTop, defaultTop)) };
+    top = Math.max(56, Math.min(maxTop, defaultTop));
+  } else {
+    // Clear the entire south-adjacent tile `[+0.5*tilePx, +1.5*tilePx]` so the monster sprite and HP bar stay visible
+    const shiftedBelow = heroScreenY + tilePx * 1.72;
+    if (shiftedBelow <= maxTop) {
+      top = Math.max(56, shiftedBelow);
+    } else {
+      // Fallback near the bottom viewport edge: tuck cleanly above the hero tile
+      const shiftedAbove = heroScreenY - tilePx * 0.65 - barHeight;
+      top = Math.max(56, Math.min(maxTop, shiftedAbove));
+    }
   }
 
-  // Clear the entire south-adjacent tile `[+0.5*tilePx, +1.5*tilePx]` so the monster sprite and HP bar stay visible
-  const shiftedBelow = heroScreenY + tilePx * 1.72;
-  if (shiftedBelow <= maxTop) {
-    return { left, top: Math.max(56, shiftedBelow) };
+  const PAD = 8;
+  const hitsAvoid = (cx: number, t: number) => {
+    const l = cx - barWidth / 2;
+    const r = cx + barWidth / 2;
+    const b = t + barHeight;
+    return avoidRects.find((a) => l < a.right + PAD && r > a.left - PAD && t < a.bottom + PAD && b > a.top - PAD);
+  };
+
+  const hit = hitsAvoid(left, top);
+  if (hit) {
+    const nudgedRight = hit.right + PAD + barWidth / 2;
+    if (nudgedRight <= maxLeft && !hitsAvoid(nudgedRight, top)) {
+      left = nudgedRight;
+    } else {
+      const aboveHero = Math.max(56, Math.min(maxTop, heroScreenY - tilePx * 0.65 - barHeight));
+      if (!hitsAvoid(left, aboveHero)) {
+        top = aboveHero;
+      } else {
+        const aboveRect = Math.max(56, hit.top - barHeight - PAD);
+        top = aboveRect;
+      }
+    }
   }
 
-  // Fallback near the bottom viewport edge: tuck cleanly above the hero tile
-  const shiftedAbove = heroScreenY - tilePx * 0.65 - barHeight;
-  return { left, top: Math.max(56, Math.min(maxTop, shiftedAbove)) };
+  return { left, top };
 }

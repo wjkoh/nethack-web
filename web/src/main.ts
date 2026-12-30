@@ -1745,6 +1745,15 @@ function syncWorldBubbles(nowMs: number): void {
       const bw = floorBarEl.offsetWidth || 200;
       const bh = floorBarEl.offsetHeight || 38;
       const bottomSafe = window.innerWidth < 768 ? 136 : 92;
+      const statusPanelEl = document.getElementById("status-panel");
+      const statusAvoidRect =
+        statusPanelEl && !statusPanelEl.classList.contains("hidden")
+          ? statusPanelEl.getBoundingClientRect()
+          : null;
+      const avoidRects =
+        statusAvoidRect && statusAvoidRect.width > 0 && statusAvoidRect.height > 0
+          ? [{ left: statusAvoidRect.left, top: statusAvoidRect.top, right: statusAvoidRect.right, bottom: statusAvoidRect.bottom }]
+          : [];
       const anchor = computeFloorBarPosition({
         heroScreenX: pos.x,
         heroScreenY: pos.y,
@@ -1757,6 +1766,7 @@ function syncWorldBubbles(nowMs: number): void {
         heroX: session.heroX,
         heroY: session.heroY,
         monsters: session.monsters.values(),
+        avoidRects,
       });
       floorBarEl.style.left = `${anchor.left}px`;
       floorBarEl.style.top = `${anchor.top}px`;

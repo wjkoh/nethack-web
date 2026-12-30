@@ -2560,4 +2560,35 @@ assert.deepEqual(
   "Standard 1280x720 stays untouched"
 );
 
+// 114. #floor-bar must never overlap #status-panel when shifted south past adjacent monsters (Bug #77)
+{
+  const statusRect = { left: 12, top: 624, right: 452, bottom: 808 };
+  const barW = 452;
+  const barH = 90;
+  const pos77 = computeFloorBarPosition({
+    heroScreenX: 640,
+    heroScreenY: 468,
+    tilePx: 48,
+    barWidth: barW,
+    barHeight: barH,
+    viewportWidth: 1280,
+    viewportHeight: 820,
+    bottomSafe: 92,
+    heroX: 10,
+    heroY: 10,
+    monsters: [{ x: 10, y: 11 }],
+    avoidRects: [statusRect],
+  });
+  const barLeft = pos77.left - barW / 2;
+  const barRight = pos77.left + barW / 2;
+  const barTop = pos77.top;
+  const barBottom = pos77.top + barH;
+  const overlapsStatus =
+    barLeft < statusRect.right &&
+    barRight > statusRect.left &&
+    barTop < statusRect.bottom &&
+    barBottom > statusRect.top;
+  assert.equal(overlapsStatus, false, "South-shifted #floor-bar must nudge clear of #status-panel");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

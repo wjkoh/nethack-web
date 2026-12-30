@@ -247,6 +247,9 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 76. **Click-to-walk falsely blamed boulders when clicking solid stone or overloaded diagonal squeezes (Sprint 5 QA, commit `ddafbd7`)**:
    - **Symptom**: Once `overloadedDiagonalEpochs` was set (`"You are carrying too much to get through."`), clicking solid stone or a diagonal wall corner emitted `"Path blocked by boulders — push one to pass."` even with zero boulders on the level.
    - **Fix**: Added `resolveBlockedWalkMessage` in `web/src/engine/pathfinding.ts` (returns `null` on non-walkable goals, reports `"Carrying too much to squeeze diagonally."` on wall-only overloaded squeezes, and reserves the boulder message for real boulder-blocked paths), wired it in `web/src/main.ts`, added regression test #112 in `web/test/ux.test.ts`, and verified live on `Dlvl:14`.
+77. **South-shifted multi-chip `#floor-bar` clipped the top-right corner of `#status-panel` (Sprint 6 QA, Turn 21683 on `Dlvl:17`, screenshot `qa_violation_1798620267831_s1_exp0_viol.png`)**:
+   - **Symptom**: When standing on a 12-item pile (`Troll Corpse | Orcish Helm | Scimitar | +9 more`), `#floor-bar` (`452×90`) overlapped `#status-panel` (`left: 414, bottom: 640` vs `right: 452, top: 624`).
+   - **Fix**: Added optional `avoidRects` avoidance to `computeFloorBarPosition` in `web/src/ui/contextBubble.ts` (nudges right past `#status-panel` or flips above the hero/panel when clamped), wired `#status-panel.getBoundingClientRect()` from `web/src/main.ts`, and added regression test #114 in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 
