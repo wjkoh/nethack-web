@@ -699,3 +699,29 @@ export function computeHeroBubbleLiftMult(
   }
   return 0.96;
 }
+
+export interface MonsterHudAnchor {
+  barY: number;
+  tagY: number;
+  tagBaseline: "bottom" | "top";
+}
+
+/**
+ * Anchor a monster's HP bar and status tags (Zzz/RUN/STN/BLD) cleanly above its
+ * tile when the north cell is clear, or tucked inside the top edge of its own
+ * tile when another monster or the hero stands directly north (e.g., packed
+ * throne rooms, barracks, zoos, and corridors) so tags never stamp over the
+ * sprite directly above.
+ */
+export function computeMonsterHudAnchor(
+  sy: number,
+  barH: number,
+  northOccupied: boolean
+): MonsterHudAnchor {
+  if (northOccupied) {
+    const barY = Math.floor(sy + 1);
+    return { barY, tagY: barY + barH + 1, tagBaseline: "top" };
+  }
+  const barY = Math.floor(sy - barH - 4);
+  return { barY, tagY: barY - 3, tagBaseline: "bottom" };
+}

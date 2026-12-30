@@ -65,6 +65,7 @@ import {
 import {
   classifyMessageToWorldBubble,
   computeHeroBubbleLiftMult,
+  computeMonsterHudAnchor,
   describeMovementRestriction,
   isWorldBubbleOutOfView,
   describeSilentZapOutcome,
@@ -2009,5 +2010,11 @@ assert.equal(isEdibleItemName("a kelp frond"), true, "Kelp frond must offer Eat"
 assert.equal(resolveMorgueGold(92, "3075 Au"), 3075, "Tombstone total gold must take precedence over pocket-only gold");
 assert.equal(resolveMorgueGold(500, "200 Au"), 500, "Pocket gold is preserved if higher than tombstone fallback");
 assert.equal(resolveMorgueGold(42, undefined), 42, "Missing tombstone gold falls back cleanly to pocket gold");
+
+// 85. Vertically adjacent monsters must tuck HP bar and Zzz/RUN tags inside their own tile instead of stamping over the sprite directly north (Bug #53)
+const clearNorthHud = computeMonsterHudAnchor(200, 6, false);
+assert.ok(clearNorthHud.barY < 200 && clearNorthHud.tagBaseline === "bottom", "Clear north cell keeps floating HP bar and tag above the tile");
+const packedNorthHud = computeMonsterHudAnchor(200, 6, true);
+assert.ok(packedNorthHud.barY >= 200 && packedNorthHud.tagY >= packedNorthHud.barY + 6 && packedNorthHud.tagBaseline === "top", "Occupied north cell tucks HP bar and status tags inside the monster's own tile");
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

@@ -175,6 +175,9 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 52. **Morgue modal sticky footer bled scrolling Hall of Fame text behind buttons and disagreed with Tombstone total gold** (Turn 14268 on Main Dungeon `Dlvl:10`):
    - **Symptom**: `.modal-actions` used semi-transparent `rgba(13, 17, 26, 0.96)`, letting the scrolling `Local Hall of Fame` header and columns bleed through behind `Copy Morgue Report` / `New Descent`. In addition, the Tombstone displayed NetHack's true total gold including coins stored in the Bag of Holding (`3075 Au`), while the Gold stat card, Hall of Fame row, and copied morgue report displayed only pocket gold (`92 Au`).
    - **Fix**: Made `.modal-actions` fully opaque `#0d111a` with a crisp top drop shadow in `web/src/ui/styles.css`, added `resolveMorgueGold` in `web/src/ui/cinematics.ts` wired into `showMorgueModal` in `web/src/main.ts`, and added regression test #84 in `web/test/ux.test.ts`.
+53. **Packed Throne Room monster HP bars and `Zzz`/`RUN` status tags stamped across sprites directly north** (Turn 14672 on Main Dungeon `Dlvl:10`):
+   - **Symptom**: `web/src/render/webgl2.ts` always anchored monster HP bars at `sy - barH - 4` and `Zzz` tags above them, causing Row 2 monsters' HP bars and `Zzz` badges to draw right across Row 1 monsters' chests and legs in dense Throne Rooms, Barracks, and Zoos.
+   - **Fix**: Added `computeMonsterHudAnchor` in `web/src/ui/worldBubbles.ts` and tracked occupied actor coordinates in `web/src/render/webgl2.ts` so monsters with another actor directly north tuck their HP bar and status tags cleanly inside the top edge of their own tile, plus added regression test #85 in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 

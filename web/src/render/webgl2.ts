@@ -1,4 +1,5 @@
 import { isTelemetryMonsterRevealed } from "../engine/pathfinding";
+import { computeMonsterHudAnchor } from "../ui/worldBubbles";
 import {
   MG_FLAGS,
   WEB_MON,
@@ -1120,6 +1121,14 @@ export class WebGL2DungeonRenderer {
     }
 
     // Live floating monster & pet HP bars + status tags directly from C struct telemetry
+    const occupiedActors = new Set<string>();
+    occupiedActors.add(`${session.heroX},${session.heroY}`);
+    for (const m of session.monsters.values()) {
+      if (isTelemetryMonsterRevealed(session.getCell(m.x, m.y))) {
+        occupiedActors.add(`${m.x},${m.y}`);
+      }
+    }
+
     for (const mon of session.monsters.values()) {
       if (!isTelemetryMonsterRevealed(session.getCell(mon.x, mon.y))) continue;
       const sx = (mon.x - camLeft) * tilePx;
@@ -1136,7 +1145,9 @@ export class WebGL2DungeonRenderer {
         const barW = Math.max(22, Math.floor(tilePx * 0.84));
         const barH = Math.max(4, Math.floor(tilePx * 0.13));
         const bx = Math.floor(sx + (tilePx - barW) / 2);
-        const by = Math.floor(sy - barH - 4);
+        const northOccupied = occupiedActors.has(`${mon.x},${mon.y - 1}`);
+        const anchor = computeMonsterHudAnchor(sy, barH, northOccupied);
+        const by = anchor.barY;
         const ratio = Math.max(0, Math.min(1, mon.hp / Math.max(1, mon.hpmax)));
 
         // Dark frame
@@ -1149,7 +1160,7 @@ export class WebGL2DungeonRenderer {
         ctx.fillStyle = isPet ? "#4cd964" : isPeaceful ? "#ffbe55" : "#f24b62";
         ctx.fillRect(bx, by, Math.max(1, Math.round(barW * ratio)), barH);
 
-        // Status tags above HP bar
+        // Status tags anchored cleanly with the HP bar
         const tags: string[] = [];
         if ((mon.flags & WEB_MON.SLEEPING) !== 0) tags.push("Zzz");
         if ((mon.flags & WEB_MON.CONFUSED) !== 0) tags.push("?");
@@ -1160,11 +1171,11 @@ export class WebGL2DungeonRenderer {
           const tagText = tags.join(" ");
           ctx.font = `800 ${Math.max(9, Math.floor(tilePx * 0.24))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
           ctx.textAlign = "center";
-          ctx.textBaseline = "bottom";
+          ctx.textBaseline = anchor.tagBaseline;
           ctx.fillStyle = "#080a0f";
-          ctx.fillText(tagText, sx + tilePx / 2 + 1, by - 2);
+          ctx.fillText(tagText, sx + tilePx / 2 + 1, anchor.tagY + 1);
           ctx.fillStyle = "#ffe270";
-          ctx.fillText(tagText, sx + tilePx / 2, by - 3);
+          ctx.fillText(tagText, sx + tilePx / 2, anchor.tagY);
         }
       }
     }
