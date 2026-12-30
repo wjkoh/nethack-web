@@ -264,7 +264,7 @@ export function parseItemDescription(rawText: string): ParsedItem {
       if (priceMatch) price = parseInt(priceMatch[1], 10);
     } else if (/^no charge$/i.test(inner)) {
       if (!statusTag) statusTag = "Free";
-    } else if (/^\d+:\d+$/.test(inner) || /^no charges$/i.test(inner)) {
+    } else if (/^-?\d+:\d+$/.test(inner) || /^no charges$/i.test(inner)) {
       charges = /^no charges$/i.test(inner) ? "Empty" : inner;
     } else if (low.includes("weapon in") || low === "wielded") {
       statusTag = "Wielded";
@@ -374,6 +374,49 @@ export function matchCachedShopFloorPrice(
   if (cached.itemName !== parsedItem.name.toLowerCase()) return null;
   if (cached.qty !== parsedItem.qty) return null;
   return cached.price;
+}
+
+/**
+ * Translate NetHack's classic "(recharges:remaining)" charge notation (e.g. "0:5", "1:3", "-1:0", "Empty")
+ * into plain modern English while preserving recharge-count information and classic tooltip details.
+ */
+export function formatChargeBadge(charges: string): {
+  label: string;
+  title: string;
+  empty: boolean;
+} {
+  const trimmed = charges.trim();
+  if (/^empty$/i.test(trimmed)) {
+    return { label: "0 charges", title: "No charges remaining", empty: true };
+  }
+  const m = trimmed.match(/^(-?\d+):(\d+)$/);
+  if (!m) {
+    return { label: `${trimmed} charges`, title: `Charges (${trimmed})`, empty: false };
+  }
+  const recharged = parseInt(m[1], 10);
+  const remaining = parseInt(m[2], 10);
+  const countStr = remaining === 1 ? "1 charge" : `${remaining} charges`;
+  const empty = remaining === 0;
+  if (recharged > 0) {
+    const times = recharged === 1 ? "1 time" : `${recharged} times`;
+    return {
+      label: `${countStr} · Recharged ${recharged}×`,
+      title: `${countStr} remaining · Recharged ${times} (${trimmed})`,
+      empty,
+    };
+  }
+  if (recharged < 0) {
+    return {
+      label: countStr,
+      title: `${countStr} remaining · Recharge history unknown (${trimmed})`,
+      empty,
+    };
+  }
+  return {
+    label: countStr,
+    title: `${countStr} remaining · Never recharged (${trimmed})`,
+    empty,
+  };
 }
 
 /**

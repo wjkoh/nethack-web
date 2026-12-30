@@ -97,6 +97,7 @@ import {
   cleanMenuOption,
   extractDeathCause,
   formatBubbleText,
+  formatChargeBadge,
   formatItemStackLabel,
   formatLogLine,
   formatTileDisplayName,
@@ -2986,6 +2987,42 @@ assert.ok(
   assert.deepEqual(resolveSpriteIconTile(1900, 1515), { tileId: 385, isStatue: true });
   assert.deepEqual(resolveSpriteIconTile(699, 1515), { tileId: 699, isStatue: false });
   assert.deepEqual(resolveSpriteIconTile(0xffff, 1515), { tileId: 0xffff, isStatue: false });
+}
+
+// 144. Human-readable charge badges replace cryptic NetHack x:y notation while keeping recharge info
+{
+  assert.deepEqual(formatChargeBadge("0:5"), {
+    label: "5 charges",
+    title: "5 charges remaining · Never recharged (0:5)",
+    empty: false,
+  });
+  assert.deepEqual(formatChargeBadge("0:1"), {
+    label: "1 charge",
+    title: "1 charge remaining · Never recharged (0:1)",
+    empty: false,
+  });
+  assert.deepEqual(formatChargeBadge("0:0"), {
+    label: "0 charges",
+    title: "0 charges remaining · Never recharged (0:0)",
+    empty: true,
+  });
+  assert.deepEqual(formatChargeBadge("1:3"), {
+    label: "3 charges · Recharged 1×",
+    title: "3 charges remaining · Recharged 1 time (1:3)",
+    empty: false,
+  });
+  assert.deepEqual(formatChargeBadge("-1:0"), {
+    label: "0 charges",
+    title: "0 charges remaining · Recharge history unknown (-1:0)",
+    empty: true,
+  });
+  assert.deepEqual(formatChargeBadge("Empty"), {
+    label: "0 charges",
+    title: "No charges remaining",
+    empty: true,
+  });
+  const negWand = parseItemDescription("d - a wand of wishing (-1:0)");
+  assert.equal(negWand.charges, "-1:0");
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

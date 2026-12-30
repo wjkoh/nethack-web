@@ -1323,6 +1323,7 @@ button.kbd-focus {
 .pill-uncursed { background: rgba(146, 157, 178, 0.14); border: 1px solid rgba(146, 157, 178, 0.35); color: #b8c2d4; }
 .pill-enchant { background: rgba(255, 190, 85, 0.16); border: 1px solid rgba(255, 190, 85, 0.55); color: var(--accent-gold); }
 .pill-qty { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.25); color: var(--text-main); }
+.pill-empty { background: rgba(120, 130, 148, 0.12); border: 1px solid rgba(120, 130, 148, 0.3); color: #8c99b0; }
 
 .menu-opt-body {
   display: flex;

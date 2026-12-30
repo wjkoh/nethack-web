@@ -109,6 +109,7 @@ import {
   classifyDoWhatOption,
   classifyLogCategory,
   cleanMenuOption,
+  formatChargeBadge,
   formatItemStackLabel,
   formatTileDisplayName,
   extractDeathCause,
@@ -1836,10 +1837,11 @@ function renderParsedItemBlock(item: ParsedItem): HTMLElement {
 
   const badges = document.createElement("div");
   badges.className = "item-badges";
-  const addPill = (text: string, cls: string) => {
+  const addPill = (text: string, cls: string, title?: string) => {
     const sp = document.createElement("span");
     sp.className = `pill ${cls}`;
     sp.textContent = text;
+    if (title) sp.title = title;
     badges.appendChild(sp);
   };
 
@@ -1850,7 +1852,10 @@ function renderParsedItemBlock(item: ParsedItem): HTMLElement {
     addPill(`${item.price} Au`, "pill-shop");
   }
   if (item.enchant) addPill(item.enchant, "pill-enchant");
-  if (item.charges) addPill(item.charges === "Empty" ? "Empty" : `Charges ${item.charges}`, "pill-qty");
+  if (item.charges) {
+    const cb = formatChargeBadge(item.charges);
+    addPill(cb.label, cb.empty ? "pill-empty" : "pill-qty", cb.title);
+  }
   if (item.buc === "blessed") addPill("Blessed", "pill-blessed");
   else if (item.buc === "cursed") addPill("Cursed", "pill-cursed");
   else if (item.buc === "uncursed") addPill("Uncursed", "pill-uncursed");
