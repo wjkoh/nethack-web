@@ -666,22 +666,33 @@ def paint_lava_tile() -> tuple[Image.Image, Image.Image]:
 
 
 def paint_water_tile(is_pool: bool = False) -> tuple[Image.Image, Image.Image]:
-    img = Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (18, 66, 98, 255))
+    """Seamless dark-fantasy water tile: periodic gentle ripples, zero tile-grid seams or neon zebra stripes."""
+    base = (18, 60, 90) if is_pool else (14, 50, 78)
+    img = Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (*base, 255))
     emis = Image.new("RGBA", (TILE_SIZE, TILE_SIZE), (0, 0, 0, 0))
     px = img.load()
     epx = emis.load()
+    tau = math.pi * 2.0
     for y in range(TILE_SIZE):
         for x in range(TILE_SIZE):
-            wave = math.sin(x * 0.55 + (y // 4) * 1.4)
-            if y % 6 == 2 and wave > 0.35:
-                px[x, y] = (116, 214, 236, 255)
-                epx[x, y] = (34, 124, 152, 255)
-            elif y % 6 == 3 and wave > -0.1:
-                px[x, y] = (32, 138, 174, 255)
-            elif is_pool and (x < 2 or x > 21 or y < 2 or y > 21):
-                px[x, y] = (26, 42, 62, 255)
+            u = (x / TILE_SIZE) * tau
+            v = (y / TILE_SIZE) * tau
+            # Periodic multi-octave swell so adjacent tiles blend seamlessly across edges
+            swell = (
+                0.55 * math.sin(u + 2.0 * v)
+                + 0.30 * math.sin(2.0 * u - v + 1.1)
+                + 0.15 * math.cos(3.0 * u + v - 0.6)
+            )
+            ripple = math.sin(u * 2.0 + math.sin(v) * 1.4) * math.cos(v * 2.0 - 0.4)
+            if swell > 0.62 and ripple > 0.35:
+                px[x, y] = (54, 128, 160, 255) if is_pool else (46, 114, 148, 255)
+                epx[x, y] = (6, 18, 28, 255)
+            elif swell > 0.32:
+                px[x, y] = (30, 92, 126, 255) if is_pool else (25, 80, 112, 255)
+            elif swell < -0.42:
+                px[x, y] = (12, 42, 66, 255) if is_pool else (10, 34, 56, 255)
             else:
-                px[x, y] = (20, 82, 118, 255)
+                px[x, y] = (*base, 255)
     return img, emis
 
 

@@ -2673,4 +2673,17 @@ assert.deepEqual(
   );
 }
 
+// 118. Seamless water/pool tiles must exist without stacked point lights or harsh zebra-stripe edges (Bug #81)
+{
+  const wAtlasPath = nodePath.resolve(process.cwd(), "web/public/assets/atlas.json");
+  const atlas = JSON.parse(fs.readFileSync(wAtlasPath, "utf8")) as {
+    tiles: Array<{ id: number; sheet: string; name: string; light: unknown }>;
+  };
+  for (const tName of ["water", "pool"]) {
+    const t = atlas.tiles.find((entry) => entry.sheet === "other" && entry.name.toLowerCase() === tName);
+    assert.ok(t, `atlas.json must contain the other/${tName} terrain tile`);
+    assert.equal(t.light, null, `${tName} tile must not emit a stacked point light on oceans`);
+  }
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
