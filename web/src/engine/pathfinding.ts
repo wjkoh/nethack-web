@@ -629,18 +629,33 @@ export function pickStruggleDirectionKey(
 }
 
 /**
+ * Match non-HP-loss danger messages (armor corrosion/rust/rot, theft, monster
+ * hits/bites, or smouldering equipment) that should immediately abort resting.
+ */
+export const REST_HAZARD_RE = /\b(corrodes?|rusts?|rots?|steals?|hits|bites|smoulders?)\b/i;
+
+export function isRestHazardMessage(msg: string): boolean {
+  if (!msg) return false;
+  return REST_HAZARD_RE.test(msg);
+}
+
+/**
  * Determine whether a queued Rest turn should abort and return a user-facing reason,
  * or null if safe to keep resting. Low starting HP must NOT abort rest (healing low HP
- * is the primary reason players rest); only fresh HP loss, hunger (uhs >= 3), or a
- * nearby live hostile should stop resting.
+ * is the primary reason players rest); fresh HP loss, hunger (uhs >= 3), a nearby
+ * live hostile, or a non-HP hazard message (corrosion/rust/rot/theft/attack) stops resting.
  */
 export function getRestAbortReason(opts: {
   hp: number;
   peakHp: number;
   uhs: number;
   hostileNearby: boolean;
+  hazardMessage?: string | null;
 }): string | null {
   if (opts.hp < opts.peakHp) return "Took damage — rest paused.";
+  if (opts.hazardMessage && isRestHazardMessage(opts.hazardMessage)) {
+    return "Hazard detected — rest paused.";
+  }
   if (opts.hostileNearby) return "Hostile monster nearby — rest paused.";
   if (opts.uhs >= 3) return "Too hungry to rest.";
   return null;

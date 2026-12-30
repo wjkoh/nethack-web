@@ -31,6 +31,7 @@ import {
   hasNearbyLiveHostile,
   isCellHostile,
   isExploreInterestingCell,
+  isRestHazardMessage,
   isSokobanLikeLevel,
   isTelemetryMonsterRevealed,
   pickStruggleDirectionKey,
@@ -791,6 +792,11 @@ const session = new NetHackBrowserSession({
     } else if (/\bmove the boulder, but in vain\b/.test(lowSfx)) {
       recordStuckBoulderNearHero();
       renderFloorContextBar();
+    } else if (
+      actionQueue.some((st) => st.type === "key" && st.stopOnDanger) &&
+      isRestHazardMessage(lowSfx)
+    ) {
+      clearActionQueue();
     } else if (classifyTravelBlockMessage(lowSfx)) {
       const blockKind = classifyTravelBlockMessage(lowSfx);
       if (blockKind === "strict_diag") {
@@ -1631,7 +1637,8 @@ function syncWorldBubbles(nowMs: number): void {
       session.monsters.values(),
       horizontalSpan,
       onHeroTile || directlySouthOfHero,
-      hasHeroOverheadStatusTag(session.condMask, session.heroTelem?.uhs ?? 0)
+      hasHeroOverheadStatusTag(session.condMask, session.heroTelem?.uhs ?? 0),
+      h > 42 || b.text.includes("\n")
     );
     const desiredY = Math.max(h + 56, Math.min(window.innerHeight - 96, screen.y - screen.tilePx * liftMult));
 
@@ -2222,7 +2229,14 @@ function renderFloorContextBar(): void {
   const cureOption = findStatusCureAction(session.condMask, faceDirty, invItems);
   if (cureOption) {
     prioritizeFeatureFirst = true;
-    if (!featureLabel) featureLabel = cureOption.id === "wipe_face" ? "Blinded Face" : "Afflicted";
+    if (!featureLabel) {
+      featureLabel =
+        cureOption.id === "wipe_face"
+          ? "Blinded Face"
+          : cureOption.id === "remove_blindfold"
+          ? "Blindfolded"
+          : "Afflicted";
+    }
     featureButtons.unshift({ label: cureOption.label, primary: true, act: cureOption.act });
   }
 
@@ -3038,11 +3052,17 @@ function renderPromptModal(req: InputRequest): void {
         const dlvl = session.getStatusStr(BL_FIELD.LEVELDESC, "Dlvl:1");
         const turns = session.heroTelem?.moves ?? session.getStatusNum(BL_FIELD.TIME, 1);
         const gold = session.heroTelem?.gold ?? session.getStatusNum(BL_FIELD.GOLD, 0);
+        const ripBlock = session.capturedDisclosures.find((d) => d.includes("REST") || d.includes("IN PEACE"));
+        const stoneInfo =
+          !ascended && !escaped && ripBlock
+            ? parseTombstoneData(ripBlock.split("\n"), heroTitle, gold, cause, dlvl)
+            : null;
+        const totalGold = resolveMorgueGold(gold, stoneInfo?.gold);
 
         const banner = document.createElement("div");
         banner.className = ascended ? "morgue-banner ascended" : "morgue-banner";
         banner.innerHTML =
-          `<div><strong>${heroTitle}</strong> · ${dlvl} · Turn ${turns} · ${gold} Au</div>` +
+          `<div><strong>${heroTitle}</strong> · ${dlvl} · Turn ${turns} · ${totalGold} Au</div>` +
           `<div class="morgue-cause">${cause}</div>`;
         el.appendChild(banner);
 

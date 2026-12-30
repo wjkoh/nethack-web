@@ -801,7 +801,8 @@ export function computeHeroBubbleLiftMult(
 /**
  * Compute the vertical lift multiplier for any world bubble (hero or monster)
  * so its body never masks the hero or a live monster standing within its
- * horizontal span on the row directly north (`anchorY - 1`), or grazes the
+ * horizontal span on the row directly north (`anchorY - 1`), never grazes
+ * `anchorY - 2` actors when the bubble is tall/multiline, and clears the
  * hero's overhead status tags (HUNGRY / WEAK / TRAPPED / etc.).
  */
 export function computeBubbleLiftMult(
@@ -812,17 +813,28 @@ export function computeBubbleLiftMult(
   monsters: Iterable<{ x: number; y: number }>,
   horizontalSpan = 1,
   isHeroAnchor = false,
-  heroHasStatusTag = false
+  heroHasStatusTag = false,
+  isTall = false
 ): number {
   const span = Math.max(1, Math.ceil(horizontalSpan));
   const northY = anchorY - 1;
-  if (heroY === northY && Math.abs(heroX - anchorX) <= span) {
-    return 1.88;
-  }
+  const north2Y = anchorY - 2;
+  let hasNorth1 = heroY === northY && Math.abs(heroX - anchorX) <= span;
+  let hasNorth2 = isTall && heroY === north2Y && Math.abs(heroX - anchorX) <= span;
   for (const m of monsters) {
     if (m.y === northY && Math.abs(m.x - anchorX) <= span) {
-      return 1.88;
+      hasNorth1 = true;
+      if (!isTall || hasNorth2) break;
+    } else if (isTall && m.y === north2Y && Math.abs(m.x - anchorX) <= span) {
+      hasNorth2 = true;
+      if (hasNorth1) break;
     }
+  }
+  if (isTall && hasNorth2) {
+    return 2.6;
+  }
+  if (hasNorth1) {
+    return 1.88;
   }
   if (isHeroAnchor) return heroHasStatusTag ? 1.36 : 0.96;
   return 0.62;

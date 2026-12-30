@@ -232,6 +232,18 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 71. **World bubbles slid behind open `#msg-panel` in the top-left corner (Sprint 2 visual QA)**:
    - **Symptom**: `resolveBubbleCollisions` clamped bubbles only against `minTopY = 56`, letting top-left world bubbles sit invisibly behind the open Chronicle Log drawer (`#msg-panel`).
    - **Fix**: Extended `resolveBubbleCollisions` in `web/src/ui/worldBubbles.ts` with `blockedRects` avoidance (nudging colliding bubbles cleanly right or below the panel, and re-checking after `minTopY`), wired `#msg-panel`'s bounding rect from `syncWorldBubbles` in `web/src/main.ts`, and added regression test #102 in `web/test/ux.test.ts`.
+72. **`You Have Perished` disclosure prompt header showed pocket gold instead of total morgue gold (Sprint 3 QA)**:
+   - **Symptom**: The death disclosure modal banner displayed live pocket gold (`gold`) only, omitting coins stored inside a Bag of Holding when the tombstone already recorded total gold.
+   - **Fix**: Reconciled `stoneInfo` and `resolveMorgueGold(gold, stoneInfo?.gold)` inside the `isDisclosure` banner in `web/src/main.ts` so the disclosure header matches the full morgue total; added regression test #103 in `web/test/ux.test.ts`.
+73. **Blindness caused solely by wearing a `Blindfold` or `Towel` promoted `Apply Unicorn Horn` (Sprint 3 QA)**:
+   - **Symptom**: Wearing a `Blindfold` or `Towel` sets `BLIND`, causing `#floor-bar` to display `Afflicted | Apply Unicorn Horn` instead of offering to remove the worn eye covering.
+   - **Fix**: Updated `findStatusCureAction` in `web/src/ui/contextBubble.ts` to detect when `BLIND` (`0x00000002`) is the sole unicorn-curable affliction and a `blindfold` or `towel` is being worn, promoting `Blindfolded | Remove Blindfold` / `Remove Towel` (`R<slot>`); updated label mapping in `web/src/main.ts` and added regression test #104 in `web/test/ux.test.ts`.
+74. **Tall or multiline hero world bubbles grazed `heroY - 2` actors (Sprint 3 visual QA)**:
+   - **Symptom**: Hero bubbles lifted clear of `heroY - 1` actors (`1.88×`) could still overlap actors standing at `heroY - 2` when the bubble wrapped past `42px` tall.
+   - **Fix**: Added optional `isTall` flag to `computeBubbleLiftMult` in `web/src/ui/worldBubbles.ts` (lifting to `2.6×` when `isTall` and an actor occupies `anchorY - 2` within the bubble footprint), wired `h > 42 || b.text.includes("\\n")` in `web/src/main.ts`, and added regression test #105 in `web/test/ux.test.ts`.
+75. **0-HP armor corrosion/rust/rot/theft/attack messages did not abort resting (Sprint 3 QA)**:
+   - **Symptom**: Resting checked only HP drop, hunger, and live hostiles, so 0-HP armor-rot/corrode/rust/theft attacks failed to abort queued rest turns.
+   - **Fix**: Added `REST_HAZARD_RE` / `isRestHazardMessage` and optional `hazardMessage` support in `getRestAbortReason` in `web/src/engine/pathfinding.ts`, aborted queued rest turns immediately in `onMessage` in `web/src/main.ts`, mirrored the check in `ascension_runner.mjs` `rest`, and added regression test #106 in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 

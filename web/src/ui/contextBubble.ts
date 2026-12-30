@@ -302,6 +302,27 @@ export function findStatusCureAction(
       act: { id: "wipe_face", label: "Wipe Face", icon: "W", kind: "extcmd", extcmd: "wipe" },
     };
   }
+  const BLIND_MASK = 0x00000002;
+  if ((condMask & UNIHORN_CURABLE_MASK) === BLIND_MASK) {
+    const wornCover = items.find((it) => {
+      const raw = it.text || it.name || "";
+      return (
+        Boolean(it.slot) &&
+        /\b(blindfold|towel)\b/i.test(raw) &&
+        /\((?:being worn|wrapped around your eyes|on your (?:eyes|face))\b/i.test(raw)
+      );
+    });
+    if (wornCover) {
+      const raw = wornCover.text || wornCover.name || "";
+      const isTowel = /\btowel\b/i.test(raw);
+      const label = isTowel ? "Remove Towel" : "Remove Blindfold";
+      return {
+        id: "remove_blindfold",
+        label,
+        act: { id: "remove_blindfold", label, icon: "R", kind: "keys", keys: `R${wornCover.slot}` },
+      };
+    }
+  }
   if ((condMask & UNIHORN_CURABLE_MASK) !== 0) {
     const horn = items.find((it) => {
       const raw = it.text || it.name || "";

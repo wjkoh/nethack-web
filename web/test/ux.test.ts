@@ -25,6 +25,7 @@ import {
   isDoorCell,
   isExploreInterestingCell,
   isMonsterHostileAt,
+  isRestHazardMessage,
   isSokobanLikeLevel,
   isTelemetryMonsterRevealed,
   pickStruggleDirectionKey,
@@ -2240,5 +2241,68 @@ const overlapsMsgPanel =
   pos901.y - 32 < msgPanelRect.bottom + 8 &&
   pos901.y > msgPanelRect.top - 8;
 assert.equal(overlapsMsgPanel, false, "World bubble intersecting open #msg-panel must be nudged clear of the panel");
+
+// 103. Death disclosure modal header uses resolveMorgueGold total gold (Bug #72)
+const disclosureBlock = mainSrc.slice(mainSrc.indexOf("const isDisclosure ="), mainSrc.indexOf("const isAddEngraving ="));
+assert.ok(
+  disclosureBlock.includes("resolveMorgueGold(gold, stoneInfo?.gold)") && disclosureBlock.includes("${totalGold} Au"),
+  "Death disclosure prompt banner must display resolveMorgueGold totalGold including BoH coins"
+);
+
+// 104. Blindfold / Towel solely causing blindness offers Remove instead of Apply Unicorn Horn (Bug #73)
+const blindOnly = 0x00000002;
+const blindfoldCure = findStatusCureAction(blindOnly, false, [
+  { slot: "u", name: "unicorn horn", text: "a blessed unicorn horn" },
+  { slot: "b", name: "blindfold", text: "a blindfold (being worn)" },
+]);
+assert.equal(blindfoldCure?.id, "remove_blindfold", "Wearing a blindfold alone should promote Remove Blindfold");
+assert.equal(blindfoldCure?.label, "Remove Blindfold");
+assert.equal(blindfoldCure?.act.keys, "Rb");
+
+const towelCure = findStatusCureAction(blindOnly, false, [
+  { slot: "u", name: "unicorn horn", text: "an uncursed unicorn horn" },
+  { slot: "t", name: "towel", text: "a towel (wrapped around your eyes)" },
+]);
+assert.equal(towelCure?.label, "Remove Towel");
+assert.equal(towelCure?.act.keys, "Rt");
+
+const blindPlusConfused = findStatusCureAction(blindOnly | 0x00000008, false, [
+  { slot: "u", name: "unicorn horn", text: "an uncursed unicorn horn" },
+  { slot: "b", name: "blindfold", text: "a blindfold (being worn)" },
+]);
+assert.equal(blindPlusConfused?.id, "apply_unihorn", "Blind + confused should still offer Apply Unicorn Horn");
+
+// 105. Tall hero bubbles lift extra clear of actors standing on heroY - 2 (Bug #74)
+assert.equal(
+  computeBubbleLiftMult(10, 10, 10, 10, [{ x: 10, y: 8 }], 2, true, false, false),
+  0.96,
+  "Short bubbles keep normal lift when only heroY - 2 is occupied"
+);
+assert.ok(
+  computeBubbleLiftMult(10, 10, 10, 10, [{ x: 10, y: 8 }], 2, true, false, true) >= 2.5,
+  "Tall/multiline bubbles must lift clear of actors on heroY - 2"
+);
+assert.ok(
+  mainSrc.includes('h > 42 || b.text.includes("\\n")'),
+  "syncWorldBubbles must pass tall-bubble flag to computeBubbleLiftMult"
+);
+
+// 106. 0-HP corrosion/rust/rot/theft/attack messages abort queued rest (Bug #75)
+assert.equal(isRestHazardMessage("Your leather armor rots!"), true);
+assert.equal(isRestHazardMessage("The brown pudding corrodes your helm!"), true);
+assert.equal(isRestHazardMessage("The rust monster rusts your sword!"), true);
+assert.equal(isRestHazardMessage("The nymph steals your ring!"), true);
+assert.equal(isRestHazardMessage("The grid bug bites!"), true);
+assert.equal(isRestHazardMessage("The giant ant hits!"), true);
+assert.equal(isRestHazardMessage("Your scroll smoulders!"), true);
+assert.equal(isRestHazardMessage("You feel better."), false);
+assert.equal(
+  getRestAbortReason({ hp: 50, peakHp: 50, uhs: 0, hostileNearby: false, hazardMessage: "Your armor rots!" }),
+  "Hazard detected — rest paused."
+);
+assert.equal(
+  getRestAbortReason({ hp: 50, peakHp: 50, uhs: 0, hostileNearby: false, hazardMessage: "You wait calmly." }),
+  null
+);
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
