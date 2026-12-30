@@ -25,6 +25,7 @@ import {
   findAutoExploreTarget,
   findNearestSeenFeature,
   findPathAStar,
+  findReachableSeenFeature,
   getPathAbortReason,
   getRestAbortReason,
   hasAtomicPendingStep,
@@ -2482,11 +2483,12 @@ function renderFloorContextBar(): void {
       primary: true,
       act: { id: "search_burst_5", label: "Search Walls (5×)", icon: "s", kind: "search_burst" },
     });
-    const knownDown = findNearestSeenFeature(
+    const knownDown = findReachableSeenFeature(
       session.cells,
       { x: session.heroX, y: session.heroY },
       meta,
-      "stairs_down"
+      "stairs_down",
+      shouldForbidDiagonalSqueeze(meta)
     );
     if (knownDown && (knownDown.x !== session.heroX || knownDown.y !== session.heroY)) {
       featureButtons.push({

@@ -26,6 +26,7 @@ import {
   findPathAStar,
   findAutoExploreTarget,
   findNearestSeenFeature,
+  findReachableSeenFeature,
   getPathAbortReason,
   getRestAbortReason,
   hasAtomicPendingStep,
@@ -2622,6 +2623,54 @@ assert.deepEqual(
   const iceTile = atlas.tiles.find((t) => t.sheet === "other" && t.name.toLowerCase() === "ice");
   assert.ok(iceTile, "atlas.json must contain the other/ice terrain tile");
   assert.equal(iceTile.light, null, "ice floor tile must not emit a point light that blows out large glaciers");
+}
+
+// 117. findReachableSeenFeature must return null when discovered stairs sit behind a sealed wall (Bug #80)
+{
+  const meta80: { tiles: Array<{ name: string }> } = {
+    tiles: [
+      { name: "stone" },
+      { name: "floor of a room" },
+      { name: "main walls vertical" },
+      { name: "staircase down" },
+    ],
+  };
+  const cells80: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, idx) => ({
+    x: idx % MAP_COLS,
+    y: Math.floor(idx / MAP_COLS),
+    seen: false,
+    bgTile: WEB_TILE_NONE,
+    fgTile: WEB_TILE_NONE,
+    mgFlags: 0,
+    lit: false,
+    memTile: WEB_TILE_NONE,
+  }));
+  const set80 = (x: number, y: number, bgTile: number) => {
+    cells80[y * MAP_COLS + x] = { ...cells80[y * MAP_COLS + x], seen: true, bgTile };
+  };
+  // Hero room (x=5..7, y=5), solid wall at x=8, unreachable stairs at x=9
+  set80(5, 5, 1);
+  set80(6, 5, 1);
+  set80(7, 5, 1);
+  set80(8, 5, 2);
+  set80(9, 5, 3);
+  assert.deepEqual(
+    findNearestSeenFeature(cells80, { x: 5, y: 5 }, meta80 as never, "stairs_down"),
+    { x: 9, y: 5 },
+    "findNearestSeenFeature should still locate seen stairs even when walled off"
+  );
+  assert.equal(
+    findReachableSeenFeature(cells80, { x: 5, y: 5 }, meta80 as never, "stairs_down"),
+    null,
+    "findReachableSeenFeature must hide Go to Stairs Down when no A* path exists"
+  );
+  // Open the wall -> stairs become reachable
+  set80(8, 5, 1);
+  assert.deepEqual(
+    findReachableSeenFeature(cells80, { x: 5, y: 5 }, meta80 as never, "stairs_down"),
+    { x: 9, y: 5 },
+    "findReachableSeenFeature must expose Go to Stairs Down once an A* path exists"
+  );
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

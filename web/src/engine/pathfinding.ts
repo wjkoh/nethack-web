@@ -167,7 +167,7 @@ export function isCellWalkable(
 
   // Inspect background terrain if entity sits on top, ignoring placeholder stone/unexplored/nothing bgTile
   let tileId = cell.fgTile;
-  if (cell.fgTile < 1272 && cell.bgTile !== WEB_TILE_NONE) {
+  if ((cell.fgTile === WEB_TILE_NONE || cell.fgTile < 1272) && cell.bgTile !== WEB_TILE_NONE) {
     const bgName = meta?.tiles[cell.bgTile]?.name.toLowerCase() || "";
     if (bgName && bgName !== "stone" && bgName !== "unexplored" && bgName !== "nothing") {
       tileId = cell.bgTile;
@@ -583,6 +583,25 @@ export function findNearestSeenFeature(
     }
   }
   return best;
+}
+
+/**
+ * Find the nearest explored dungeon feature that is actually reachable via A*
+ * from `start`. Prevents Dead End bars from offering `Go to Stairs Down` when
+ * the discovered stairs sit behind an unbreached wall or unreachable barrier.
+ */
+export function findReachableSeenFeature(
+  cells: ReadonlyArray<MapCell>,
+  start: GridPoint,
+  meta: AtlasMeta | null,
+  kind: NotableFeatureKind,
+  forbidDiagonalSqueeze = false
+): GridPoint | null {
+  const target = findNearestSeenFeature(cells, start, meta, kind);
+  if (!target) return null;
+  if (target.x === start.x && target.y === start.y) return target;
+  const path = findPathAStar(cells, start, target, meta, false, forbidDiagonalSqueeze);
+  return path.length > 0 ? target : null;
 }
 
 /**
