@@ -62,6 +62,7 @@ import {
   findUnlockToolSlot,
   hasNearbyShopkeeper,
   isHeroLevitating,
+  shouldHideFloorBarForOverlay,
   summarizeUnpaidItems,
   updateFaceDirtyFromMessage,
 } from "../src/ui/contextBubble.ts";
@@ -2774,6 +2775,34 @@ assert.ok(
     mainSrc.includes('hasReachableDown || hasReachableUp ? "Floor Explored" : "Dead End"') &&
       mainSrc.includes('"Go to Stairs Up"'),
     "Auto-Explore stop bar must check stairs_up fallback and label reachable-stair floors 'Floor Explored'"
+  );
+}
+
+// 127. #floor-bar hides when modals are open and positions immediately on reveal (Bug #88)
+{
+  assert.equal(
+    shouldHideFloorBarForOverlay({
+      directionPromptActive: false,
+      tileTargetMode: false,
+      contextMenuOpen: false,
+      modalOpen: true,
+    }),
+    true,
+    "#floor-bar must stay hidden while a modal dialog is open"
+  );
+  assert.equal(
+    shouldHideFloorBarForOverlay({
+      directionPromptActive: false,
+      tileTargetMode: false,
+      contextMenuOpen: false,
+      modalOpen: false,
+    }),
+    false,
+    "#floor-bar must remain visible when no overlay or modal is open"
+  );
+  assert.ok(
+    mainSrc.includes("floorBarEl.classList.remove(\"hidden\");\n  positionFloorBar();"),
+    "renderFloorContextBar must call positionFloorBar() immediately after removing hidden class"
   );
 }
 

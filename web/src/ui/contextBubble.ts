@@ -1053,3 +1053,18 @@ export function computeFloorBarPosition(input: FloorBarAnchorInput): { left: num
 
   return { left, top };
 }
+
+/** Hide #floor-bar whenever a modal or targeting overlay owns screen focus. */
+export function shouldHideFloorBarForOverlay(state: {
+  directionPromptActive: boolean;
+  tileTargetMode: boolean;
+  contextMenuOpen: boolean;
+  modalOpen: boolean;
+}): boolean {
+  return (
+    state.directionPromptActive ||
+    state.tileTargetMode ||
+    state.contextMenuOpen ||
+    state.modalOpen
+  );
+}

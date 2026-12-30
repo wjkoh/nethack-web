@@ -80,6 +80,7 @@ import {
   updateFaceDirtyFromMessage,
   type ContextAction,
   type TileContextMenuModel,
+  shouldHideFloorBarForOverlay,
 } from "./ui/contextBubble";
 import {
   isEdibleItemName,
@@ -1740,41 +1741,48 @@ function syncWorldBubbles(nowMs: number): void {
   }
 
   // Anchor Floor/Tile Action Pill ("Pick Up", "Ascend", "Drink", "Pray") directly below the Hero tile!
-  if (!floorBarEl.classList.contains("hidden")) {
-    const blockedByOverlay = directionPromptActive || tileTargetMode || activeContextTile !== null;
-    floorBarEl.style.visibility = blockedByOverlay ? "hidden" : "visible";
-    if (!blockedByOverlay) {
-      const pos = renderer.tileToScreen(session.heroX, session.heroY);
-      const bw = floorBarEl.offsetWidth || 200;
-      const bh = floorBarEl.offsetHeight || 38;
-      const bottomSafe = window.innerWidth < 768 ? 136 : 92;
-      const statusPanelEl = document.getElementById("status-panel");
-      const statusAvoidRect =
-        statusPanelEl && !statusPanelEl.classList.contains("hidden")
-          ? statusPanelEl.getBoundingClientRect()
-          : null;
-      const avoidRects =
-        statusAvoidRect && statusAvoidRect.width > 0 && statusAvoidRect.height > 0
-          ? [{ left: statusAvoidRect.left, top: statusAvoidRect.top, right: statusAvoidRect.right, bottom: statusAvoidRect.bottom }]
-          : [];
-      const anchor = computeFloorBarPosition({
-        heroScreenX: pos.x,
-        heroScreenY: pos.y,
-        tilePx: pos.tilePx,
-        barWidth: bw,
-        barHeight: bh,
-        viewportWidth: window.innerWidth,
-        viewportHeight: window.innerHeight,
-        bottomSafe,
-        heroX: session.heroX,
-        heroY: session.heroY,
-        monsters: session.monsters.values(),
-        avoidRects,
-      });
-      floorBarEl.style.left = `${anchor.left}px`;
-      floorBarEl.style.top = `${anchor.top}px`;
-    }
-  }
+  positionFloorBar();
+}
+
+function positionFloorBar(): void {
+  if (floorBarEl.classList.contains("hidden")) return;
+  const blockedByOverlay = shouldHideFloorBarForOverlay({
+    directionPromptActive,
+    tileTargetMode,
+    contextMenuOpen: activeContextTile !== null,
+    modalOpen: !modalBackdropEl.classList.contains("hidden"),
+  });
+  floorBarEl.style.visibility = blockedByOverlay ? "hidden" : "visible";
+  if (blockedByOverlay) return;
+  const pos = renderer.tileToScreen(session.heroX, session.heroY);
+  const bw = floorBarEl.offsetWidth || 200;
+  const bh = floorBarEl.offsetHeight || 38;
+  const bottomSafe = window.innerWidth < 768 ? 136 : 92;
+  const statusPanelEl = document.getElementById("status-panel");
+  const statusAvoidRect =
+    statusPanelEl && !statusPanelEl.classList.contains("hidden")
+      ? statusPanelEl.getBoundingClientRect()
+      : null;
+  const avoidRects =
+    statusAvoidRect && statusAvoidRect.width > 0 && statusAvoidRect.height > 0
+      ? [{ left: statusAvoidRect.left, top: statusAvoidRect.top, right: statusAvoidRect.right, bottom: statusAvoidRect.bottom }]
+      : [];
+  const anchor = computeFloorBarPosition({
+    heroScreenX: pos.x,
+    heroScreenY: pos.y,
+    tilePx: pos.tilePx,
+    barWidth: bw,
+    barHeight: bh,
+    viewportWidth: window.innerWidth,
+    viewportHeight: window.innerHeight,
+    bottomSafe,
+    heroX: session.heroX,
+    heroY: session.heroY,
+    monsters: session.monsters.values(),
+    avoidRects,
+  });
+  floorBarEl.style.left = `${anchor.left}px`;
+  floorBarEl.style.top = `${anchor.top}px`;
 }
 
 function renderParsedItemBlock(item: ParsedItem): HTMLElement {
@@ -2769,6 +2777,7 @@ function renderFloorContextBar(): void {
 
   floorBarEl.appendChild(actions);
   floorBarEl.classList.remove("hidden");
+  positionFloorBar();
 }
 
 function renderHud(): void {
