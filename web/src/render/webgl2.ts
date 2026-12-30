@@ -1339,9 +1339,12 @@ export class WebGL2DungeonRenderer {
     }
     ctx.globalAlpha = 1;
 
-    // Floating combat callouts (MISS!, HIT!, SLAIN!, LEVEL UP!)
-    ctx.font = `900 ${Math.max(14, Math.floor(tilePx * 0.42))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    // Floating combat callouts (MISS!, HIT!, SLAIN!, LEVEL UP!) with per-tile vertical stagger
+    // so simultaneous numbers on the same actor (e.g. -15 and SLAIN!, or -6 and +4) never collide.
+    const fontPx = Math.max(14, Math.floor(tilePx * 0.42));
+    ctx.font = `900 ${fontPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
     ctx.textAlign = "center";
+    const tileStackCount = new Map<string, number>();
     for (let i = this.callouts.length - 1; i >= 0; i--) {
       const c = this.callouts[i];
       const age = (nowMs - c.bornAt) / 900;
@@ -1349,8 +1352,11 @@ export class WebGL2DungeonRenderer {
         this.callouts.splice(i, 1);
         continue;
       }
+      const key = `${Math.round(c.x)},${Math.round(c.y)}`;
+      const stackIdx = tileStackCount.get(key) ?? 0;
+      tileStackCount.set(key, stackIdx + 1);
       const sx = (c.x - camLeft + 0.5) * tilePx;
-      const sy = (c.y - camTop - age * 0.9) * tilePx;
+      const sy = (c.y - camTop - age * 0.9) * tilePx - stackIdx * (fontPx + 3);
       ctx.globalAlpha = 1 - age * age;
       ctx.fillStyle = "#080a0f";
       ctx.fillText(c.text, sx + 2, sy + 2);

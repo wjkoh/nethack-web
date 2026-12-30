@@ -722,6 +722,14 @@ def paint_gem_or_rock(name: str) -> tuple[Image.Image, Image.Image]:
         d.polygon([(8, 10), (14, 10), (12, 13), (7, 13)], fill=_tint(col, 1.2, 8))
         return _finalize(img, emis, shadow_box=(6, 17, 17, 21), shadow_alpha=110)
     # Faceted sparkling jewel!
+    is_black_gem = any(k in low for k in ("black", "jet", "obsidian"))
+    if is_black_gem:
+        d.polygon([(12, 6), (18, 11), (12, 18), (6, 11)], fill=(38, 42, 56, 255))
+        d.polygon([(12, 6), (16, 11), (12, 13), (8, 11)], fill=(78, 88, 116, 255))
+        d.line([(7, 11), (12, 17), (17, 11)], fill=(24, 28, 38, 255))
+        d.point([(11, 8), (12, 8)], fill=(214, 228, 252, 255))
+        ed.point([(11, 8)], fill=(120, 148, 210, 255))
+        return _finalize(img, emis, shadow_box=(7, 17, 16, 21), shadow_alpha=100)
     d.polygon([(12, 6), (18, 11), (12, 18), (6, 11)], fill=_tint(col, 1.0))
     d.polygon([(12, 6), (15, 11), (12, 13), (9, 11)], fill=_tint(col, 1.32, 24))
     d.point([(11, 8)], fill=(255, 255, 255, 255))
@@ -1250,6 +1258,8 @@ def maybe_paint_bespoke_sprite(
             return paint_lichen()
         if "sewer rat" in low or "giant rat" in low:
             return paint_rat_or_jackal((126, 112, 102), is_rat=True)
+        if "rock mole" in low or "woodchuck" in low:
+            return paint_rat_or_jackal((174, 150, 124), is_rat=True)
         if "jackal" in low or "fox" in low or "coyote" in low:
             return paint_rat_or_jackal((186, 122, 62), is_rat=False)
         if "bat" in low:

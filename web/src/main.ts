@@ -176,10 +176,10 @@ const logUnreadEl = document.getElementById("log-unread")!;
 const hungerPillEl = document.getElementById("hunger-pill")!;
 const hungerLabelEl = document.getElementById("hunger-label")!;
 const hungerFillEl = document.getElementById("hunger-fill") as HTMLDivElement;
+const hungerTitleEl = hungerPillEl.querySelector(".bar-label.food") as HTMLElement | null;
 const btnQuickEatEl = document.getElementById("btn-quick-eat")!;
 const capPillEl = document.getElementById("cap-pill")!;
 const floorBarEl = document.getElementById("floor-bar")!;
-const quickBeltEl = document.getElementById("quick-belt")!;
 const dlvlBadgeEl = document.getElementById("dlvl-badge")!;
 const heroTitleEl = document.getElementById("hero-title")!;
 const condPillsEl = document.getElementById("cond-pills")!;
@@ -2722,58 +2722,6 @@ function renderFloorContextBar(): void {
   floorBarEl.classList.remove("hidden");
 }
 
-function renderQuickBelt(): void {
-  const items = parseInventoryItems(session.inventory);
-  if (items.length === 0) {
-    quickBeltEl.classList.add("hidden");
-    return;
-  }
-
-  const meta = renderer.getAtlasMeta();
-  const picks = selectQuickBeltItems(items, activeHeroRaceRole).map((pick) => ({
-    item: pick.item,
-    tag: pick.tag,
-    action: () => {
-      if (pick.isZap) markZapAttempt();
-      executeContextAction({
-        id: pick.id,
-        label: pick.tag,
-        icon: pick.icon,
-        kind: "keys",
-        keys: pick.keys,
-      });
-    },
-  }));
-
-  if (picks.length === 0) {
-    quickBeltActions = [];
-    quickBeltEl.classList.add("hidden");
-    return;
-  }
-
-  quickBeltActions = picks.map((p) => p.action);
-  quickBeltEl.innerHTML = "";
-  picks.forEach((p, idx) => {
-    const btn = document.createElement("button");
-    btn.className = "belt-btn";
-    btn.title = `${p.tag}: ${p.item.parsed.name} (Key ${idx + 1})`;
-    btn.appendChild(makeKeycapEl(String(idx + 1), "slot-keycap modern-only"));
-    btn.appendChild(makeTileSpriteEl(p.item.tileId, meta));
-    const lbl = document.createElement("span");
-    lbl.textContent = p.item.parsed.name.length > 16
-      ? p.item.parsed.name.slice(0, 15) + "…"
-      : p.item.parsed.name;
-    btn.appendChild(lbl);
-    const tag = document.createElement("span");
-    tag.className = "belt-tag";
-    tag.textContent = p.item.parsed.qty > 1 ? `×${p.item.parsed.qty}` : p.tag;
-    btn.appendChild(tag);
-    btn.onclick = p.action;
-    quickBeltEl.appendChild(btn);
-  });
-  quickBeltEl.classList.remove("hidden");
-}
-
 function renderHud(): void {
   const recent = session.messages.filter((l) => !isEngineNoiseMessage(l)).slice(-24);
   msgLogEl.innerHTML = "";
@@ -2816,21 +2764,23 @@ function renderHud(): void {
   goldValEl.textContent = telem ? String(telem.gold) : session.getStatusStr(BL_FIELD.GOLD, "0");
   timeValEl.textContent = telem ? String(telem.moves) : session.getStatusStr(BL_FIELD.TIME, "1");
 
-  // Native Hunger & Encumbrance Pills driven directly from C struct telemetry
+  // Native Food Meter (unified with HP / Pw .bar-group) & Encumbrance Pill
   if (telem) {
     const uhsLabel = HUNGER_STATES[telem.uhs] ?? "Normal";
     hungerLabelEl.textContent = uhsLabel === "Not Hungry" ? "Fed" : uhsLabel;
     const hungerPct = Math.max(0, Math.min(100, (telem.uhunger / 1000) * 100));
     hungerFillEl.style.width = `${hungerPct}%`;
-    hungerPillEl.className = "status-vital-pill";
-    if (telem.uhs >= 4) hungerPillEl.classList.add("danger");
-    else if (telem.uhs >= 2) hungerPillEl.classList.add("warn");
+    const foodState = telem.uhs >= 4 ? "danger" : telem.uhs >= 2 ? "warn" : "";
+    hungerFillEl.className = `bar-fill food${foodState ? ` ${foodState}` : ""}`;
+    if (hungerTitleEl) {
+      hungerTitleEl.className = `bar-label food${foodState ? ` ${foodState}` : ""}`;
+    }
+    hungerPillEl.className = "bar-group";
 
     const invItems = parseInventoryItems(session.inventory);
     const safeBeltFood = selectQuickBeltItems(invItems, activeHeroRaceRole).find((b) => b.id === "qb_eat");
     const hasFood = Boolean(safeBeltFood) || invItems.some((it) => it.category === "Food");
     btnQuickEatEl.classList.toggle("hidden", !(telem.uhs >= 2 && hasFood));
-    hungerPillEl.classList.remove("hidden");
 
     if (telem.cap > 0) {
       capPillEl.textContent = CAPACITY_STATES[telem.cap] ?? "Burdened";
@@ -2851,7 +2801,6 @@ function renderHud(): void {
   }
 
   renderFloorContextBar();
-  renderQuickBelt();
   renderInventoryDrawer();
 }
 

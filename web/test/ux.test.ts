@@ -2686,4 +2686,42 @@ assert.deepEqual(
   }
 }
 
+// 119. Redesigned world bubbles use 13.5px typography + left-accent card and suppress routine monster chatter
+{
+  const css = fs.readFileSync(nodePath.resolve("web/src/ui/styles.css"), "utf8");
+  const wb = css.match(/\.world-bubble\s*\{[^}]*\}/)?.[0] ?? "";
+  assert.ok(wb.includes("font-size: 13.5px"), "World bubbles must use enlarged 13.5px font for Retina readability");
+  assert.ok(wb.includes("border-left: 3px solid"), "World bubbles must use sleek 3px left accent bar");
+  assert.equal(
+    classifyMessageToWorldBubble("The bugbear picks up an orcish dagger.", fakeMonSession, 1000, fakeMeta, null),
+    null,
+    "Routine monster ground pickups belong in the open Event Chronicle rather than floating world bubbles"
+  );
+  assert.equal(
+    classifyMessageToWorldBubble("The hobgoblin misses!", fakeMonSession, 1000, fakeMeta, null),
+    null,
+    "Routine monster misses stay in the Event Chronicle & MISS! callouts rather than stacking world bubbles"
+  );
+  const killBub = classifyMessageToWorldBubble("You kill the hobgoblin!", fakeMonSession, 1000, fakeMeta, null);
+  assert.ok(killBub && killBub.tone === "combat", "Hero kills must still render prominent combat world bubbles");
+}
+
+// 120. Bottom-left #status-panel removes noisy #quick-belt and unifies Food into .bar-group like HP & Pw
+{
+  const html = fs.readFileSync(nodePath.resolve("web/index.html"), "utf8");
+  assert.ok(!html.includes('id="quick-belt"'), "Bottom-left #quick-belt slots must be removed to keep HUD compact");
+  const hungerTag = html.match(/<div id="hunger-pill"[^>]*>/)?.[0] ?? "";
+  assert.ok(hungerTag.includes("bar-group"), "Food gauge must use unified .bar-group layout matching HP and Pw");
+  assert.ok(html.includes('class="bar-fill food"'), "Food bar fill must share .bar-fill segmented pixel bar styling");
+}
+
+// 121. Event Chronicle uses 13px font and WebGL2 floating combat callouts stagger vertically per tile
+{
+  const css = fs.readFileSync(nodePath.resolve("web/src/ui/styles.css"), "utf8");
+  const logRule = css.match(/#msg-log\s*\{[^}]*\}/)?.[0] ?? "";
+  assert.ok(logRule.includes("font-size: 13px"), "Event Chronicle #msg-log must use 13px readable font");
+  const glSrc = fs.readFileSync(nodePath.resolve("web/src/render/webgl2.ts"), "utf8");
+  assert.ok(glSrc.includes("tileStackCount"), "Floating combat callouts must stagger vertically per tile");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

@@ -281,11 +281,20 @@ export function classifyMessageToWorldBubble(
     quickAction,
   });
 
-  // 1. Combat kills & misses -> Priority 3 (exact hit damage numbers already render from C struct telemetry!)
+  // Suppress low-signal routine chatter now that Event Chronicle is open by default:
+  // floating MISS! / -N canvas callouts handle misses, and monster floor pickups stay in the log.
+  if (
+    /^the .+ (?:picks up|drops|wields|puts on|takes off) /i.test(trimmed) ||
+    /^the .+ (?:just )?misses!?$/i.test(trimmed)
+  ) {
+    return null;
+  }
+
+  // 1. Combat kills & hero misses -> Priority 3 (exact hit damage numbers already render from C struct telemetry!)
   if (low.includes("restoring save file")) {
     return make(session.heroX, session.heroY, trimmed, "lore", 1, 1200, undefined, true, false);
   }
-  if (low.includes("misses") || low.includes("you kill")) {
+  if (low.includes("you miss") || low.includes("you kill") || low.includes("you destroy")) {
     const monPos = findNearestCell(
       session,
       (x, y) => {
