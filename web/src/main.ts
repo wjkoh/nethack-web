@@ -76,6 +76,9 @@ import {
   computeBubbleLiftMult,
   describeMovementRestriction,
   describeSilentZapOutcome,
+  hasHeroOverheadStatusTag,
+  isRestoreFinishedMessage,
+  isStaleRestoreBubbleText,
   isWorldBubbleOutOfView,
   resolveBubbleCollisions,
   type BubbleBox,
@@ -700,6 +703,18 @@ const session = new NetHackBrowserSession({
   },
   onMessage(text) {
     if (isEngineNoiseMessage(text)) return;
+    if (isRestoreFinishedMessage(text)) {
+      let dismissedRestore = false;
+      for (let i = worldBubbles.length - 1; i >= 0; i--) {
+        if (isStaleRestoreBubbleText(worldBubbles[i].text)) {
+          bubbleDomMap.get(worldBubbles[i].id)?.remove();
+          bubbleDomMap.delete(worldBubbles[i].id);
+          worldBubbles.splice(i, 1);
+          dismissedRestore = true;
+        }
+      }
+      if (dismissedRestore) syncWorldBubbles(performance.now());
+    }
     // Contextual layered SFX triggered by dungeon events
     const lowSfx = text.toLowerCase();
     if (/\b(crash|shatter|splinter|breaks down)\b/.test(lowSfx)) {
@@ -1622,7 +1637,8 @@ function syncWorldBubbles(nowMs: number): void {
       session.heroY,
       session.monsters.values(),
       horizontalSpan,
-      onHeroTile || directlySouthOfHero
+      onHeroTile || directlySouthOfHero,
+      hasHeroOverheadStatusTag(session.condMask, session.heroTelem?.uhs ?? 0)
     );
     const desiredY = Math.max(h + 56, Math.min(window.innerHeight - 96, screen.y - screen.tilePx * liftMult));
 

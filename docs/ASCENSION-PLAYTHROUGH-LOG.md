@@ -202,6 +202,15 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 61. **Coalesced multiline world bubbles overlapped for 1 frame before `rAF` ran `syncWorldBubbles` (Turn 16964 on Dlvl:11)**:
    - **Symptom**: In `qa_violation_1798606823923_s0_k2.png`, `onMessage` synchronously appended `"The soldier wields a scimitar!"` onto `"A spear misses you."`, growing the bottom-anchored red bubble upward into `"The soldier throws a spear!"` (`1456 px²` overlap) before the next `requestAnimationFrame` re-ran `resolveBubbleCollisions`.
    - **Fix**: Called `syncWorldBubbles(now)` immediately inside `onMessage` in `web/src/main.ts` after preamble replacement, coalesced append, and new-bubble insertion so DOM dimensions and 2D collision placement stay synchronized on the same frame; added regression test #92 in `web/test/ux.test.ts`.
+62. **Quick-Belt recommended emergency `Lizard Corpse` ahead of ordinary safe corpses (Turn 17015)**:
+   - **Symptom**: In `selectQuickBeltItems` (`web/src/ui/inventory.ts`), the final fallback selected whichever non-forbidden comestible appeared earliest in the pack, risking recommending NetHack's precious anti-stoning `Lizard Corpse` ahead of other safe corpses when no rations or tripe were present.
+   - **Fix**: Added a dedicated fallback tier skipping `/\blizard corpses?\b/i` before allowing `Lizard Corpse` as a last-resort Quick-Belt food slot; added regression test #93 in `web/test/ux.test.ts`.
+63. **`"Restoring save file..."` hero bubble stayed pinned after `.nhsav` load finished (Turn 17015 on `Dlvl:12`, screenshot `loaded.png`)**:
+   - **Symptom**: Restoring a `.nhsav` checkpoint displayed `"Restoring save file..."` as a persistent hero bubble while `"Velkommen Astrid, the dwarven Valkyrie, welcome back to NetHack!"` was suppressed without dismissing it, leaving the restore bubble frozen above Astrid.
+   - **Fix**: Marked `"restoring save file"` bubbles transient (`persistent: false`, `1200ms`) in `web/src/ui/worldBubbles.ts`, added `isStaleRestoreBubbleText` and `isRestoreFinishedMessage`, dismissed any stale restore bubble inside `onMessage` in `web/src/main.ts` once the welcome-back greeting arrives, and added regression test #94 in `web/test/ux.test.ts`.
+64. **Lifted hero world bubble grazed overhead status tags (`HUNGRY` / `WEAK` / `TRAPPED`)**:
+   - **Symptom**: Hero bubbles used a fixed `0.96×` vertical lift whenever the north-adjacent row was clear, grazing overhead micro-tags drawn above the hero's HP/Pw bar by `webgl2.ts`.
+   - **Fix**: Added `hasHeroOverheadStatusTag(condMask, uhs)` and extended `computeHeroBubbleLiftMult` and `computeBubbleLiftMult` in `web/src/ui/worldBubbles.ts` to lift hero bubbles to `1.36×` whenever an overhead status tag is active (keeping `1.88×` when north-adjacent monsters are present); wired into `syncWorldBubbles` in `web/src/main.ts` and added regression test #95 in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 

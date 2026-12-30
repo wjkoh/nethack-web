@@ -68,6 +68,9 @@ import {
   computeHeroBubbleLiftMult,
   computeMonsterHudAnchor,
   describeMovementRestriction,
+  hasHeroOverheadStatusTag,
+  isRestoreFinishedMessage,
+  isStaleRestoreBubbleText,
   isWorldBubbleOutOfView,
   describeSilentZapOutcome,
   resolveBubbleCollisions,
@@ -2100,6 +2103,53 @@ const syncCallCount = (mainSrc.match(/syncWorldBubbles\(now\);/g) ?? []).length;
 assert.ok(
   syncCallCount >= 3,
   `Expected syncWorldBubbles(now) immediately after preamble replace, coalesce append, and push (found ${syncCallCount})`
+);
+
+// 93. Quick-Belt must deprioritize emergency lizard corpse behind other safe food including other corpses (Bug #62)
+const lizardVsOtherCorpse = parseInventoryItems([
+  { id: 0, accel: 0, tileId: 0, text: "Comestibles", groupAccel: 0, attr: 0 },
+  { id: 1, accel: "a".charCodeAt(0), tileId: 0, text: "a lizard corpse", groupAccel: 0, attr: 0 },
+  { id: 2, accel: "b".charCodeAt(0), tileId: 0, text: "a kobold corpse", groupAccel: 0, attr: 0 },
+]);
+assert.equal(
+  selectQuickBeltItems(lizardVsOtherCorpse, "dwarf Valkyrie")[0]?.item.slot,
+  "b",
+  "Quick-Belt must prefer ordinary safe corpses over anti-stoning lizard corpse"
+);
+const lizardOnlyPack = parseInventoryItems([
+  { id: 0, accel: 0, tileId: 0, text: "Comestibles", groupAccel: 0, attr: 0 },
+  { id: 1, accel: "a".charCodeAt(0), tileId: 0, text: "a lizard corpse", groupAccel: 0, attr: 0 },
+]);
+assert.equal(
+  selectQuickBeltItems(lizardOnlyPack, "dwarf Valkyrie")[0]?.item.slot,
+  "a",
+  "Quick-Belt may still offer lizard corpse when it is the only safe food left"
+);
+
+// 94. Transient 'Restoring save file...' bubble must not stay pinned after .nhsav load finishes (Bug #63)
+const restoreBubble = classifyMessageToWorldBubble("Restoring save file...", fakeMonSession, 1000, fakeMeta, null);
+assert.ok(restoreBubble);
+assert.equal(restoreBubble.persistent, false, "'Restoring save file...' must never be persistent");
+assert.equal(isStaleRestoreBubbleText("Restoring save file..."), true);
+assert.equal(isRestoreFinishedMessage("Velkommen Astrid, the dwarven Valkyrie, welcome back to NetHack!"), true);
+assert.equal(isRestoreFinishedMessage("You enter a damp corridor."), false);
+
+// 95. Hero world bubbles must lift clear above overhead status tags like HUNGRY / WEAK / TRAPPED (Bug #64)
+assert.equal(hasHeroOverheadStatusTag(0, 1), false, "Normal/Fed hero with no conditions has no overhead tag");
+assert.equal(hasHeroOverheadStatusTag(0, 2), true, "HUNGRY (uhs=2) draws an overhead status tag");
+assert.equal(hasHeroOverheadStatusTag(0x04000000, 1), true, "TRAPPED condition draws an overhead status tag");
+assert.ok(
+  computeHeroBubbleLiftMult(10, 10, [], true) >= 1.32,
+  "Hero bubble with overhead status tag must lift higher than default 0.96"
+);
+assert.ok(
+  computeBubbleLiftMult(10, 10, 10, 10, [], 1, true, true) >= 1.32,
+  "computeBubbleLiftMult must lift hero bubble clear of overhead status tags"
+);
+assert.equal(
+  computeBubbleLiftMult(10, 10, 10, 10, [], 1, true, false),
+  0.96,
+  "Hero bubble without overhead tags keeps compact 0.96 lift"
 );
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

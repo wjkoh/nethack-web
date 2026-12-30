@@ -281,6 +281,12 @@ export function selectQuickBeltItems(
         !isForbiddenFood(it) &&
         !/\bcorpses?\b/i.test(it.text)
     ) ||
+    items.find(
+      (it) =>
+        it.category === "Food" &&
+        !isForbiddenFood(it) &&
+        !/\blizard corpses?\b/i.test(it.text)
+    ) ||
     items.find((it) => it.category === "Food" && !isForbiddenFood(it));
   if (food) {
     picks.push({ item: food, tag: "Eat", id: "belt_eat", icon: "e", keys: `e${food.slot}` });

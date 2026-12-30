@@ -209,6 +209,9 @@ export function classifyMessageToWorldBubble(
   });
 
   // 1. Combat kills & misses -> Priority 3 (exact hit damage numbers already render from C struct telemetry!)
+  if (low.includes("restoring save file")) {
+    return make(session.heroX, session.heroY, trimmed, "lore", 1, 1200, undefined, true, false);
+  }
   if (low.includes("misses") || low.includes("you kill")) {
     const monPos = findNearestCell(
       session,
@@ -682,28 +685,70 @@ export function isWorldBubbleOutOfView(
   return false;
 }
 
+const HERO_OVERHEAD_TAG_MASK =
+  0x00100000 | // STONE
+  0x00200000 | // STRANGLED
+  0x00002000 | // LAVA
+  0x04000000 | // TRAPPED
+  0x00008000 | // PARALYZED
+  0x00000200 | // GRABBED
+  0x00000800 | // HELD
+  0x00020000 | // ASLEEP
+  0x00000080 | // POIS
+  0x00040000 | // SLIMED
+  0x00000002 | // BLIND
+  0x00000008 | // CONF
+  0x00400000 | // STUN
+  0x10000000; // LEGS
+
+/**
+ * True when the hero currently renders an overhead status micro-tag above the
+ * HP/Pw bar (e.g. HUNGRY, WEAK, STARVING!, TRAPPED, CONF, POIS).
+ */
+export function hasHeroOverheadStatusTag(condMask: number, uhs: number): boolean {
+  return uhs >= 2 || (condMask & HERO_OVERHEAD_TAG_MASK) !== 0;
+}
+
+/**
+ * True when a world bubble is the transient save-restore notice that should be
+ * dismissed once the game finishes loading.
+ */
+export function isStaleRestoreBubbleText(text: string): boolean {
+  return /\brestoring save file\b/i.test(text);
+}
+
+/**
+ * True when a greeting message confirms a save file finished restoring.
+ */
+export function isRestoreFinishedMessage(msg: string): boolean {
+  const low = msg.trim().toLowerCase();
+  return low.includes("welcome back to nethack") || low.includes("welcome to nethack") || low.startsWith("velkommen ");
+}
+
 /**
  * Compute the vertical lift multiplier for hero-anchored world bubbles so they
  * never obscure a monster (or its HP bar) standing directly north of the hero
- * at (heroX - 1..heroX + 1, heroY - 1).
+ * at (heroX - 1..heroX + 1, heroY - 1), or graze overhead hero status tags.
  */
 export function computeHeroBubbleLiftMult(
   heroX: number,
   heroY: number,
-  monsters: Iterable<{ x: number; y: number }>
+  monsters: Iterable<{ x: number; y: number }>,
+  heroHasStatusTag = false
 ): number {
   for (const m of monsters) {
     if (m.y === heroY - 1 && Math.abs(m.x - heroX) <= 1) {
       return 1.88;
     }
   }
-  return 0.96;
+  return heroHasStatusTag ? 1.36 : 0.96;
 }
 
 /**
  * Compute the vertical lift multiplier for any world bubble (hero or monster)
  * so its body never masks the hero or a live monster standing within its
- * horizontal span on the row directly north (`anchorY - 1`).
+ * horizontal span on the row directly north (`anchorY - 1`), or grazes the
+ * hero's overhead status tags (HUNGRY / WEAK / TRAPPED / etc.).
  */
 export function computeBubbleLiftMult(
   anchorX: number,
@@ -712,7 +757,8 @@ export function computeBubbleLiftMult(
   heroY: number,
   monsters: Iterable<{ x: number; y: number }>,
   horizontalSpan = 1,
-  isHeroAnchor = false
+  isHeroAnchor = false,
+  heroHasStatusTag = false
 ): number {
   const span = Math.max(1, Math.ceil(horizontalSpan));
   const northY = anchorY - 1;
@@ -724,7 +770,8 @@ export function computeBubbleLiftMult(
       return 1.88;
     }
   }
-  return isHeroAnchor ? 0.96 : 0.62;
+  if (isHeroAnchor) return heroHasStatusTag ? 1.36 : 0.96;
+  return 0.62;
 }
 
 export interface MonsterHudAnchor {
