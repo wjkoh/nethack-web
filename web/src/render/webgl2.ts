@@ -539,6 +539,21 @@ export class WebGL2DungeonRenderer {
   }
 
   public addCallout(c: FloatingCallout): void {
+    if (c.text === "MISS!") {
+      const rx = Math.round(c.x);
+      const ry = Math.round(c.y);
+      const existing = this.callouts.find(
+        (prev) =>
+          prev.text === "MISS!" &&
+          Math.round(prev.x) === rx &&
+          Math.round(prev.y) === ry &&
+          c.bornAt - prev.bornAt < 450
+      );
+      if (existing) {
+        existing.bornAt = c.bornAt;
+        return;
+      }
+    }
     this.callouts.push(c);
     if (this.callouts.length > 16) this.callouts.shift();
   }
@@ -1353,9 +1368,10 @@ export class WebGL2DungeonRenderer {
         continue;
       }
       const key = `${Math.round(c.x)},${Math.round(c.y)}`;
-      const stackIdx = tileStackCount.get(key) ?? 0;
-      tileStackCount.set(key, stackIdx + 1);
-      const sx = (c.x - camLeft + 0.5) * tilePx;
+      const stackIdx = Math.min(tileStackCount.get(key) ?? 0, 2);
+      tileStackCount.set(key, (tileStackCount.get(key) ?? 0) + 1);
+      const horizShift = c.text === "SLAIN!" ? -fontPx * 0.65 : (stackIdx > 0 && /^[-+]\d+$/.test(c.text) ? fontPx * 0.65 : 0);
+      const sx = (c.x - camLeft + 0.5) * tilePx + horizShift;
       const sy = (c.y - camTop - age * 0.9) * tilePx - stackIdx * (fontPx + 3);
       ctx.globalAlpha = 1 - age * age;
       ctx.fillStyle = "#080a0f";

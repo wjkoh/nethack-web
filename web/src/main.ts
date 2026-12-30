@@ -109,6 +109,7 @@ import {
   classifyDoWhatOption,
   classifyLogCategory,
   cleanMenuOption,
+  formatItemStackLabel,
   formatTileDisplayName,
   extractDeathCause,
   formatLogLine,
@@ -1793,7 +1794,7 @@ function renderParsedItemBlock(item: ParsedItem): HTMLElement {
 
   const titleRow = document.createElement("div");
   titleRow.className = "item-title-row";
-  titleRow.textContent = item.qty > 1 ? `${item.qty}× ${item.name}` : item.name;
+  titleRow.textContent = formatItemStackLabel(item);
   wrap.appendChild(titleRow);
 
   const badges = document.createElement("div");
@@ -2727,7 +2728,7 @@ function renderFloorContextBar(): void {
           : null;
       const effectivePrice = parsed.price ?? tileShopPrice;
       const sp = document.createElement("span");
-      sp.textContent = parsed.qty > 1 ? `${parsed.qty}× ${parsed.name}` : parsed.name;
+      sp.textContent = formatItemStackLabel(parsed);
       chip.appendChild(sp);
       if (isPetrifyingCorpseName(fi.name)) {
         const warn = document.createElement("span");

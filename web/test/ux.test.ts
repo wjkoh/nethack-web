@@ -96,6 +96,7 @@ import {
   cleanMenuOption,
   extractDeathCause,
   formatBubbleText,
+  formatItemStackLabel,
   formatLogLine,
   formatTileDisplayName,
   isAttributesWindow,
@@ -2898,6 +2899,34 @@ assert.ok(
   );
   assert.equal(hpStone, 0);
   assert.equal(maxStone, 136);
+}
+
+// 134. Wall tile tooltips strip raw NetHack C enum tokens (Tuwall/Tlwall/Vertical/etc.) (Bug #96)
+{
+  assert.equal(formatTileDisplayName("main walls tuwall"), "Stone Wall");
+  assert.equal(formatTileDisplayName("main walls tlwall"), "Stone Wall");
+  assert.equal(formatTileDisplayName("main walls vertical"), "Stone Wall");
+  assert.equal(formatTileDisplayName("main walls cross wall"), "Stone Wall");
+  assert.equal(formatTileDisplayName("mines walls tlcorn"), "Mine Wall");
+  assert.equal(formatTileDisplayName("gehennom walls trwall"), "Gehennom Wall");
+  assert.equal(formatTileDisplayName("knox walls brcorn"), "Fortress Wall");
+  assert.equal(formatTileDisplayName("sokoban walls horizontal"), "Sokoban Wall");
+  assert.equal(formatTileDisplayName("floor of a room"), "Floor of a Room");
+}
+
+// 135. Floating combat callout dedupes rapid MISS! spam and separates SLAIN! from -N damage (Bug #97)
+{
+  const glSrc = fs.readFileSync(nodePath.resolve("web/src/render/webgl2.ts"), "utf8");
+  assert.ok(glSrc.includes('prev.text === "MISS!"'), "webgl2 addCallout must dedupe rapid MISS! spam per tile");
+  assert.ok(glSrc.includes("Math.min(tileStackCount.get(key) ?? 0, 2)"), "callout vertical stack must be capped");
+  assert.ok(glSrc.includes('c.text === "SLAIN!" ? -fontPx * 0.65'), "SLAIN! must offset horizontally from damage callouts");
+}
+
+// 136. Gold piece stacks omit redundant multiplication sign ("3,075 Gold Pieces", not "3075× Gold Pieces") (Bug #98)
+{
+  assert.equal(formatItemStackLabel({ qty: 3075, name: "Gold Pieces" }), "3,075 Gold Pieces");
+  assert.equal(formatItemStackLabel({ qty: 1, name: "Gold Piece" }), "Gold Piece");
+  assert.equal(formatItemStackLabel({ qty: 4, name: "Scrolls of Blank Paper" }), "4× Scrolls of Blank Paper");
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

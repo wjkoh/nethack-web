@@ -123,13 +123,21 @@ export function translateModernTutorialText(rawMsg: string): string {
   return out;
 }
 
+export function formatItemStackLabel(item: Pick<ParsedItem, "qty" | "name">): string {
+  if (item.qty <= 1) return item.name;
+  if (/^gold pieces?$/i.test(item.name)) {
+    return `${item.qty.toLocaleString("en-US")} ${item.name}`;
+  }
+  return `${item.qty}× ${item.name}`;
+}
+
 /**
  * Format a prinv() inventory line ("a - a +1 dwarvish spear (weapon in hand).") into a
  * natural action phrase without mislabeling Wield / Quiver / Equip as "Picked up".
  */
 function formatPrinvAction(rawDesc: string, actionOverride?: "Identified"): string {
   const item = parseItemDescription(rawDesc);
-  const label = item.qty > 1 ? `${item.qty}× ${item.name}` : item.name;
+  const label = formatItemStackLabel(item);
   if (actionOverride) {
     return `${actionOverride} ${label}`;
   }
@@ -1314,9 +1322,24 @@ const GRAY_STONE_ID_RE = /^(luckstone|loadstone|touchstone|flint)$/i;
 const GEM_ID_RE =
   /^(dilithium crystal|diamond|ruby|jacinth|sapphire|black opal|emerald|turquoise|citrine|aquamarine|amber|topaz|jet|opal|chrysoberyl|garnet|amethyst|jasper|fluorite|obsidian|agate|jade|worthless piece of .+)$/i;
 
+const WALL_TILE_NAME_RE = /^(main|mines|gehennom|knox|sokoban)\s+walls?\s+(?:vertical|horizontal|tlcorn|trcorn|blcorn|brcorn|cross\s+wall|tuwall|tdwall|tlwall|trwall)$/i;
+
+const WALL_STYLE_LABEL: Record<string, string> = {
+  main: "Stone Wall",
+  mines: "Mine Wall",
+  gehennom: "Gehennom Wall",
+  knox: "Fortress Wall",
+  sokoban: "Sokoban Wall",
+};
+
 export function formatTileDisplayName(rawName: string, tileId?: number): string {
   const cleaned = rawName.replace(/,(male|female|nogender)$/i, "").trim();
   if (!cleaned) return "Dungeon Tile";
+
+  const wallMatch = cleaned.match(WALL_TILE_NAME_RE);
+  if (wallMatch) {
+    return WALL_STYLE_LABEL[wallMatch[1].toLowerCase()] ?? "Stone Wall";
+  }
 
   const slashIdx = cleaned.indexOf(" / ");
   if (slashIdx === -1) {
