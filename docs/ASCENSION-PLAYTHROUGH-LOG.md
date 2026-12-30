@@ -250,6 +250,9 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
 77. **South-shifted multi-chip `#floor-bar` clipped the top-right corner of `#status-panel` (Sprint 6 QA, Turn 21683 on `Dlvl:17`, screenshot `qa_violation_1798620267831_s1_exp0_viol.png`)**:
    - **Symptom**: When standing on a 12-item pile (`Troll Corpse | Orcish Helm | Scimitar | +9 more`), `#floor-bar` (`452×90`) overlapped `#status-panel` (`left: 414, bottom: 640` vs `right: 452, top: 624`).
    - **Fix**: Added optional `avoidRects` avoidance to `computeFloorBarPosition` in `web/src/ui/contextBubble.ts` (nudges right past `#status-panel` or flips above the hero/panel when clamped), wired `#status-panel.getBoundingClientRect()` from `web/src/main.ts`, and added regression test #114 in `web/test/ux.test.ts`.
+78. **World bubbles clamped at `minTopY` overlapped placed neighbors and synthetic hero bubbles skipped same-frame collision sync (Sprint 6 QA, Turn 21730 on `Dlvl:17`, screenshot `qa_violation_1798620421458_s2_exp0_viol.png`)**:
+   - **Symptom**: `bubble_overlap` (`2997 px²`) fired when `"Gnome missed Slain Gnome!"` and `"The troll rises from the dead!"` collided near the top edge, and `pushSyntheticHeroBubble` did not call `syncWorldBubbles(now)` synchronously.
+   - **Fix**: Updated `resolveBubbleCollisions` in `web/src/ui/worldBubbles.ts` to shift colliding bubbles horizontally clear (or below) when clamped at `minTopY`, added `syncWorldBubbles(now)` to `pushSyntheticHeroBubble` in `web/src/main.ts`, and added regression test #115 in `web/test/ux.test.ts`.
 
 ## Playthrough Chronicle
 

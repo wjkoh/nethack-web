@@ -2591,4 +2591,26 @@ assert.deepEqual(
   assert.equal(overlapsStatus, false, "South-shifted #floor-bar must nudge clear of #status-panel");
 }
 
+// 115. resolveBubbleCollisions must shift horizontally instead of overlapping when clamped at minTopY (Bug #78)
+{
+  const topRes = resolveBubbleCollisions(
+    [
+      { id: 910, x: 640, y: 92, w: 240, h: 36, priority: 3, bornAt: 200 },
+      { id: 911, x: 640, y: 92, w: 240, h: 36, priority: 2, bornAt: 100 },
+    ],
+    56,
+    8,
+    [],
+    1280
+  );
+  const a = topRes.get(910)!;
+  const b = topRes.get(911)!;
+  const overlapTop =
+    a.x - 120 < b.x + 120 &&
+    a.x + 120 > b.x - 120 &&
+    a.y - 36 < b.y &&
+    a.y > b.y - 36;
+  assert.equal(overlapTop, false, "Two bubbles hitting minTopY must separate horizontally or vertically without overlapping");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

@@ -156,6 +156,25 @@ export function resolveBubbleCollisions(
 
     if (bottom - box.h < minTopY) {
       bottom = minTopY + box.h;
+      // If clamping at minTopY pushes the bubble back onto an already-placed bubble,
+      // shift it horizontally clear of the colliding neighbor instead of stacking.
+      const clampedTop = bottom - box.h;
+      for (let hGuard = 0; hGuard < 4; hGuard++) {
+        const curLeft = cx - box.w / 2;
+        const curRight = cx + box.w / 2;
+        const blocker = placed.find((p) => overlapsRect(curLeft, clampedTop, curRight, bottom, p));
+        if (!blocker) break;
+        const rightCx = blocker.right + gapPx + box.w / 2;
+        const leftCx = blocker.left - gapPx - box.w / 2;
+        if (rightCx + box.w / 2 <= viewportWidth - 12) {
+          cx = rightCx;
+        } else if (leftCx - box.w / 2 >= 12) {
+          cx = leftCx;
+        } else {
+          bottom = blocker.bottom + gapPx + box.h;
+          break;
+        }
+      }
     }
 
     // Re-check blockedRects after minTopY clamp so upward nudges never push back behind #msg-panel

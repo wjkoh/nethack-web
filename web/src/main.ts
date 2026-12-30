@@ -645,6 +645,7 @@ function pushSyntheticHeroBubble(text: string, tone: "alert" | "lore" = "alert")
     bornAt: now,
     durationMs: 3200,
   });
+  syncWorldBubbles(now);
 }
 
 // Active Context Bubble state & last interacted tile for anchoring action bubbles
