@@ -75,6 +75,7 @@ import {
   isHeroWearingGloves,
   isPetrifyingCorpseName,
   parseInventoryItems,
+  resolveSpriteIconTile,
   selectQuickBeltItems,
   selectSafeMultiMenuIds,
 } from "../src/ui/inventory.ts";
@@ -2976,6 +2977,15 @@ assert.ok(
   assert.ok(sessionSrc.includes("finalIdentifiedContainers"), "Session must store identified container contents");
   assert.ok(mainSrc.includes("collectingIdentifiedMorgue = true;"), "Opening Full Morgue must auto-collect identified possessions");
   assert.ok(mainSrc.includes("Identified Possessions ("), "Morgue must display identified possessions header when captured");
+}
+
+// 143. Statue icons in Bag / Floor Bar / Menus / Morgue map per-monster statue tileIds (1515..2310) back to base monster sprite + stone tint
+{
+  assert.deepEqual(resolveSpriteIconTile(1515 + 42, 1515), { tileId: 42, isStatue: true });
+  assert.deepEqual(resolveSpriteIconTile(1515, 1515), { tileId: 0, isStatue: true });
+  assert.deepEqual(resolveSpriteIconTile(1900, 1515), { tileId: 385, isStatue: true });
+  assert.deepEqual(resolveSpriteIconTile(699, 1515), { tileId: 699, isStatue: false });
+  assert.deepEqual(resolveSpriteIconTile(0xffff, 1515), { tileId: 0xffff, isStatue: false });
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

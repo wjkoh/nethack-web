@@ -1158,6 +1158,10 @@ button.kbd-focus {
   background-repeat: no-repeat;
 }
 
+.sprite-icon.is-statue {
+  filter: grayscale(0.92) brightness(1.16) contrast(1.08) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7));
+}
+
 .inv-item-text {
   font-size: 12.5px;
   line-height: 1.3;

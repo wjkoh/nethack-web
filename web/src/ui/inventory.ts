@@ -342,13 +342,32 @@ export function selectQuickBeltItems(
 }
 
 /**
+ * Resolve NetHack 5.0.1's generated per-monster statue tile indices (decalOffset..decalOffset+899,
+ * i.e. 1515..2310) back to the base monster sprite index so Bag, Floor Bar, Loot Menus, and
+ * Morgue icons render the sculpted stone monster instead of a blank out-of-bounds sprite.
+ */
+export function resolveSpriteIconTile(
+  tileId: number,
+  decalOffset = 1515
+): { tileId: number; isStatue: boolean } {
+  if (tileId < 0 || tileId === WEB_TILE_NONE) {
+    return { tileId, isStatue: false };
+  }
+  if (tileId >= decalOffset && tileId < decalOffset + 900) {
+    return { tileId: tileId - decalOffset, isStatue: true };
+  }
+  return { tileId, isStatue: false };
+}
+
+/**
  * Render a 24x24 item sprite icon from the atlas PNG using CSS background-position.
  */
 export function makeTileSpriteEl(tileId: number, meta: AtlasMeta | null): HTMLElement {
   const el = document.createElement("span");
-  el.className = "sprite-icon";
-  if (meta && tileId !== WEB_TILE_NONE && tileId < meta.tileCount) {
-    const t = meta.tiles[tileId];
+  const resolved = resolveSpriteIconTile(tileId, meta?.decalOffset ?? 1515);
+  el.className = resolved.isStatue ? "sprite-icon is-statue" : "sprite-icon";
+  if (meta && resolved.tileId !== WEB_TILE_NONE && resolved.tileId < meta.tileCount) {
+    const t = meta.tiles[resolved.tileId];
     if (t) {
       const scale = 24 / (meta.tileSize || 24);
       el.style.backgroundImage = "url(/assets/atlas-diffuse.png)";
