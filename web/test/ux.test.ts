@@ -2847,4 +2847,27 @@ assert.ok(
   assert.equal(resolveYnPreferredChoice("There are 2 tripe rations here; eat one?", "n"), "n");
 }
 
+// 131. Instant-drowning death normalizes HUD HP to 0/hpMax immediately on disclosure (Bug #93)
+{
+  const [hpDrown, maxDrown] = resolveEffectiveHudHP(
+    99,
+    136,
+    ["The giant eel bites!", "The giant eel drowns you..."],
+    "Do you want your possessions identified?"
+  );
+  assert.equal(hpDrown, 0);
+  assert.equal(maxDrown, 136);
+  const [hpDrownNoPrompt] = resolveEffectiveHudHP(
+    99,
+    136,
+    ["The giant eel drowns you..."],
+    null
+  );
+  assert.equal(hpDrownNoPrompt, 0);
+  assert.ok(
+    mainSrc.includes("if (isDisclosure) {\n        renderHud();"),
+    "disclosure modal must refresh HUD HP immediately"
+  );
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

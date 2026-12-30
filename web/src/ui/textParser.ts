@@ -1252,7 +1252,7 @@ export function resolveEffectiveHudHP(
     /ascend to the status|demigod|immortality|went to your reward|escaped the dungeon|permits you to live|gains dominion|\bquit\b/i.test(
       `${exitBanner || ""} ${tail.join(" ")}`
     );
-  const diedInTail = tail.some((m) => /\byou die\b|\byou turn to stone\b|\byou are dead\b/i.test(m));
+  const diedInTail = tail.some((m) => /\byou die\b|\byou turn to stone\b|\byou are dead\b|\bdrowns? you\b|\bchokes? you\b|\bsuffocates?\b|\bstarves?\b/i.test(m));
   if (!quitOrWin && (diedInTail || isDisclosure)) {
     return [0, hpMax];
   }

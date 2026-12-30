@@ -3105,6 +3105,7 @@ function renderPromptModal(req: InputRequest): void {
 
       const isDisclosure = isEndgameDisclosurePrompt(metaYn.title);
       if (isDisclosure) {
+        renderHud();
         const cause = extractDeathCause(session.messages, session.exitBanner);
         const ascended =
           isAscensionNarration(session.messages.slice(-16)) ||
