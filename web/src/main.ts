@@ -19,6 +19,7 @@ import {
 } from "./engine/session";
 import {
   DIRS_8,
+  buildVisibleScreenSnapshot,
   buildWaitOrSearchKeys,
   classifyTravelBlockMessage,
   deltaToDirKey,
@@ -6852,6 +6853,22 @@ async function boot(): Promise<void> {
   if (new URLSearchParams(window.location.search).get("wizard") === "1") {
     (window as unknown as Record<string, unknown>).__nhQA = { session, renderer };
   }
+  (window as unknown as Record<string, unknown>).__nhVisibleView = () => {
+    const snap = buildVisibleScreenSnapshot(
+      session.cells,
+      session.monsters.values(),
+      session.heroX,
+      session.heroY,
+      session.levelEpoch,
+      renderer.getAtlasMeta()
+    );
+    return {
+      ...snap,
+      floorItems: session.floorItems.map((it) => it.name),
+      levitating: isHeroLevitating(session.condMask),
+      forbidDiag: shouldForbidDiagonalSqueeze(renderer.getAtlasMeta()),
+    };
+  };
   applyControlMode(controlMode);
   buildActionsDeck();
   await renderer.loadAssets();

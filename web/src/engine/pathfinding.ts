@@ -796,3 +796,127 @@ export function classifyTravelBlockMessage(msg: string): "strict_diag" | "abort"
   if (low.includes("carrying too much to get through")) return "abort";
   return null;
 }
+
+export interface VisibleCellSnapshot {
+  x: number;
+  y: number;
+  name: string;
+  walkable: boolean;
+  solidCorner: boolean;
+  closedDoor: boolean;
+  stairsDown: boolean;
+  stairsUp: boolean;
+  altar: boolean;
+  fountain: boolean;
+  magicPortal: boolean;
+  vibrating: boolean;
+  lava: boolean;
+  water: boolean;
+  trap: boolean;
+  boulder: boolean;
+  hasItem: boolean;
+}
+
+export interface VisibleMonsterSnapshot {
+  x: number;
+  y: number;
+  name: string;
+  hostile: boolean;
+  peaceful: boolean;
+  tame: boolean;
+  sleeping: boolean;
+  hp: number;
+  hpMax: number;
+}
+
+export interface VisibleScreenSnapshot {
+  heroX: number;
+  heroY: number;
+  levelEpoch: number;
+  seenCells: VisibleCellSnapshot[];
+  monsters: VisibleMonsterSnapshot[];
+}
+
+/**
+ * Build a strictly read-only snapshot of what is visually rendered on the map screen.
+ * Unseen tiles and unrevealed/disguised monsters are strictly omitted so external
+ * accessibility or QA automation tools only ever see what a human player sees.
+ */
+export function buildVisibleScreenSnapshot(
+  cells: ReadonlyArray<MapCell>,
+  monsters: Iterable<{ x: number; y: number; name: string; flags: number; hp: number; hpmax: number }>,
+  heroX: number,
+  heroY: number,
+  levelEpoch: number,
+  meta: AtlasMeta | null
+): VisibleScreenSnapshot {
+  const seenCells: VisibleCellSnapshot[] = [];
+  for (const c of cells) {
+    if (!c.seen) continue;
+    let tid = c.fgTile;
+    if (c.fgTile < 1272 && c.bgTile !== WEB_TILE_NONE) {
+      const bgName = meta?.tiles[c.bgTile]?.name.toLowerCase() || "";
+      if (bgName && bgName !== "stone" && bgName !== "unexplored" && bgName !== "nothing") {
+        tid = c.bgTile;
+      }
+    }
+    const fgName = c.fgTile !== WEB_TILE_NONE ? meta?.tiles[c.fgTile]?.name.toLowerCase() || "" : "";
+    const tMeta = tid !== WEB_TILE_NONE ? meta?.tiles[tid] : null;
+    const n = tMeta ? tMeta.name.toLowerCase() : "";
+    const isBoulder = fgName === "boulder";
+    const isTrap =
+      (tMeta?.sheet === "other" && n.includes("trap")) ||
+      n === "level teleporter" ||
+      n === "anti-magic field" ||
+      n === "pit" ||
+      n === "spiked pit" ||
+      n === "hole" ||
+      n === "web" ||
+      n === "land mine" ||
+      n === "squeaky board";
+    const hasItem =
+      (c.fgTile >= 789 && c.fgTile < 1272 && !isBoulder) ||
+      (c.mgFlags & (MG_FLAGS.OBJPILE | MG_FLAGS.CORPSE)) !== 0;
+    seenCells.push({
+      x: c.x,
+      y: c.y,
+      name: n || fgName,
+      walkable: isCellWalkable(c, meta, false),
+      solidCorner: isSolidCornerCell(cells, c.x, c.y, meta),
+      closedDoor: n.includes("closed door"),
+      stairsDown: n.includes("staircase down") || n.includes("ladder down"),
+      stairsUp: n.includes("staircase up") || n.includes("ladder up"),
+      altar: n === "altar",
+      fountain: n === "fountain",
+      magicPortal: n.includes("magic portal"),
+      vibrating: n.includes("vibrating square"),
+      lava: n.includes("lava"),
+      water: n === "pool" || n === "water" || n.includes("moat"),
+      trap: isTrap,
+      boulder: isBoulder,
+      hasItem,
+    });
+  }
+
+  const visibleMonsters: VisibleMonsterSnapshot[] = [];
+  for (const m of monsters) {
+    const idx = m.y * MAP_COLS + m.x;
+    const cell = idx >= 0 && idx < cells.length ? cells[idx] : null;
+    if (!isTelemetryMonsterRevealed(cell)) continue;
+    const tame = (m.flags & WEB_MON.TAME) !== 0;
+    const peaceful = (m.flags & WEB_MON.PEACEFUL) !== 0;
+    visibleMonsters.push({
+      x: m.x,
+      y: m.y,
+      name: m.name,
+      hostile: !tame && !peaceful,
+      peaceful,
+      tame,
+      sleeping: (m.flags & WEB_MON.SLEEPING) !== 0,
+      hp: m.hp,
+      hpMax: m.hpmax,
+    });
+  }
+
+  return { heroX, heroY, levelEpoch, seenCells, monsters: visibleMonsters };
+}

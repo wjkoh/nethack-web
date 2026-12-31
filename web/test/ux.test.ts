@@ -22,6 +22,7 @@ import {
   type MapCell,
 } from "../src/engine/session.ts";
 import {
+  buildVisibleScreenSnapshot,
   buildWaitOrSearchKeys,
   classifyTravelBlockMessage,
   findPathAStar,
@@ -3577,6 +3578,52 @@ assert.ok(
   }
   const portal = findNearestSeenFeature(grid, { x: 10, y: 8 }, hazardMeta, "magic_portal");
   assert.deepEqual(portal, { x: 12, y: 8 }, "findNearestSeenFeature must locate Magic Portal");
+}
+
+// 170. Read-only visible screen snapshot omits unseen tiles and disguised/unrevealed monsters
+{
+  const snapMeta = {
+    tileW: 24,
+    tileH: 24,
+    tiles: {
+      100: { name: "zombie", sheet: "monster" },
+      1300: { name: "floor of a room", sheet: "other" },
+      1305: { name: "staircase down", sheet: "other" },
+      1306: { name: "boulder", sheet: "other" },
+    },
+  } as unknown as Parameters<typeof buildVisibleScreenSnapshot>[5];
+  const grid: MapCell[] = [];
+  for (let y = 0; y < MAP_ROWS; y++) {
+    for (let x = 0; x < MAP_COLS; x++) {
+      grid.push({
+        x,
+        y,
+        fgTile: x === 5 && y === 5 ? 100 : x === 6 && y === 5 ? 1305 : x === 7 && y === 5 ? 1306 : 1300,
+        bgTile: 1300,
+        ttyChar: 46,
+        color: 7,
+        mgFlags: 0,
+        seen: (x >= 5 && x <= 7 && y === 5),
+        visible: (x >= 5 && x <= 7 && y === 5),
+      });
+    }
+  }
+  const snap = buildVisibleScreenSnapshot(
+    grid,
+    [
+      { x: 5, y: 5, name: "zombie", flags: 0, hp: 10, hpmax: 10 },
+      { x: 7, y: 5, name: "large mimic", flags: 0, hp: 30, hpmax: 30 }, // disguised as boulder -> must be omitted!
+      { x: 20, y: 10, name: "orcus", flags: 0, hp: 120, hpmax: 120 }, // unseen -> must be omitted!
+    ],
+    4,
+    5,
+    1,
+    snapMeta
+  );
+  assert.equal(snap.seenCells.length, 3, "Only seen cells must appear in visible snapshot");
+  assert.equal(snap.seenCells.find((c) => c.x === 6)?.stairsDown, true);
+  assert.equal(snap.monsters.length, 1, "Unseen and disguised monsters must be omitted");
+  assert.equal(snap.monsters[0].name, "zombie");
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
