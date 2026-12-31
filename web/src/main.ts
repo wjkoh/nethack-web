@@ -6042,7 +6042,7 @@ window.addEventListener("keydown", (e) => {
       return;
     }
     const menu = session.menus.get(req.arg0);
-    if (controlMode === "classic" && menu && e.key.length === 1) {
+    if ((controlMode === "classic" || e.key === "-") && menu && e.key.length === 1) {
       const match = menu.items.find((it) => it.id !== 0 && it.accel === e.key.charCodeAt(0));
       if (match) {
         e.preventDefault();
@@ -6738,6 +6738,9 @@ async function boot(): Promise<void> {
   };
   requestAnimationFrame(loop);
 }
+
+window.addEventListener("pagehide", () => session.stop());
+window.addEventListener("beforeunload", () => session.stop());
 
 boot().catch((err) => {
   showStartModal(`Failed to initialize WebGL2 client: ${String(err)}`);

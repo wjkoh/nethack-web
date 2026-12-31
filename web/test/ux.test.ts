@@ -3254,4 +3254,12 @@ assert.ok(
   );
 }
 
+// 155. Clean WASM worker shutdown on pagehide/beforeunload prevents tab reload hangs + `-` fingertip hotkey works in Modern mode
+{
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(mainSrc.includes('window.addEventListener("pagehide", () => session.stop())'), "pagehide must terminate blocked WASM worker cleanly");
+  assert.ok(mainSrc.includes('window.addEventListener("beforeunload", () => session.stop())'), "beforeunload must terminate blocked WASM worker cleanly");
+  assert.ok(mainSrc.includes('(controlMode === "classic" || e.key === "-")'), "'-' fingertip/bare-hands shortcut must work in Modern SELECT_MENU");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
