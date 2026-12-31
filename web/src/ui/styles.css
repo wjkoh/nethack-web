@@ -1981,7 +1981,7 @@ button.kbd-focus {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-height: 52vh;
+  max-height: 58vh;
   overflow-y: auto;
   margin-bottom: 12px;
 }

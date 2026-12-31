@@ -4289,6 +4289,7 @@ function renderPromptModal(req: InputRequest): void {
           selectableEntries.push({ id: it.id, text: it.text });
           const btn = document.createElement("button");
           btn.className = "menu-item-btn";
+          btn.dataset.menuId = String(it.id);
           if (isMulti) {
             const box = document.createElement("span");
             box.className = "multi-check";
@@ -6113,6 +6114,13 @@ window.addEventListener("keydown", (e) => {
       const match = menu.items.find((it) => it.id !== 0 && it.accel === e.key.charCodeAt(0));
       if (match) {
         e.preventDefault();
+        if (req.arg1 === 2) {
+          const rowBtn = modalCardEl.querySelector<HTMLButtonElement>(`button[data-menu-id="${match.id}"]`);
+          if (rowBtn) {
+            rowBtn.click();
+            return;
+          }
+        }
         if (/^zap\b/i.test(match.text.trim())) markZapAttempt();
         session.sendMenuSelection([{ id: match.id, qty: -1 }]);
       }

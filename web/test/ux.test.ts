@@ -3408,4 +3408,21 @@ assert.ok(
   assert.ok(!mainSrc.includes('`+${items.length - maxPreview}+ more`'), "Floor bar overflow must not display double-plus '+10+ more'");
 }
 
+// 164. Parenthetical titleCase capitalization + Modern search hint + multi-select slot toggle (Sprint 47 QA)
+{
+  const parsedScare = parseItemDescription("a scroll called scare monster");
+  assert.equal(parsedScare.name, "Scroll (Scare Monster)", "Parenthetical item labels must capitalize after '('");
+
+  const searchHint = translateModernTutorialText(
+    "You already found a monster. Use 'm' prefix to force another search."
+  );
+  assert.ok(!searchHint.includes("'m' prefix"), `Modern search hint should avoid TTY 'm' prefix jargon: ${searchHint}`);
+
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(
+    mainSrc.includes('button[data-menu-id="${match.id}"]'),
+    "Multi-select SELECT_MENU must toggle the checkbox button on slot-letter key press"
+  );
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

@@ -55,7 +55,7 @@ function titleCase(str: string): string {
     .map((word, idx) => {
       const low = word.toLowerCase();
       if (idx > 0 && minor.has(low)) return low;
-      return word.charAt(0).toUpperCase() + word.slice(1);
+      return word.replace(/^([(["']*)([a-z])/, (_, pfx: string, ch: string) => pfx + ch.toUpperCase());
     })
     .join(" ");
 }
@@ -108,6 +108,10 @@ const MODERN_TUTORIAL_RULES: ReadonlyArray<[RegExp, string]> = [
   [/Read the spellbook with '[^']+'/i, "Open Bag (E), pick the spellbook, and choose Study Spellbook"],
   [/Use '[^']+' to cast a spell/i, "Open Actions (Q) → Cast Spell to cast a learned spell"],
   [/You "quaff" potions with '[^']+'/i, "Click Drink on Quick-Belt or open Bag (E) → Drink Potion"],
+  [
+    /You already found a monster\.\s*Use 'm' prefix to force another search\.?/i,
+    "Monster already detected nearby — deal with it first to keep searching.",
+  ],
 ];
 
 /**
