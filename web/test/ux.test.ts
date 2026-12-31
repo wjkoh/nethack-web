@@ -3306,4 +3306,13 @@ assert.ok(
   assert.ok(mainSrc.includes('lbl.textContent = "Floating Above"'), "Levitating over floor items must show read-only Floating Above preview");
 }
 
+// 159. Floor-bar hidden when engulfed & shows honest 12+ count when floor telemetry hits 12-item cap (Sprint 37 QA)
+{
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(mainSrc.includes("function isHeroEngulfed(") && mainSrc.includes('startsWith("swallow ")'), "Floor bar must hide while hero is engulfed");
+  assert.ok(mainSrc.includes("const floorListCapped = session.floorItems.length >= 12;"), "Floor bar must detect 12-item telemetry cap");
+  const htmlSrc = fs.readFileSync(nodePath.resolve("web/index.html"), "utf8");
+  assert.ok(htmlSrc.includes('rel="icon"'), "index.html must include inline favicon to avoid /favicon.ico 404 console errors");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

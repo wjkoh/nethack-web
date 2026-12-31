@@ -2319,10 +2319,36 @@ actionsFilterEl.addEventListener("keydown", (e) => {
 // Core HUD, Minimap, and Modals
 // =========================================================================
 
+function isHeroEngulfed(meta: ReturnType<typeof renderer.getAtlasMeta>): boolean {
+  if (!meta) return false;
+  const check = (x: number, y: number): boolean => {
+    const c = session.getCell(x, y);
+    if (!c) return false;
+    const fg = c.fgTile !== WEB_TILE_NONE ? meta.tiles[c.fgTile]?.name || "" : "";
+    const bg = c.bgTile !== WEB_TILE_NONE ? meta.tiles[c.bgTile]?.name || "" : "";
+    return fg.startsWith("swallow ") || bg.startsWith("swallow ");
+  };
+  return (
+    check(session.heroX, session.heroY - 1) ||
+    check(session.heroX - 1, session.heroY) ||
+    check(session.heroX + 1, session.heroY) ||
+    check(session.heroX, session.heroY + 1)
+  );
+}
+
 function renderFloorContextBar(): void {
+  const meta = renderer.getAtlasMeta();
+  if (isHeroEngulfed(meta)) {
+    floorActionsList = [];
+    lastFloorSignature = "";
+    floorActionIndex = 0;
+    floorBarEl.classList.add("hidden");
+    return;
+  }
   // Exclude NetHack's attached punishment iron chain (uchain, CHAIN_CLASS = 16)
   // and boulders (e.g., dropped on the hero's tile by a Scroll of Earth).
   const items = filterPickableFloorItems(session.floorItems);
+  const floorListCapped = session.floorItems.length >= 12;
   const telem = session.heroTelem;
   const ttyp = telem?.terrainTyp ?? -1;
   const tflags = telem?.terrainFlags ?? 0;
@@ -2332,7 +2358,6 @@ function renderFloorContextBar(): void {
 
   const invItems = parseInventoryItems(session.inventory);
   const containerInfo = classifyFloorContainers(items);
-  const meta = renderer.getAtlasMeta();
 
   // Clear one-shot positional hints once hero moves away or changes level
   if (
@@ -2833,9 +2858,10 @@ function renderFloorContextBar(): void {
     const wearingGloves = isHeroWearingGloves(invItems);
     const allBareHandPetrifying = !wearingGloves && items.every((it) => isPetrifyingCorpseName(it.name));
     if (!allBareHandPetrifying) {
+      const countLabel = floorListCapped ? `${items.length}+` : String(items.length);
       itemActions.push({
         id: "floor_pick",
-        label: items.length > 1 ? `Pick Up (${items.length})` : "Pick Up",
+        label: items.length > 1 ? `Pick Up (${countLabel})` : "Pick Up",
         act: { id: "floor_pick", label: "Pick Up", icon: ",", kind: "keys", keys: "," },
       });
     }
@@ -2980,7 +3006,9 @@ function renderFloorContextBar(): void {
     if (items.length > maxPreview) {
       const more = document.createElement("span");
       more.className = itemClickEntry ? "floor-more-pill clickable" : "floor-more-pill";
-      more.textContent = `+${items.length - maxPreview} more`;
+      more.textContent = floorListCapped
+        ? `+${items.length - maxPreview}+ more`
+        : `+${items.length - maxPreview} more`;
       if (itemClickEntry) {
         more.title = itemClickEntry.label;
         more.onclick = () => executeContextAction(itemClickEntry.act);
