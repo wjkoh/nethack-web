@@ -112,6 +112,10 @@ const MODERN_TUTORIAL_RULES: ReadonlyArray<[RegExp, string]> = [
     /You already found a monster\.\s*Use 'm' prefix to force another search\.?/i,
     "Monster already detected nearby — deal with it first to keep searching.",
   ],
+  [
+    /Are you waiting to get hit\?\s*Use 'm' prefix to force a no-op \(to rest\)\.?/i,
+    "Enemy nearby — deal with it or step to safety before resting.",
+  ],
 ];
 
 /**

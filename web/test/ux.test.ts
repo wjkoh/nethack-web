@@ -3425,4 +3425,22 @@ assert.ok(
   );
 }
 
+// 165. GETLIN Enter submits tune modal instead of clicking piano-key or leaking ^M + Modern rest hint (Sprint 49 QA)
+{
+  const restHint = translateModernTutorialText(
+    "Are you waiting to get hit? Use 'm' prefix to force a no-op (to rest)."
+  );
+  assert.ok(!restHint.includes("'m' prefix"), `Modern rest hint should avoid TTY 'm' prefix jargon: ${restHint}`);
+
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(
+    mainSrc.includes('!focused.classList.contains("piano-key")'),
+    "GETLIN Enter must never click a piano-key instead of submitting the typed musical tune"
+  );
+  assert.ok(
+    mainSrc.includes("if (req.reqType === WEB_REQ.GETLIN)"),
+    "Window keydown handler must intercept GETLIN Enter/Escape instead of leaking ^M to POSKEY"
+  );
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

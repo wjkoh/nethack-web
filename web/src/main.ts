@@ -3993,19 +3993,27 @@ function renderPromptModal(req: InputRequest): void {
       inp.onkeydown = (e) => {
         if (e.key === "Escape") {
           e.preventDefault();
+          e.stopPropagation();
           session.sendLine("\x1b");
           return;
         }
         if (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
+          e.stopPropagation();
           const delta = e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
           cycleContainerFocus(modalCardEl, delta);
           return;
         }
         if (e.key === "Enter") {
           e.preventDefault();
+          e.stopPropagation();
           const focused = modalCardEl.querySelector<HTMLButtonElement>("button.kbd-focus");
-          if (focused && !focused.classList.contains("active")) {
+          if (
+            focused &&
+            !focused.classList.contains("active") &&
+            !focused.classList.contains("piano-key") &&
+            (focused.classList.contains("menu-item-btn") || Boolean(focused.closest(".modal-actions")))
+          ) {
             focused.click();
           } else {
             session.sendLine(inp.value);
@@ -6045,6 +6053,24 @@ window.addEventListener("keydown", (e) => {
   hideContextBubble();
 
   if (!req) return;
+
+  if (req.reqType === WEB_REQ.GETLIN) {
+    const inp = modalCardEl.querySelector<HTMLInputElement>("input[type='text'], input:not([type])");
+    if (e.key === "Escape") {
+      e.preventDefault();
+      session.sendLine("\x1b");
+      return;
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      session.sendLine(inp ? inp.value : "");
+      return;
+    }
+    if (inp && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      inp.focus();
+    }
+    return;
+  }
 
   if (req.reqType === WEB_REQ.WAIT_DISPLAY) {
     if (e.key === "Tab" || e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
