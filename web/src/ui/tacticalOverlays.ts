@@ -75,6 +75,30 @@ export function classifyCellHazard(cell: MapCell | null | undefined, meta: Atlas
 }
 
 /**
+ * True when a seen cell has a known dungeon trap in `bgTile` that is currently
+ * visually occluded by an item or actor in `fgTile` (e.g., dropped arrows/spears
+ * sitting on top of a Castle trap door).
+ */
+export function isMaskedTrapCell(cell: MapCell | null | undefined, meta: AtlasMeta | null): boolean {
+  if (!cell || !cell.seen || !meta) return false;
+  if (cell.bgTile === WEB_TILE_NONE || cell.fgTile === WEB_TILE_NONE || cell.fgTile === cell.bgTile) {
+    return false;
+  }
+  const t = meta.tiles[cell.bgTile];
+  if (!t || t.sheet !== "other") return false;
+  const n = t.name.toLowerCase();
+  return (
+    n.includes("trap") ||
+    n === "pit" ||
+    n === "spiked pit" ||
+    n === "hole" ||
+    n === "web" ||
+    n === "land mine" ||
+    n === "squeaky board"
+  );
+}
+
+/**
  * Compute an annotated A* hover path preview from hero to hovered tile.
  * Returns [] when hovering hero, unseen/solid tiles, or unreachable destinations.
  */

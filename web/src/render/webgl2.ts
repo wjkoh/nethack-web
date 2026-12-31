@@ -1,5 +1,6 @@
 import { isTelemetryMonsterRevealed } from "../engine/pathfinding";
 import { computeMonsterHudAnchor } from "../ui/worldBubbles";
+import { isMaskedTrapCell } from "../ui/tacticalOverlays";
 import { resolveDisplayTileId } from "../ui/textParser";
 import {
   MG_FLAGS,
@@ -1040,6 +1041,33 @@ export class WebGL2DungeonRenderer {
 
     // Subtle atmospheric torchlight dust motes drifting lazily around the Hero
     if (session.running && this.mode !== "ascii") {
+      // Highlight known floor traps whose sprite is hidden underneath dropped items/monsters
+      const atlasMeta = this.getAtlasMeta();
+      if (atlasMeta) {
+        const pulse = 0.55 + 0.3 * Math.sin(nowMs * 0.006);
+        const corner = Math.max(4, Math.floor(tilePx * 0.22));
+        const pad = Math.max(1, Math.floor(tilePx * 0.05));
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 168, 56, ${pulse.toFixed(2)})`;
+        ctx.lineWidth = Math.max(1.5, tilePx * 0.055);
+        for (const c of session.cells) {
+          if (!isMaskedTrapCell(c, atlasMeta)) continue;
+          const tx = (c.x - camLeft) * tilePx;
+          const ty = (c.y - camTop) * tilePx;
+          if (tx + tilePx < 0 || tx > w || ty + tilePx < 0 || ty > h) continue;
+          const x0 = tx + pad;
+          const y0 = ty + pad;
+          const x1 = tx + tilePx - pad;
+          const y1 = ty + tilePx - pad;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0 + corner); ctx.lineTo(x0, y0); ctx.lineTo(x0 + corner, y0);
+          ctx.moveTo(x1 - corner, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + corner);
+          ctx.moveTo(x0, y1 - corner); ctx.lineTo(x0, y1); ctx.lineTo(x0 + corner, y1);
+          ctx.moveTo(x1 - corner, y1); ctx.lineTo(x1, y1); ctx.lineTo(x1, y1 - corner);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
       const tSec = nowMs * 0.001;
       for (let m = 0; m < 14; m++) {
         const angle = m * 2.39996 + tSec * (0.14 + (m % 3) * 0.04);

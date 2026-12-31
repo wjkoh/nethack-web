@@ -138,6 +138,7 @@ import { buildGetlinAssist, findTileIdByName, resolveItemTileId, searchAllMonste
 import {
   buildHoverPathPreview,
   classifyCellHazard,
+  isMaskedTrapCell,
   traceLineOfFire,
 } from "../src/ui/tacticalOverlays.ts";
 import { checkMapClickHazard, getMonsterThreatProfile } from "../src/ui/threatGuide.ts";
@@ -3342,6 +3343,29 @@ assert.ok(
   } as unknown as Parameters<typeof classifyMessageToWorldBubble>[1];
   assert.equal(classifyMessageToWorldBubble("The sergeant swings her mace.", fakeSession, 1000), null);
   assert.equal(classifyMessageToWorldBubble("The soldier thrusts her short sword.", fakeSession, 1000), null);
+}
+
+// 161. Masked trap indicator detects known traps occluded by dropped floor items (Sprint 41 QA)
+{
+  const meta = {
+    tiles: {
+      100: { id: 100, x: 0, y: 0, sheet: "objects", name: "spear", light: null },
+      200: { id: 200, x: 0, y: 0, sheet: "other", name: "trap door", light: null },
+      201: { id: 201, x: 0, y: 0, sheet: "other", name: "floor of a room", light: null },
+    },
+  } as unknown as Parameters<typeof isMaskedTrapCell>[1];
+  assert.equal(
+    isMaskedTrapCell({ x: 5, y: 5, seen: true, fgTile: 100, bgTile: 200, glyph: 0, ch: ")", color: 7, mgFlags: 0 }, meta),
+    true
+  );
+  assert.equal(
+    isMaskedTrapCell({ x: 5, y: 5, seen: true, fgTile: 200, bgTile: 200, glyph: 0, ch: "^", color: 7, mgFlags: 0 }, meta),
+    false
+  );
+  assert.equal(
+    isMaskedTrapCell({ x: 5, y: 5, seen: true, fgTile: 100, bgTile: 201, glyph: 0, ch: ")", color: 7, mgFlags: 0 }, meta),
+    false
+  );
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
