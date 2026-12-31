@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import nodePath from "node:path";
-import { ALTAR_FLAG, BL_FIELD, MG_FLAGS, WEB_MON, WEB_OP, WEB_TILE_NONE } from "../src/engine/protocol.ts";
+import { ALTAR_FLAG, BL_FIELD, LADDER_FLAG, MG_FLAGS, TERRAIN_TYP, WEB_MON, WEB_OP, WEB_TILE_NONE } from "../src/engine/protocol.ts";
 import { buildDirectorTimeline, classifyReplayBeat } from "../src/replay/director.ts";
 import { computeExportVideoSize } from "../src/replay/exporter.ts";
 import { Mp4VideoMuxer, buildAvcC, splitAnnexBNalus } from "../src/replay/mp4Muxer.ts";
@@ -3624,6 +3624,20 @@ assert.ok(
   assert.equal(snap.seenCells.find((c) => c.x === 6)?.stairsDown, true);
   assert.equal(snap.monsters.length, 1, "Unseen and disguised monsters must be omitted");
   assert.equal(snap.monsters[0].name, "zombie");
+
+  // Also verify stairs directly beneath hero's feet are preserved via heroTerrain
+  grid[5 * MAP_COLS + 5].fgTile = 100; // hero/monster sprite covering stairs
+  grid[5 * MAP_COLS + 5].bgTile = 1300;
+  const heroOnStairsSnap = buildVisibleScreenSnapshot(
+    grid,
+    [],
+    5,
+    5,
+    1,
+    snapMeta,
+    { typ: TERRAIN_TYP.STAIRS, flags: LADDER_FLAG.DOWN }
+  );
+  assert.equal(heroOnStairsSnap.seenCells.find((c) => c.x === 5 && c.y === 5)?.stairsDown, true, "Stairs directly beneath hero must remain visible in snapshot");
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

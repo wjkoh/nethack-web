@@ -1,4 +1,4 @@
-import { MG_FLAGS, WEB_MON, WEB_TILE_NONE } from "./protocol";
+import { LADDER_FLAG, MG_FLAGS, TERRAIN_TYP, WEB_MON, WEB_TILE_NONE } from "./protocol";
 import { MAP_COLS, MAP_ROWS, type MapCell } from "./session";
 import type { AtlasMeta } from "../render/webgl2";
 
@@ -848,14 +848,15 @@ export function buildVisibleScreenSnapshot(
   heroX: number,
   heroY: number,
   levelEpoch: number,
-  meta: AtlasMeta | null
+  meta: AtlasMeta | null,
+  heroTerrain?: { typ: number; flags: number }
 ): VisibleScreenSnapshot {
   const seenCells: VisibleCellSnapshot[] = [];
   for (const c of cells) {
     if (!c.seen) continue;
+    const bgName = c.bgTile !== WEB_TILE_NONE ? meta?.tiles[c.bgTile]?.name.toLowerCase() || "" : "";
     let tid = c.fgTile;
     if (c.fgTile < 1272 && c.bgTile !== WEB_TILE_NONE) {
-      const bgName = meta?.tiles[c.bgTile]?.name.toLowerCase() || "";
       if (bgName && bgName !== "stone" && bgName !== "unexplored" && bgName !== "nothing") {
         tid = c.bgTile;
       }
@@ -863,6 +864,11 @@ export function buildVisibleScreenSnapshot(
     const fgName = c.fgTile !== WEB_TILE_NONE ? meta?.tiles[c.fgTile]?.name.toLowerCase() || "" : "";
     const tMeta = tid !== WEB_TILE_NONE ? meta?.tiles[tid] : null;
     const n = tMeta ? tMeta.name.toLowerCase() : "";
+    const isHeroTile = c.x === heroX && c.y === heroY;
+    const heroOnStairs =
+      isHeroTile &&
+      heroTerrain !== undefined &&
+      (heroTerrain.typ === TERRAIN_TYP.STAIRS || heroTerrain.typ === TERRAIN_TYP.LADDER);
     const isBoulder = fgName === "boulder";
     const isTrap =
       (tMeta?.sheet === "other" && n.includes("trap")) ||
@@ -877,6 +883,24 @@ export function buildVisibleScreenSnapshot(
     const hasItem =
       (c.fgTile >= 789 && c.fgTile < 1272 && !isBoulder) ||
       (c.mgFlags & (MG_FLAGS.OBJPILE | MG_FLAGS.CORPSE)) !== 0;
+    const stairsDown =
+      n.includes("staircase down") ||
+      n.includes("ladder down") ||
+      bgName.includes("staircase down") ||
+      bgName.includes("ladder down") ||
+      fgName.includes("staircase down") ||
+      fgName.includes("ladder down") ||
+      c.ttyChar === 62 ||
+      (heroOnStairs && (heroTerrain!.flags & LADDER_FLAG.UP) === 0);
+    const stairsUp =
+      n.includes("staircase up") ||
+      n.includes("ladder up") ||
+      bgName.includes("staircase up") ||
+      bgName.includes("ladder up") ||
+      fgName.includes("staircase up") ||
+      fgName.includes("ladder up") ||
+      c.ttyChar === 60 ||
+      (heroOnStairs && (heroTerrain!.flags & LADDER_FLAG.UP) !== 0);
     seenCells.push({
       x: c.x,
       y: c.y,
@@ -884,14 +908,14 @@ export function buildVisibleScreenSnapshot(
       walkable: isCellWalkable(c, meta, false),
       solidCorner: isSolidCornerCell(cells, c.x, c.y, meta),
       closedDoor: n.includes("closed door"),
-      stairsDown: n.includes("staircase down") || n.includes("ladder down"),
-      stairsUp: n.includes("staircase up") || n.includes("ladder up"),
-      altar: n === "altar",
-      fountain: n === "fountain",
-      magicPortal: n.includes("magic portal"),
-      vibrating: n.includes("vibrating square"),
-      lava: n.includes("lava"),
-      water: n === "pool" || n === "water" || n.includes("moat"),
+      stairsDown,
+      stairsUp,
+      altar: n === "altar" || bgName === "altar" || (isHeroTile && heroTerrain?.typ === TERRAIN_TYP.ALTAR),
+      fountain: n === "fountain" || bgName === "fountain" || (isHeroTile && heroTerrain?.typ === TERRAIN_TYP.FOUNTAIN),
+      magicPortal: n.includes("magic portal") || bgName.includes("magic portal"),
+      vibrating: n.includes("vibrating square") || bgName.includes("vibrating square"),
+      lava: n.includes("lava") || bgName.includes("lava"),
+      water: n === "pool" || n === "water" || n.includes("moat") || bgName === "pool" || bgName === "water",
       trap: isTrap,
       boulder: isBoulder,
       hasItem,

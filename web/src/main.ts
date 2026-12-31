@@ -6860,7 +6860,8 @@ async function boot(): Promise<void> {
       session.heroX,
       session.heroY,
       session.levelEpoch,
-      renderer.getAtlasMeta()
+      renderer.getAtlasMeta(),
+      session.heroTelem ? { typ: session.heroTelem.terrainTyp, flags: session.heroTelem.terrainFlags } : undefined
     );
     return {
       ...snap,
