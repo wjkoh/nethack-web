@@ -18,6 +18,7 @@ import {
   MAP_COLS,
   MAP_ROWS,
   NetHackBrowserSession,
+  syncHeroTelemFromStatusField,
   type MapCell,
 } from "../src/engine/session.ts";
 import {
@@ -98,6 +99,7 @@ import {
   cleanMenuOption,
   extractDeathCause,
   formatBubbleText,
+  formatTileTargetBannerText,
   formatChargeBadge,
   formatItemStackLabel,
   formatLogLine,
@@ -3480,6 +3482,62 @@ assert.ok(
     const overlapsLog = l < msgPanel.right && pos.x + 150 > msgPanel.left && t < msgPanel.bottom && pos.y > msgPanel.top;
     assert.equal(overlapsLog, false, `Resolved bubble (${l},${t}) must never overlap Event Chronicle`);
   }
+}
+
+// 168. Live HUD sync from STATUS_FIELD during multi-turn travel + getpos() Enter confirmation and banner routing (Sprint 52 QA)
+{
+  const telem = {
+    op: WEB_OP.HERO_TELEM,
+    ux: 10,
+    uy: 5,
+    uhs: 1,
+    cap: 0,
+    hp: 45,
+    hpmax: 148,
+    pw: 36,
+    pwmax: 36,
+    ac: -8,
+    ulevel: 14,
+    uhunger: 500,
+    terrainTyp: 25,
+    terrainFlags: 0,
+    gold: 1200,
+    moves: 38529,
+  };
+  syncHeroTelemFromStatusField(telem, BL_FIELD.HP, "32");
+  syncHeroTelemFromStatusField(telem, BL_FIELD.TIME, "T:38551");
+  syncHeroTelemFromStatusField(telem, BL_FIELD.HUNGER, "Hungry");
+  syncHeroTelemFromStatusField(telem, BL_FIELD.CAP, "Burdened");
+  syncHeroTelemFromStatusField(telem, BL_FIELD.AC, "AC:-10");
+  assert.equal(telem.hp, 32);
+  assert.equal(telem.moves, 38551);
+  assert.equal(telem.uhs, 2);
+  assert.ok(telem.uhunger < 150, "Hunger bar should visibly drop when transitioning to Hungry");
+  assert.equal(telem.cap, 1);
+  assert.equal(telem.ac, -10);
+
+  assert.equal(
+    formatTileTargetBannerText("staircase up"),
+    "Target: staircase up — Enter to confirm"
+  );
+  assert.equal(
+    formatTileTargetBannerText("Where do you want to travel to?"),
+    "Click any tile (or press < / > then Enter) to travel"
+  );
+  assert.equal(
+    formatTileTargetBannerText("Move cursor to teleport destination:"),
+    "Click tile for teleport destination"
+  );
+
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(
+    mainSrc.includes("NetHack getpos() confirms the highlighted cursor tile with '.', not '\\r'"),
+    "Enter must confirm getpos() tile targeting with '.'"
+  );
+  assert.ok(
+    mainSrc.includes("if (req.reqType === WEB_REQ.POSKEY && req.arg0 === 1) {\n    hideModal();\n    clearActionQueue();\n    clearAllWorldBubbles();"),
+    "Entering or stepping in getpos() tileTargetMode must clear transient cursor-description bubbles from over the hero"
+  );
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

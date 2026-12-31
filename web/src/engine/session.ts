@@ -128,6 +128,103 @@ const COND_ALERT_MAP: ReadonlyArray<readonly [number, string, string]> = [
   [0x10000000, "WOUNDED LEGS!", "#ff8c38"],
 ];
 
+const HUNGER_LABEL_TO_UHS: Readonly<Record<string, number>> = {
+  satiated: 0,
+  "": 1,
+  "not hungry": 1,
+  hungry: 2,
+  weak: 3,
+  fainting: 4,
+  fainted: 5,
+  starved: 6,
+};
+
+const CAP_LABEL_TO_CODE: Readonly<Record<string, number>> = {
+  "": 0,
+  unencumbered: 0,
+  burdened: 1,
+  stressed: 2,
+  strained: 3,
+  overtaxed: 4,
+  overloaded: 5,
+};
+
+/**
+ * Keep cached C-struct hero telemetry fresh during multi-turn travel, runs, and mid-turn prompts.
+ * NetHack's botl.c emits WEB_OP.STATUS_FIELD every turn before returning to web_nh_poskey(), so
+ * syncing those numeric and status fields in-place prevents the HUD (Turn, HP, Food, AC, Gold)
+ * from lagging behind Event Chronicle during long travel or lava-flight sequences.
+ */
+export function syncHeroTelemFromStatusField(
+  telem: HeroTelemEvent,
+  fldIdx: number,
+  rawValue: string
+): void {
+  const trimmed = rawValue.trim();
+  const parseNum = (): number | null => {
+    const m = trimmed.match(/-?\d+/);
+    if (!m) return null;
+    const n = Number(m[0]);
+    return Number.isFinite(n) ? n : null;
+  };
+  switch (fldIdx) {
+    case BL_FIELD.HP: {
+      const n = parseNum();
+      if (n !== null) telem.hp = n;
+      break;
+    }
+    case BL_FIELD.HPMAX: {
+      const n = parseNum();
+      if (n !== null) telem.hpmax = n;
+      break;
+    }
+    case BL_FIELD.ENE: {
+      const n = parseNum();
+      if (n !== null) telem.pw = n;
+      break;
+    }
+    case BL_FIELD.ENEMAX: {
+      const n = parseNum();
+      if (n !== null) telem.pwmax = n;
+      break;
+    }
+    case BL_FIELD.AC: {
+      const n = parseNum();
+      if (n !== null) telem.ac = n;
+      break;
+    }
+    case BL_FIELD.GOLD: {
+      const n = parseNum();
+      if (n !== null) telem.gold = n;
+      break;
+    }
+    case BL_FIELD.TIME: {
+      const n = parseNum();
+      if (n !== null) telem.moves = n;
+      break;
+    }
+    case BL_FIELD.HUNGER: {
+      const nextUhs = HUNGER_LABEL_TO_UHS[trimmed.toLowerCase()];
+      if (nextUhs !== undefined && nextUhs !== telem.uhs) {
+        telem.uhs = nextUhs;
+        if (nextUhs === 0 && telem.uhunger < 950) telem.uhunger = 1000;
+        else if (nextUhs === 1 && (telem.uhunger < 150 || telem.uhunger >= 1000)) telem.uhunger = 500;
+        else if (nextUhs === 2 && telem.uhunger >= 150) telem.uhunger = 140;
+        else if (nextUhs === 3 && telem.uhunger >= 50) telem.uhunger = 40;
+        else if (nextUhs >= 4 && telem.uhunger > 10) telem.uhunger = 5;
+      }
+      break;
+    }
+    case BL_FIELD.CAP: {
+      const nextCap = CAP_LABEL_TO_CODE[trimmed.toLowerCase()];
+      if (nextCap !== undefined) telem.cap = nextCap;
+      break;
+    }
+    default:
+      break;
+  }
+}
+
 /**
  * Pure diff of NetHack BL_CONDITION bitmask transitions.
  * Fires immediate floating alerts whenever the hero becomes trapped, blinded,
@@ -439,9 +536,14 @@ export class NetHackBrowserSession {
           }
           break;
         }
-        case WEB_OP.STATUS_FIELD:
-          this.status.set(ev.fldIdx, ev.value.trim());
+        case WEB_OP.STATUS_FIELD: {
+          const val = ev.value.trim();
+          this.status.set(ev.fldIdx, val);
+          if (this.heroTelem) {
+            syncHeroTelemFromStatusField(this.heroTelem, ev.fldIdx, val);
+          }
           break;
+        }
         case WEB_OP.STATUS_COND: {
           const prevMask = this.condMask;
           const nextMask = ev.mask >>> 0;

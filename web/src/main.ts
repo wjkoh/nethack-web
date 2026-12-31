@@ -113,6 +113,7 @@ import {
   formatChargeBadge,
   formatItemStackLabel,
   formatTileDisplayName,
+  formatTileTargetBannerText,
   extractDeathCause,
   formatLogLine,
   isAttributesWindow,
@@ -889,6 +890,13 @@ const session = new NetHackBrowserSession({
       logUnreadEl.classList.remove("hidden");
     }
     const now = performance.now();
+    if (tileTargetMode) {
+      // During native getpos() tile targeting ('_', ';', teleport control), cursor
+      // autodescribe lines ("staircase up", "molten lava") describe the remote cursor
+      // tile, not the hero's tile — reflect them in the top targeting banner instead.
+      showTileTargetBanner();
+      return;
+    }
     const displayMsg = controlMode === "modern" ? translateModernTutorialText(text) : text;
     const bubble = classifyMessageToWorldBubble(
       displayMsg,
@@ -1185,6 +1193,7 @@ function handlePromptState(req: InputRequest | null): void {
   if (req.reqType === WEB_REQ.POSKEY && req.arg0 === 1) {
     hideModal();
     clearActionQueue();
+    clearAllWorldBubbles();
     tileTargetMode = true;
     glCanvas.classList.add("target-mode");
     showTileTargetBanner();
@@ -2119,12 +2128,15 @@ function showTileTargetBanner(): void {
   const banner = document.createElement("div");
   banner.className = "dir-banner";
   const latest = (session.messages[session.messages.length - 1] || "").trim();
-  const goalText = /move cursor to /i.test(latest)
-    ? latest.replace(/move cursor to /i, "Click tile for ").replace(/:$/, "")
-    : "Click any tile on the map to target";
+  const goalText = formatTileTargetBannerText(latest);
   const span = document.createElement("span");
   span.textContent = goalText;
   banner.appendChild(span);
+
+  const confirmBtn = document.createElement("button");
+  confirmBtn.textContent = "Confirm";
+  confirmBtn.onclick = () => session.sendKey(".");
+  banner.appendChild(confirmBtn);
 
   const heroBtn = document.createElement("button");
   heroBtn.textContent = "Here";
@@ -6303,6 +6315,11 @@ window.addEventListener("keydown", (e) => {
   }
   if (e.key === "Enter") {
     e.preventDefault();
+    if (tileTargetMode) {
+      // NetHack getpos() confirms the highlighted cursor tile with '.', not '\r'
+      session.sendKey(".");
+      return;
+    }
     if (req.reqType === WEB_REQ.POSKEY && !tileTargetMode && !directionPromptActive && floorActionsList.length > 0) {
       const chosen = floorActionsList[floorActionIndex] || floorActionsList[0];
       executeContextAction(chosen.act);

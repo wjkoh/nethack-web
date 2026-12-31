@@ -1552,6 +1552,26 @@ export function resolveYnPreferredChoice(
 }
 
 /**
+ * Format the top targeting banner text while NetHack's native getpos() tile-targeting mode
+ * (travel '_', far-look ';', teleport control, jump, polearm) is active.
+ * Surfaces live autodescribe cursor feedback (e.g. "staircase up") cleanly in the banner
+ * instead of spawning a misleading hero-anchored speech bubble over the player's head.
+ */
+export function formatTileTargetBannerText(latestMessage: string): string {
+  const latest = latestMessage.trim();
+  if (/move cursor to /i.test(latest)) {
+    return latest.replace(/move cursor to /i, "Click tile for ").replace(/:$/, "");
+  }
+  if (/where do you want to travel/i.test(latest)) {
+    return "Click any tile (or press < / > then Enter) to travel";
+  }
+  if (latest && latest.length <= 72 && !latest.endsWith("?")) {
+    return `Target: ${latest} — Enter to confirm`;
+  }
+  return "Click any tile on the map to target";
+}
+
+/**
  * Classify a log message into a semantic visual category for the styled web message feed.
  */
 export function classifyLogCategory(rawMsg: string): "combat" | "loot" | "warn" | "system" {
