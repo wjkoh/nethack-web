@@ -69,11 +69,11 @@ export function buildHeroEquipmentSlots(items: ReadonlyArray<InventoryItemModel>
       if (!slots.shield.item) slots.shield.item = it;
       continue;
     }
-    if (low.includes("on left hand")) {
+    if (low.includes("on left")) {
       slots.ring_left.item = it;
       continue;
     }
-    if (low.includes("on right hand")) {
+    if (low.includes("on right")) {
       slots.ring_right.item = it;
       continue;
     }

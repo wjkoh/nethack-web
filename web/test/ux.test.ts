@@ -3262,4 +3262,16 @@ assert.ok(
   assert.ok(mainSrc.includes('(controlMode === "classic" || e.key === "-")'), "'-' fingertip/bare-hands shortcut must work in Modern SELECT_MENU");
 }
 
+// 156. Hero Gear Paperdoll recognizes left/right rings regardless of "hand" vs "finger" suffix (Sprint 33 QA)
+{
+  const inv = parseInventoryItems([
+    { op: WEB_OP.MENU_ITEM, winid: 2, tileId: 0xffff, id: 0, accel: 0, groupAcc: 0, attr: 0, color: 0, itemFlags: 0, text: "Rings" },
+    { op: WEB_OP.MENU_ITEM, winid: 2, tileId: 850, id: 1, accel: "o".charCodeAt(0), groupAcc: 0, attr: 0, color: 0, itemFlags: 0, text: "an uncursed +1 ring of gain strength (on left ring-finger)" },
+    { op: WEB_OP.MENU_ITEM, winid: 2, tileId: 851, id: 2, accel: "O".charCodeAt(0), groupAcc: 0, attr: 0, color: 0, itemFlags: 0, text: "an uncursed ring of levitation (on right)" },
+  ]);
+  const slots = buildHeroEquipmentSlots(inv);
+  assert.equal(slots.find((s) => s.id === "ring_left")?.item?.parsed.name, "Ring of Gain Strength");
+  assert.equal(slots.find((s) => s.id === "ring_right")?.item?.parsed.name, "Ring of Levitation");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
