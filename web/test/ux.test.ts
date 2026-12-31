@@ -3368,4 +3368,11 @@ assert.ok(
   );
 }
 
+// 162. Hallucinated trap prompts mentioning "chest" keep "No" instead of "Next Container" (Sprint 44 QA)
+{
+  assert.equal(ynChoiceLabel("n", "Really float onto that trapped chest?"), "No");
+  assert.equal(ynChoiceLabel("y", "Really float onto that trapped chest?"), "Yes");
+  assert.equal(ynChoiceLabel("n", "What do you want to do with the chest?"), "Next Container");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

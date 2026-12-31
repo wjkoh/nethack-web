@@ -707,13 +707,14 @@ export function ynChoiceLabel(ch: string, question: string): string {
 
   // Container looting (pickup.c: ":oibrs nq")
   if (
-    q.includes("do with") ||
-    q.includes("sack") ||
-    q.includes("bag") ||
-    q.includes("chest") ||
-    q.includes("box") ||
-    q.includes("container") ||
-    q.includes("ice box")
+    !q.startsWith("really ") &&
+    (q.includes("do with") ||
+      q.includes("sack") ||
+      q.includes("bag") ||
+      q.includes("chest") ||
+      q.includes("box") ||
+      q.includes("container") ||
+      q.includes("ice box"))
   ) {
     if (ch === ":") return "Look Inside";
     if (ch === "o") return "Take Out";
