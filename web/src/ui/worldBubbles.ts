@@ -212,12 +212,22 @@ export function resolveBubbleCollisions(
       }
     }
 
-    // Final safety pass: if pushing clear of a corner HUD panel landed on an already-placed bubble,
-    // step cleanly below the colliding bubble so two bubbles never overlap visually.
-    for (let fGuard = 0; fGuard < 6; fGuard++) {
+    // Final safety pass: keep clear of BOTH already-placed bubbles AND fixed HUD panels
+    // (e.g. #msg-panel / #minimap-panel) so bubbles never overlap each other or corner panels.
+    for (let fGuard = 0; fGuard < 8; fGuard++) {
       const curLeft = cx - box.w / 2;
       const curRight = cx + box.w / 2;
       const curTop = bottom - box.h;
+      const hudBlocker = blockedRects.find((r) => overlapsRect(curLeft, curTop, curRight, bottom, r));
+      if (hudBlocker) {
+        const rightCx = hudBlocker.right + gapPx + box.w / 2;
+        if (rightCx + box.w / 2 <= viewportWidth - 12 && Math.abs(rightCx - cx) > 1) {
+          cx = rightCx;
+        } else {
+          bottom = hudBlocker.bottom + gapPx + box.h;
+        }
+        continue;
+      }
       const blocker = placed.find((p) => overlapsRect(curLeft, curTop, curRight, bottom, p));
       if (!blocker) break;
       bottom = blocker.bottom + gapPx + box.h;
@@ -352,7 +362,7 @@ export function classifyMessageToWorldBubble(
     low.includes("bites!") ||
     low.includes("claws!") ||
     low.includes("stings!") ||
-    /^the (?:knife|dagger|spear|arrow|dart|bolt|rock|stone|shuriken|axe|boomerang|sling bullet)\s+(?:misses|hits)\s+the\b/.test(low) ||
+    /^the (?:knife|dagger|spear|arrow|dart|bolt|rock|stone|boulder|shuriken|axe|boomerang|sling bullet)\s+(?:misses|hits)\s+the\b/.test(low) ||
     /^the .+\s+(?:throws|fires|shoots)\s+(?:a|an)\b/.test(low)
   ) {
     return null;

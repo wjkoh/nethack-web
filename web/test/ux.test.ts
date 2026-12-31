@@ -3452,4 +3452,34 @@ assert.ok(
   );
 }
 
+// 167. NPC boulder-hit bubble suppression + final HUD-panel safety pass in resolveBubbleCollisions (Sprint 51 QA)
+{
+  const fakeSession = {
+    heroX: 16,
+    heroY: 9,
+    levelEpoch: 3,
+    cells: [],
+    getCell: () => undefined,
+  } as unknown as Parameters<typeof classifyMessageToWorldBubble>[1];
+  assert.equal(classifyMessageToWorldBubble("The boulder hits the hill giant.", fakeSession, 1000), null);
+
+  const msgPanel = { left: 12, top: 60, right: 400, bottom: 290 };
+  const resolved = resolveBubbleCollisions(
+    [
+      { id: 1, x: 520, y: 240, w: 300, h: 42, priority: 3, bornAt: 2000 },
+      { id: 2, x: 520, y: 245, w: 300, h: 42, priority: 2, bornAt: 1900 },
+    ],
+    56,
+    8,
+    [msgPanel],
+    1280
+  );
+  for (const pos of resolved.values()) {
+    const l = pos.x - 150;
+    const t = pos.y - 42;
+    const overlapsLog = l < msgPanel.right && pos.x + 150 > msgPanel.left && t < msgPanel.bottom && pos.y > msgPanel.top;
+    assert.equal(overlapsLog, false, `Resolved bubble (${l},${t}) must never overlap Event Chronicle`);
+  }
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
