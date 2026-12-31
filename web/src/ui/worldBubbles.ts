@@ -293,10 +293,13 @@ export function classifyMessageToWorldBubble(
   });
 
   // Suppress low-signal routine chatter now that Event Chronicle is open by default:
-  // floating MISS! / -N canvas callouts handle misses, and monster floor pickups stay in the log.
+  // floating MISS! / -N canvas callouts handle misses, and monster floor pickups,
+  // NPC-vs-NPC shoving, and off-screen monster teleport blocks stay in the log.
   if (
     /^the .+ (?:picks up|drops|wields|puts on|takes off) /i.test(trimmed) ||
-    /^the .+ (?:just )?misses!?$/i.test(trimmed)
+    /^the .+ (?:just )?misses!?$/i.test(trimmed) ||
+    /^the .+ moves (?:the|a|an) .+ out of (?:its|his|her|their) way!?$/i.test(trimmed) ||
+    /^a mysterious force prevents (?:the|a|an) .+ from teleporting!?$/i.test(trimmed)
   ) {
     return null;
   }

@@ -3274,4 +3274,36 @@ assert.ok(
   assert.equal(slots.find((s) => s.id === "ring_right")?.item?.parsed.name, "Ring of Levitation");
 }
 
+// 157. Suppress off-screen NPC-vs-NPC shove & teleport-block bubbles while preserving hero teleport-block alerts (Sprint 34 QA)
+{
+  const fakeSession = {
+    heroX: 16,
+    heroY: 9,
+    levelEpoch: 25,
+    cells: [],
+    getCell: () => undefined,
+  } as unknown as Parameters<typeof classifyMessageToWorldBubble>[1];
+  assert.equal(
+    classifyMessageToWorldBubble("The displacer beast moves the black unicorn out of its way!", fakeSession, 1000),
+    null
+  );
+  assert.equal(
+    classifyMessageToWorldBubble("A mysterious force prevents the black unicorn from teleporting!", fakeSession, 1000),
+    null
+  );
+  const heroTp = classifyMessageToWorldBubble(
+    "A mysterious force prevents you from teleporting!",
+    fakeSession,
+    1000
+  );
+  assert.ok(heroTp && heroTp.text.includes("prevents you from teleporting"), "Hero teleport-block alert must stay visible");
+}
+
+// 158. Duplicate bubble suppression & levitation read-only floor-bar preview wired in main.ts (Sprint 34 QA)
+{
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(mainSrc.includes("const dupIdx = worldBubbles.findIndex("), "Identical floating bubbles must refresh in-place instead of stacking");
+  assert.ok(mainSrc.includes('lbl.textContent = "Floating Above"'), "Levitating over floor items must show read-only Floating Above preview");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

@@ -964,6 +964,20 @@ const session = new NetHackBrowserSession({
           return;
         }
       }
+      // Refresh identical visible bubble in-place instead of stacking duplicate banners across adjacent tiles
+      const dupIdx = worldBubbles.findIndex(
+        (b) => b.text === bubble.text && now - b.bornAt < 2500
+      );
+      if (dupIdx !== -1) {
+        const dup = worldBubbles[dupIdx];
+        dup.wx = bubble.wx;
+        dup.wy = bubble.wy;
+        dup.anchorKey = bubble.anchorKey;
+        dup.bornAt = now;
+        dup.durationMs = Math.max(dup.durationMs, bubble.durationMs);
+        syncWorldBubbles(now);
+        return;
+      }
       worldBubbles.push(bubble);
       while (worldBubbles.length > 3) {
         const old = worldBubbles.shift()!;
@@ -2734,7 +2748,7 @@ function renderFloorContextBar(): void {
     });
   }
 
-  if (levitating && featureButtons.length === 0) {
+  if (levitating && featureButtons.length === 0 && items.length === 0) {
     floorActionsList = [];
     lastFloorSignature = "";
     floorActionIndex = 0;
@@ -2859,8 +2873,8 @@ function renderFloorContextBar(): void {
   // Smart hybrid layout: single compact row for simple tiles (1 item/feature, <= 2 actions);
   // clean 2-row stack (summary row + action row) for piles, containers, or combined tiles.
   const isBusy =
-    (!levitating && items.length > 1) ||
-    (!levitating && items.length > 0 && Boolean(featureLabel)) ||
+    items.length > 1 ||
+    (items.length > 0 && Boolean(featureLabel)) ||
     floorActionsList.length >= 3;
   floorBarEl.classList.toggle("floor-stacked", isBusy);
 
@@ -2872,25 +2886,33 @@ function renderFloorContextBar(): void {
     lbl.className = "floor-feature-title";
     lbl.textContent = featureLabel;
     summary.appendChild(lbl);
+  } else if (levitating && items.length > 0) {
+    const lbl = document.createElement("span");
+    lbl.className = "floor-feature-title";
+    lbl.textContent = "Floating Above";
+    summary.appendChild(lbl);
   }
 
-  if (items.length > 0 && !levitating) {
+  if (items.length > 0) {
     const strip = document.createElement("div");
     strip.className = "floor-items-strip";
     const maxPreview = 2;
-    const itemClickEntry =
-      floorActionsList.find(
-        (a) =>
-          a.act.id === "floor_loot" ||
-          a.act.id === "floor_unlock_box" ||
-          a.act.id === "floor_pick"
-      ) || floorActionsList[0];
+    const itemClickEntry = levitating
+      ? undefined
+      : floorActionsList.find(
+          (a) =>
+            a.act.id === "floor_loot" ||
+            a.act.id === "floor_unlock_box" ||
+            a.act.id === "floor_pick"
+        ) || floorActionsList[0];
     for (const fi of items.slice(0, maxPreview)) {
       const chip = document.createElement("div");
       chip.className = itemClickEntry ? "floor-chip clickable" : "floor-chip";
       if (itemClickEntry) {
         chip.title = itemClickEntry.label;
         chip.onclick = () => executeContextAction(itemClickEntry.act);
+      } else if (levitating) {
+        chip.title = "Floating above floor — remove Levitation to reach";
       }
       if (fi.tileId !== WEB_TILE_NONE) {
         chip.appendChild(makeTileSpriteEl(fi.tileId, meta));
@@ -3001,7 +3023,9 @@ function renderFloorContextBar(): void {
     actions.appendChild(btn);
   });
 
-  floorBarEl.appendChild(actions);
+  if (floorActionsList.length > 0) {
+    floorBarEl.appendChild(actions);
+  }
   floorBarEl.classList.remove("hidden");
   positionFloorBar();
 }
