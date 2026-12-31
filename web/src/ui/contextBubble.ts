@@ -68,7 +68,7 @@ export interface ContextAction {
   keys?: string;
   extcmd?: string;
   dirKey?: string;
-  featureKind?: "stairs_down" | "stairs_up" | "altar" | "fountain";
+  featureKind?: "stairs_down" | "stairs_up" | "altar" | "fountain" | "magic_portal";
   /** Optional safe auto-answer when a specific WEB_REQ.YN prompt follows (e.g. Drink from Fountain -> 'y') */
   ynAuto?: { match: RegExp; key: string; repeat?: boolean };
   targetX?: number;

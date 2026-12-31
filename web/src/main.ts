@@ -1567,7 +1567,7 @@ function executeContextAction(act: ContextAction): void {
       { x: session.heroX, y: session.heroY },
       target,
       meta,
-      false,
+      act.featureKind === "magic_portal",
       shouldForbidDiagonalSqueeze(meta)
     );
     if (path.length > 0) {
@@ -3382,7 +3382,7 @@ function showDungeonAtlasModal(): void {
           }
 
           if (isCur) {
-            const quickGo = (label: string, featureKind: "stairs_down" | "stairs_up") => {
+            const quickGo = (label: string, featureKind: "stairs_down" | "stairs_up" | "magic_portal") => {
               const gb = document.createElement("button");
               gb.className = "mini-hud-btn";
               gb.style.marginLeft = "4px";
@@ -3392,7 +3392,7 @@ function showDungeonAtlasModal(): void {
                 executeContextAction({
                   id: `atlas_${featureKind}`,
                   label,
-                  icon: featureKind === "stairs_down" ? ">" : "<",
+                  icon: featureKind === "stairs_down" ? ">" : featureKind === "stairs_up" ? "<" : "^",
                   kind: "goto_feature",
                   featureKind,
                 });
@@ -3401,6 +3401,7 @@ function showDungeonAtlasModal(): void {
             };
             if (lv.features.includes("Stairs Down")) quickGo("Go Down", "stairs_down");
             if (lv.features.includes("Stairs Up")) quickGo("Go Up", "stairs_up");
+            if (lv.features.includes("Magic Portal")) quickGo("Go to Portal", "magic_portal");
           }
 
           card.appendChild(row);

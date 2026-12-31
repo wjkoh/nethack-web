@@ -3540,4 +3540,43 @@ assert.ok(
   );
 }
 
+// 169. A* auto-travel avoids level teleporters, magic portals, and anti-magic fields unless explicitly targeted + Atlas Go to Portal (Sprint 53/54 QA)
+{
+  const hazardMeta = {
+    tileW: 24,
+    tileH: 24,
+    tiles: {
+      1300: { name: "floor of a room", sheet: "other" },
+      1301: { name: "level teleporter", sheet: "other" },
+      1302: { name: "magic portal", sheet: "other" },
+      1303: { name: "anti-magic field", sheet: "other" },
+    },
+  } as unknown as Parameters<typeof isCellWalkable>[1];
+  const makeCell = (x: number, y: number, fgTile: number): MapCell => ({
+    x,
+    y,
+    fgTile,
+    bgTile: WEB_TILE_NONE,
+    ttyChar: 46,
+    color: 7,
+    mgFlags: 0,
+    seen: true,
+    visible: true,
+  });
+  assert.equal(isCellWalkable(makeCell(5, 5, 1301), hazardMeta, false), false, "Must avoid level teleporter on transit");
+  assert.equal(isCellWalkable(makeCell(5, 5, 1301), hazardMeta, true), true, "Must allow level teleporter when explicitly targeted");
+  assert.equal(isCellWalkable(makeCell(6, 5, 1302), hazardMeta, false), false, "Must avoid magic portal on transit");
+  assert.equal(isCellWalkable(makeCell(6, 5, 1302), hazardMeta, true), true, "Must allow magic portal when explicitly targeted via Atlas Go to Portal");
+  assert.equal(isCellWalkable(makeCell(7, 5, 1303), hazardMeta, false), false, "Must avoid anti-magic field on transit");
+
+  const grid: MapCell[] = [];
+  for (let y = 0; y < MAP_ROWS; y++) {
+    for (let x = 0; x < MAP_COLS; x++) {
+      grid.push(makeCell(x, y, x === 12 && y === 8 ? 1302 : 1300));
+    }
+  }
+  const portal = findNearestSeenFeature(grid, { x: 10, y: 8 }, hazardMeta, "magic_portal");
+  assert.deepEqual(portal, { x: 12, y: 8 }, "findNearestSeenFeature must locate Magic Portal");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

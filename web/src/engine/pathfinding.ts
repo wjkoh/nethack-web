@@ -195,9 +195,12 @@ export function isCellWalkable(
     if (n.includes("closed door")) {
       return allowGoal;
     }
-    // Avoid walking across known traps or gas/vapor clouds during auto-travel unless explicitly clicked as goal
+    // Avoid walking across known traps, portals, level teleporters, or gas/vapor clouds during auto-travel unless explicitly clicked as goal
     if (
       (tMeta.sheet === "other" && n.includes("trap")) ||
+      n === "level teleporter" ||
+      n === "magic portal" ||
+      n === "anti-magic field" ||
       n === "pit" ||
       n === "spiked pit" ||
       n === "hole" ||
@@ -550,10 +553,10 @@ export function findAutoExploreTarget(
   return null;
 }
 
-export type NotableFeatureKind = "stairs_down" | "stairs_up" | "altar" | "fountain";
+export type NotableFeatureKind = "stairs_down" | "stairs_up" | "altar" | "fountain" | "magic_portal";
 
 /**
- * Find the nearest explored tile matching a notable dungeon feature (e.g. stairs down/up, altar, fountain).
+ * Find the nearest explored tile matching a notable dungeon feature (e.g. stairs down/up, altar, fountain, magic portal).
  */
 export function findNearestSeenFeature(
   cells: ReadonlyArray<MapCell>,
@@ -566,6 +569,7 @@ export function findNearestSeenFeature(
     if (kind === "stairs_up") return name.includes("staircase up") || name.includes("ladder up");
     if (kind === "altar") return name === "altar";
     if (kind === "fountain") return name === "fountain";
+    if (kind === "magic_portal") return name.includes("magic portal");
     return false;
   };
   let best: GridPoint | null = null;
