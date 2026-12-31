@@ -3313,6 +3313,10 @@ assert.ok(
   assert.ok(mainSrc.includes("const floorListCapped = session.floorItems.length >= 12;"), "Floor bar must detect 12-item telemetry cap");
   const htmlSrc = fs.readFileSync(nodePath.resolve("web/index.html"), "utf8");
   assert.ok(htmlSrc.includes('rel="icon"'), "index.html must include inline favicon to avoid /favicon.ico 404 console errors");
+  assert.ok(
+    mainSrc.includes("const standaloneModal = modalVisible && (!session.currentReq || session.currentReq.reqType === WEB_REQ.POSKEY);"),
+    "Escape inside focused standalone modal inputs (e.g. Dungeon Atlas Stash Search) must dismiss the modal"
+  );
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

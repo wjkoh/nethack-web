@@ -5937,8 +5937,16 @@ minimapCanvas.addEventListener("click", (e) => {
 window.addEventListener("keydown", (e) => {
   const inInput = (e.target as HTMLElement)?.tagName === "INPUT";
   if (inInput) {
-    // Allow Tab/Arrow cycling inside Start Modal even when hero name input is focused
+    // Allow Escape / Tab / Arrow cycling inside standalone UI modals (Start, Dungeon Atlas Stash Search, etc.)
     const modalVisible = !modalBackdropEl.classList.contains("hidden");
+    const standaloneModal = modalVisible && (!session.currentReq || session.currentReq.reqType === WEB_REQ.POSKEY);
+    if (standaloneModal && e.key === "Escape") {
+      e.preventDefault();
+      const replayDone = modalCardEl.querySelector<HTMLButtonElement>("#btn-replay-done");
+      if (replayDone) replayDone.click();
+      else if (session.running) hideModal();
+      return;
+    }
     if (modalVisible && !session.currentReq && (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp")) {
       e.preventDefault();
       (e.target as HTMLInputElement).blur();
