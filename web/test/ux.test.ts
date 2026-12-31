@@ -3375,4 +3375,37 @@ assert.ok(
   assert.equal(ynChoiceLabel("n", "What do you want to do with the chest?"), "Next Container");
 }
 
+// 163. Corner-clamped world bubbles never overlap each other + NPC potion/weld chatter suppressed + no double-plus overflow (Sprint 45 QA)
+{
+  const minimapRect = { left: 1008, top: 12, right: 1268, bottom: 132 };
+  const resolved = resolveBubbleCollisions(
+    [
+      { id: 1, x: 1040, y: 80, w: 260, h: 42, priority: 3, bornAt: 2000 },
+      { id: 2, x: 1040, y: 82, w: 260, h: 42, priority: 2, bornAt: 1900 },
+    ],
+    56,
+    8,
+    [minimapRect],
+    1280
+  );
+  const a = resolved.get(1)!;
+  const b = resolved.get(2)!;
+  const overlapX = Math.min(a.x + 130, b.x + 130) - Math.max(a.x - 130, b.x - 130);
+  const overlapY = Math.min(a.y, b.y) - Math.max(a.y - 42, b.y - 42);
+  assert.ok(!(overlapX > 0 && overlapY > 0), `Two top-right bubbles must never overlap: a=(${a.x},${a.y}) b=(${b.x},${b.y})`);
+
+  const fakeSession = {
+    heroX: 16,
+    heroY: 9,
+    levelEpoch: 25,
+    cells: [],
+    getCell: () => undefined,
+  } as unknown as Parameters<typeof classifyMessageToWorldBubble>[1];
+  assert.equal(classifyMessageToWorldBubble("The mace welds itself to the sergeant's hand!", fakeSession, 1000), null);
+  assert.equal(classifyMessageToWorldBubble("The umber hulk hurls a potion called sleeping!", fakeSession, 1000), null);
+
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(!mainSrc.includes('`+${items.length - maxPreview}+ more`'), "Floor bar overflow must not display double-plus '+10+ more'");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

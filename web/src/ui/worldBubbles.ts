@@ -212,6 +212,17 @@ export function resolveBubbleCollisions(
       }
     }
 
+    // Final safety pass: if pushing clear of a corner HUD panel landed on an already-placed bubble,
+    // step cleanly below the colliding bubble so two bubbles never overlap visually.
+    for (let fGuard = 0; fGuard < 6; fGuard++) {
+      const curLeft = cx - box.w / 2;
+      const curRight = cx + box.w / 2;
+      const curTop = bottom - box.h;
+      const blocker = placed.find((p) => overlapsRect(curLeft, curTop, curRight, bottom, p));
+      if (!blocker) break;
+      bottom = blocker.bottom + gapPx + box.h;
+    }
+
     const finalLeft = cx - box.w / 2;
     const finalRight = cx + box.w / 2;
     placed.push({ left: finalLeft, right: finalRight, top: bottom - box.h, bottom });
@@ -310,6 +321,9 @@ export function classifyMessageToWorldBubble(
     /^the .+ (?:just )?misses!?$/i.test(trimmed) ||
     /^the .+ (?:swings|thrusts|slashes|stabs|strikes|bashes|clubs|whips|hacks) (?:his|her|its|their) /i.test(trimmed) ||
     /^the .+ moves (?:the|a|an) .+ out of (?:its|his|her|their) way!?$/i.test(trimmed) ||
+    /^the .+ hurls a potion /i.test(trimmed) ||
+    /^the potion .* misses (?:the|a|an) /i.test(trimmed) ||
+    /^the .+ welds itself to (?:the|a|an) /i.test(trimmed) ||
     /^a mysterious force prevents (?:the|a|an) .+ from teleporting!?$/i.test(trimmed)
   ) {
     return null;

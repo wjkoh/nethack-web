@@ -3014,7 +3014,7 @@ function renderFloorContextBar(): void {
       const more = document.createElement("span");
       more.className = itemClickEntry ? "floor-more-pill clickable" : "floor-more-pill";
       more.textContent = floorListCapped
-        ? `+${items.length - maxPreview}+ more`
+        ? `${items.length - maxPreview}+ more`
         : `+${items.length - maxPreview} more`;
       if (itemClickEntry) {
         more.title = itemClickEntry.label;
