@@ -3319,4 +3319,29 @@ assert.ok(
   );
 }
 
+// 160. Floating world bubbles clear top-right #minimap-panel and suppress routine NPC weapon-swing chatter (Sprint 40 QA)
+{
+  const minimapRect = { left: 1008, top: 12, right: 1268, bottom: 132 };
+  const resolved = resolveBubbleCollisions(
+    [{ id: 1, x: 1120, y: 90, w: 220, h: 36, priority: 2, bornAt: 1000 }],
+    56,
+    8,
+    [minimapRect],
+    1280
+  );
+  const p = resolved.get(1)!;
+  const clearOfMinimap = p.x + 110 <= minimapRect.left || p.y - 36 >= minimapRect.bottom;
+  assert.ok(clearOfMinimap, `Bubble at (${p.x}, ${p.y}) must stay clear of top-right minimap`);
+
+  const fakeSession = {
+    heroX: 16,
+    heroY: 9,
+    levelEpoch: 25,
+    cells: [],
+    getCell: () => undefined,
+  } as unknown as Parameters<typeof classifyMessageToWorldBubble>[1];
+  assert.equal(classifyMessageToWorldBubble("The sergeant swings her mace.", fakeSession, 1000), null);
+  assert.equal(classifyMessageToWorldBubble("The soldier thrusts her short sword.", fakeSession, 1000), null);
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

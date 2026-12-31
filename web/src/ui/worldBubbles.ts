@@ -121,12 +121,17 @@ export function resolveBubbleCollisions(
       for (const r of blockedRects) {
         if (!overlapsRect(left, top, right, bottom, r)) continue;
         const rightCx = r.right + gapPx + box.w / 2;
+        const leftCx = r.left - gapPx - box.w / 2;
         const canGoRight = rightCx + box.w / 2 <= viewportWidth - 12;
+        const canGoLeft = leftCx - box.w / 2 >= 12;
         const downBottom = r.bottom + gapPx + box.h;
-        const dx = canGoRight ? Math.abs(rightCx - cx) : Number.POSITIVE_INFINITY;
+        const dxRight = canGoRight ? Math.abs(rightCx - cx) : Number.POSITIVE_INFINITY;
+        const dxLeft = canGoLeft ? Math.abs(leftCx - cx) : Number.POSITIVE_INFINITY;
         const dy = Math.abs(downBottom - bottom);
-        if (canGoRight && dx <= dy) {
+        if (dxRight <= dxLeft && dxRight <= dy && canGoRight) {
           cx = rightCx;
+        } else if (dxLeft <= dy && canGoLeft) {
+          cx = leftCx;
         } else {
           bottom = downBottom;
         }
@@ -188,15 +193,20 @@ export function resolveBubbleCollisions(
       }
     }
 
-    // Re-check blockedRects after minTopY clamp so upward nudges never push back behind #msg-panel
+    // Re-check blockedRects after minTopY clamp so upward nudges never push back behind #msg-panel or #minimap-panel
     for (const r of blockedRects) {
       const curLeft = cx - box.w / 2;
       const curRight = cx + box.w / 2;
       const top = bottom - box.h;
       if (!overlapsRect(curLeft, top, curRight, bottom, r)) continue;
       const rightCx = r.right + gapPx + box.w / 2;
-      if (rightCx + box.w / 2 <= viewportWidth - 12) {
+      const leftCx = r.left - gapPx - box.w / 2;
+      const canGoRight = rightCx + box.w / 2 <= viewportWidth - 12;
+      const canGoLeft = leftCx - box.w / 2 >= 12;
+      if (canGoRight && (!canGoLeft || Math.abs(rightCx - cx) <= Math.abs(leftCx - cx))) {
         cx = rightCx;
+      } else if (canGoLeft) {
+        cx = leftCx;
       } else {
         bottom = r.bottom + gapPx + box.h;
       }
@@ -293,11 +303,12 @@ export function classifyMessageToWorldBubble(
   });
 
   // Suppress low-signal routine chatter now that Event Chronicle is open by default:
-  // floating MISS! / -N canvas callouts handle misses, and monster floor pickups,
+  // floating MISS! / -N canvas callouts handle misses & swings, and monster floor pickups,
   // NPC-vs-NPC shoving, and off-screen monster teleport blocks stay in the log.
   if (
     /^the .+ (?:picks up|drops|wields|puts on|takes off) /i.test(trimmed) ||
     /^the .+ (?:just )?misses!?$/i.test(trimmed) ||
+    /^the .+ (?:swings|thrusts|slashes|stabs|strikes|bashes|clubs|whips|hacks) (?:his|her|its|their) /i.test(trimmed) ||
     /^the .+ moves (?:the|a|an) .+ out of (?:its|his|her|their) way!?$/i.test(trimmed) ||
     /^a mysterious force prevents (?:the|a|an) .+ from teleporting!?$/i.test(trimmed)
   ) {

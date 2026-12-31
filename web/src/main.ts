@@ -1820,10 +1820,17 @@ function syncWorldBubbles(nowMs: number): void {
     });
   }
 
-  // Resolve real 2D AABB collisions so bubbles never overlap each other or hide behind open #msg-panel
+  // Resolve real 2D AABB collisions so bubbles never overlap each other or hide behind #msg-panel / #minimap-panel
   const blockedRects: Array<{ left: number; top: number; right: number; bottom: number }> = [];
   if (!msgPanelEl.classList.contains("hidden")) {
     const r = msgPanelEl.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      blockedRects.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+    }
+  }
+  const minimapPanelEl = document.getElementById("minimap-panel");
+  if (minimapPanelEl && !minimapPanelEl.classList.contains("hidden")) {
+    const r = minimapPanelEl.getBoundingClientRect();
     if (r.width > 0 && r.height > 0) {
       blockedRects.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
     }
