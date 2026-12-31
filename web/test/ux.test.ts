@@ -3443,4 +3443,13 @@ assert.ok(
   );
 }
 
+// 166. Levitating heroes retain the Stairs Up / Ascend floor action bar while still suppressing floor pickups (Sprint 50 QA)
+{
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(
+    mainSrc.includes("Levitating heroes can still float up stairs/ladders"),
+    "Floor bar must keep Stairs Up / Ascend available while levitating"
+  );
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

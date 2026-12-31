@@ -2388,7 +2388,15 @@ function renderFloorContextBar(): void {
   const levitating = isHeroLevitating(session.condMask);
 
   if (levitating) {
-    // Levitating heroes cannot reach stairs, fountains, altars, sinks, thrones, headstones, or floor items.
+    // Levitating heroes can still float up stairs/ladders ('<'), though not descend ('>') or reach floor items.
+    if ((ttyp === TERRAIN_TYP.STAIRS || ttyp === TERRAIN_TYP.LADDER) && (tflags & LADDER_FLAG.UP) !== 0) {
+      featureLabel = ttyp === TERRAIN_TYP.LADDER ? "Ladder Up" : "Stairs Up";
+      featureButtons.push({
+        label: "Ascend",
+        primary: true,
+        act: { id: "asc", label: "Ascend", icon: "<", kind: "keys", keys: "<" },
+      });
+    }
   } else if (ttyp === TERRAIN_TYP.STAIRS || ttyp === TERRAIN_TYP.LADDER) {
     const isUp = (tflags & LADDER_FLAG.UP) !== 0;
     const isDown = (tflags & LADDER_FLAG.DOWN) !== 0;
