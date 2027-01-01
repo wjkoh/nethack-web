@@ -3686,4 +3686,15 @@ assert.ok(
   );
 }
 
+// 173. WebGL2 overlay hit-flashes and search pulses guard against rAF timestamp skew so ctx.arc never throws negative-radius IndexSizeError (Sprint 63 QA)
+{
+  const glSrc = fs.readFileSync(nodePath.resolve("web/src/render/webgl2.ts"), "utf8");
+  assert.ok(glSrc.includes("if (nowMs < hf.bornAt) continue;"), "hitFlashes must skip frames before bornAt");
+  assert.ok(glSrc.includes("if (nowMs < sp.bornAt) continue;"), "searchPulses must skip frames before bornAt");
+  assert.ok(
+    glSrc.includes("const rad = Math.max(1, tilePx * (0.35 + age * 1.85));"),
+    "searchPulses must clamp arc radius to >= 1"
+  );
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

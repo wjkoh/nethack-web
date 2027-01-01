@@ -1430,19 +1430,21 @@ export class WebGL2DungeonRenderer {
     // Crisp white hit-flash impact flares over damaged monsters
     for (let i = this.hitFlashes.length - 1; i >= 0; i--) {
       const hf = this.hitFlashes[i];
-      const age = (nowMs - hf.bornAt) / hf.durationMs;
+      if (nowMs < hf.bornAt) continue;
+      const age = Math.max(0, (nowMs - hf.bornAt) / Math.max(1, hf.durationMs));
       if (age >= 1) {
         this.hitFlashes.splice(i, 1);
         continue;
       }
       const cx = (hf.x - camLeft + 0.5) * tilePx;
       const cy = (hf.y - camTop + 0.5) * tilePx;
+      const rad = Math.max(1, tilePx * (0.36 + age * 0.12));
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = (1 - age) * 0.82;
+      ctx.globalAlpha = Math.max(0, (1 - age) * 0.82);
       ctx.fillStyle = "#ffffff";
       ctx.beginPath();
-      ctx.arc(cx, cy, tilePx * (0.36 + age * 0.12), 0, Math.PI * 2);
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -1450,16 +1452,17 @@ export class WebGL2DungeonRenderer {
     // Expanding cyan radar sonar pulse on r / Search
     for (let i = this.searchPulses.length - 1; i >= 0; i--) {
       const sp = this.searchPulses[i];
-      const age = (nowMs - sp.bornAt) / sp.durationMs;
+      if (nowMs < sp.bornAt) continue;
+      const age = Math.max(0, (nowMs - sp.bornAt) / Math.max(1, sp.durationMs));
       if (age >= 1) {
         this.searchPulses.splice(i, 1);
         continue;
       }
       const cx = (sp.x - camLeft + 0.5) * tilePx;
       const cy = (sp.y - camTop + 0.5) * tilePx;
-      const rad = tilePx * (0.35 + age * 1.85);
+      const rad = Math.max(1, tilePx * (0.35 + age * 1.85));
       ctx.save();
-      ctx.globalAlpha = (1 - age) * 0.72;
+      ctx.globalAlpha = Math.max(0, (1 - age) * 0.72);
       ctx.strokeStyle = "#4cecff";
       ctx.lineWidth = Math.max(2, tilePx * 0.065 * (1 - age * 0.5));
       ctx.beginPath();
