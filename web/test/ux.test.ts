@@ -84,6 +84,7 @@ import {
 } from "../src/ui/inventory.ts";
 import {
   classifyMessageToWorldBubble,
+  coalesceCombatBubble,
   computeBubbleLiftMult,
   computeHeroBubbleLiftMult,
   computeMonsterHudAnchor,
@@ -144,7 +145,14 @@ import {
   isMaskedTrapCell,
   traceLineOfFire,
 } from "../src/ui/tacticalOverlays.ts";
-import { checkMapClickHazard, getMonsterThreatProfile } from "../src/ui/threatGuide.ts";
+import {
+  buildVisibleHostileChips,
+  checkItemActionSafety,
+  checkMapClickHazard,
+  checkPrayerSafety,
+  getMonsterThreatProfile,
+} from "../src/ui/threatGuide.ts";
+import { isImeComposingCommit, resolveEffectiveKey } from "../src/ui/keyboardIme.ts";
 import { deducePriceCandidates } from "../src/ui/priceId.ts";
 import { buildHeroEquipmentSlots, inferObservedIntrinsics } from "../src/ui/heroSheet.ts";
 import {
@@ -2964,7 +2972,7 @@ assert.ok(
 // 138. Modern mode binds `/` alongside `Q` to open the Dungeon Actions command palette (while Classic preserves `/`)
 {
   const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
-  assert.ok(mainSrc.includes('if (low === "q" || e.key === "/")'), "Modern mode must open Actions palette on `/`");
+  assert.ok(mainSrc.includes('if (low === "q" || key === "/")'), "Modern mode must open Actions palette on `/`");
 }
 
 // 139. Item-labeling GETLIN modals render recent Event Chronicle lines for naming context
@@ -3263,7 +3271,7 @@ assert.ok(
   const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
   assert.ok(mainSrc.includes('window.addEventListener("pagehide", () => session.stop())'), "pagehide must terminate blocked WASM worker cleanly");
   assert.ok(mainSrc.includes('window.addEventListener("beforeunload", () => session.stop())'), "beforeunload must terminate blocked WASM worker cleanly");
-  assert.ok(mainSrc.includes('(controlMode === "classic" || e.key === "-")'), "'-' fingertip/bare-hands shortcut must work in Modern SELECT_MENU");
+  assert.ok(mainSrc.includes('(controlMode === "classic" || key === "-")'), "'-' fingertip/bare-hands shortcut must work in Modern SELECT_MENU");
 }
 
 // 156. Hero Gear Paperdoll recognizes left/right rings regardless of "hand" vs "finger" suffix (Sprint 33 QA)
@@ -3737,6 +3745,132 @@ assert.ok(
     flags: 0,
   });
   assert.equal(waterSnap.seenCells[0].water, true, "Visible snapshot must mark hero tile as water when heroTerrain is MOAT");
+}
+
+// 175. Physical-key fallback (e.code) maps Korean IME "ㄹ" / "Process" cleanly and guards text-input IME composition
+{
+  const krF = resolveEffectiveKey({ key: "ㄹ", code: "KeyF", shiftKey: false });
+  assert.deepEqual(krF, { key: "f", mappedFromIme: true, isNonAscii: true });
+
+  const macProcShiftR = resolveEffectiveKey({ key: "Process", code: "KeyR", shiftKey: true, isComposing: true });
+  assert.deepEqual(macProcShiftR, { key: "R", mappedFromIme: true, isNonAscii: true });
+
+  const macProcSlash = resolveEffectiveKey({ key: "Process", code: "Slash", shiftKey: false });
+  assert.deepEqual(macProcSlash, { key: "/", mappedFromIme: true, isNonAscii: true });
+
+  const macProcQuest = resolveEffectiveKey({ key: "Process", code: "Slash", shiftKey: true });
+  assert.deepEqual(macProcQuest, { key: "?", mappedFromIme: true, isNonAscii: true });
+
+  const unmappedKr = resolveEffectiveKey({ key: "ㄹ" });
+  assert.deepEqual(unmappedKr, { key: "ㄹ", mappedFromIme: false, isNonAscii: true });
+
+  const normalW = resolveEffectiveKey({ key: "w", code: "KeyW" });
+  assert.deepEqual(normalW, { key: "w", mappedFromIme: false, isNonAscii: false });
+
+  assert.equal(isImeComposingCommit({ key: "Enter", isComposing: true }), true);
+  assert.equal(isImeComposingCommit({ key: "Process", keyCode: 229 }), true);
+  assert.equal(isImeComposingCommit({ key: "Enter", isComposing: false, keyCode: 13 }), false);
+
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(mainSrc.includes("resolveEffectiveKey(e)"), "Global keydown handler must resolve IME physical keys");
+  assert.ok(mainSrc.includes("is not bound in Modern mode"), "Unbound keys in Modern mode must emit a helpful bubble instead of silently failing");
+}
+
+// 176. Safety guardrails protect against cursed Bag of Holding, BoH implosion items, cursed gear, and praying in Gehennom
+{
+  const cursedBoH = checkItemActionSafety("Open / Loot", "a cursed bag of holding");
+  assert.ok(cursedBoH && /Cursed Bag of Holding/i.test(cursedBoH.title), "Opening cursed BoH must warn");
+
+  const bohCancel = checkItemActionSafety("put in", "a wand of cancellation (0:3)", { isBagOfHoldingPut: true });
+  assert.ok(bohCancel && /Explosion/i.test(bohCancel.title), "Putting Wand of Cancellation into BoH must warn");
+
+  const bohNested = checkItemActionSafety("put in", "an uncursed bag of tricks", { isBagOfHoldingPut: true });
+  assert.ok(bohNested && /Explosion/i.test(bohNested.title), "Putting Bag of Tricks into BoH must warn");
+
+  const safePut = checkItemActionSafety("put in", "a food ration", { isBagOfHoldingPut: true });
+  assert.equal(safePut, null, "Putting normal food into BoH must not warn");
+
+  const cursedRing = checkItemActionSafety("Put On", "a cursed ring of levitation");
+  assert.ok(cursedRing && /Equip Cursed Item/i.test(cursedRing.title), "Putting on known-cursed ring must warn");
+
+  const uncursedRing = checkItemActionSafety("Put On", "an uncursed ring of levitation");
+  assert.equal(uncursedRing, null, "Putting on uncursed ring must not warn");
+
+  assert.ok(checkPrayerSafety("Dlvl:47"), "Praying on Dlvl:47 must warn");
+  assert.ok(checkPrayerSafety("Dlvl:26"), "Praying on Dlvl:26 (Valley) must warn");
+  assert.ok(checkPrayerSafety("Moloch's Sanctum"), "Praying in Sanctum must warn");
+  assert.equal(checkPrayerSafety("Dlvl:16"), null, "Praying on Dlvl:16 Tyr Altar must not warn");
+  assert.equal(checkPrayerSafety("Dlvl:25"), null, "Praying in Castle (Dlvl:25) must not warn");
+}
+
+// 177. Visible Hostiles Threat Strip strictly excludes unseen monsters, pets, and peaceful NPCs while sorting lethal/adjacent threats first
+{
+  const grid = makeGrid();
+  grid[10 * MAP_COLS + 11].seen = true;
+  grid[10 * MAP_COLS + 11].visible = true;
+  grid[10 * MAP_COLS + 11].fgTile = 42;
+  grid[10 * MAP_COLS + 14].seen = true;
+  grid[10 * MAP_COLS + 14].visible = true;
+  grid[10 * MAP_COLS + 14].fgTile = 99;
+  // Unseen cell at (15, 10) must NEVER leak
+  grid[10 * MAP_COLS + 15].seen = false;
+  grid[10 * MAP_COLS + 15].visible = false;
+
+  const chips = buildVisibleHostileChips(
+    [
+      { m_id: 1, x: 11, y: 10, hp: 50, hpmax: 80, flags: 0, name: "balrog" },
+      { m_id: 2, x: 14, y: 10, hp: 70, hpmax: 70, flags: 0, name: "Wizard of Yendor" },
+      { m_id: 3, x: 15, y: 10, hp: 90, hpmax: 90, flags: 0, name: "High Priest of Moloch" },
+      { m_id: 4, x: 11, y: 10, hp: 30, hpmax: 30, flags: WEB_MON.TAME, name: "large dog" },
+      { m_id: 5, x: 11, y: 10, hp: 60, hpmax: 60, flags: WEB_MON.PEACEFUL, name: "shopkeeper" },
+    ],
+    grid,
+    10,
+    10,
+    4
+  );
+  assert.equal(chips.length, 2, "Only visible hostile monsters may appear in threat strip");
+  assert.equal(chips[0].name, "Balrog", "Adjacent hostile must sort first");
+  assert.equal(chips[1].name, "Wizard Of Yendor");
+  assert.equal(chips[1].severity, "lethal", "Wizard of Yendor must be tagged lethal");
+}
+
+// 178. Same-turn combat bubble coalescing merges repeated hits into ×N and stacks 2 distinct combat lines cleanly
+{
+  const b1 = {
+    id: 1,
+    wx: 12,
+    wy: 8,
+    anchorKey: "12,8",
+    priority: 3,
+    text: "You hit the balrog!",
+    tone: "combat" as const,
+    bornAt: 1000,
+    durationMs: 2600,
+  };
+  const b2 = { ...b1, id: 2, bornAt: 1120 };
+  assert.equal(coalesceCombatBubble(b1, b2), true);
+  assert.equal(b1.text, "You hit the balrog! ×2");
+
+  const b3 = { ...b1, id: 3, text: "The balrog slashes!", bornAt: 1240 };
+  assert.equal(coalesceCombatBubble(b1, b3), true);
+  assert.equal(b1.text, "You hit the balrog! ×2\nThe balrog slashes!");
+
+  const b4 = { ...b1, id: 4, text: "You miss the balrog.", bornAt: 1300 };
+  assert.equal(coalesceCombatBubble(b1, b4), false, "Should cap combat coalescing at 2 lines");
+}
+
+// 179. Floor bar pins structural features (Stairs/Altar/Fountain) ahead of floor loot and promotes Offer Corpse for carried corpses
+{
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(
+    mainSrc.includes("const hasCarriedCorpse = invItems.some((it) => /\\bcorpse\\b/i.test(it.text));"),
+    "Altar floor bar must detect carried corpses for one-click Offer Corpse"
+  );
+  assert.ok(
+    mainSrc.includes("espVignetteEl.classList.toggle"),
+    "Blind/ESP state must drive #esp-vignette visual indicator"
+  );
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

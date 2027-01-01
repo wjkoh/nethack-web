@@ -96,6 +96,7 @@ import {
 } from "./ui/inventory";
 import {
   classifyMessageToWorldBubble,
+  coalesceCombatBubble,
   computeBubbleLiftMult,
   describeMovementRestriction,
   describeSilentZapOutcome,
@@ -163,7 +164,15 @@ import {
   classifyCellHazard,
   traceLineOfFire,
 } from "./ui/tacticalOverlays";
-import { checkMapClickHazard, getMonsterThreatProfile, type MisclickWarning } from "./ui/threatGuide";
+import {
+  buildVisibleHostileChips,
+  checkItemActionSafety,
+  checkMapClickHazard,
+  checkPrayerSafety,
+  getMonsterThreatProfile,
+  type MisclickWarning,
+} from "./ui/threatGuide";
+import { isImeComposingCommit, resolveEffectiveKey } from "./ui/keyboardIme";
 import { deducePriceCandidates } from "./ui/priceId";
 import { buildHeroEquipmentSlots, compactGearDisplayName, inferObservedIntrinsics } from "./ui/heroSheet";
 import {
@@ -197,6 +206,8 @@ const minimapCtx = minimapCanvas.getContext("2d")!;
 
 const worldBubblesEl = document.getElementById("world-bubbles")!;
 const lowHpVignetteEl = document.getElementById("low-hp-vignette")!;
+const espVignetteEl = document.getElementById("esp-vignette")!;
+const threatStripEl = document.getElementById("threat-strip")!;
 const contextBubbleEl = document.getElementById("context-bubble")!;
 const dirPadEl = document.getElementById("dir-pad")!;
 const msgPanelEl = document.getElementById("msg-panel")!;
@@ -917,6 +928,15 @@ const session = new NetHackBrowserSession({
       const existingIdx = worldBubbles.findIndex((b) => b.anchorKey === bubble.anchorKey);
       if (existingIdx !== -1) {
         const prev = worldBubbles[existingIdx];
+        if (coalesceCombatBubble(prev, bubble)) {
+          const prevEl = bubbleDomMap.get(prev.id);
+          if (prevEl) {
+            const span = prevEl.querySelector("span");
+            if (span) span.textContent = prev.text;
+          }
+          syncWorldBubbles(now);
+          return;
+        }
         if (now - prev.bornAt < 250 && !prev.text.includes(bubble.text)) {
           // When NetHack prints "Something is engraved here on the floor." immediately before
           // 'You read: "..."', replace the boilerplate preamble with the actual engraving text.
@@ -1510,6 +1530,16 @@ function executeContextAction(act: ContextAction): void {
   }
 
   if (act.kind === "extcmd" && act.extcmd) {
+    if (act.extcmd === "pray") {
+      const prayerWarn = checkPrayerSafety(session.getStatusStr(BL_FIELD.LEVELDESC, ""));
+      if (prayerWarn) {
+        showMisclickConfirmModal(prayerWarn, () => {
+          actionQueue.push({ type: "extcmd", name: "pray", thenDir: act.dirKey });
+          pumpActionQueue();
+        });
+        return;
+      }
+    }
     actionQueue.push({ type: "extcmd", name: act.extcmd, thenDir: act.dirKey });
     pumpActionQueue();
     return;
@@ -1850,6 +1880,12 @@ function syncWorldBubbles(nowMs: number): void {
   const minimapPanelEl = document.getElementById("minimap-panel");
   if (minimapPanelEl && !minimapPanelEl.classList.contains("hidden")) {
     const r = minimapPanelEl.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      blockedRects.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+    }
+  }
+  if (!threatStripEl.classList.contains("hidden")) {
+    const r = threatStripEl.getBoundingClientRect();
     if (r.width > 0 && r.height > 0) {
       blockedRects.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
     }
@@ -2227,17 +2263,25 @@ function renderInventoryDrawer(): void {
         vb.textContent = v.label;
         vb.onclick = (e) => {
           e.stopPropagation();
-          expandedInvSlot = null;
-          invDrawerEl.classList.add("hidden");
-          if (v.keys) {
-            executeContextAction({
-              id: `inv_${v.label}`,
-              label: v.label,
-              icon: "",
-              kind: "keys",
-              keys: v.keys,
-            });
+          const runVerb = () => {
+            expandedInvSlot = null;
+            invDrawerEl.classList.add("hidden");
+            if (v.keys) {
+              executeContextAction({
+                id: `inv_${v.label}`,
+                label: v.label,
+                icon: "",
+                kind: "keys",
+                keys: v.keys,
+              });
+            }
+          };
+          const safetyWarn = checkItemActionSafety(v.label, item.text);
+          if (safetyWarn) {
+            showMisclickConfirmModal(safetyWarn, runVerb);
+            return;
           }
+          runVerb();
         };
         verbs.appendChild(vb);
       }
@@ -2321,6 +2365,7 @@ function buildActionsDeck(): void {
 
 actionsFilterEl.addEventListener("input", () => buildActionsDeck());
 actionsFilterEl.addEventListener("keydown", (e) => {
+  if (isImeComposingCommit(e)) return;
   if (e.key === "Escape") {
     e.preventDefault();
     e.stopPropagation();
@@ -2420,6 +2465,7 @@ function renderFloorContextBar(): void {
       });
     }
   } else if (ttyp === TERRAIN_TYP.STAIRS || ttyp === TERRAIN_TYP.LADDER) {
+    prioritizeFeatureFirst = true;
     const isUp = (tflags & LADDER_FLAG.UP) !== 0;
     const isDown = (tflags & LADDER_FLAG.DOWN) !== 0;
     if (isUp) {
@@ -2439,6 +2485,7 @@ function renderFloorContextBar(): void {
       });
     }
   } else if (ttyp === TERRAIN_TYP.FOUNTAIN) {
+    prioritizeFeatureFirst = true;
     featureLabel = "Fountain";
     featureButtons.push(
       {
@@ -2456,12 +2503,13 @@ function renderFloorContextBar(): void {
       { label: "Dip", act: { id: "fdip", label: "Dip", icon: "!", kind: "extcmd", extcmd: "dip" } }
     );
   } else if (ttyp === TERRAIN_TYP.ALTAR) {
+    prioritizeFeatureFirst = true;
     featureLabel = describeAltar(tflags);
     const crossAligned = isCrossAlignedAltar(tflags, session.getStatusStr(BL_FIELD.ALIGN, ""));
-    // 3. Altar Sacrifice Priority: promote Offer Corpse ahead of Pray when a corpse lies on the altar
-    //    or whenever standing on a cross-aligned altar so Space never accidentally angers a rival deity.
-    if (containerInfo.hasCorpse) {
-      prioritizeFeatureFirst = true;
+    const hasCarriedCorpse = invItems.some((it) => /\bcorpse\b/i.test(it.text));
+    // 3. Altar Sacrifice Priority: promote Offer Corpse ahead of Pray when a corpse lies on the altar,
+    //    is carried in inventory, or whenever standing on a cross-aligned altar.
+    if (containerInfo.hasCorpse || hasCarriedCorpse) {
       featureButtons.push(
         {
           label: "Offer Corpse",
@@ -2472,7 +2520,7 @@ function renderFloorContextBar(): void {
             icon: "O",
             kind: "extcmd",
             extcmd: "offer",
-            ynAuto: { match: /sacrifice|offer.*corpse/i, key: "y" },
+            ynAuto: containerInfo.hasCorpse ? { match: /sacrifice|offer.*corpse/i, key: "y" } : undefined,
           },
         },
         { label: "Pray", act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } }
@@ -2489,6 +2537,7 @@ function renderFloorContextBar(): void {
       );
     }
   } else if (ttyp === TERRAIN_TYP.SINK) {
+    prioritizeFeatureFirst = true;
     featureLabel = "Sink";
     featureButtons.push({
       label: "Drink Sink",
@@ -2503,6 +2552,7 @@ function renderFloorContextBar(): void {
       },
     });
   } else if (ttyp === TERRAIN_TYP.THRONE) {
+    prioritizeFeatureFirst = true;
     featureLabel = "Opulent Throne";
     featureButtons.push({
       label: "Sit",
@@ -3164,6 +3214,7 @@ function renderHud(): void {
   }
 
   condPillsEl.innerHTML = "";
+  const isBlind = (session.condMask & 0x00000002) !== 0;
   for (const [bit, label] of BL_COND_NAMES) {
     if ((session.condMask & bit) !== 0) {
       const span = document.createElement("span");
@@ -3172,7 +3223,26 @@ function renderHud(): void {
       condPillsEl.appendChild(span);
     }
   }
+  espVignetteEl.classList.toggle("hidden", !(session.running && isBlind));
+  if (session.running && isBlind) {
+    const visibleHostiles = buildVisibleHostileChips(
+      session.monsters.values(),
+      session.cells,
+      session.heroX,
+      session.heroY,
+      1
+    );
+    if (visibleHostiles.length > 0) {
+      const espPill = document.createElement("span");
+      espPill.className = "cond-pill";
+      espPill.style.borderColor = "rgba(88, 208, 240, 0.7)";
+      espPill.style.color = "#a6ecff";
+      espPill.textContent = "ESP";
+      condPillsEl.appendChild(espPill);
+    }
+  }
 
+  renderThreatStrip();
   renderFloorContextBar();
   renderInventoryDrawer();
   if (!heroSheetEl.classList.contains("hidden")) {
@@ -3200,6 +3270,72 @@ function syncDungeonAtlasState(dlvl: string): void {
     lastAtlasSaveSig = sig;
     saveAtlasToStorage(dungeonAtlas);
   }
+}
+
+function renderThreatStrip(): void {
+  if (!session.running || replayPlaybackActive) {
+    threatStripEl.classList.add("hidden");
+    threatStripEl.innerHTML = "";
+    return;
+  }
+  const chips = buildVisibleHostileChips(
+    session.monsters.values(),
+    session.cells,
+    session.heroX,
+    session.heroY,
+    4
+  );
+  if (chips.length === 0) {
+    threatStripEl.classList.add("hidden");
+    threatStripEl.innerHTML = "";
+    return;
+  }
+  const meta = renderer.getAtlasMeta();
+  threatStripEl.innerHTML = "";
+  for (const ch of chips) {
+    const btn = document.createElement("button");
+    btn.className = `threat-chip sev-${ch.severity}`;
+    btn.title = directionPromptActive
+      ? `Aim toward ${ch.name}`
+      : `${ch.name} (${ch.dist} tiles away) — Click to act or inspect`;
+    if (ch.tileId !== WEB_TILE_NONE) {
+      btn.appendChild(makeTileSpriteEl(ch.tileId, meta));
+    }
+    const body = document.createElement("div");
+    body.className = "threat-chip-body";
+    const top = document.createElement("div");
+    top.className = "threat-chip-top";
+    const nm = document.createElement("span");
+    nm.className = "threat-chip-name";
+    nm.textContent = ch.name;
+    const dist = document.createElement("span");
+    dist.className = "threat-chip-dist";
+    dist.textContent = ch.dist === 1 ? "ADJ" : `${ch.dist}t`;
+    top.append(nm, dist);
+    body.appendChild(top);
+    if (ch.tag) {
+      const tag = document.createElement("span");
+      tag.className = "threat-chip-tag";
+      tag.textContent = ch.tag;
+      body.appendChild(tag);
+    }
+    if (ch.hpMax > 0) {
+      const tr = document.createElement("div");
+      tr.className = "threat-hp-track";
+      const fl = document.createElement("div");
+      fl.className = "threat-hp-fill";
+      fl.style.width = `${Math.max(4, Math.min(100, Math.round((ch.hp / ch.hpMax) * 100)))}%`;
+      tr.appendChild(fl);
+      body.appendChild(tr);
+    }
+    btn.appendChild(body);
+    btn.onclick = () => {
+      btn.blur();
+      handleSmartTileClick(ch.x, ch.y);
+    };
+    threatStripEl.appendChild(btn);
+  }
+  threatStripEl.classList.remove("hidden");
 }
 
 function renderHeroSheet(): void {
@@ -3261,6 +3397,15 @@ function renderHeroSheet(): void {
       nm.textContent = "Empty";
     }
     body.append(lbl, nm);
+    if (s.item && (s.item.parsed.buc === "blessed" || s.item.parsed.buc === "cursed")) {
+      const metaRow = document.createElement("div");
+      metaRow.className = "hero-gear-meta";
+      const pill = document.createElement("span");
+      pill.className = s.item.parsed.buc === "blessed" ? "pill pill-blessed" : "pill pill-cursed";
+      pill.textContent = s.item.parsed.buc === "blessed" ? "Blessed" : "Cursed";
+      metaRow.appendChild(pill);
+      body.appendChild(metaRow);
+    }
     card.appendChild(body);
     grid.appendChild(card);
   }
@@ -3679,7 +3824,26 @@ function renderPromptModal(req: InputRequest): void {
           : allItems;
         const candidates = shown.length > 0 ? shown : allItems;
 
-        const list = document.createElement("div");
+        const promptTitle = h.textContent || "";
+      const isBoHPrompt = /\bbag of holding\b/i.test(promptTitle);
+      const isCursedBoHPrompt = /\bcursed\b/i.test(promptTitle) && isBoHPrompt;
+      const isPutInPrompt = /\bput\b.*\bin\b/i.test(promptTitle);
+      const isTakeOutPrompt = /\btake\b.*\bout\b/i.test(promptTitle);
+      if (isCursedBoHPrompt || (isTakeOutPrompt && /\bcursed\b.*\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
+        const banner = document.createElement("div");
+        banner.className = "modal-safety-banner";
+        banner.textContent =
+          "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first.";
+        el.appendChild(banner);
+      } else if (isPutInPrompt && (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
+        const banner = document.createElement("div");
+        banner.className = "modal-safety-banner warn";
+        banner.textContent =
+          "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside.";
+        el.appendChild(banner);
+      }
+
+      const list = document.createElement("div");
         list.className = "menu-list";
         if (candidates.length === 0) {
           const empty = document.createElement("div");
@@ -4022,6 +4186,7 @@ function renderPromptModal(req: InputRequest): void {
       el.appendChild(actions);
 
       inp.onkeydown = (e) => {
+        if (isImeComposingCommit(e)) return;
         if (e.key === "Escape") {
           e.preventDefault();
           e.stopPropagation();
@@ -4084,6 +4249,25 @@ function renderPromptModal(req: InputRequest): void {
         cleanPrompt ||
         (isInvCategoryHdr ? "Inventory" : promotedTitle || (how === 0 ? "Dungeon Info" : "Choose an Option"));
       el.appendChild(h);
+
+      const promptTitle = h.textContent || "";
+      const isBoHPrompt = /\bbag of holding\b/i.test(promptTitle);
+      const isCursedBoHPrompt = /\bcursed\b/i.test(promptTitle) && isBoHPrompt;
+      const isPutInPrompt = /\bput\b.*\bin\b/i.test(promptTitle);
+      const isTakeOutPrompt = /\btake\b.*\bout\b/i.test(promptTitle);
+      if (isCursedBoHPrompt || (isTakeOutPrompt && /\bcursed\b.*\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
+        const banner = document.createElement("div");
+        banner.className = "modal-safety-banner";
+        banner.textContent =
+          "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first.";
+        el.appendChild(banner);
+      } else if (isPutInPrompt && (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
+        const banner = document.createElement("div");
+        banner.className = "modal-safety-banner warn";
+        banner.textContent =
+          "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside.";
+        el.appendChild(banner);
+      }
 
       const list = document.createElement("div");
       list.className = "menu-list";
@@ -4243,8 +4427,19 @@ function renderPromptModal(req: InputRequest): void {
           body.appendChild(title);
           btn.appendChild(body);
           btn.onclick = () => {
-            if (/^zap\b/i.test(entry.label)) markZapAttempt();
-            session.sendMenuSelection([{ id: entry.it.id, qty: -1 }]);
+            const doSelect = () => {
+              if (/^zap\b/i.test(entry.label)) markZapAttempt();
+              session.sendMenuSelection([{ id: entry.it.id, qty: -1 }]);
+            };
+            const safetyWarn = checkItemActionSafety(entry.label, h.textContent || "", {
+              isContainerTakeOut: /\btake\b.*\bout\b/i.test(entry.label),
+              containerText: h.textContent || "",
+            });
+            if (safetyWarn) {
+              showMisclickConfirmModal(safetyWarn, doSelect);
+              return;
+            }
+            doSelect();
           };
           return btn;
         };
@@ -4372,14 +4567,41 @@ function renderPromptModal(req: InputRequest): void {
               if (selectedIds.has(it.id)) {
                 selectedIds.delete(it.id);
                 btn.classList.remove("selected");
-              } else {
-                selectedIds.add(it.id);
-                btn.classList.add("selected");
+                syncConfirm();
+                return;
               }
+              const isBoHPut =
+                isPutInPrompt &&
+                (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")));
+              const warn = checkItemActionSafety("put in", it.text, { isBagOfHoldingPut: isBoHPut });
+              if (warn) {
+                showMisclickConfirmModal(warn, () => {
+                  selectedIds.add(it.id);
+                  btn.classList.add("selected");
+                  syncConfirm();
+                });
+                return;
+              }
+              selectedIds.add(it.id);
+              btn.classList.add("selected");
               syncConfirm();
             };
           } else {
-            btn.onclick = () => session.sendMenuSelection([{ id: it.id, qty: -1 }]);
+            btn.onclick = () => {
+              const isBoHPut =
+                isPutInPrompt &&
+                (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")));
+              const warn = checkItemActionSafety(
+                isPutInPrompt ? "put in" : isTakeOutPrompt ? "take out" : promptTitle,
+                it.text,
+                { isBagOfHoldingPut: isBoHPut }
+              );
+              if (warn) {
+                showMisclickConfirmModal(warn, () => session.sendMenuSelection([{ id: it.id, qty: -1 }]));
+                return;
+              }
+              session.sendMenuSelection([{ id: it.id, qty: -1 }]);
+            };
           }
           list.appendChild(btn);
         }
@@ -4580,7 +4802,26 @@ function renderPromptModal(req: InputRequest): void {
         tabs.append(btnRun, btnAll);
         el.appendChild(tabs);
 
-        const list = document.createElement("div");
+        const promptTitle = h.textContent || "";
+      const isBoHPrompt = /\bbag of holding\b/i.test(promptTitle);
+      const isCursedBoHPrompt = /\bcursed\b/i.test(promptTitle) && isBoHPrompt;
+      const isPutInPrompt = /\bput\b.*\bin\b/i.test(promptTitle);
+      const isTakeOutPrompt = /\btake\b.*\bout\b/i.test(promptTitle);
+      if (isCursedBoHPrompt || (isTakeOutPrompt && /\bcursed\b.*\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
+        const banner = document.createElement("div");
+        banner.className = "modal-safety-banner";
+        banner.textContent =
+          "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first.";
+        el.appendChild(banner);
+      } else if (isPutInPrompt && (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
+        const banner = document.createElement("div");
+        banner.className = "modal-safety-banner warn";
+        banner.textContent =
+          "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside.";
+        el.appendChild(banner);
+      }
+
+      const list = document.createElement("div");
         list.className = "menu-list";
         el.appendChild(list);
 
@@ -4638,7 +4879,26 @@ function renderPromptModal(req: InputRequest): void {
         };
         renderCodex();
       } else if (isItemListWindowTitle(parsed.title) && nonEmptyBody.length > 0) {
-        const list = document.createElement("div");
+        const promptTitle = h.textContent || "";
+      const isBoHPrompt = /\bbag of holding\b/i.test(promptTitle);
+      const isCursedBoHPrompt = /\bcursed\b/i.test(promptTitle) && isBoHPrompt;
+      const isPutInPrompt = /\bput\b.*\bin\b/i.test(promptTitle);
+      const isTakeOutPrompt = /\btake\b.*\bout\b/i.test(promptTitle);
+      if (isCursedBoHPrompt || (isTakeOutPrompt && /\bcursed\b.*\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
+        const banner = document.createElement("div");
+        banner.className = "modal-safety-banner";
+        banner.textContent =
+          "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first.";
+        el.appendChild(banner);
+      } else if (isPutInPrompt && (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
+        const banner = document.createElement("div");
+        banner.className = "modal-safety-banner warn";
+        banner.textContent =
+          "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside.";
+        el.appendChild(banner);
+      }
+
+      const list = document.createElement("div");
         list.className = "menu-list";
         for (const line of nonEmptyBody) {
           if (shouldHideTerminalHint(line)) continue;
@@ -5981,9 +6241,12 @@ minimapCanvas.addEventListener("click", (e) => {
 // Classic Keyboard + Mouse + Mobile Touch (Pinch-Zoom + Long-Press)
 // =========================================================================
 
+let lastUnboundKeyBubbleAt = 0;
+
 window.addEventListener("keydown", (e) => {
   const inInput = (e.target as HTMLElement)?.tagName === "INPUT";
   if (inInput) {
+    if (isImeComposingCommit(e)) return;
     // Allow Escape / Tab / Arrow cycling inside standalone UI modals (Start, Dungeon Atlas Stash Search, etc.)
     const modalVisible = !modalBackdropEl.classList.contains("hidden");
     const standaloneModal = modalVisible && (!session.currentReq || session.currentReq.reqType === WEB_REQ.POSKEY);
@@ -6085,6 +6348,10 @@ window.addEventListener("keydown", (e) => {
 
   if (!req) return;
 
+  // Resolve physical key fallback (e.code) when an OS IME (e.g. Korean 2-Set) emits "Process" or "ㄹ"
+  const effKey = resolveEffectiveKey(e);
+  const key = effKey.key;
+
   if (req.reqType === WEB_REQ.GETLIN) {
     const inp = modalCardEl.querySelector<HTMLInputElement>("input[type='text'], input:not([type])");
     if (e.key === "Escape") {
@@ -6167,8 +6434,8 @@ window.addEventListener("keydown", (e) => {
       return;
     }
     const menu = session.menus.get(req.arg0);
-    if ((controlMode === "classic" || e.key === "-") && menu && e.key.length === 1) {
-      const match = menu.items.find((it) => it.id !== 0 && it.accel === e.key.charCodeAt(0));
+    if ((controlMode === "classic" || key === "-") && menu && key.length === 1) {
+      const match = menu.items.find((it) => it.id !== 0 && it.accel === key.charCodeAt(0));
       if (match) {
         e.preventDefault();
         if (req.arg1 === 2) {
@@ -6187,7 +6454,7 @@ window.addEventListener("keydown", (e) => {
 
   if (req.reqType === WEB_REQ.YN) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === "Escape") {
+    if (key === "Escape") {
       e.preventDefault();
       pendingZapAttempt = null;
       session.sendKey("\x1b");
@@ -6199,15 +6466,15 @@ window.addEventListener("keydown", (e) => {
         ArrowLeft: "h", ArrowDown: "j", ArrowUp: "k", ArrowRight: "l",
         Home: "y", PageUp: "u", End: "b", PageDown: "n",
       };
-      if (dirArrows[e.key]) {
+      if (dirArrows[key]) {
         e.preventDefault();
-        armZapDirection(dirArrows[e.key]);
-        session.sendKey(dirArrows[e.key]);
+        armZapDirection(dirArrows[key]);
+        session.sendKey(dirArrows[key]);
         return;
       }
       if (controlMode === "modern") {
         const wasdDir: Record<string, string> = { w: "k", a: "h", s: "j", d: "l", " ": "." };
-        const mapped = wasdDir[e.key.toLowerCase()];
+        const mapped = wasdDir[key.toLowerCase()];
         if (mapped) {
           e.preventDefault();
           armZapDirection(mapped);
@@ -6218,14 +6485,14 @@ window.addEventListener("keydown", (e) => {
     }
     // Unified Tab / Arrows + Space / Enter navigation across ALL YN dialog buttons (choices, item fallback, counts)
     const ynAllBtns = getFocusableButtons(modalCardEl);
-    if (ynAllBtns.length > 0 && (e.key === "Tab" || e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    if (ynAllBtns.length > 0 && (key === "Tab" || key === "ArrowRight" || key === "ArrowLeft" || key === "ArrowDown" || key === "ArrowUp")) {
       e.preventDefault();
       const delta =
-        e.key === "ArrowLeft" || e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
+        key === "ArrowLeft" || key === "ArrowUp" || (key === "Tab" && e.shiftKey) ? -1 : 1;
       cycleContainerFocus(modalCardEl, delta);
       return;
     }
-    if ((e.key === "Enter" || e.key === " ") && ynAllBtns.length > 0) {
+    if ((key === "Enter" || key === " ") && ynAllBtns.length > 0) {
       e.preventDefault();
       const focused =
         modalCardEl.querySelector<HTMLButtonElement>("button.kbd-focus") ||
@@ -6235,16 +6502,16 @@ window.addEventListener("keydown", (e) => {
       return;
     }
     const defChar = req.arg0 ? String.fromCharCode(req.arg0) : "";
-    if ((e.key === "Enter" || e.key === " ") && defChar) {
+    if ((key === "Enter" || key === " ") && defChar) {
       e.preventDefault();
       session.sendKey(defChar);
       return;
     }
-    if (e.key.length === 1) {
+    if (key.length === 1) {
       const resp = req.str1 || "";
       if (resp.length > 0) {
         const hasUpper = /[A-Z]/.test(resp);
-        const k = hasUpper ? e.key : e.key.toLowerCase();
+        const k = hasUpper ? key : key.toLowerCase();
         if (!resp.includes(k) && !(/[0-9]/.test(k) && resp.includes("#"))) {
           return;
         }
@@ -6254,9 +6521,9 @@ window.addEventListener("keydown", (e) => {
         return;
       }
       e.preventDefault();
-      if (directionPromptActive) armZapDirection(e.key);
+      if (directionPromptActive) armZapDirection(key);
       else if (/\bzap\b/i.test(req.str0 || "")) markZapAttempt();
-      session.sendKey(e.key);
+      session.sendKey(key);
     }
     return;
   }
@@ -6339,8 +6606,8 @@ window.addEventListener("keydown", (e) => {
     session.sendKey("\r");
     return;
   }
-  if (e.ctrlKey && e.key.length === 1) {
-    const code = e.key.toLowerCase().charCodeAt(0) - 96;
+  if (e.ctrlKey && key.length === 1) {
+    const code = key.toLowerCase().charCodeAt(0) - 96;
     if (code >= 1 && code <= 26) {
       e.preventDefault();
       clearPersistentBubbles();
@@ -6352,7 +6619,7 @@ window.addEventListener("keydown", (e) => {
   // Modern Web-Native Keyboard System (WASD + Arrows move, Space = context action, Tab = cycle,
   // E/I = Bag, Q = Actions, F = Explore, R = Search, 1-4 = Quick-Belt)
   if (controlMode === "modern" && !e.metaKey && !e.altKey && req.reqType === WEB_REQ.POSKEY && !tileTargetMode) {
-    const low = e.key.toLowerCase();
+    const low = key.toLowerCase();
     const wasdMap: Record<string, string> = { w: "k", a: "h", s: "j", d: "l" };
     if (wasdMap[low]) {
       e.preventDefault();
@@ -6372,12 +6639,12 @@ window.addEventListener("keydown", (e) => {
       openCenteredInventory();
       return;
     }
-    if (e.key === "?") {
+    if (key === "?") {
       e.preventDefault();
       showControlsGuideModal();
       return;
     }
-    if (low === "q" || e.key === "/") {
+    if (low === "q" || key === "/") {
       e.preventDefault();
       toggleActionsDeck();
       return;
@@ -6392,36 +6659,56 @@ window.addEventListener("keydown", (e) => {
       triggerSearchTurn();
       return;
     }
-    if (e.key === ".") {
+    if (key === ".") {
       e.preventDefault();
       triggerWaitTurn();
       return;
     }
-    if (e.key >= "1" && e.key <= "4") {
-      const idx = Number(e.key) - 1;
+    if (key >= "1" && key <= "4") {
+      const idx = Number(key) - 1;
       if (quickBeltActions[idx]) {
         e.preventDefault();
         quickBeltActions[idx]();
       }
       return;
     }
+    if (key.length === 1 && !e.ctrlKey) {
+      const nowMs = performance.now();
+      if (nowMs - lastUnboundKeyBubbleAt > 850) {
+        lastUnboundKeyBubbleAt = nowMs;
+        const msg =
+          effKey.isNonAscii && !effKey.mappedFromIme
+            ? "Switch to English keyboard or press / for Actions."
+            : `Key "${key}" is not bound in Modern mode. Press / for Actions or ? for Controls.`;
+        pushSyntheticHeroBubble(msg, "lore");
+      }
+    }
     return;
   }
 
-  if (!e.metaKey && !e.altKey && e.key.length === 1) {
+  if (!e.metaKey && !e.altKey && key.length === 1) {
+    const cc = key.charCodeAt(0);
+    if (cc < 0x20 || cc > 0x7e) {
+      const nowMs = performance.now();
+      if (nowMs - lastUnboundKeyBubbleAt > 850) {
+        lastUnboundKeyBubbleAt = nowMs;
+        pushSyntheticHeroBubble("Switch to English keyboard or press / for Actions.", "lore");
+      }
+      return;
+    }
     e.preventDefault();
     clearPersistentBubbles();
-    const d = keyToDelta[e.key];
+    const d = keyToDelta[key];
     if (d) {
       markMoveAttempt();
       lastInteractedTile = { x: session.heroX + d[0], y: session.heroY + d[1] };
       const tgt = session.getCell(lastInteractedTile.x, lastInteractedTile.y);
       if (tgt && isCellHostile(tgt)) renderer.triggerHeroLunge(d[0], d[1]);
-    } else if (e.key === "s") {
+    } else if (key === "s") {
       audio.playSearch();
       renderer.triggerSearchPulse(session.heroX, session.heroY);
     }
-    session.sendKey(e.key);
+    session.sendKey(key);
   }
 });
 

@@ -1395,8 +1395,8 @@ button.kbd-focus {
   position: absolute;
   left: 12px;
   bottom: 138px;
-  width: min(410px, calc(100vw - 24px));
-  max-height: min(440px, calc(100vh - 200px));
+  width: min(472px, calc(100vw - 24px));
+  max-height: min(480px, calc(100vh - 200px));
   overflow-y: auto;
   padding: 10px 12px;
   z-index: 22;
@@ -1472,9 +1472,144 @@ button.kbd-focus {
   font-size: 12px;
   font-weight: 600;
   color: #edf3fc;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.hero-gear-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+.hero-gear-meta .pill {
+  font-size: 9.5px;
+  padding: 0 5px;
+}
+
+/* Cool indigo/cyan Blind & ESP Telepathy edge glow */
+#esp-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  box-shadow: inset 0 0 84px rgba(56, 178, 245, 0.34), inset 0 0 26px rgba(99, 102, 241, 0.28);
+  border: 1px solid rgba(88, 208, 240, 0.26);
+}
+#esp-vignette.hidden {
+  display: none;
+}
+
+/* Compact Visible-Hostiles Threat Strip below top-right Minimap */
+#threat-strip {
+  position: fixed;
+  top: 126px;
+  right: 12px;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  max-width: 256px;
+  pointer-events: none;
+}
+#threat-strip.hidden {
+  display: none;
+}
+.threat-chip {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: rgba(14, 18, 28, 0.92);
+  border: 1px solid rgba(180, 198, 224, 0.24);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  color: #edf3fc;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.threat-chip:hover {
+  background: rgba(24, 32, 48, 0.96);
+  border-color: rgba(255, 190, 85, 0.65);
+}
+.threat-chip.sev-lethal {
+  border-color: rgba(232, 59, 82, 0.72);
+  background: rgba(42, 14, 22, 0.92);
+}
+.threat-chip.sev-warn {
+  border-color: rgba(245, 185, 76, 0.58);
+}
+.threat-chip-body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.threat-chip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.threat-chip-name {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.threat-chip-dist {
+  font-size: 10px;
+  color: #93a7c8;
+  font-family: "JetBrains Mono", monospace;
+  flex-shrink: 0;
+}
+.threat-chip-tag {
+  font-size: 10px;
+  color: #ffadb8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.threat-chip.sev-warn .threat-chip-tag {
+  color: #ffd78a;
+}
+.threat-hp-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.threat-hp-fill {
+  height: 100%;
+  background: #ff5b71;
+  border-radius: 2px;
+}
+
+/* Container / Cursed Bag Safety Banner inside Modals */
+.modal-safety-banner {
+  margin: 0 0 8px 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  line-height: 1.38;
+  background: rgba(120, 24, 38, 0.34);
+  border: 1px solid rgba(255, 92, 114, 0.65);
+  color: #ffd6dc;
+}
+.modal-safety-banner.warn {
+  background: rgba(112, 74, 16, 0.32);
+  border-color: rgba(245, 198, 92, 0.58);
+  color: #ffebb5;
 }
 
 .hero-intrinsics-wrap {

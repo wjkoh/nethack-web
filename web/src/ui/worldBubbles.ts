@@ -947,3 +947,45 @@ export function computeMonsterHudAnchor(
   const barY = Math.floor(sy - barH - 4);
   return { barY, tagY: barY - 3, tagBaseline: "bottom" };
 }
+
+/**
+ * Coalesce rapid same-turn combat bubbles sharing the same anchor so multi-attack
+ * rounds display a crisp merged badge ("Hit Balrog ×2" or 2-line stacked combat card)
+ * instead of spawning overlapping churn bubbles.
+ */
+export function coalesceCombatBubble(
+  existing: WorldOverlayBubble,
+  incoming: WorldOverlayBubble,
+  windowMs = 420
+): boolean {
+  if (existing.tone !== "combat" || incoming.tone !== "combat") return false;
+  if (existing.anchorKey !== incoming.anchorKey) return false;
+  if (Math.abs(incoming.bornAt - existing.bornAt) > windowMs) return false;
+
+  const baseOf = (s: string) => s.replace(/\s*×\d+$/, "").trim();
+  const lines = existing.text.split("\n");
+  const lastIdx = lines.length - 1;
+  const lastLine = lines[lastIdx];
+  const incomingBase = baseOf(incoming.text);
+
+  if (baseOf(lastLine).toLowerCase() === incomingBase.toLowerCase()) {
+    const m = lastLine.match(/×(\d+)$/);
+    const nextCount = m ? parseInt(m[1], 10) + 1 : 2;
+    lines[lastIdx] = `${baseOf(lastLine)} ×${nextCount}`;
+    existing.text = lines.join("\n");
+    existing.bornAt = incoming.bornAt;
+    existing.durationMs = Math.max(existing.durationMs, incoming.durationMs);
+    existing.priority = Math.max(existing.priority, incoming.priority);
+    return true;
+  }
+
+  if (lines.length < 2) {
+    existing.text = `${existing.text}\n${incoming.text}`;
+    existing.bornAt = incoming.bornAt;
+    existing.durationMs = Math.max(existing.durationMs, incoming.durationMs);
+    existing.priority = Math.max(existing.priority, incoming.priority);
+    return true;
+  }
+
+  return false;
+}

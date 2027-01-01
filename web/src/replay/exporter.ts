@@ -87,9 +87,9 @@ export function drawReplayCinemaOverlay(
   progress01: number
 ): void {
   ctx.save();
-  // Scale typography and cards cleanly with output height so 720p/1080p MP4s
-  // have crisp, effortlessly readable HUD panels (and never shrink on Retina canvases).
-  const s = Math.max(0.72, Math.min(2.2, h / 520));
+  // Scale typography and cards generously with output height so 720p/1080p MP4s
+  // have crisp, effortlessly readable HUD panels even on mobile screens.
+  const s = Math.max(0.84, Math.min(2.4, h / 460));
   const margin = Math.round(14 * s);
 
   // 1. Top-left rolling chronicle card (only if messages exist)
@@ -456,9 +456,12 @@ export async function exportReplayVideo(
     if (typeof MediaRecorder === "undefined" || !comp.captureStream) {
       throw new Error("Neither WebCodecs VideoEncoder nor MediaRecorder is supported in this browser.");
     }
-    const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
-      ? "video/webm;codecs=vp9"
-      : "video/webm";
+    // Prefer fast VP8 over slow VP9 software encoding when falling back to MediaRecorder WebM
+    const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp8")
+      ? "video/webm;codecs=vp8"
+      : MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+        ? "video/webm;codecs=vp9"
+        : "video/webm";
     const stream = comp.captureStream(fps);
     const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bitrate });
     const chunks: Blob[] = [];

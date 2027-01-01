@@ -1,3 +1,7 @@
+import { WEB_MON, WEB_TILE_NONE, type MonsterTelem } from "../engine/protocol";
+import { MAP_COLS, type MapCell } from "../engine/session";
+import { isTelemetryMonsterRevealed } from "../engine/pathfinding";
+
 export interface MonsterThreatProfile {
   severity: "lethal" | "warn" | "info";
   headline: string;
@@ -63,7 +67,7 @@ const THREAT_RULES: ReadonlyArray<ThreatRule> = [
     profile: {
       severity: "lethal",
       headline: "Astral Rider",
-      tip: "Cannot die permanently; zap past or neutralize from range.",
+      tip: "Cannot die permanently; zap past or neutralize from range. Never zap Death at Death.",
     },
   },
   {
@@ -72,6 +76,30 @@ const THREAT_RULES: ReadonlyArray<ThreatRule> = [
       severity: "lethal",
       headline: "Steals Quest Artifact & Curses",
       tip: "Kill quickly with reflection/magic resistance before he clones or steals.",
+    },
+  },
+  {
+    pattern: /\bhigh priest\b/i,
+    profile: {
+      severity: "lethal",
+      headline: "Sanctum Guardian & Cleric Spells",
+      tip: "Guards the Amulet of Yendor; susceptible to Wand of Death or heavy melee burst.",
+    },
+  },
+  {
+    pattern: /\b(demogorgon|orcus|asmodeus|baalzebub|juiblex|yeenoghu|dispater|geryon|vlad)\b/i,
+    profile: {
+      severity: "lethal",
+      headline: "Demon Lord / Unique Boss",
+      tip: "Watch for curses, wands, and summoning; fight with full HP and magic resistance.",
+    },
+  },
+  {
+    pattern: /\b(balrog|pit fiend|nalfeshnee|marilith|vrock|hezrou|glabrezu)\b/i,
+    profile: {
+      severity: "warn",
+      headline: "Major Demon · Summons & Heavy Melee",
+      tip: "Fight in 1-tile bottlenecks and watch for grab attacks or summoned allies.",
     },
   },
   {
@@ -197,4 +225,132 @@ export function checkMapClickHazard(
     body: `You clicked directly onto a visible ${clean.toLowerCase()}. Stepping here may damage, trap, or drown you.`,
     confirmLabel: "Step Anyway",
   };
+}
+
+/**
+ * Evaluate high-consequence inventory or container actions (known-cursed Bag of Holding,
+ * Bag of Holding explosion hazards, or equipping known-cursed gear).
+ */
+export function checkItemActionSafety(
+  verbLabel: string,
+  itemText: string,
+  opts?: { isBagOfHoldingPut?: boolean; isContainerTakeOut?: boolean; containerText?: string }
+): MisclickWarning | null {
+  const verb = (verbLabel || "").trim().toLowerCase();
+  const text = (itemText || "").trim();
+  const low = text.toLowerCase();
+
+  // 1. Bag of Holding explosion hazard when putting items inside
+  if (opts?.isBagOfHoldingPut) {
+    if (/\b(wand of cancellation|bag of holding|bag of tricks)\b/.test(low)) {
+      return {
+        title: "Bag of Holding Explosion Risk!",
+        body: `Putting ${text} inside a Bag of Holding causes a magical implosion that destroys everything inside.`,
+        confirmLabel: "Put In Anyway",
+      };
+    }
+  }
+
+  // 2. Opening or taking items out of a known-cursed Bag of Holding
+  const containerLow = (opts?.containerText || text).toLowerCase();
+  const isCursedBoH = /\bcursed\b/.test(containerLow) && /\bbag of holding\b/.test(containerLow);
+  if (isCursedBoH && (opts?.isContainerTakeOut || /open|loot|apply|use|take out/.test(verb))) {
+    return {
+      title: "Open Cursed Bag of Holding?",
+      body: "Taking items out of a cursed Bag of Holding can permanently vanish them. Uncurse it with Holy Water or Remove Curse first.",
+      confirmLabel: "Open Anyway",
+    };
+  }
+
+  // 3. Equipping or wielding a known-cursed item
+  if (/\bcursed\b/.test(low) && /\b(wear|wield|put on|equip)\b/.test(verb)) {
+    return {
+      title: "Equip Cursed Item?",
+      body: `${text} is known to be cursed and will weld onto you until uncursed.`,
+      confirmLabel: "Equip Anyway",
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Warn before praying in Gehennom, where your deity cannot hear you and Moloch smites you.
+ */
+export function checkPrayerSafety(dlvl: string): MisclickWarning | null {
+  const raw = (dlvl || "").trim();
+  const low = raw.toLowerCase();
+  let inGehennom = /\b(gehennom|valley|asmodeus|juiblex|baalzebub|orcus|vlad|wizard|sanctum)\b/.test(low);
+  if (!inGehennom) {
+    const m = raw.match(/dlvl:\s*(\d+)/i);
+    if (m && parseInt(m[1], 10) >= 26) {
+      inGehennom = true;
+    }
+  }
+  if (!inGehennom) return null;
+  return {
+    title: "Pray in Gehennom?",
+    body: `You are in ${raw}. Your deity cannot reach you in Gehennom — praying here invites Moloch's wrath.`,
+    confirmLabel: "Pray Anyway",
+  };
+}
+
+export interface VisibleHostileChip {
+  id: number;
+  x: number;
+  y: number;
+  tileId: number;
+  name: string;
+  dist: number;
+  hp: number;
+  hpMax: number;
+  severity: "lethal" | "warn" | "normal";
+  tag: string | null;
+}
+
+/**
+ * Build a compact list of visible hostile monsters strictly from currently revealed map cells
+ * (zero unseen/spoiler leaks) for the top-bar Threat Strip.
+ */
+export function buildVisibleHostileChips(
+  monsters: Iterable<Pick<MonsterTelem, "m_id" | "x" | "y" | "hp" | "hpmax" | "flags" | "name">>,
+  cells: ReadonlyArray<MapCell>,
+  heroX: number,
+  heroY: number,
+  maxCount = 4
+): VisibleHostileChip[] {
+  const out: VisibleHostileChip[] = [];
+  for (const m of monsters) {
+    if ((m.flags & (WEB_MON.TAME | WEB_MON.PEACEFUL)) !== 0) continue;
+    const idx = m.y * MAP_COLS + m.x;
+    const cell = idx >= 0 && idx < cells.length ? cells[idx] : null;
+    if (!cell || !isTelemetryMonsterRevealed(cell)) continue;
+    const dist = Math.max(Math.abs(m.x - heroX), Math.abs(m.y - heroY));
+    const prof = getMonsterThreatProfile(m.name);
+    const severity: VisibleHostileChip["severity"] =
+      prof?.severity === "lethal" ? "lethal" : prof?.severity === "warn" ? "warn" : "normal";
+    const shortTag = prof
+      ? prof.headline.split(/[·,&/]/)[0].trim().slice(0, 20)
+      : null;
+    out.push({
+      id: m.m_id,
+      x: m.x,
+      y: m.y,
+      tileId: cell.fgTile !== WEB_TILE_NONE ? cell.fgTile : WEB_TILE_NONE,
+      name: m.name.replace(/\b\w/g, (c) => c.toUpperCase()),
+      dist,
+      hp: m.hp,
+      hpMax: m.hpmax,
+      severity,
+      tag: shortTag,
+    });
+  }
+  const sevRank = (s: VisibleHostileChip["severity"]) => (s === "lethal" ? 0 : s === "warn" ? 1 : 2);
+  out.sort((a, b) => {
+    if (a.dist !== b.dist && (a.dist <= 2 || b.dist <= 2)) return a.dist - b.dist;
+    const sr = sevRank(a.severity) - sevRank(b.severity);
+    if (sr !== 0) return sr;
+    return a.dist - b.dist;
+  });
+  return out.slice(0, maxCount);
 }
