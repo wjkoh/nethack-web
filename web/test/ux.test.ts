@@ -3997,4 +3997,40 @@ assert.ok(
   assert.equal(chips[0]?.name, "Famine", "Close lethal Rider Famine at dist 4 must outrank distant/dist-2 ants in threat strip");
 }
 
+// 186. Threat strip matches NetHack 3.7/5.0 cleric atlas tile names ("aligned cleric,male", "cleric,female", "high cleric") against priest/priestess monster telemetry (Sprint 94 QA)
+{
+  const tileNames = new Array(800).fill("");
+  tileNames[562] = "aligned cleric,male";
+  tileNames[563] = "aligned cleric,female";
+  tileNames[564] = "high cleric,male";
+  tileNames[688] = "cleric,male";
+
+  const grid = makeGrid();
+  grid[10 * MAP_COLS + 11].seen = true;
+  grid[10 * MAP_COLS + 11].visible = false;
+  grid[10 * MAP_COLS + 11].fgTile = 562;
+  grid[10 * MAP_COLS + 12].seen = true;
+  grid[10 * MAP_COLS + 12].visible = true;
+  grid[10 * MAP_COLS + 12].fgTile = 563;
+  grid[10 * MAP_COLS + 13].seen = true;
+  grid[10 * MAP_COLS + 13].visible = true;
+  grid[10 * MAP_COLS + 13].fgTile = 564;
+
+  const chips = buildVisibleHostileChips(
+    [
+      { m_id: 1, x: 11, y: 10, hp: 70, hpmax: 70, flags: 0, name: "priest" },
+      { m_id: 2, x: 12, y: 10, hp: 70, hpmax: 70, flags: 0, name: "priestess" },
+      { m_id: 3, x: 13, y: 10, hp: 130, hpmax: 130, flags: 0, name: "high priest" },
+    ],
+    grid,
+    10,
+    10,
+    4,
+    tileNames
+  );
+  assert.equal(chips.find((c) => c.id === 1)?.tileId, 562, "Hostile priest on aligned cleric tile must stay visible in threat strip even on restored cells");
+  assert.equal(chips.find((c) => c.id === 2)?.tileId, 563, "Hostile priestess on aligned cleric,female tile must match its sprite");
+  assert.equal(chips.find((c) => c.id === 3)?.severity, "lethal", "Hostile high priest on high cleric tile must remain lethal severity");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

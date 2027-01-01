@@ -79,7 +79,7 @@ const THREAT_RULES: ReadonlyArray<ThreatRule> = [
     },
   },
   {
-    pattern: /\bhigh priest\b/i,
+    pattern: /\bhigh (priest|priestess|cleric)\b/i,
     profile: {
       severity: "lethal",
       headline: "Sanctum Guardian & Cleric Spells",
@@ -183,7 +183,7 @@ const THREAT_RULES: ReadonlyArray<ThreatRule> = [
     },
   },
   {
-    pattern: /\b(priest|priestess)\b/i,
+    pattern: /\b(priest|priestess|cleric)\b/i,
     profile: {
       severity: "info",
       headline: "Temple Cleric · Spells & Curses",
@@ -321,6 +321,8 @@ function normalizeMonTileLabel(raw: string): string {
     .toLowerCase()
     .replace(/,\s*(?:male|female)$/i, "")
     .replace(/^(?:a|an|the)\s+/i, "")
+    .replace(/\b(?:aligned\s+)?(?:priestess|priest)\b/g, "cleric")
+    .replace(/\baligned\s+cleric\b/g, "cleric")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -331,8 +333,6 @@ function tileNameMatchesMonster(tileName: string | undefined, monName: string): 
   const m = normalizeMonTileLabel(monName);
   if (!t || !m) return false;
   if (t === m) return true;
-  if (m === "priestess" && t === "priest") return true;
-  if (m === "priest" && t === "priestess") return true;
   if (t.includes(m) || m.includes(t)) return true;
   return false;
 }
@@ -348,7 +348,7 @@ function resolveMonsterTileFromAtlas(
   for (let i = 0; i < limit; i++) {
     const t = normalizeMonTileLabel(tileNames[i] || "");
     if (!t) continue;
-    if (t === m || (m === "priestess" && t === "priest")) return i;
+    if (t === m) return i;
     if (partial === WEB_TILE_NONE && (t.includes(m) || m.includes(t))) {
       partial = i;
     }
@@ -389,7 +389,7 @@ export function buildVisibleHostileChips(
 
     const dist = Math.max(Math.abs(m.x - heroX), Math.abs(m.y - heroY));
     const prof = getMonsterThreatProfile(m.name);
-    const isHostilePriest = /\b(priest|priestess)\b/i.test(m.name) && !/\bhigh priest\b/i.test(m.name);
+    const isHostilePriest = /\b(priest|priestess|cleric)\b/i.test(m.name) && !/\bhigh (priest|priestess|cleric)\b/i.test(m.name);
     const severity: VisibleHostileChip["severity"] =
       prof?.severity === "lethal"
         ? "lethal"
