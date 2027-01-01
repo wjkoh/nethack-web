@@ -1650,6 +1650,9 @@ function executeContextAction(act: ContextAction): void {
   if (act.kind === "walk" && act.targetX !== undefined && act.targetY !== undefined) {
     if (act.targetX === session.heroX && act.targetY === session.heroY) {
       if (act.onArrive) executeContextAction(act.onArrive);
+      else if (act.id === "atlas_walk_stash") {
+        pushSyntheticHeroBubble("You are already standing there.", "lore");
+      }
       return;
     }
     const walkMeta = renderer.getAtlasMeta();
@@ -1670,20 +1673,26 @@ function executeContextAction(act: ContextAction): void {
         onArrive: act.onArrive,
       });
       pumpActionQueue();
-    } else if (shouldForbidDiagonalSqueeze(walkMeta)) {
-      const blockedMsg = resolveBlockedWalkMessage(
-        session.cells,
-        { x: session.heroX, y: session.heroY },
-        { x: act.targetX, y: act.targetY },
-        walkMeta,
-        {
-          overloaded: overloadedDiagonalEpochs.has(session.levelEpoch),
-          strictOrSokoban:
-            strictDiagonalEpochs.has(session.levelEpoch) ||
-            isSokobanLikeLevel(session.cells, walkMeta),
-        }
-      );
-      if (blockedMsg) pushSyntheticHeroBubble(blockedMsg, "lore");
+    } else {
+      const blockedMsg = shouldForbidDiagonalSqueeze(walkMeta)
+        ? resolveBlockedWalkMessage(
+            session.cells,
+            { x: session.heroX, y: session.heroY },
+            { x: act.targetX, y: act.targetY },
+            walkMeta,
+            {
+              overloaded: overloadedDiagonalEpochs.has(session.levelEpoch),
+              strictOrSokoban:
+                strictDiagonalEpochs.has(session.levelEpoch) ||
+                isSokobanLikeLevel(session.cells, walkMeta),
+            }
+          )
+        : null;
+      if (blockedMsg) {
+        pushSyntheticHeroBubble(blockedMsg, "lore");
+      } else if (act.id === "atlas_walk_stash" || act.id === "mini_walk") {
+        pushSyntheticHeroBubble("Cannot reach that tile from here.", "alert");
+      }
     }
     return;
   }

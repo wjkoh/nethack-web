@@ -640,7 +640,7 @@ export function classifyMessageToWorldBubble(
 }
 
 const ESCAPE_RE =
-  /\b(wriggle free|pull free|pull yourself|disentangle|crawl to the edge|climb out|free yourself|breaks out|let go|releases you|you escape)\b/i;
+  /\b(wriggle free|pull free|pull yourself|disentangle|crawl to the edge|climb out|free yourself|breaks out|let go|releases you|you escape|tear through|rip through|burn through|break free|cut through|float up)\b/i;
 
 /**
  * Explain why a movement attempt failed when NetHack's Norep() suppressed repeating

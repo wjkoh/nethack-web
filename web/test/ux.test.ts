@@ -3651,4 +3651,39 @@ assert.ok(
   assert.ok(dirZ > msgZ, `#dir-pad z-index (${dirZ}) must layer above #msg-panel (${msgZ}) so direction prompts never tuck behind Event Chronicle`);
 }
 
+// 172. Tearing through a spider web clears "Stuck in a spider web" restriction immediately, and Atlas Walk There reports unreachable tiles (Sprint 61 QA)
+{
+  const tornWebSession = {
+    condMask: 0,
+    heroX: 10,
+    heroY: 10,
+    heroTelem: { cap: 0 },
+    messages: [
+      "You stumble into a spider web!",
+      "You tear through a web!",
+    ],
+    getCell: () => ({ fgTile: 0xffff, bgTile: 0xffff }),
+  } as unknown as Parameters<typeof describeMovementRestriction>[0];
+  assert.equal(
+    describeMovementRestriction(tornWebSession, null, false),
+    null,
+    '"You tear through a web!" must clear the stuck-in-web trap banner immediately'
+  );
+
+  const stuckWebSession = {
+    ...tornWebSession,
+    messages: ["You stumble into a spider web!"],
+  } as unknown as Parameters<typeof describeMovementRestriction>[0];
+  assert.ok(
+    /spider web/i.test(describeMovementRestriction(stuckWebSession, null, false) || ""),
+    '"You stumble into a spider web!" alone must still show the web trap banner'
+  );
+
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(
+    mainSrc.includes('act.id === "atlas_walk_stash" || act.id === "mini_walk"'),
+    "Atlas Walk There must surface a feedback bubble when the target stash tile is unreachable"
+  );
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
