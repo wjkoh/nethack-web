@@ -260,7 +260,7 @@ html, body, #app {
 /* Zero-typing On-Map 8-Direction Targeting Pad */
 #dir-pad {
   position: absolute;
-  z-index: 26;
+  z-index: 36;
   pointer-events: none;
 }
 
@@ -269,7 +269,11 @@ html, body, #app {
   top: 16px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(14, 18, 28, 0.95);
+  z-index: 36;
+  max-width: min(640px, calc(100vw - 32px));
+  flex-wrap: wrap;
+  justify-content: center;
+  background: rgba(14, 18, 28, 0.96);
   border: 1px solid var(--accent-cyan);
   color: var(--accent-cyan);
   padding: 7px 14px;

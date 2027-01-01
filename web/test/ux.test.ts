@@ -3640,4 +3640,15 @@ assert.ok(
   assert.equal(heroOnStairsSnap.seenCells.find((c) => c.x === 5 && c.y === 5)?.stairsDown, true, "Stairs directly beneath hero must remain visible in snapshot");
 }
 
+// 171. Direction & tile-targeting banner (#dir-pad / .dir-banner) layers above Event Chronicle so prompts never clip (Sprint 59 QA)
+{
+  const cssSrc = fs.readFileSync(nodePath.resolve("web/src/ui/styles.css"), "utf8");
+  const dirPadMatch = cssSrc.match(/#dir-pad\s*\{[^}]*z-index:\s*(\d+)/);
+  const msgPanelMatch = cssSrc.match(/#msg-panel\s*\{[^}]*z-index:\s*(\d+)/);
+  assert.ok(dirPadMatch, "#dir-pad must declare z-index");
+  const dirZ = Number(dirPadMatch[1]);
+  const msgZ = msgPanelMatch ? Number(msgPanelMatch[1]) : 20;
+  assert.ok(dirZ > msgZ, `#dir-pad z-index (${dirZ}) must layer above #msg-panel (${msgZ}) so direction prompts never tuck behind Event Chronicle`);
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
