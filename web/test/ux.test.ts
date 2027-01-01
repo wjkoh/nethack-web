@@ -3873,4 +3873,26 @@ assert.ok(
   );
 }
 
+// 180. ynChoiceLabel uses word boundaries so "wand of create monster. Sell it?" renders "Sell" instead of "Eat" (Sprint 74 QA)
+{
+  assert.equal(
+    ynChoiceLabel("y", "Budereyri offers 100 gold pieces for your wand of create monster. Sell it?"),
+    "Sell",
+    "Substring 'eat' inside 'create' must never turn shop sell prompts into 'Eat'"
+  );
+  assert.equal(
+    ynChoiceLabel("y", "There is a tripe ration here; eat it?"),
+    "Eat",
+    "Actual eat prompts must still label 'y' as 'Eat'"
+  );
+  assert.equal(
+    ynChoiceLabel("y", "Really save?"),
+    "Save & Exit"
+  );
+  assert.equal(
+    ynChoiceLabel("y", "Buy an amulet of life saving for 150 zorkmids?"),
+    "Buy"
+  );
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

@@ -763,11 +763,14 @@ export function ynChoiceLabel(ch: string, question: string): string {
 
   switch (ch) {
     case "y":
-      if (q.includes("save")) return "Save & Exit";
-      if (q.includes("quit")) return "Quit Run";
-      if (q.includes("attack")) return "Attack";
-      if (q.includes("drink")) return "Drink";
-      if (q.includes("eat")) return "Eat";
+      if (/\bsell\s+it\b/.test(q)) return "Sell";
+      if (/\b(?:buy|purchase)\b/.test(q)) return "Buy";
+      if (/\bpay\b/.test(q) && /\b(?:zorkmids?|gold|bill|owe)\b/.test(q)) return "Pay";
+      if (/\breally\s+save\b|\bsave\s+(?:the\s+)?game\b/.test(q)) return "Save & Exit";
+      if (/\breally\s+quit\b|\bquit\b/.test(q)) return "Quit Run";
+      if (/\breally\s+attack\b|\battack\b/.test(q)) return "Attack";
+      if (/\bdrink\b/.test(q)) return "Drink";
+      if (/\beat\b/.test(q)) return "Eat";
       return "Yes";
     case "n":
       return "No";
