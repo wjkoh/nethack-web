@@ -914,8 +914,21 @@ export function buildVisibleScreenSnapshot(
       fountain: n === "fountain" || bgName === "fountain" || (isHeroTile && heroTerrain?.typ === TERRAIN_TYP.FOUNTAIN),
       magicPortal: n.includes("magic portal") || bgName.includes("magic portal"),
       vibrating: n.includes("vibrating square") || bgName.includes("vibrating square"),
-      lava: n.includes("lava") || bgName.includes("lava"),
-      water: n === "pool" || n === "water" || n.includes("moat") || bgName === "pool" || bgName === "water",
+      lava:
+        n.includes("lava") ||
+        bgName.includes("lava") ||
+        (isHeroTile &&
+          (heroTerrain?.typ === TERRAIN_TYP.LAVAPOOL || heroTerrain?.typ === TERRAIN_TYP.LAVAWALL)),
+      water:
+        n === "pool" ||
+        n === "water" ||
+        n.includes("moat") ||
+        bgName === "pool" ||
+        bgName === "water" ||
+        (isHeroTile &&
+          (heroTerrain?.typ === TERRAIN_TYP.POOL ||
+            heroTerrain?.typ === TERRAIN_TYP.MOAT ||
+            heroTerrain?.typ === TERRAIN_TYP.WATER)),
       trap: isTrap,
       boulder: isBoulder,
       hasItem,

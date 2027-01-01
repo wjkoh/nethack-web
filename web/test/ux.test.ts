@@ -3697,4 +3697,46 @@ assert.ok(
   );
 }
 
+// 174. Hero levitating over molten lava or water preserves true liquid terrain beneath hero sprite and visible snapshot (Sprint 67 QA)
+{
+  const glSrc = fs.readFileSync(nodePath.resolve("web/src/render/webgl2.ts"), "utf8");
+  assert.ok(glSrc.includes("heroTerrainTyp === TERRAIN_TYP.LAVAPOOL"), "WebGL2 Pass A must force lavaTileId under hero over LAVAPOOL");
+  assert.ok(glSrc.includes("heroTerrainTyp === TERRAIN_TYP.WATER"), "WebGL2 Pass A must force waterTileId under hero over WATER");
+
+  const snapMeta = {
+    tileW: 24,
+    tileH: 24,
+    tiles: {
+      699: { name: "valkyrie", sheet: "monster" },
+      1300: { name: "floor of a room", sheet: "other" },
+    },
+  } as unknown as Parameters<typeof buildVisibleScreenSnapshot>[5];
+  const grid: MapCell[] = [];
+  for (let y = 0; y < MAP_ROWS; y++) {
+    for (let x = 0; x < MAP_COLS; x++) {
+      grid.push({
+        x,
+        y,
+        fgTile: x === 10 && y === 10 ? 699 : 1300,
+        bgTile: 1300,
+        ttyChar: 64,
+        color: 7,
+        mgFlags: x === 10 && y === 10 ? MG_FLAGS.HERO : 0,
+        seen: x === 10 && y === 10,
+        visible: x === 10 && y === 10,
+      });
+    }
+  }
+  const lavaSnap = buildVisibleScreenSnapshot(grid, [], 10, 10, 1, snapMeta, {
+    typ: TERRAIN_TYP.LAVAPOOL,
+    flags: 0,
+  });
+  assert.equal(lavaSnap.seenCells[0].lava, true, "Visible snapshot must mark hero tile as lava when heroTerrain is LAVAPOOL");
+  const waterSnap = buildVisibleScreenSnapshot(grid, [], 10, 10, 1, snapMeta, {
+    typ: TERRAIN_TYP.MOAT,
+    flags: 0,
+  });
+  assert.equal(waterSnap.seenCells[0].water, true, "Visible snapshot must mark hero tile as water when heroTerrain is MOAT");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

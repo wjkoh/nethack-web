@@ -41,6 +41,13 @@ export const WEB_OBJ = {
 } as const;
 
 export const TERRAIN_TYP = {
+  POOL: 16,
+  MOAT: 17,
+  WATER: 18,
+  DRAWBRIDGE_UP: 19,
+  LAVAPOOL: 20,
+  LAVAWALL: 21,
+  IRONBARS: 22,
   STAIRS: 26,
   LADDER: 27,
   FOUNTAIN: 28,
@@ -48,6 +55,7 @@ export const TERRAIN_TYP = {
   SINK: 30,
   GRAVE: 31,
   ALTAR: 32,
+  ICE: 33,
 } as const;
 
 export const LADDER_FLAG = {

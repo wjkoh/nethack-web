@@ -4,6 +4,7 @@ import { isMaskedTrapCell } from "../ui/tacticalOverlays";
 import { resolveDisplayTileId } from "../ui/textParser";
 import {
   MG_FLAGS,
+  TERRAIN_TYP,
   WEB_MON,
   WEB_TILE_NONE,
 } from "../engine/protocol";
@@ -805,16 +806,38 @@ export class WebGL2DungeonRenderer {
     };
 
     const defaultFloorTile = meta.tiles.find((t) => t.name.toLowerCase() === "floor of a room")?.id ?? 1291;
+    const lavaTileId = meta.tiles.find((t) => t.name.toLowerCase() === "molten lava")?.id ?? WEB_TILE_NONE;
+    const waterTileId = meta.tiles.find((t) => t.name.toLowerCase() === "water")?.id ?? WEB_TILE_NONE;
+    const iceTileId = meta.tiles.find((t) => t.name.toLowerCase() === "ice")?.id ?? WEB_TILE_NONE;
+    const heroTerrainTyp = session.heroTelem?.terrainTyp;
 
     // Pass A: Background terrain tiles first (with 2.5D wall-cast AO!)
     // Always supply a flagstone floor beneath foreground monsters/objects when bgTile is empty/stone/unexplored
-    // so sprites never float inside solid black square holes!
+    // so sprites never float inside solid black square holes — and force real lava/water/ice beneath a levitating hero!
     for (const cell of session.cells) {
       if (!cell.seen) continue;
       let bgId = cell.bgTile;
+      const isHeroCell = (cell.mgFlags & MG_FLAGS.HERO) !== 0;
       const isStatue = (cell.mgFlags & MG_FLAGS.STATUE) !== 0;
       const displayFg = resolveDisplayTileId(cell.fgTile, cell.mgFlags, meta.decalOffset);
       const isFgSprite = displayFg !== WEB_TILE_NONE && (displayFg < 1272 || isStatue);
+      if (isHeroCell && heroTerrainTyp !== undefined) {
+        if (
+          (heroTerrainTyp === TERRAIN_TYP.LAVAPOOL || heroTerrainTyp === TERRAIN_TYP.LAVAWALL) &&
+          lavaTileId !== WEB_TILE_NONE
+        ) {
+          bgId = lavaTileId;
+        } else if (
+          (heroTerrainTyp === TERRAIN_TYP.POOL ||
+            heroTerrainTyp === TERRAIN_TYP.MOAT ||
+            heroTerrainTyp === TERRAIN_TYP.WATER) &&
+          waterTileId !== WEB_TILE_NONE
+        ) {
+          bgId = waterTileId;
+        } else if (heroTerrainTyp === TERRAIN_TYP.ICE && iceTileId !== WEB_TILE_NONE) {
+          bgId = iceTileId;
+        }
+      }
       if (isFgSprite) {
         const bgNm = bgId !== WEB_TILE_NONE ? (meta.tiles[bgId]?.name.toLowerCase() || "") : "";
         if (bgId === WEB_TILE_NONE || bgNm === "stone" || bgNm === "unexplored" || bgNm === "nothing") {

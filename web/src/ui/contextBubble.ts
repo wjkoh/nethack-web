@@ -43,6 +43,11 @@ function describeHeroTerrain(terrainTyp?: number, terrainFlags = 0, fallbackBg?:
   if (terrainTyp === TERRAIN_TYP.LADDER) {
     return (terrainFlags & LADDER_FLAG.UP) !== 0 ? "Ladder Up" : "Ladder Down";
   }
+  if (terrainTyp === TERRAIN_TYP.LAVAPOOL || terrainTyp === TERRAIN_TYP.LAVAWALL) return "Molten Lava";
+  if (terrainTyp === TERRAIN_TYP.POOL || terrainTyp === TERRAIN_TYP.MOAT || terrainTyp === TERRAIN_TYP.WATER) {
+    return "Deep Water";
+  }
+  if (terrainTyp === TERRAIN_TYP.ICE) return "Ice";
   if (terrainTyp === TERRAIN_TYP.FOUNTAIN) return "Fountain";
   if (terrainTyp === TERRAIN_TYP.ALTAR) return describeAltar(terrainFlags);
   if (terrainTyp === TERRAIN_TYP.SINK) return "Sink";
