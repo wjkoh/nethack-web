@@ -1,4 +1,4 @@
-import { WEB_MON, WEB_TILE_NONE, type MonsterTelem } from "../engine/protocol";
+import { MG_FLAGS, WEB_MON, WEB_TILE_NONE, type MonsterTelem } from "../engine/protocol";
 import { MAP_COLS, type MapCell } from "../engine/session";
 import { isTelemetryMonsterRevealed } from "../engine/pathfinding";
 
@@ -316,6 +316,46 @@ export interface VisibleHostileChip {
   tag: string | null;
 }
 
+function normalizeMonTileLabel(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/,\s*(?:male|female)$/i, "")
+    .replace(/^(?:a|an|the)\s+/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function tileNameMatchesMonster(tileName: string | undefined, monName: string): boolean {
+  if (!tileName) return false;
+  const t = normalizeMonTileLabel(tileName);
+  const m = normalizeMonTileLabel(monName);
+  if (!t || !m) return false;
+  if (t === m) return true;
+  if (m === "priestess" && t === "priest") return true;
+  if (m === "priest" && t === "priestess") return true;
+  if (t.includes(m) || m.includes(t)) return true;
+  return false;
+}
+
+function resolveMonsterTileFromAtlas(
+  monName: string,
+  tileNames: ReadonlyArray<string>
+): number {
+  const m = normalizeMonTileLabel(monName);
+  if (!m) return WEB_TILE_NONE;
+  const limit = Math.min(tileNames.length, 789);
+  let partial = WEB_TILE_NONE;
+  for (let i = 0; i < limit; i++) {
+    const t = normalizeMonTileLabel(tileNames[i] || "");
+    if (!t) continue;
+    if (t === m || (m === "priestess" && t === "priest")) return i;
+    if (partial === WEB_TILE_NONE && (t.includes(m) || m.includes(t))) {
+      partial = i;
+    }
+  }
+  return partial;
+}
+
 /**
  * Build a compact list of visible hostile monsters strictly from currently revealed map cells
  * (zero unseen/spoiler leaks) for the top-bar Threat Strip.
@@ -325,7 +365,8 @@ export function buildVisibleHostileChips(
   cells: ReadonlyArray<MapCell>,
   heroX: number,
   heroY: number,
-  maxCount = 4
+  maxCount = 4,
+  tileNames?: ReadonlyArray<string>
 ): VisibleHostileChip[] {
   const out: VisibleHostileChip[] = [];
   for (const m of monsters) {
@@ -333,6 +374,19 @@ export function buildVisibleHostileChips(
     const idx = m.y * MAP_COLS + m.x;
     const cell = idx >= 0 && idx < cells.length ? cells[idx] : null;
     if (!cell || !isTelemetryMonsterRevealed(cell)) continue;
+
+    let resolvedTileId = cell.fgTile !== WEB_TILE_NONE ? cell.fgTile : WEB_TILE_NONE;
+    if (tileNames && tileNames.length > 0) {
+      const cellTileName = resolvedTileId !== WEB_TILE_NONE ? tileNames[resolvedTileId] : undefined;
+      if (!tileNameMatchesMonster(cellTileName, m.name)) {
+        // Stale remembered monster tile out of LOS: do not leak the new monster or show the old sprite
+        if (!cell.visible && (cell.mgFlags & (MG_FLAGS.INVIS | MG_FLAGS.DETECT)) === 0) {
+          continue;
+        }
+        resolvedTileId = resolveMonsterTileFromAtlas(m.name, tileNames);
+      }
+    }
+
     const dist = Math.max(Math.abs(m.x - heroX), Math.abs(m.y - heroY));
     const prof = getMonsterThreatProfile(m.name);
     const isHostilePriest = /\b(priest|priestess)\b/i.test(m.name) && !/\bhigh priest\b/i.test(m.name);
@@ -351,7 +405,7 @@ export function buildVisibleHostileChips(
       id: m.m_id,
       x: m.x,
       y: m.y,
-      tileId: cell.fgTile !== WEB_TILE_NONE ? cell.fgTile : WEB_TILE_NONE,
+      tileId: resolvedTileId,
       name: m.name.replace(/\b\w/g, (c) => c.toUpperCase()),
       dist,
       hp: m.hp,
@@ -361,11 +415,16 @@ export function buildVisibleHostileChips(
     });
   }
   const sevRank = (s: VisibleHostileChip["severity"]) => (s === "lethal" ? 0 : s === "warn" ? 1 : 2);
+  const tierRank = (c: VisibleHostileChip) => {
+    if (c.dist <= 1) return sevRank(c.severity); // 0: ADJ lethal, 1: ADJ warn, 2: ADJ normal
+    if (c.severity === "lethal" && c.dist <= 5) return 2; // Close lethal boss/Rider never crowded out by trash mobs
+    return 3 + sevRank(c.severity); // 3: lethal, 4: warn, 5: normal
+  };
   out.sort((a, b) => {
-    if (a.dist !== b.dist && (a.dist <= 2 || b.dist <= 2)) return a.dist - b.dist;
-    const sr = sevRank(a.severity) - sevRank(b.severity);
-    if (sr !== 0) return sr;
-    return a.dist - b.dist;
+    const tr = tierRank(a) - tierRank(b);
+    if (tr !== 0) return tr;
+    if (a.dist !== b.dist) return a.dist - b.dist;
+    return sevRank(a.severity) - sevRank(b.severity);
   });
   return out.slice(0, maxCount);
 }

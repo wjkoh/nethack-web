@@ -3273,25 +3273,38 @@ function syncDungeonAtlasState(dlvl: string): void {
   }
 }
 
+let cachedAtlasMetaRef: unknown = null;
+let cachedAtlasTileNames: string[] | undefined;
+function getAtlasTileNames(): ReadonlyArray<string> | undefined {
+  const meta = renderer.getAtlasMeta();
+  if (!meta) return undefined;
+  if (meta !== cachedAtlasMetaRef) {
+    cachedAtlasMetaRef = meta;
+    cachedAtlasTileNames = meta.tiles.map((t) => t.name || "");
+  }
+  return cachedAtlasTileNames;
+}
+
 function renderThreatStrip(): void {
   if (!session.running || replayPlaybackActive) {
     threatStripEl.classList.add("hidden");
     threatStripEl.innerHTML = "";
     return;
   }
+  const meta = renderer.getAtlasMeta();
   const chips = buildVisibleHostileChips(
     session.monsters.values(),
     session.cells,
     session.heroX,
     session.heroY,
-    4
+    4,
+    getAtlasTileNames()
   );
   if (chips.length === 0) {
     threatStripEl.classList.add("hidden");
     threatStripEl.innerHTML = "";
     return;
   }
-  const meta = renderer.getAtlasMeta();
   threatStripEl.innerHTML = "";
   for (const ch of chips) {
     const btn = document.createElement("button");

@@ -3946,4 +3946,55 @@ assert.ok(
   assert.ok(!meta.choices.includes("y") && !meta.choices.includes("n"), "Symbol picker must not offer bogus y/n choices");
 }
 
+// 185. Threat strip skips stale remembered fog-of-war monster sprites, resolves mismatched visible sprites, and prioritizes close Riders over trash insects (Sprint 91 QA)
+{
+  const tileNames = new Array(800).fill("");
+  tileNames[10] = "giant beetle";
+  tileNames[20] = "priest";
+  tileNames[30] = "Angel";
+  tileNames[40] = "Famine";
+  tileNames[50] = "giant ant";
+
+  const grid = makeGrid();
+  // Stale fog-of-war tile (seen=true, visible=false) remembering a giant beetle while an Angel moved there
+  grid[10 * MAP_COLS + 13].seen = true;
+  grid[10 * MAP_COLS + 13].visible = false;
+  grid[10 * MAP_COLS + 13].fgTile = 10;
+  // Visible tile where cell.fgTile temporarily still holds priest while Angel is present
+  grid[10 * MAP_COLS + 12].seen = true;
+  grid[10 * MAP_COLS + 12].visible = true;
+  grid[10 * MAP_COLS + 12].fgTile = 20;
+  // Close lethal Rider Famine at dist 3, plus 4 ants at dist 2
+  grid[10 * MAP_COLS + 14].seen = true;
+  grid[10 * MAP_COLS + 14].visible = true;
+  grid[10 * MAP_COLS + 14].fgTile = 40;
+  for (let i = 0; i < 4; i++) {
+    const x = 8;
+    const y = 8 + i;
+    grid[y * MAP_COLS + x].seen = true;
+    grid[y * MAP_COLS + x].visible = true;
+    grid[y * MAP_COLS + x].fgTile = 50;
+  }
+
+  const chips = buildVisibleHostileChips(
+    [
+      { m_id: 1, x: 13, y: 10, hp: 80, hpmax: 80, flags: 0, name: "Angel" },
+      { m_id: 2, x: 12, y: 10, hp: 80, hpmax: 80, flags: 0, name: "Angel" },
+      { m_id: 3, x: 14, y: 10, hp: 100, hpmax: 100, flags: 0, name: "Famine" },
+      { m_id: 4, x: 8, y: 8, hp: 12, hpmax: 12, flags: 0, name: "giant ant" },
+      { m_id: 5, x: 8, y: 9, hp: 12, hpmax: 12, flags: 0, name: "giant ant" },
+      { m_id: 6, x: 8, y: 10, hp: 12, hpmax: 12, flags: 0, name: "giant ant" },
+      { m_id: 7, x: 8, y: 11, hp: 12, hpmax: 12, flags: 0, name: "giant ant" },
+    ],
+    grid,
+    10,
+    10,
+    4,
+    tileNames
+  );
+  assert.equal(chips.find((c) => c.id === 1), undefined, "Stale fog-of-war monster with mismatched remembered tile must not leak into threat strip");
+  assert.equal(chips.find((c) => c.id === 2)?.tileId, 30, "Visible Angel with stale cell.fgTile must resolve to Angel atlas sprite (30), not Priest (20)");
+  assert.equal(chips[0]?.name, "Famine", "Close lethal Rider Famine at dist 4 must outrank distant/dist-2 ants in threat strip");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
