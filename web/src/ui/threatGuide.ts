@@ -178,12 +178,20 @@ const THREAT_RULES: ReadonlyArray<ThreatRule> = [
     pattern: /\b(soldier ant|killer bee|giant spider|scorpion)\b/i,
     profile: {
       severity: "warn",
-      headline: "Fast Poisonous Attacker",
+      headline: "Fast & Poisonous",
       tip: "Fight in corridors 1-on-1; watch for poison without Poison Resistance.",
     },
   },
   {
-    pattern: /\b(shopkeeper|watchman|watch captain|priest|priestess)\b/i,
+    pattern: /\b(priest|priestess)\b/i,
+    profile: {
+      severity: "info",
+      headline: "Temple Cleric · Spells & Curses",
+      tip: "Peaceful priests guard aligned temples; hostile Moloch priests cast clerical spells and summon insects.",
+    },
+  },
+  {
+    pattern: /\b(shopkeeper|watchman|watch captain)\b/i,
     profile: {
       severity: "info",
       headline: "Lawful / Peaceful NPC",
@@ -327,10 +335,17 @@ export function buildVisibleHostileChips(
     if (!cell || !isTelemetryMonsterRevealed(cell)) continue;
     const dist = Math.max(Math.abs(m.x - heroX), Math.abs(m.y - heroY));
     const prof = getMonsterThreatProfile(m.name);
+    const isHostilePriest = /\b(priest|priestess)\b/i.test(m.name) && !/\bhigh priest\b/i.test(m.name);
     const severity: VisibleHostileChip["severity"] =
-      prof?.severity === "lethal" ? "lethal" : prof?.severity === "warn" ? "warn" : "normal";
-    const shortTag = prof
-      ? prof.headline.split(/[·,&/]/)[0].trim().slice(0, 20)
+      prof?.severity === "lethal"
+        ? "lethal"
+        : prof?.severity === "warn" || isHostilePriest
+        ? "warn"
+        : "normal";
+    const shortTag = isHostilePriest
+      ? "Cleric Spells & Curses"
+      : prof
+      ? prof.headline.split(/[·,/]/)[0].trim()
       : null;
     out.push({
       id: m.m_id,

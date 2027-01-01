@@ -3911,4 +3911,30 @@ assert.ok(
   assert.equal(getMonsterThreatProfile("vampire")?.headline, "Level Drain Attack");
 }
 
+// 183. Threat strip never clips Soldier Ant mid-word and tags hostile Moloch priests accurately instead of "Lawful" (Sprint 79 QA)
+{
+  const grid = makeGrid();
+  grid[10 * MAP_COLS + 11].seen = true;
+  grid[10 * MAP_COLS + 11].visible = true;
+  grid[10 * MAP_COLS + 11].fgTile = 42;
+  grid[10 * MAP_COLS + 12].seen = true;
+  grid[10 * MAP_COLS + 12].visible = true;
+  grid[10 * MAP_COLS + 12].fgTile = 43;
+  const chips = buildVisibleHostileChips(
+    [
+      { m_id: 1, x: 11, y: 10, hp: 30, hpmax: 30, flags: 0, name: "soldier ant" },
+      { m_id: 2, x: 12, y: 10, hp: 80, hpmax: 80, flags: 0, name: "priest" },
+    ],
+    grid,
+    10,
+    10,
+    4
+  );
+  const ant = chips.find((c) => c.name === "Soldier Ant");
+  const priest = chips.find((c) => c.name === "Priest");
+  assert.equal(ant?.tag, "Fast & Poisonous", "Soldier Ant tag must not truncate mid-word");
+  assert.equal(priest?.tag, "Cleric Spells & Curses", "Hostile Sanctum priest must not be labeled Lawful");
+  assert.equal(priest?.severity, "warn");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
