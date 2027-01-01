@@ -151,7 +151,7 @@ const THREAT_RULES: ReadonlyArray<ThreatRule> = [
     },
   },
   {
-    pattern: /\b(vampire|vampire lord|wraith|barrow wight|nazgul)\b/i,
+    pattern: /\b(vampire(?!\s+bat)|vampire lord|wraith|barrow wight|nazgul)\b/i,
     profile: {
       severity: "warn",
       headline: "Level Drain Attack",

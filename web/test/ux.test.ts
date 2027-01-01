@@ -3904,4 +3904,11 @@ assert.ok(
   assert.equal(meta.allowAll, true);
 }
 
+// 182. Vampire bats are not falsely tagged with "Level Drain Attack" in #threat-strip (Sprint 78 QA)
+{
+  assert.equal(getMonsterThreatProfile("vampire bat"), null, "Vampire bat must not be tagged with Level Drain Attack");
+  assert.equal(getMonsterThreatProfile("vampire lord")?.headline, "Level Drain Attack");
+  assert.equal(getMonsterThreatProfile("vampire")?.headline, "Level Drain Attack");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
