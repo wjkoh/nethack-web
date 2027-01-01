@@ -497,7 +497,7 @@ export function cleanMenuOption(rawText: string, hasItemTile: boolean): CleanMen
 
 export interface ParsedYnPrompt {
   title: string;
-  kind: "choices" | "item" | "number" | "direction";
+  kind: "choices" | "item" | "number" | "direction" | "letter";
   choices: string[];
   allowedSlots: Set<string> | null;
   allowAll: boolean;
@@ -569,6 +569,21 @@ export function parseYnPromptMeta(rawQuery: string, rawResp: string): ParsedYnPr
       choices: [],
       allowedSlots: null,
       allowAll: false,
+      allowHands: false,
+    };
+  }
+
+  // Adjust inventory letter prompt ("Adjust letter to what [i-ko-rtuwyz...] (? see used letters)?")
+  if (low.includes("adjust letter")) {
+    const anyBracket = trimmed.match(/\[([^\]]+)\]/);
+    const letterSet = anyBracket ? expandSlotSpec(anyBracket[1]) : new Set<string>();
+    const letters = Array.from(letterSet);
+    return {
+      title: "Adjust inventory letter to what?",
+      kind: "letter",
+      choices: letters,
+      allowedSlots: letterSet.size > 0 ? letterSet : null,
+      allowAll: trimmed.includes("?"),
       allowHands: false,
     };
   }

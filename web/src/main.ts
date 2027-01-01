@@ -3890,6 +3890,37 @@ function renderPromptModal(req: InputRequest): void {
         return;
       }
 
+      if (metaYn.kind === "letter") {
+        const sub = document.createElement("p");
+        sub.className = "modal-subtitle";
+        sub.textContent = "Choose a new inventory slot letter, or press Cancel to keep the current slot.";
+        el.appendChild(sub);
+        const chips = document.createElement("div");
+        chips.className = "preset-chips";
+        const letters = metaYn.choices.length > 0 ? metaYn.choices : "abcdefghijklmnopqrstuvwxyz".split("");
+        for (const ch of letters) {
+          const b = document.createElement("button");
+          b.textContent = ch;
+          b.onclick = () => session.sendKey(ch);
+          chips.appendChild(b);
+        }
+        el.appendChild(chips);
+        const actions = document.createElement("div");
+        actions.className = "modal-actions";
+        if (metaYn.allowAll) {
+          const usedBtn = document.createElement("button");
+          usedBtn.textContent = "Show Used Letters";
+          usedBtn.onclick = () => session.sendKey("?");
+          actions.appendChild(usedBtn);
+        }
+        const cancelBtn = document.createElement("button");
+        cancelBtn.textContent = "Cancel";
+        cancelBtn.onclick = () => session.sendKey("\x1b");
+        actions.appendChild(cancelBtn);
+        el.appendChild(actions);
+        return;
+      }
+
       if (metaYn.kind === "number") {
         const chips = document.createElement("div");
         chips.className = "preset-chips";

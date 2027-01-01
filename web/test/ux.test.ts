@@ -3895,4 +3895,13 @@ assert.ok(
   );
 }
 
+// 181. "Adjust letter to what [a-cF] (? see used letters)?" renders clickable letter chips instead of bogus Yes/No buttons (Sprint 76 QA)
+{
+  const meta = parseYnPromptMeta("Adjust letter to what [a-cF] (? see used letters)?", "");
+  assert.equal(meta.kind, "letter");
+  assert.equal(meta.title, "Adjust inventory letter to what?");
+  assert.deepEqual(meta.choices, ["a", "b", "c", "F"]);
+  assert.equal(meta.allowAll, true);
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
