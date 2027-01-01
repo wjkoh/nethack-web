@@ -3937,4 +3937,13 @@ assert.ok(
   assert.equal(priest?.severity, "warn");
 }
 
+// 184. Crystal ball / Orb of Fate "What do you look for?" renders symbol picker chips instead of bogus Yes/No (Sprint 86 QA)
+{
+  const meta = parseYnPromptMeta("What do you look for?", "");
+  assert.equal(meta.kind, "symbol", "Crystal ball prompt must classify as symbol picker, not Yes/No");
+  assert.ok(meta.choices.includes("^"), "Symbol picker must include ^ for traps and portals");
+  assert.ok(meta.choices.includes("/"), "Symbol picker must include / for wands");
+  assert.ok(!meta.choices.includes("y") && !meta.choices.includes("n"), "Symbol picker must not offer bogus y/n choices");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

@@ -109,6 +109,7 @@ import {
   type WorldOverlayBubble,
 } from "./ui/worldBubbles";
 import {
+  CRYSTAL_BALL_SYMBOLS,
   classifyDoWhatOption,
   classifyLogCategory,
   cleanMenuOption,
@@ -3913,6 +3914,31 @@ function renderPromptModal(req: InputRequest): void {
           usedBtn.onclick = () => session.sendKey("?");
           actions.appendChild(usedBtn);
         }
+        const cancelBtn = document.createElement("button");
+        cancelBtn.textContent = "Cancel";
+        cancelBtn.onclick = () => session.sendKey("\x1b");
+        actions.appendChild(cancelBtn);
+        el.appendChild(actions);
+        return;
+      }
+
+      if (metaYn.kind === "symbol") {
+        const sub = document.createElement("p");
+        sub.className = "modal-subtitle";
+        sub.textContent = "Choose an object or feature class to locate on this level, or press any NetHack symbol key.";
+        el.appendChild(sub);
+        const chips = document.createElement("div");
+        chips.className = "preset-chips";
+        for (const entry of CRYSTAL_BALL_SYMBOLS) {
+          const b = document.createElement("button");
+          b.appendChild(document.createTextNode(entry.label));
+          b.appendChild(makeKeycapEl(entry.symbol));
+          b.onclick = () => session.sendKey(entry.symbol);
+          chips.appendChild(b);
+        }
+        el.appendChild(chips);
+        const actions = document.createElement("div");
+        actions.className = "modal-actions";
         const cancelBtn = document.createElement("button");
         cancelBtn.textContent = "Cancel";
         cancelBtn.onclick = () => session.sendKey("\x1b");

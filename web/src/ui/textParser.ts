@@ -497,12 +497,27 @@ export function cleanMenuOption(rawText: string, hasItemTile: boolean): CleanMen
 
 export interface ParsedYnPrompt {
   title: string;
-  kind: "choices" | "item" | "number" | "direction" | "letter";
+  kind: "choices" | "item" | "number" | "direction" | "letter" | "symbol";
   choices: string[];
   allowedSlots: Set<string> | null;
   allowAll: boolean;
   allowHands: boolean;
 }
+
+export const CRYSTAL_BALL_SYMBOLS: ReadonlyArray<{ symbol: string; label: string }> = [
+  { symbol: "^", label: "Traps & Portals" },
+  { symbol: "/", label: "Wands" },
+  { symbol: "!", label: "Potions" },
+  { symbol: "?", label: "Scrolls" },
+  { symbol: "\"", label: "Amulets" },
+  { symbol: "=", label: "Rings" },
+  { symbol: "(", label: "Tools" },
+  { symbol: ")", label: "Weapons" },
+  { symbol: "[", label: "Armor" },
+  { symbol: "%", label: "Food" },
+  { symbol: "$", label: "Gold" },
+  { symbol: "*", label: "Gems" },
+];
 
 /**
  * Expand compact NetHack slot specs like "a-ce-g" or "ab$" into a set of single characters.
@@ -567,6 +582,18 @@ export function parseYnPromptMeta(rawQuery: string, rawResp: string): ParsedYnPr
       title,
       kind: "direction",
       choices: [],
+      allowedSlots: null,
+      allowAll: false,
+      allowHands: false,
+    };
+  }
+
+  // Crystal ball / Orb of Fate symbol lookup prompt ("What do you look for?")
+  if (low.includes("what do you look for")) {
+    return {
+      title,
+      kind: "symbol",
+      choices: CRYSTAL_BALL_SYMBOLS.map((s) => s.symbol),
       allowedSlots: null,
       allowAll: false,
       allowHands: false,
