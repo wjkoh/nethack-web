@@ -1468,8 +1468,15 @@ export function translateEnginePromptKo(raw: string): string {
  * natural Korean while preserving exact fallback for rare Oracle/lore lines.
  */
 export function translateEngineMessageKo(raw: string, _depth = 0): string {
-  const s = (raw || "").trim().replace(/\s+/g, " ");
+  let s = (raw || "").trim().replace(/\s+/g, " ");
   if (!s) return s;
+
+  // Preserve coalesced multi-hit bubble suffix ("Hit Balrog! ×2" -> translate base, re-attach " ×2")
+  const multM = s.match(/^(.+?)\s+(×\d+)$/);
+  if (multM && _depth === 0) {
+    const base = translateEngineMessageKo(multM[1], 1);
+    return base !== multM[1] ? `${base} ${multM[2]}` : s;
+  }
 
   const exact: Record<string, string> = {
     "restoring save file...": "저장 파일을 불러오는 중...",
@@ -1693,6 +1700,33 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "hostile monster nearby — travel paused.": "근처에 적대 몬스터가 있어 이동을 멈췄습니다.",
     "cannot reach that tile from here.": "현재 위치에서 해당 타일로 이동할 수 없습니다.",
     "you are already standing there.": "이미 그 위치에 서 있습니다.",
+    // Synthetic world-bubble messages (formatBubbleText & worldBubbles.ts)
+    "boulder won't budge": "바위가 꿈쩍도 하지 않습니다",
+    "fainted — starving!": "극심한 허기로 기절했습니다!",
+    "regained consciousness": "의식을 되찾았습니다",
+    "several items here": "바닥에 물건 여러 개",
+    "pile of items here": "바닥에 물건 더미",
+    "door sticks": "문이 뻑뻑해서 열리지 않습니다",
+    "door is locked": "문이 잠겨 있습니다",
+    "reflected off your shield!": "방패에서 튕겨 나갔습니다!",
+    "stuck in molten lava — keep struggling toward solid ground!": "용암에 빠졌습니다. 단단한 바닥으로 계속 탈출을 시도하세요!",
+    "grabbed by a monster — attack or struggle to break free!": "몬스터에게 붙잡혔습니다. 공격하거나 몸부림쳐 빠져나오세요!",
+    "held in place — attack or wait to break free!": "제자리에 묶였습니다. 공격하거나 기다려 빠져나오세요!",
+    "held in place — attack or struggle to break free!": "제자리에 묶였습니다. 공격하거나 몸부림쳐 빠져나오세요!",
+    "paralyzed — cannot move yet!": "마비 상태라 아직 움직일 수 없습니다!",
+    "asleep — cannot move yet!": "잠든 상태라 아직 움직일 수 없습니다!",
+    "overloaded — drop items before you can move!": "짐이 너무 무겁습니다. 물건을 버려야 움직일 수 있습니다!",
+    "caught in a bear trap — keep struggling to pull free!": "곰 덫에 걸렸습니다. 계속 빠져나오려 시도하세요!",
+    "stuck in a pit — keep climbing to escape!": "구덩이에 빠졌습니다. 계속 기어 올라 탈출하세요!",
+    "stuck in a spiked pit — keep climbing to escape!": "가시 구덩이에 빠졌습니다. 계속 기어 올라 탈출하세요!",
+    "stuck in a spider web — keep struggling to break free!": "거미줄에 갇혔습니다. 계속 뚫고 빠져나오세요!",
+    "stuck in place — keep struggling to break free!": "움직일 수 없습니다. 계속 탈출을 시도하세요!",
+    "trapped — keep struggling to break free!": "함정에 걸렸습니다. 계속 빠져나오려 시도하세요!",
+    "you teleport across the dungeon!": "던전 다른 곳으로 순간이동했습니다!",
+    "you cast the spell on yourself: nothing obvious happens.": "자신에게 주문을 시전했지만 별다른 반응이 없습니다.",
+    "you zap yourself with the wand: nothing obvious happens.": "자신에게 마법봉을 발사했지만 별다른 반응이 없습니다.",
+    "you cast the spell: nothing obvious happens.": "주문을 시전했지만 별다른 반응이 없습니다.",
+    "you zap the wand: nothing obvious happens.": "마법봉을 발사했지만 별다른 반응이 없습니다.",
   };
 
   const low = s.toLowerCase();
@@ -1709,6 +1743,28 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^(?:Velkommen|Welcome|Aloha|Greetings|Hello)\s+([^,!]+),?\s+welcome to NetHack!\s+You are a (.+)\.$/i))) {
     return `${m[1]}님, NetHack의 세계에 오신 것을 환영합니다!`;
+  }
+
+  // Synthetic combat & silent-zap world bubbles (formatBubbleText & describeSilentZapOutcome)
+  if ((m = s.match(/^Slain (.+?)!$/i))) {
+    return `${translateMonsterNameKo(m[1])} 처치!`;
+  }
+  if ((m = s.match(/^Hit (.+?)!$/i))) {
+    return `${translateMonsterNameKo(m[1])} 명중!`;
+  }
+  if ((m = s.match(/^(.+?)\s+(?:(just|barely)\s+)?missed$/i))) {
+    const adv = m[2] ? " 아슬아슬하게" : "";
+    return `${translateMonsterNameKo(m[1])} 공격${adv} 빗나감`;
+  }
+  if ((m = s.match(/^(?:A|An)\s+(.+?)\s+suddenly appears!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 갑자기 나타났습니다!`;
+  }
+  if ((m = s.match(/^(\d+)\s+monsters suddenly appear!$/i))) {
+    return `몬스터 ${m[1]}마리가 갑자기 나타났습니다!`;
+  }
+  if ((m = s.match(/^You (cast the spell|zap the wand):\s+(?:a|an)\s+(.+?)\s+streaks out and fades\.$/i))) {
+    const lead = /cast/i.test(m[1]) ? "주문을 시전했습니다:" : "마법봉을 발사했습니다:";
+    return `${lead} 광선이 뻗어 나간 뒤 사라졌습니다.`;
   }
 
   // Combat: player hits / misses / kills

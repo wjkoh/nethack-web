@@ -1929,7 +1929,7 @@ function syncWorldBubbles(nowMs: number): void {
     if (!el) {
       el = document.createElement("div");
       el.className = `world-bubble tone-${b.tone}${b.persistent ? " persistent" : ""}`;
-      el.title = "Click to dismiss";
+      el.title = isKorean() ? "클릭하여 닫기" : "Click to dismiss";
       el.onclick = (ev) => {
         ev.stopPropagation();
         const idx = worldBubbles.findIndex((x) => x.id === b.id);
@@ -1951,7 +1951,7 @@ function syncWorldBubbles(nowMs: number): void {
         const qa = b.quickAction;
         const btn = document.createElement("button");
         btn.className = "world-bubble-btn";
-        btn.textContent = qa.label;
+        btn.textContent = tContextActionLabel(qa.label);
         btn.onclick = (ev) => {
           ev.stopPropagation();
           executeContextAction({

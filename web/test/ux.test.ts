@@ -4803,6 +4803,15 @@ assert.ok(
   );
   assert.equal(translateEngineMessageKo("The zap doesn't shock you!"), "전격 저항 덕분에 감전되지 않았습니다!");
   assert.equal(translateEngineMessageKo("The newt is zapped!"), "도롱뇽이 전격에 감전되었습니다!");
+  assert.equal(translateEngineMessageKo("Slain Grid Bug!"), "그리드 버그 처치!");
+  assert.equal(translateEngineMessageKo("Hit Balrog! ×2"), "발록 명중! ×2");
+  assert.equal(translateEngineMessageKo("Grid Bug missed"), "그리드 버그 공격 빗나감");
+  assert.equal(translateEngineMessageKo("Door is locked"), "문이 잠겨 있습니다");
+  assert.equal(translateEngineMessageKo("Reflected off your shield!"), "방패에서 튕겨 나갔습니다!");
+  assert.equal(
+    translateEngineMessageKo("Overloaded — drop items before you can move!"),
+    "짐이 너무 무겁습니다. 물건을 버려야 움직일 수 있습니다!"
+  );
   assert.equal(translateEngineMessageKo("You can move again."), "마비가 풀려 다시 움직일 수 있습니다.");
   assert.equal(translateEngineMessageKo("Picked up 3 Gold Pieces"), "금화 3개를 주웠습니다.");
   assert.equal(translateEngineMessageKo("The little dog misses the lichen."), "강아지가 이끼 괴물 공격에 빗나갔습니다.");
