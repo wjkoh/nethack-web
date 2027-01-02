@@ -153,6 +153,7 @@ import {
 import {
   CRYSTAL_BALL_SYMBOLS,
   classifyDoWhatOption,
+  clampUtf8Bytes,
   classifyLogCategory,
   cleanMenuOption,
   formatChargeBadge,
@@ -4556,11 +4557,15 @@ function renderPromptModal(req: InputRequest): void {
         el.appendChild(sub);
       }
 
-      if (
+      const isCallOrNamePrompt =
         /^(?:call\s+(?:a|an|the)\b|what do you want to (?:call|name)\b|name\s+(?:a|an|the)\b)/i.test(
           (req.str0 || "").trim()
-        )
-      ) {
+        );
+      const submitLine = (rawVal: string) => {
+        session.sendLine(isCallOrNamePrompt ? clampUtf8Bytes(rawVal, 62) : rawVal);
+      };
+
+      if (isCallOrNamePrompt) {
         const recentLines = session.messages
           .filter((l) => !isEngineNoiseMessage(l))
           .slice(-4);
@@ -4711,7 +4716,7 @@ function renderPromptModal(req: InputRequest): void {
       const ok = document.createElement("button");
       ok.className = "active";
       ok.textContent = t("modal.confirm", "Submit");
-      ok.onclick = () => session.sendLine(inp.value);
+      ok.onclick = () => submitLine(inp.value);
       actions.append(cancel, ok);
       el.appendChild(actions);
 
@@ -4742,7 +4747,7 @@ function renderPromptModal(req: InputRequest): void {
           ) {
             focused.click();
           } else {
-            session.sendLine(inp.value);
+            submitLine(inp.value);
           }
         }
       };

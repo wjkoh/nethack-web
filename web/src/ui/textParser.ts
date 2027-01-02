@@ -1163,6 +1163,25 @@ export function parseDiscoveriesLines(rawLines: ReadonlyArray<string>): Discover
   return out;
 }
 
+/**
+ * Clamp a UTF-8 string to at most `maxBytes` bytes without splitting any
+ * multi-byte character (such as 3-byte Korean Hangul syllables) when passing
+ * names/calls into NetHack C's fixed-size PL_PSIZ (63-byte) buffers.
+ */
+export function clampUtf8Bytes(text: string, maxBytes: number): string {
+  const enc = new TextEncoder();
+  if (enc.encode(text).byteLength <= maxBytes) return text;
+  let out = "";
+  let used = 0;
+  for (const ch of text) {
+    const b = enc.encode(ch).byteLength;
+    if (used + b > maxBytes) break;
+    out += ch;
+    used += b;
+  }
+  return out;
+}
+
 export function isItemListWindowTitle(title: string): boolean {
   const low = title.trim().toLowerCase();
   return (

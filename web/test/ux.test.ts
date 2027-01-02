@@ -133,6 +133,7 @@ import {
   extractFinalScore,
   formatBubbleText,
   formatTileTargetBannerText,
+  clampUtf8Bytes,
   formatChargeBadge,
   formatItemStackLabel,
   formatLogLine,
@@ -4968,6 +4969,13 @@ assert.ok(
     translateEngineMessageKo("You stop at the edge of the lava."),
     "용암 가장자리에서 발걸음을 멈췄습니다."
   );
+  // Korean item labels (Call / Name) clamp safely on UTF-8 codepoint boundaries within PL_PSIZ (62 bytes)
+  const longKo = "가나다라마바사아자차카타파하가나다라마바사아자차"; // 24 Hangul chars = 72 bytes
+  const clampedKo = clampUtf8Bytes(longKo, 62);
+  assert.equal(clampedKo.length, 20, "20 Hangul chars = 60 bytes <= 62 without mid-char UTF-8 truncation");
+  assert.equal(new TextEncoder().encode(clampedKo).byteLength, 60);
+  const parsedKoCall = parseItemDescription("a ruby potion called 치유물약");
+  assert.equal(translateItemNameKo(formatItemStackLabel(parsedKoCall)), "루비빛 물약 · 치유물약");
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");
