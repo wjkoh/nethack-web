@@ -3188,7 +3188,10 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "this book is so dull that you can't keep your eyes open.": "이 책은 너무 지루해서 눈을 뜨고 있을 수가 없습니다.",
     "you feel rather light headed.": "머리가 다소 핑 도는 느낌이 듭니다.",
     "you feel weaker.": "몸에 힘이 빠지며 약해진 느낌이 듭니다.",
-    "you feel wise!": "지혜가 한층 깊어진 기분이 듭니다!",
+    "you must have been very observant.": "주변을 세심하게 관찰해 온 보람이 느껴집니다.",
+    "you haven't been paying attention.": "요즘 주의를 기울이지 않은 탓이 느껴집니다.",
+    "you must have been working on your reflexes.": "반사 신경을 꾸준히 단련해 온 보람이 느껴집니다.",
+    "you haven't been working on reflexes lately.": "요즘 반사 신경 단련을 소홀히 한 탓이 느껴집니다.",
     "your hands get slimy!": "양손이 끈적한 점액으로 덮였습니다!",
     "use the command #sit to lay an egg.": "#sit 명령을 사용하면 알을 낳을 수 있습니다.",
     "you drop your gloves and weapon!": "장갑과 무기를 떨어뜨렸습니다!",
@@ -3201,6 +3204,108 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   if (PACK_EXACT_KO[low]) return PACK_EXACT_KO[low];
 
   let m: RegExpMatchArray | null;
+
+  // Attribute gain/loss & innate intrinsic messages (attrib.c adjattrib / adjabil)
+  if ((m = s.match(/^You feel (very |less )?(strong|smart|wise|agile|tough|charismatic|weak|stupid|foolish|clumsy|fragile|repulsive|stealthy|quick|slow|sensitive|healthy|perceptive|unaware|cool|warmer|warm|cooler|insulated|conductive|controlled|uncontrolled|hardy|awake|tired)!$/i))) {
+    const mod = (m[1] || "").trim().toLowerCase();
+    const attr = m[2].toLowerCase();
+    const veryMap: Record<string, string> = {
+      strong: "힘이 넘쳐흐르는 기분이 듭니다!",
+      smart: "머리가 눈부시게 명석해진 기분이 듭니다!",
+      wise: "깊은 지혜가 솟아나는 기분이 듭니다!",
+      agile: "몸이 깃털처럼 민첩해진 기분이 듭니다!",
+      tough: "몸이 강철처럼 단단해진 기분이 듭니다!",
+      charismatic: "압도적인 카리스마가 넘치는 기분이 듭니다!",
+      weak: "몸에서 힘이 쭉 빠져 매우 약해진 기분이 듭니다!",
+      stupid: "머리가 멍해져 몹시 둔해진 기분이 듭니다!",
+      foolish: "몹시 어리석어진 기분이 듭니다!",
+      clumsy: "몸이 몹시 둔하고 서툴러진 기분이 듭니다!",
+      fragile: "몸이 몹시 연약해진 기분이 듭니다!",
+      repulsive: "매력이 크게 떨어져 몹시 추해진 기분이 듭니다!",
+    };
+    const baseMap: Record<string, string> = {
+      strong: "힘이 한층 강해진 기분이 듭니다!",
+      smart: "머리가 한층 똑똑해진 기분이 듭니다!",
+      wise: "지혜가 한층 깊어진 기분이 듭니다!",
+      agile: "몸이 한층 민첩해진 기분이 듭니다!",
+      tough: "체력이 한층 강인해진 기분이 듭니다!",
+      charismatic: "매력과 카리스마가 한층 높아진 기분이 듭니다!",
+      weak: "힘이 빠지며 약해진 기분이 듭니다!",
+      stupid: "머리가 둔해진 기분이 듭니다!",
+      foolish: "어리석어진 기분이 듭니다!",
+      clumsy: "몸놀림이 둔하고 서툴러진 기분이 듭니다!",
+      fragile: "몸이 연약해진 기분이 듭니다!",
+      repulsive: "매력이 떨어져 흉해진 기분이 듭니다!",
+      stealthy: "발소리가 은밀해진 기분이 듭니다!",
+      quick: "몸이 한층 빨라진 기분이 듭니다!",
+      slow: "몸이 느려진 기분이 듭니다!",
+      sensitive: "위험을 감지하는 감각이 예민해진 기분이 듭니다!",
+      healthy: "몸이 한층 건강해진 기분이 듭니다!",
+      perceptive: "관찰력이 예리해진 기분이 듭니다!",
+      unaware: "주변 감각이 무뎌진 기분이 듭니다!",
+      cool: "화염에 강해진 듯 서늘한 기분이 듭니다!",
+      warmer: "화염 저항이 사라지며 열기가 느껴집니다!",
+      warm: "추위에 강해진 듯 따뜻한 기분이 듭니다!",
+      cooler: "냉기 저항이 사라지며 한기가 느껴집니다!",
+      insulated: "전격에 강해진 듯 절연된 기분이 듭니다!",
+      conductive: "전격 저항이 사라져 감전에 취약해진 기분이 듭니다!",
+      controlled: "순간이동을 제어할 수 있을 듯한 기분이 듭니다!",
+      uncontrolled: "순간이동 제어력을 잃은 기분이 듭니다!",
+      hardy: "독에 강해진 듯 강건한 기분이 듭니다!",
+      awake: "정신이 맑아져 잠들지 않을 기분이 듭니다!",
+      tired: "수면 저항이 사라지며 피로가 밀려옵니다!",
+    };
+    const lessMap: Record<string, string> = {
+      stealthy: "은신 감각이 무뎌진 기분이 듭니다!",
+      quick: "몸놀림이 전보다 느려진 기분이 듭니다!",
+      sensitive: "위험 감지 감각이 무뎌진 기분이 듭니다!",
+      healthy: "건강 기운이 약해진 기분이 듭니다!",
+      perceptive: "관찰력이 전보다 무뎌진 기분이 듭니다!",
+      cool: "화염 저항이 약해진 기분이 듭니다!",
+      warm: "냉기 저항이 약해진 기분이 듭니다!",
+      insulated: "전격 저항이 약해진 기분이 듭니다!",
+      controlled: "순간이동 제어력이 약해진 기분이 듭니다!",
+      hardy: "강건함이 전보다 약해진 기분이 듭니다!",
+      awake: "정신이 전보다 흐려진 기분이 듭니다!",
+    };
+    if (mod === "very" && veryMap[attr]) return veryMap[attr];
+    if (mod === "less" && lessMap[attr]) return lessMap[attr];
+    if (baseMap[attr]) return baseMap[attr];
+  }
+  if ((m = s.match(/^You're (currently|already) as (strong|smart|wise|agile|tough|charismatic|weak|stupid|foolish|clumsy|fragile|repulsive) as you can get\.$/i))) {
+    const when = m[1].toLowerCase() === "currently" ? "현재" : "이미";
+    const capMap: Record<string, string> = {
+      strong: "힘이",
+      smart: "지능이",
+      wise: "지혜가",
+      agile: "민첩이",
+      tough: "건강이",
+      charismatic: "매력이",
+      weak: "힘이 최저치에",
+      stupid: "지능이 최저치에",
+      foolish: "지혜가 최저치에",
+      clumsy: "민첩이 최저치에",
+      fragile: "건강이 최저치에",
+      repulsive: "매력이 최저치에",
+    };
+    const lowAttr = m[2].toLowerCase();
+    const isMin = /^(weak|stupid|foolish|clumsy|fragile|repulsive)$/.test(lowAttr);
+    return isMin
+      ? `${when} ${capMap[lowAttr]} 도달해 더 떨어지지 않습니다.`
+      : `${when} ${capMap[lowAttr]} 최대치에 도달해 더 오르지 않습니다.`;
+  }
+  if ((m = s.match(/^Your innate (strength|intelligence|wisdom|dexterity|constitution|charisma) has (improved|declined)\.$/i))) {
+    const statKo: Record<string, string> = {
+      strength: "힘",
+      intelligence: "지능",
+      wisdom: "지혜",
+      dexterity: "민첩",
+      constitution: "건강",
+      charisma: "매력",
+    };
+    const dir = m[2].toLowerCase() === "improved" ? "향상되었습니다" : "저하되었습니다";
+    return `타고난 ${withJosa(statKo[m[1].toLowerCase()] || m[1], "이/가")} ${dir}.`;
+  }
 
   // Replay & HUD synthetic captions ("Entered Dlvl:15", "Critical HP (34/156)!", "Clutch recovery (20 → 136 HP)!")
   if ((m = s.match(/^Entered (.+)$/i))) {

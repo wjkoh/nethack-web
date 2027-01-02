@@ -5544,6 +5544,12 @@ assert.ok(
   assert.equal(translateEngineMessageKo("The blast of poison gas whizzes by you!"), "독가스 광선이 당신 옆을 휙 스쳐 지나갔습니다!");
   assert.equal(translateTerrainNameKo("Engraving in a Room"), "바닥 글씨 (방 안)");
   assert.equal(koLocalePack.translateAttributeLine("It is nighttime."), "현재 시각: 밤입니다.");
+  assert.equal(translateEngineMessageKo("You feel smart!"), "머리가 한층 똑똑해진 기분이 듭니다!");
+  assert.equal(translateEngineMessageKo("You feel very strong!"), "힘이 넘쳐흐르는 기분이 듭니다!");
+  assert.equal(translateEngineMessageKo("You feel clumsy!"), "몸놀림이 둔하고 서툴러진 기분이 듭니다!");
+  assert.equal(translateEngineMessageKo("You feel stealthy!"), "발소리가 은밀해진 기분이 듭니다!");
+  assert.equal(translateEngineMessageKo("You're already as smart as you can get."), "이미 지능이 최대치에 도달해 더 오르지 않습니다.");
+  assert.equal(translateEngineMessageKo("Your innate wisdom has improved."), "타고난 지혜가 향상되었습니다.");
   assert.equal(translateEngineMessageKo("You have so little stamina, the wand of lightning drops from your grasp."), "체력이 너무 부족해 번개의 마법봉이 손에서 떨어졌습니다.");
   assert.equal(translateEngineMessageKo("A blessed wand of lightning (0:3) hits the floor."), "축복받은 번개의 마법봉 · 충전 3이 바닥에 부딪혔습니다.");
   assert.equal(translateEngineMessageKo("Your magic lamp catches light!"), "마법 램프에 불이 붙었습니다!");
