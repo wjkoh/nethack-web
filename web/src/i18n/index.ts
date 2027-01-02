@@ -11,6 +11,7 @@ import {
   translateAppearanceKo,
   translateAttrSectionTitleKo,
   translateAttributeLineKo,
+  translateConductLineKo,
   translateDeathCauseKo,
   translateEngineMessageKo,
   translateEnginePromptKo,
@@ -18,10 +19,17 @@ import {
   translateItemNameKo,
   translateLevelDescKo,
   translateMonsterNameKo,
+  translateOverviewBranchKo,
+  translateOverviewLevelKo,
+  translateOverviewNoteKo,
   translatePrologueKo,
+  translateSpellNameKo,
   translateTerrainNameKo,
   translateThreatProfileKo,
 } from "./koEngine";
+import type { GetlinAssistModel } from "../ui/getlinAssist";
+import type { PriceIdHint } from "../ui/priceId";
+import type { MisclickWarning } from "../ui/threatGuide";
 
 export type Locale = "en" | "ko";
 
@@ -201,19 +209,34 @@ const KO_UI: Record<string, string> = {
   "cap.Overtaxed": "과부하",
   "cap.Overloaded": "이동 불가",
 
-  // Conditions
+  // Conditions (all 24 BL_COND_NAMES + aliases)
+  "cond.BareH": "맨손",
   "cond.Blind": "실명",
+  "cond.Busy": "행동 중",
   "cond.Conf": "혼란",
+  "cond.Deaf": "청각 상실",
+  "cond.Fly": "비행",
   "cond.Stun": "기절",
+  "cond.Glow": "발광",
   "cond.Hallu": "환각",
   "cond.FoodPois": "식중독",
   "cond.Ill": "질병",
+  "cond.TermIll": "치명적 질병",
+  "cond.InLava": "용암",
+  "cond.Parlyz": "마비",
+  "cond.Ride": "탑승",
+  "cond.Sleep": "수면",
   "cond.Slime": "슬라임화",
   "cond.Stone": "석화 중",
+  "cond.Strngl": "질식",
+  "cond.Subm": "침수",
   "cond.Lev": "부유",
+  "cond.Trap": "함정",
   "cond.Trapped": "함정",
+  "cond.Grab": "붙잡힘",
   "cond.Grabbed": "붙잡힘",
   "cond.Held": "구속됨",
+  "cond.WoundL": "다리 부상",
   "cond.ESP": "텔레파시",
 
   // Settings Modal
@@ -226,6 +249,7 @@ const KO_UI: Record<string, string> = {
   "settings.classic": "클래식",
   "settings.visual": "화면 스타일",
   "settings.visual_desc": "셰이더 코어 CRT, 선명한 픽셀 아트, 네오 ASCII 중 선택합니다.",
+  "settings.clean": "클린",
   "settings.sound": "효과음",
   "settings.sound_desc": "발소리, 전투, 문, 아이템 사용 시 절차적 던전 효과음을 재생합니다.",
   "settings.on": "켜짐",
@@ -319,6 +343,7 @@ const KO_UI: Record<string, string> = {
   "inv.Scrolls": "두루마리",
   "inv.Spellbooks": "마법서",
   "inv.Wands": "마법봉",
+  "inv.Jewelry": "장신구",
   "inv.Rings": "반지",
   "inv.Amulets": "아뮬렛",
   "inv.Tools": "도구",
@@ -327,6 +352,7 @@ const KO_UI: Record<string, string> = {
   "inv.Gems": "보석",
   "inv.Gems/Stones": "보석·돌",
   "inv.Coins": "금화",
+  "inv.Gold": "금화",
   "inv.Artifacts": "유물",
   "inv.Venoms": "독액",
   "inv.Items": "아이템",
@@ -336,6 +362,7 @@ const KO_UI: Record<string, string> = {
   "inv.empty": "가방이 비어 있습니다.",
   "verb.Equip": "장착",
   "verb.Wield": "장착",
+  "verb.Unwield": "해제",
   "verb.Wear": "착용",
   "verb.Take Off": "벗기",
   "verb.Put On": "착용",
@@ -343,11 +370,14 @@ const KO_UI: Record<string, string> = {
   "verb.Eat": "먹기",
   "verb.Drink": "마시기",
   "verb.Read": "읽기",
+  "verb.Read Spellbook": "마법서 읽기",
   "verb.Zap": "발사",
   "verb.Apply": "사용",
   "verb.Use": "사용",
+  "verb.Use / Apply": "사용",
   "verb.Open": "열기",
   "verb.Loot": "열기",
+  "verb.Open / Loot": "열기 / 루팅",
   "verb.Put In": "넣기",
   "verb.Take Out": "꺼내기",
   "verb.Drop": "버리기",
@@ -358,6 +388,8 @@ const KO_UI: Record<string, string> = {
   "verb.Invoke": "발동",
   "verb.Name": "이름",
   "verb.Call": "별칭",
+  "verb.Call / Name": "별칭 붙이기",
+  "verb.Rename": "이름 변경",
   "verb.Light": "점화",
   "verb.Extinguish": "끄기",
 
@@ -365,6 +397,7 @@ const KO_UI: Record<string, string> = {
   "floor.Ascend": "올라가기",
   "floor.Descend": "내려가기",
   "floor.Drink Fountain": "분수 마시기",
+  "floor.Drink Sink": "세면대 마시기",
   "floor.Dip": "담그기",
   "floor.Offer Amulet": "아뮬렛 바치기",
   "floor.Offer Corpse": "시체 바치기",
@@ -373,8 +406,13 @@ const KO_UI: Record<string, string> = {
   "floor.Sit": "앉기",
   "floor.Pick Up": "줍기",
   "floor.Eat": "먹기",
+  "floor.Read": "읽기",
   "floor.Open / Loot": "열기 / 루팅",
   "floor.Untrap": "함정 해제",
+  "floor.Struggle Free": "빠져나오기",
+  "floor.Remove Towel": "수건 벗기",
+  "floor.Remove Blindfold": "눈가리개 벗기",
+  "floor.Apply Unicorn Horn": "유니콘의 뿔 사용",
   "floor.Unlock Box": "상자 잠금 해제",
   "floor.Force Lock": "자물쇠 부수기",
   "floor.Unlock Door": "문 잠금 해제",
@@ -413,6 +451,8 @@ const KO_UI: Record<string, string> = {
   "coop.live": "협동 연결됨",
   "coop.waiting": "협동 대기 중",
   "coop.human": "협동 · 직접 조작",
+  "coop.ai_acting": "협동 · AI 행동 중",
+  "coop.suggestion": "AI 제안",
   "coop.accept": "수락",
   "coop.dismiss": "닫기",
   "coop.observe": "관찰",
@@ -562,7 +602,13 @@ export function tContextActionLabel(enLabel: string): string {
     "Next Container": "다음 상자·가방",
     "Empty Container": "내용물 비우기",
     "Show Menu": "목록 보기",
+    "All": "전체",
     "All Types": "전체 종류",
+    "Choose Count": "수량 입력",
+    "Gold": "금화",
+    "Iron Ball": "쇠구슬",
+    "Rocks & Statues": "돌·석상",
+    "Iron Chain": "쇠사슬",
     "Unpaid Items": "미결제 물건",
     "Inspect": "살펴보기",
     "Skip This": "건너뛰기",
@@ -624,6 +670,8 @@ export function tContextActionLabel(enLabel: string): string {
     "Walk Over": "건너가기",
     "Walk to Fountain": "분수로 이동",
     "Walk to Altar": "제단으로 이동",
+    "Walk to Stairs Down": "내려가는 계단으로 이동",
+    "Walk to Stairs Up": "올라가는 계단으로 이동",
     "Walk & Inspect": "이동 후 살펴보기",
     "Step Carefully": "조심해서 밟기",
     "Approach": "다가가기",
@@ -645,6 +693,8 @@ export function tContextActionLabel(enLabel: string): string {
     "Kick Wall": "벽 발로 차기",
     "Check / Untrap": "함정 확인·해제",
     "Wipe Face": "얼굴 닦기",
+    "Remove Towel": "수건 벗기",
+    "Remove Blindfold": "눈가리개 벗기",
     "Apply Unicorn Horn": "유니콘의 뿔 사용",
     "Attack": "공격하기",
     "Melee Attack": "근접 공격",
@@ -740,6 +790,10 @@ export function tContextActionLabel(enLabel: string): string {
   if (/^do nothing\b/.test(low)) return "아무것도 안 하기";
   if (/^already wearing\b/.test(low)) return "이미 착용 중";
   if (/^already wielding\b/.test(low)) return "이미 장착 중";
+  if (/^ring\b/.test(low)) return "종 울리기";
+  if (/^untrap\b/.test(low)) return "함정 해제";
+  if (/^force\b/.test(low)) return "자물쇠 부수기";
+  if (/^give a class name\b/.test(low)) return "종류 별칭 붙이기";
   return tFloorLabel(enLabel);
 }
 
@@ -778,26 +832,41 @@ export function tIntrinsicLabel(enLabel: string): string {
     "Disint Res": "분해 저항",
     "Acid Res": "산성 저항",
     "Magic Res": "마법 저항",
+    "Drain Res": "흡수 저항",
     "Reflection": "반사",
     "Telepathy": "텔레파시",
     "ESP": "텔레파시",
     "See Invisible": "투명 감지",
+    "See Invis": "투명 감지",
     "Fast": "가속",
     "Very Fast": "초가속",
     "Levitation": "부유",
+    "Flying": "비행",
+    "Water Walk": "수상 보행",
     "Free Action": "자유 행동",
     "Conflict": "분쟁",
     "Stealth": "은신",
     "Warning": "경고",
     "Invisibility": "투명",
+    "Invisible": "투명",
     "Displacement": "환영 회피",
     "Regeneration": "재생",
     "Slow Digestion": "소화 지연",
     "Life Saving": "생명 구원",
     "Teleport Control": "순간이동 제어",
+    "Teleport Ctrl": "순간이동 제어",
+    "Teleportitis": "무작위 순간이동",
     "Search": "탐색 강화",
+    "Auto-Search": "자동 탐색",
   };
   return map[enLabel] || enLabel;
+}
+
+export function formatDisplayIntrinsicSource(rawSource: string): string {
+  if (currentLocale !== "ko") return rawSource;
+  if (rawSource === "Active status") return "현재 상태";
+  if (rawSource === "Observed") return "관찰됨";
+  return translateItemNameKo(rawSource);
 }
 
 export function tBranchName(enBranch: string): string {
@@ -826,8 +895,18 @@ export function tAtlasFeature(enFeat: string): string {
     "Stairs Up": "올라가는 계단",
     "Magic Portal": "마법 포털",
     "Grave": "무덤",
+    "Drawbridge": "도개교",
   };
   return map[enFeat] || enFeat;
+}
+
+export function formatDisplayStashSpot(rawSpot: string): string {
+  if (currentLocale !== "ko") return rawSpot;
+  const floorM = rawSpot.match(/^Floor\s*\((\d+),\s*(\d+)\)$/i);
+  if (floorM) return `바닥 (${floorM[1]}, ${floorM[2]})`;
+  const contM = rawSpot.match(/^Contents of (?:the |a |an |your )?(.+)$/i);
+  if (contM) return `${translateItemNameKo(contM[1])} 안`;
+  return translateItemNameKo(rawSpot);
 }
 
 export function tMenuOptionLabel(enLabel: string, enSub?: string): { label: string; sublabel?: string } {
@@ -867,21 +946,568 @@ export function tMenuOptionLabel(enLabel: string, enSub?: string): { label: stri
 
 export function formatDisplayChargeBadge(label: string, title: string): { label: string; title: string } {
   if (currentLocale !== "ko") return { label, title };
-  const m = label.match(/^(\d+)\s+charges?$/i);
-  const koLabel = m ? `충전 ${m[1]}회` : label === "0 charges" ? "충전 0회" : label;
+  let koLabel = label;
+  const rechM = label.match(/^(\d+)\s+charges?\s*·\s*Recharged\s+(\d+)×$/i);
+  const simpleM = label.match(/^(\d+)\s+charges?$/i);
+  const anyM = label.match(/^(.+?)\s+charges?$/i);
+  if (rechM) {
+    koLabel = `충전 ${rechM[1]}회 · 재충전 ${rechM[2]}회`;
+  } else if (simpleM) {
+    koLabel = `충전 ${simpleM[1]}회`;
+  } else if (label === "0 charges") {
+    koLabel = "충전 0회";
+  } else if (anyM) {
+    koLabel = `충전 ${anyM[1]}`;
+  }
   const koTitle =
     title === "No charges remaining"
       ? "남은 충전 횟수가 없습니다"
-      : title.replace(/charges? remaining/i, "회 충전 남음").replace(/zapped (\d+) times?/i, "$1회 사용됨");
+      : title
+          .replace(/(\d+)\s+charges?\s+remaining/gi, "남은 충전 $1회")
+          .replace(/Never recharged/gi, "재충전 기록 없음")
+          .replace(/Recharged (\d+) times?/gi, "$1회 재충전됨")
+          .replace(/Recharge history unknown/gi, "재충전 기록 불명")
+          .replace(/zapped (\d+) times?/gi, "$1회 사용됨")
+          .replace(/^Charges\s*\((.+)\)$/i, "충전 ($1)");
   return { label: koLabel, title: koTitle };
+}
+
+export function tItemStatusTag(rawTag: string): string {
+  if (currentLocale !== "ko") return rawTag;
+  const s = rawTag.trim();
+  const candleM = s.match(/^(\d+)\s+of\s+(\d+)\s+candles?\s+attached$/i);
+  if (candleM) return `양초 ${candleM[1]}/${candleM[2]}개 장착`;
+  const totalM = s.match(/^(\d+)\s+in\s+total$/i);
+  if (totalM) return `총 ${totalM[1]}개`;
+  const map: Record<string, string> = {
+    "weapon in hand": "장착 중",
+    "weapon in right hand": "오른손 장착",
+    "weapon in left hand": "왼손 장착",
+    "wielded": "장착 중",
+    "equipped": "장착 중",
+    "worn": "착용 중",
+    "being worn": "착용 중",
+    "offhand": "보조 무기",
+    "quiver": "화살통",
+    "in quiver": "화살통",
+    "at the ready": "화살통 준비",
+    "lit": "점화됨",
+    "free": "무료",
+    "empty": "비어 있음",
+    "tethered": "묶여 있음",
+    "locked": "잠김",
+    "unlocked": "열림",
+    "broken": "부서짐",
+    "partly eaten": "먹다 남음",
+    "partially eaten": "먹다 남음",
+    "partly used": "일부 사용",
+    "wet": "젖음",
+    "dry": "마름",
+    "no candles attached": "양초 없음",
+    "unpaid": "미결제",
+    "on right hand": "오른손 착용",
+    "on left hand": "왼손 착용",
+  };
+  return map[s.toLowerCase()] || s;
+}
+
+export function tCanvasCallout(enText: string): string {
+  if (currentLocale !== "ko") return enText;
+  const map: Record<string, string> = {
+    "MISS!": "빗나감!",
+    "HIT!": "명중!",
+    "SLAIN!": "처치!",
+    "LEVEL UP!": "레벨 업!",
+    "TRAPPED!": "함정!",
+    "GRABBED!": "붙잡힘!",
+    "HELD!": "구속됨!",
+    "BLIND!": "실명!",
+    "CONFUSED!": "혼란!",
+    "STUNNED!": "기절!",
+    "PARALYZED!": "마비!",
+    "ASLEEP!": "수면!",
+    "FOOD POISON!": "식중독!",
+    "SLIMED!": "슬라임화!",
+    "PETRIFYING!": "석화 위험!",
+    "STRANGLED!": "질식!",
+    "HALLUCINATING!": "환각!",
+    "IN LAVA!": "용암!",
+    "SUBMERGED!": "침수!",
+    "ILLNESS!": "질병!",
+    "WOUNDED LEGS!": "다리 부상!",
+  };
+  return map[enText] || enText;
+}
+
+export function tCanvasHeroTag(enTag: string): string {
+  if (currentLocale !== "ko") return enTag;
+  const map: Record<string, string> = {
+    "STONE!": "석화!",
+    "STRANGLED": "질식",
+    "LAVA!": "용암!",
+    "TRAPPED": "함정",
+    "PARALYZED": "마비",
+    "GRABBED": "붙잡힘",
+    "HELD": "구속",
+    "ASLEEP": "수면",
+    "SLIMED": "슬라임",
+    "STARVING!": "아사!",
+  };
+  return map[enTag] || enTag;
+}
+
+export function tCanvasMonTag(enTag: string): string {
+  if (currentLocale !== "ko") return enTag;
+  const map: Record<string, string> = {
+    "STN": "기절",
+    "RUN": "도주",
+    "BLD": "실명",
+  };
+  return map[enTag] || enTag;
+}
+
+export function tCanvasBounceWarning(): string {
+  return currentLocale === "ko" ? "반사 피격!" : "BOUNCE HIT!";
+}
+
+export function tCoopStatus(raw: string): string {
+  if (currentLocale !== "ko") return raw;
+  const map: Record<string, string> = {
+    "Disconnected": "연결 끊김",
+    "Off": "꺼짐",
+    "Connecting...": "연결 중...",
+    "Invalid WS URL": "잘못된 WebSocket 주소",
+    "Connected": "연결됨",
+    "Waiting for MCP server...": "MCP 서버 대기 중...",
+    "Bridge offline (run task mcp:coop)": "브리지 오프라인 (task mcp:coop 실행)",
+  };
+  return map[raw] || raw;
+}
+
+export function tAlignmentLabel(raw: string): string {
+  if (currentLocale !== "ko") return raw;
+  const map: Record<string, string> = {
+    lawful: "질서",
+    neutral: "중립",
+    chaotic: "혼돈",
+  };
+  return map[raw.trim().toLowerCase()] || raw;
+}
+
+export function tStatAbbrev(label: string): string {
+  if (currentLocale !== "ko") return label;
+  const map: Record<string, string> = {
+    STR: "힘",
+    DEX: "민첩",
+    CON: "체력",
+    INT: "지능",
+    WIS: "지혜",
+    CHA: "매력",
+  };
+  return map[label.trim().toUpperCase()] || label;
+}
+
+export function tSpellSchool(category: string): string {
+  if (currentLocale !== "ko") return category;
+  const map: Record<string, string> = {
+    Attack: "공격",
+    Healing: "치유",
+    Divination: "예지",
+    Enchantment: "강화",
+    Clerical: "성직",
+    Escape: "도주",
+    Matter: "물질",
+  };
+  return map[category] || category;
+}
+
+export function tCrystalBallLabel(label: string): string {
+  if (currentLocale !== "ko") return label;
+  const map: Record<string, string> = {
+    "Traps & Portals": "함정 및 포털",
+    "Wands": "마법봉",
+    "Potions": "물약",
+    "Scrolls": "두루마리",
+    "Amulets": "아뮬렛",
+    "Rings": "반지",
+    "Tools": "도구",
+    "Weapons": "무기",
+    "Armor": "방어구",
+    "Food": "식량",
+    "Gold": "금화",
+    "Gems": "보석",
+  };
+  return map[label] || label;
+}
+
+export function formatDisplayPriceId(hint: PriceIdHint): { summary: string; tooltip: string } {
+  if (currentLocale !== "ko") {
+    return { summary: hint.summary, tooltip: hint.tooltip };
+  }
+  const classPrefix: Record<string, string> = {
+    scroll: "scroll of ",
+    potion: "potion of ",
+    wand: "wand of ",
+    ring: "ring of ",
+    amulet: "amulet of ",
+    spellbook: "spellbook of ",
+  };
+  const classLabelKo: Record<string, string> = {
+    scroll: "두루마리",
+    potion: "물약",
+    wand: "마법봉",
+    ring: "반지",
+    amulet: "아뮬렛",
+    spellbook: "마법서",
+  };
+  const stripClassWord = (ko: string) =>
+    ko.replace(/\s*(두루마리|물약|마법봉|반지|아뮬렛|마법서)$/, "").replace(/의$/, "").trim();
+  const translateCandidate = (cand: string): string => {
+    const low = cand.trim().toLowerCase();
+    const pref = classPrefix[hint.itemClass] || "";
+    const fullKo = translateItemNameKo(`${pref}${low}`);
+    if (fullKo.toLowerCase() !== `${pref}${low}`) {
+      return stripClassWord(fullKo) || fullKo;
+    }
+    const directKo = translateItemNameKo(low);
+    return directKo !== low ? directKo : cand;
+  };
+  const koCands = hint.candidates.map(translateCandidate);
+  const baseTag = hint.basePrices.map((b) => `${b} Au`).join("/");
+  const summary =
+    koCands.length === 1
+      ? `가격 감정: ${koCands[0]}`
+      : koCands.length <= 2
+      ? `가격 감정: ${koCands.join(" / ")}`
+      : `가격 감정 (${baseTag}): ${koCands.slice(0, 2).join(", ")} 외 ${koCands.length - 2}종`;
+  const unitQuote = hint.tooltip.match(/\((\d+)\s+Au shop quote\)/i)?.[1];
+  const clsKo = classLabelKo[hint.itemClass] || hint.itemClass;
+  const tooltip = `기본가 ${baseTag}${unitQuote ? ` (상점가 ${unitQuote} Au)` : ""} · 후보 ${clsKo}: ${koCands.join(", ")}`;
+  return { summary, tooltip };
+}
+
+export function formatDisplayMisclickWarning(warn: MisclickWarning): MisclickWarning {
+  if (currentLocale !== "ko") return warn;
+  let m: RegExpMatchArray | null;
+  if ((m = warn.title.match(/^Step onto (.+)\?$/i))) {
+    const tileKo = translateTerrainNameKo(m[1]);
+    return {
+      title: `${tileKo} 위로 이동할까요?`,
+      body: `눈에 보이는 ${tileKo} 타일을 직접 클릭했습니다. 이동하면 피해를 입거나 함정에 걸릴 수 있습니다.`,
+      confirmLabel: "그래도 이동",
+    };
+  }
+  if (warn.title === "Bag of Holding Explosion Risk!") {
+    return {
+      title: "보관의 가방 폭발 위험!",
+      body: "마법 무효화 마법봉이나 다른 보관의 가방, 요술 가방을 보관의 가방에 넣으면 마법 폭발로 안의 모든 물건이 파괴됩니다.",
+      confirmLabel: "그래도 넣기",
+    };
+  }
+  if (warn.title === "Open Cursed Bag of Holding?") {
+    return {
+      title: "저주받은 보관의 가방을 열까요?",
+      body: "저주받은 보관의 가방에서 물건을 꺼내면 아이템이 영구히 사라질 수 있습니다. 먼저 성수나 저주 해제로 저주를 푸세요.",
+      confirmLabel: "그래도 열기",
+    };
+  }
+  if (warn.title === "Equip Cursed Item?") {
+    return {
+      title: "저주받은 장비를 착용할까요?",
+      body: "저주받은 장비로 확인된 아이템입니다. 착용하면 저주를 풀기 전까지 벗을 수 없습니다.",
+      confirmLabel: "그래도 착용",
+    };
+  }
+  if (warn.title === "Pray in Gehennom?") {
+    return {
+      title: "게헤놈에서 기도할까요?",
+      body: "현재 게헤놈에 있어 당신의 신이 기도를 들을 수 없습니다. 여기서 기도하면 몰로크의 분노를 사게 됩니다.",
+      confirmLabel: "그래도 기도",
+    };
+  }
+  if (warn.title === "Touch Petrifying Corpse Bare-Handed?") {
+    return {
+      title: "맨손으로 석화 시체를 만질까요?",
+      body: "장갑 없이 코카트리스 시체를 만지거나 먹으면 즉시 석화되어 사망합니다.",
+      confirmLabel: "그래도 진행",
+    };
+  }
+  return warn;
+}
+
+export function localizeGetlinAssist(assist: GetlinAssistModel): GetlinAssistModel {
+  if (currentLocale !== "ko") return assist;
+  const kindCopy: Record<string, { title?: string; subtitle?: string; placeholder?: string }> = {
+    genocide_class: {
+      title: "축복받은 멸종 — 몬스터 종족군 선택",
+      subtitle: "아래에서 멸종시킬 몬스터 무리를 선택하거나 이름·기호로 검색하세요.",
+      placeholder: "종족군 검색 또는 기호 입력 (예: L, ;, R)...",
+    },
+    genocide_species: {
+      title: "멸종 — 몬스터 종 선택",
+      subtitle: "고위험 몬스터를 선택하거나 NetHack 전체 392종 중 영문명으로 검색하세요.",
+      placeholder: "몬스터 검색 (예: arch-lich, master mind flayer, nurse)...",
+    },
+    wish: {
+      title: "소원 빌기",
+      subtitle: "추천 소원을 클릭하거나 원하는 아이템·유물·강화 수치를 영문으로 입력하세요.",
+      placeholder: "예: blessed greased +2 silver dragon scale mail",
+    },
+    polyself: {
+      title: "변신 제어 — 몬스터 형태 선택",
+      subtitle: "인기 변신 형태를 고르거나 NetHack 전체 몬스터 중 검색하세요.",
+      placeholder: "변신할 몬스터 검색 (예: silver dragon, xorn, vampire leader)...",
+    },
+    write_scroll: {
+      title: "마법 펜 — 두루마리 작성",
+      subtitle: "빈 종이에 적을 두루마리를 선택하세요.",
+      placeholder: "두루마리 이름 검색 또는 입력...",
+    },
+    write_book: {
+      title: "마법 펜 — 마법서 작성",
+      subtitle: "빈 마법서에 적을 주문을 선택하세요.",
+      placeholder: "마법서 이름 검색 또는 입력...",
+    },
+    music_tune: {
+      title: "악기 연주",
+      subtitle: "성채 도개교 암호 등 5개 음표(A–G)를 눌러 연주하세요.",
+      placeholder: "5음표 입력 (A~G), 예: CDEFG",
+    },
+    level_teleport: {
+      title: "층간 순간이동 — 목적지 선택",
+      subtitle: "빠른 이동을 선택하거나 이동할 층 번호를 직접 입력하세요.",
+      placeholder: "층 번호 입력 (예: 1, 10, -1, +3)...",
+    },
+    vault_guard: {
+      title: "금고 경비병 검문",
+      subtitle: "경비병이 신원을 묻습니다. 본인 이름을 대면 안전하게 안내받아 나갈 수 있습니다.",
+      placeholder: "이름 입력...",
+    },
+    encyclopedia: {
+      title: "던전 백과사전",
+      subtitle: "몬스터, 유물, 물약, 두루마리, 던전 지형을 검색하세요.",
+      placeholder: "몬스터 또는 아이템 영문명 입력 (예: cockatrice, excalibur)...",
+    },
+    engrave: {
+      subtitle: "바닥에 보호 문구(Elbereth)를 새기거나 마법봉 감정용 테스트 글씨를 적으세요.",
+      placeholder: "새길 글씨 입력...",
+    },
+    name: {
+      subtitle: "빠른 별칭을 고르거나 한국어·영문으로 직접 입력하세요.",
+      placeholder: "별칭 입력...",
+    },
+    plain: {
+      placeholder: "응답 입력...",
+    },
+  };
+
+  const groupMap: Record<string, string> = {
+    "Top Threats": "최고 위험군",
+    "Cursed Reverse-Genocide": "저주받은 역멸종 추천",
+  };
+  const secMap: Record<string, string> = {
+    "Previous Genocides": "이전 멸종 기록",
+    "Decline (Keep Conduct)": "취소 (무멸종 유지)",
+  };
+  const classOptMap: Record<string, { label: string; subtitle: string }> = {
+    L: { label: "리치 계열", subtitle: "리치, 데미리치, 마스터 리치, 아크 리치 · 후반 최강 위협" },
+    ";": { label: "바다 괴물", subtitle: "전기 뱀장어, 거대 뱀장어, 크라켄, 피라냐 · 즉사 익사" },
+    h: { label: "마인드 플레이어 및 드워프", subtitle: "마인드 플레이어, 마스터 마인드 플레이어, 드워프, 버그베어" },
+    R: { label: "녹 괴물 및 강화 해제자", subtitle: "녹 괴물, 강화 해제자 · 방어구·무기 강화 수치 손상" },
+    c: { label: "코카트리스 계열", subtitle: "치카트리스, 코카트리스, 파이롤리스크 · 즉사 석화" },
+    V: { label: "뱀파이어 계열", subtitle: "뱀파이어, 뱀파이어 지도자, 뱀파이어 마법사 · 레벨 흡수" },
+    n: { label: "님프 계열", subtitle: "숲·물·산 님프 · 착용 장비 절도" },
+    D: { label: "드래곤 계열", subtitle: "검은·은·회색·붉은 드래곤 · 분해 및 원소 브레스" },
+    T: { label: "트롤 계열", subtitle: "트롤, 얼음 트롤, 바위 트롤, 올로그하이 · 지속 부활" },
+    P: { label: "푸딩 및 슬라임", subtitle: "그린 슬라임, 검은 푸딩, 회색 수액 · 슬라임화 및 분열" },
+    e: { label: "눈 및 구체 계열", subtitle: "떠다니는 눈, 빙결·화염 구체 · 장기 마비" },
+    a: { label: "개미 및 곤충", subtitle: "병정 개미, 불개미, 거대 개미 · 초반 무리 위협" },
+    m: { label: "미믹 계열", subtitle: "소형·대형·거대 미믹 · 매복 함정" },
+    g: { label: "그렘린 및 가고일", subtitle: "그렘린, 가고일, 날개 달린 가고일 · 특성 흡수" },
+  };
+  const subExact: Record<string, string> = {
+    "Brain-eating & amnesia · Safe for Dwarves": "뇌 흡수 및 기억 상실 · 드워프도 안전",
+    "Intelligence drain · Safe for Dwarves": "지능 흡수 · 드워프도 안전",
+    "Curse items, summon nasties, touch of death": "장비 저주, 강력한 소환, 죽음의 손길",
+    "High-level undead spellcaster": "고위 언데드 주문 시전자",
+    "Curses gear and teleports to stairs": "장비 저주 및 계단 순간이동",
+    "Cold touch and summoning": "냉기 접촉 및 몬스터 소환",
+    "Drains enchantment off weapons & armor": "무기·방어구 강화 수치 감소",
+    "Corrodes iron weapons and armor": "철제 무기·방어구 부식",
+    "Hissing petrification hazard": "쉬익거리는 석화 위협",
+    "Fatal sliming attack": "치명적인 슬라임 변이 공격",
+    "Disintegration breath": "분해 브레스",
+    "Instant drowning in water levels": "수중 층 즉사 익사 위협",
+    "Shock & drowning on Medusa / Plane of Water": "메두사·물의 차원 감전 및 익사",
+    "Long paralysis gaze in melee": "근접 공격 시 장기 마비 시선",
+    "Fast poisonous swarm killer": "빠른 맹독 무리 공격",
+    "For cursed reverse-genocide · Raises Max HP": "저주 역멸종용 · 최대 체력(HP) 영구 증가",
+    "For cursed reverse-genocide · Edible corpses grant XP levels": "저주 역멸종용 · 시체를 먹어 레벨 업",
+    "For cursed reverse-genocide · Drops Reflection scales": "저주 역멸종용 · 반사 은룡 비늘 획득",
+    "For cursed reverse-genocide · Drops Magic Resistance scales": "저주 역멸종용 · 마법 저항 회색룡 비늘 획득",
+    "Reflection + high AC": "반사 효과 + 높은 방어도(AC)",
+    "Magic Resistance + high AC": "마법 저항 + 높은 방어도(AC)",
+    "Permanent Very Fast speed": "영구 초가속 이동 속도",
+    "Sets Strength to 25": "힘(STR) 능력치를 25로 고정",
+    "Boosts Intelligence & Wisdom": "지능(INT) 및 지혜(WIS) 상승",
+    "Reduces pack weight dramatically": "소지품 무게를 획기적으로 경감",
+    "Write custom scrolls like Genocide or Enchant Armor": "멸종·방어구 강화 등 원하는 두루마리 작성",
+    "Recharge your Wand of Wishing": "소원의 마법봉 재충전",
+    "Revives you once upon fatal blow": "치명상 시 1회 자동 부활",
+    "Protects against spells & traps": "주문과 함정으로부터 보호",
+    "Telepathy, psychic blast, tentacles": "텔레파시, 정신 폭발, 촉수 공격",
+    "Reflection, flight, frost breath, lays silver scales": "반사, 비행, 냉기 브레스, 은룡 비늘 생성",
+    "Magic resistance, flight, magic missile breath": "마법 저항, 비행, 마법 화살 브레스",
+    "Flight, regeneration, level-drain bite, can wear armor": "비행, 재생, 레벨 흡수, 방어구 착용 가능",
+    "Phases freely through solid dungeon rock walls": "단단한 던전 암벽을 자유롭게 통과",
+    "Digs tunnels through rock and confuses enemies": "암벽 굴착 및 적 혼란 유발",
+    "Eats iron items to gain nutrition and intrinsics": "철제 아이템을 먹어 포만감 및 특성 획득",
+    "Flying powerhouse with blinding light and high AC": "비행, 실명 빛, 높은 방어도의 최강 전투 형태",
+    "Steals items cleanly from shopkeepers and monsters": "상점 주인과 몬스터에게서 아이템 절도",
+    "Immune to fire and moves rapidly": "화염 면역 및 고속 이동",
+    "Erase a monster species or class": "특정 몬스터 종 또는 종족군을 영구 제거",
+    "Recharge wands, rings, and tools": "마법봉, 반지, 도구 재충전",
+    "Boost armor AC and fireproof gear": "방어구 강화 및 방화 처리",
+    "Upgrade wielded weapon bonus": "장착한 무기의 강화 수치 상승",
+    "Reveal item types, BUC, and charges": "아이템 정체, 축복/저주, 충전량 감정",
+    "Uncurse stuck gear and inventory": "장착 장비와 소지품의 저주 해제",
+    "Reveal the entire current dungeon level": "현재 층 전체 지도 공개",
+    "Escape danger or level-teleport when confused": "위기 탈출, 혼란 상태에서 읽으면 층간 이동",
+    "Protective sanctuary tile on the floor": "바닥에 두면 몬스터 접근 차단",
+    "Turn adjacent monsters into loyal pets": "인접 몬스터를 충성스러운 동료로 길들이기",
+    "Detect gold or portals when confused": "금화 탐지, 혼란 상태에서 읽으면 포털 탐지",
+    "Drop boulders to build bridges or block paths": "바위를 소환해 다리 건설 또는 길목 차단",
+    "Cast Identify anytime with energy": "마력으로 언제든 아이템 감정 시전",
+    "Reliable scaling attack spell": "레벨에 따라 강해지는 안정적 공격 주문",
+    "Restore large HP and cure blindness": "대량 체력 회복 및 실명 치료",
+    "Uncurse items on demand": "필요할 때마다 아이템 저주 해제",
+    "Tame powerful dungeon monsters": "강력한 던전 몬스터 길들이기",
+    "Map entire Gehennom mazes": "게헤놈 미로 전체 즉시 탐색",
+    "Banish tough enemies across the floor": "강적을 층 반대편으로 날려 보내기",
+    "Instant-kill beam against non-resistant foes": "저항 없는 적을 즉사시키는 광선",
+    "Return to the top entrance floor": "던전 입구 1층으로 즉시 복귀",
+    "Ascend one floor immediately": "바로 위층으로 즉시 이동",
+    "Descend one floor immediately": "바로 아래층으로 즉시 이동",
+    "Jump three floors deeper": "3층 아래로 즉시 이동",
+    "Jump five floors deeper": "5층 아래로 즉시 이동",
+    "Drop gold if carrying any and leave peacefully": "금화를 내려놓고 안전하게 금고 밖으로 이동",
+    "Bluff the guard to remain inside the vault": "크로이소스 왕을 사칭해 금고에 머무르기",
+    "Wards off most hostile monsters": "대부분의 적대 몬스터 접근을 차단",
+    "Test unknown wands safely by engraving on the floor": "바닥에 글씨를 새겨 미확인 마법봉을 안전하게 감정",
+    "Tested safe item": "안전이 확인된 아이템",
+    "Known cursed warning": "저주 확인 경고 표시",
+    "Known blessed item": "축복 확인 표시",
+    "Shop-identified note": "상점 가격으로 확인한 메모",
+    "NetHack 5.0.1 monster species": "NetHack 5.0.1 몬스터 종",
+    "Monster entry": "몬스터 항목",
+    "Item entry": "아이템 항목",
+  };
+  const specialLabelMap: Record<string, string> = {
+    "Dungeon Level 1": "던전 1층",
+    "Up 1 Level": "1층 위로",
+    "Down 1 Level": "1층 아래로",
+    "Down 3 Levels": "3층 아래로",
+    "Down 5 Levels": "5층 아래로",
+    "Claim to be Croesus": "크로이소스 왕 사칭",
+    'Engrave "x" (Wand ID Test)': '"x" 새기기 (마법봉 감정 테스트)',
+    "2 Scrolls of Charging": "충전의 두루마리 2장",
+    safe: "안전 (safe)",
+    cursed: "저주 (cursed)",
+    blessed: "축복 (blessed)",
+    "price-checked": "가격 확인 (price-checked)",
+  };
+
+  const kc = kindCopy[assist.kind] || {};
+  const title = kc.title || translateEnginePromptKo(assist.title);
+  const subtitle = kc.subtitle ?? assist.subtitle;
+  const placeholder = kc.placeholder ?? assist.placeholder;
+
+  const options = assist.options.map((opt) => {
+    if (assist.kind === "genocide_class" && classOptMap[opt.value]) {
+      return {
+        ...opt,
+        label: classOptMap[opt.value].label,
+        subtitle: classOptMap[opt.value].subtitle,
+        danger: opt.danger ? "주의: 드워프 영웅이 'h' 종족군을 멸종시키면 즉시 사망합니다!" : undefined,
+      };
+    }
+    let koLabel = specialLabelMap[opt.label] || opt.label;
+    const nameM = opt.label.match(/^Give Your Name \((.+)\)$/i);
+    if (nameM) {
+      koLabel = `본인 이름 말하기 (${nameM[1]})`;
+    } else if (koLabel === opt.label) {
+      if (assist.kind === "genocide_species" || assist.kind === "polyself" || opt.subtitle === "Monster entry") {
+        const mKo = translateMonsterNameKo(opt.label);
+        if (mKo !== opt.label) koLabel = `${mKo} (${opt.label})`;
+      } else if (assist.kind === "wish" || assist.kind === "write_scroll" || assist.kind === "write_book" || opt.subtitle === "Item entry") {
+        const iKo = translateItemNameKo(opt.label);
+        if (iKo !== opt.label) koLabel = `${iKo} (${opt.label})`;
+      }
+    }
+    return {
+      ...opt,
+      label: koLabel,
+      subtitle: opt.subtitle ? subExact[opt.subtitle] || opt.subtitle : opt.subtitle,
+      group: opt.group ? groupMap[opt.group] || opt.group : opt.group,
+      danger: opt.danger ? "주의: 드워프 영웅이 'h' 종족군을 멸종시키면 즉시 사망합니다!" : undefined,
+    };
+  });
+
+  const secondaryActions = assist.secondaryActions.map((sec) => ({
+    ...sec,
+    label: secMap[sec.label] || sec.label,
+  }));
+
+  return {
+    ...assist,
+    title,
+    subtitle,
+    placeholder,
+    options,
+    secondaryActions,
+  };
+}
+
+export function formatDisplayReplayProgress(detail: string): string {
+  if (currentLocale !== "ko") return detail;
+  let m: RegExpMatchArray | null;
+  if ((m = detail.match(/^Encoding MP4 \((\d+)\/(\d+) frames\)(?:\.\.\.|…)?$/i))) {
+    return `MP4 인코딩 중 (${m[1]}/${m[2]} 프레임)…`;
+  }
+  if (/^Finalizing MP4 container/i.test(detail)) return "MP4 파일 마무리 중…";
+  if (/^MP4 ready!/i.test(detail)) return "MP4 생성 완료!";
+  if ((m = detail.match(/^Recording WebM \((\d+)\/(\d+)\)(?:\.\.\.|…)?$/i))) {
+    return `WebM 녹화 중 (${m[1]}/${m[2]})…`;
+  }
+  if (/^WebM ready!/i.test(detail)) return "WebM 생성 완료!";
+  return detail;
+}
+
+export function formatDisplayReplayError(rawMsg: string): string {
+  if (currentLocale !== "ko") return rawMsg;
+  if (/No gameplay turns recorded yet to export/i.test(rawMsg)) return "내보낼 기록된 게임 턴이 아직 없습니다.";
+  if (/Replay timeline is empty/i.test(rawMsg)) return "리플레이 타임라인이 비어 있습니다.";
+  if (/Export cancelled/i.test(rawMsg)) return "내보내기가 취소되었습니다.";
+  if (/Neither WebCodecs VideoEncoder nor MediaRecorder/i.test(rawMsg)) {
+    return "이 브라우저는 WebCodecs VideoEncoder와 MediaRecorder를 모두 지원하지 않습니다.";
+  }
+  if (/Invalid \.nhrep replay file/i.test(rawMsg)) return "올바르지 않은 .nhrep 리플레이 파일입니다.";
+  if (/Unrecognized replay format/i.test(rawMsg)) return "인식할 수 없는 리플레이 형식입니다.";
+  if (/WebGL2 is required/i.test(rawMsg)) return "nethack-web을 실행하려면 WebGL2 지원 브라우저가 필요합니다.";
+  if (/Worker crashed/i.test(rawMsg)) return "게임 엔진 워커가 예기치 않게 종료되었습니다.";
+  return rawMsg;
 }
 
 export {
   translateAppearanceKo,
   translateAttrSectionTitleKo,
   translateAttributeLineKo,
+  translateConductLineKo,
   translateItemNameKo,
   translateMonsterNameKo,
+  translateOverviewBranchKo,
+  translateOverviewLevelKo,
+  translateOverviewNoteKo,
   translateTerrainNameKo,
   translateEnginePromptKo,
   translateEngineMessageKo,
@@ -889,5 +1515,6 @@ export {
   translateDeathCauseKo,
   translateHeroTitleKo,
   translatePrologueKo,
+  translateSpellNameKo,
   translateThreatProfileKo,
 };

@@ -117,7 +117,8 @@ export function buildCarvedTombstoneSvg(info: TombstoneInfo): HTMLElement {
   const art = document.createElement("img");
   art.className = "tombstone-pixel-art";
   art.src = "/assets/tombstone-pixel.png";
-  art.alt = `Tombstone of ${info.name}`;
+  const localizedName = formatDisplayHeroTitle(info.name);
+  art.alt = isKorean() ? `${localizedName}의 묘비` : `Tombstone of ${info.name}`;
   wrap.appendChild(art);
 
   const plaque = document.createElement("div");
@@ -130,7 +131,7 @@ export function buildCarvedTombstoneSvg(info: TombstoneInfo): HTMLElement {
 
   const nameEl = document.createElement("div");
   nameEl.className = "tombstone-name";
-  nameEl.textContent = info.name.slice(0, 20);
+  nameEl.textContent = localizedName.slice(0, 20);
   plaque.appendChild(nameEl);
 
   const causeEl = document.createElement("div");
@@ -170,9 +171,11 @@ export function formatAscensionCrestLines(info: {
   turns: number;
   year: string;
 }): AscensionCrestLines {
-  const m = info.name.trim().match(/^(.+?)\s+(the\s+.+)$/i);
-  const heroShort = (m ? m[1] : info.name).trim();
-  const rankSub = m ? m[2].trim() : "";
+  const dispName = formatDisplayHeroTitle(info.name).trim();
+  const koM = isKorean() ? dispName.match(/^(.+?)\s*·\s*(.+)$/) : null;
+  const enM = !koM ? dispName.match(/^(.+?)\s+(the\s+.+)$/i) : null;
+  const heroShort = (koM ? koM[1] : enM ? enM[1] : dispName).trim();
+  const rankSub = koM ? koM[2].trim() : enM ? enM[2].trim() : "";
   const heroLine = heroShort.length > 16 ? heroShort.slice(0, 15) + "…" : heroShort;
   const heroFontSize = heroLine.length > 12 ? 12.5 : 15;
   const rankLine = rankSub.length > 20 ? rankSub.slice(0, 19) + "…" : rankSub;
@@ -182,7 +185,7 @@ export function formatAscensionCrestLines(info: {
     heroLine,
     heroFontSize,
     rankLine,
-    metaLine: `${goldLabel} Au · ${turnsLabel} Turns`,
+    metaLine: isKorean() ? `${goldLabel} Au · ${turnsLabel}턴` : `${goldLabel} Au · ${turnsLabel} Turns`,
     yearLine: info.year,
   };
 }
@@ -197,9 +200,14 @@ export function buildAscensionCrestSvg(info: {
   const wrap = document.createElement("div");
   wrap.className = "tombstone-wrap";
   const lines = formatAscensionCrestLines(info);
+  const ariaLabel = isKorean()
+    ? `${formatDisplayHeroTitle(info.name)}의 승천 문장`
+    : `Ascension Crest of ${info.name}`;
+  const crestTitle = isKorean() ? "승천 달성" : "ASCENDED";
+  const crestSub = isKorean() ? "불멸의 반신 등극" : "Granted Immortality";
 
   wrap.innerHTML = `
-  <svg class="tombstone-svg" viewBox="0 0 320 330" width="260" height="268" role="img" aria-label="Ascension Crest of ${escapeXml(info.name)}">
+  <svg class="tombstone-svg" viewBox="0 0 320 330" width="260" height="268" role="img" aria-label="${escapeXml(ariaLabel)}">
     <defs>
       <radialGradient id="ascendHalo" cx="50%" cy="42%" r="54%">
         <stop offset="0%" stop-color="#ffdf7a" stop-opacity="0.45" />
@@ -248,18 +256,18 @@ export function buildAscensionCrestSvg(info: {
     <circle cx="160" cy="116" r="5" fill="#ffffff" opacity="0.92" />
 
     <!-- Chiseled Ascension inscriptions -->
-    <text x="160" y="162" text-anchor="middle" fill="#ffdf7a" font-family="Georgia, serif" font-size="13" font-weight="700" letter-spacing="3">ASCENDED</text>
+    <text x="160" y="162" text-anchor="middle" fill="#ffdf7a" font-family="Georgia, serif" font-size="13" font-weight="700" letter-spacing="3">${escapeXml(crestTitle)}</text>
     <line x1="106" y1="171" x2="214" y2="171" stroke="#ffbe55" stroke-opacity="0.55" stroke-width="1" />
 
     ${
       lines.rankLine
         ? `<text x="160" y="191" text-anchor="middle" fill="#fff7e6" font-family="Georgia, serif" font-size="${lines.heroFontSize}" font-weight="700">${escapeXml(lines.heroLine)}</text>
     <text x="160" y="206" text-anchor="middle" fill="#e8cfa0" font-family="Georgia, serif" font-size="11">${escapeXml(lines.rankLine)}</text>
-    <text x="160" y="224" text-anchor="middle" fill="#9cf5fc" font-family="Georgia, serif" font-size="11.5" font-style="italic">Granted Immortality</text>
+    <text x="160" y="224" text-anchor="middle" fill="#9cf5fc" font-family="Georgia, serif" font-size="11.5" font-style="italic">${escapeXml(crestSub)}</text>
     <text x="160" y="243" text-anchor="middle" fill="#c7d0df" font-family="ui-monospace, Menlo, monospace" font-size="9">${escapeXml(lines.metaLine)}</text>
     <text x="160" y="258" text-anchor="middle" fill="#ffbe55" font-family="ui-monospace, Menlo, monospace" font-size="9.5">${escapeXml(lines.yearLine)}</text>`
         : `<text x="160" y="196" text-anchor="middle" fill="#fff7e6" font-family="Georgia, serif" font-size="${lines.heroFontSize}" font-weight="700">${escapeXml(lines.heroLine)}</text>
-    <text x="160" y="218" text-anchor="middle" fill="#9cf5fc" font-family="Georgia, serif" font-size="12" font-style="italic">Granted Immortality</text>
+    <text x="160" y="218" text-anchor="middle" fill="#9cf5fc" font-family="Georgia, serif" font-size="12" font-style="italic">${escapeXml(crestSub)}</text>
     <text x="160" y="238" text-anchor="middle" fill="#c7d0df" font-family="ui-monospace, Menlo, monospace" font-size="9">${escapeXml(lines.metaLine)}</text>
     <text x="160" y="254" text-anchor="middle" fill="#ffbe55" font-family="ui-monospace, Menlo, monospace" font-size="9.5">${escapeXml(lines.yearLine)}</text>`
     }

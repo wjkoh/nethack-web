@@ -1,20 +1,48 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import nodePath from "node:path";
-import { ALTAR_FLAG, BL_FIELD, LADDER_FLAG, MG_FLAGS, TERRAIN_TYP, WEB_MON, WEB_OP, WEB_REQ, WEB_TILE_NONE } from "../src/engine/protocol.ts";
+import { ALTAR_FLAG, BL_COND_NAMES, BL_FIELD, LADDER_FLAG, MG_FLAGS, TERRAIN_TYP, WEB_MON, WEB_OP, WEB_REQ, WEB_TILE_NONE } from "../src/engine/protocol.ts";
 import {
   buildLocalizedUrl,
+  formatDisplayChargeBadge,
   formatDisplayHeroTitle,
+  formatDisplayIntrinsicSource,
   formatDisplayItem,
+  formatDisplayMisclickWarning,
   formatDisplayMonster,
+  formatDisplayPriceId,
+  formatDisplayReplayError,
+  formatDisplayReplayProgress,
+  formatDisplayStashSpot,
+  localizeGetlinAssist,
   resolveInitialLocale,
   setLocale,
+  t,
   tActionLabel,
+  tAlignmentLabel,
+  tAtlasFeature,
   tBranchName,
+  tCanvasBounceWarning,
+  tCanvasCallout,
+  tCanvasHeroTag,
+  tCanvasMonTag,
   tContextActionLabel,
+  tCoopStatus,
+  tCrystalBallLabel,
+  tFloorLabel,
   tGearSlot,
+  tIntrinsicLabel,
+  tItemStatusTag,
   tMenuOptionLabel,
+  tSpellSchool,
+  tStatAbbrev,
+  tVerbLabel,
+  translateConductLineKo,
+  translateOverviewBranchKo,
+  translateOverviewLevelKo,
+  translateOverviewNoteKo,
   translatePrologueKo,
+  translateSpellNameKo,
 } from "../src/i18n/index.ts";
 import {
   translateDeathCauseKo,
@@ -4140,8 +4168,9 @@ assert.ok(
     "Start modal must expose a standalone Hall of Fame button when local runs exist"
   );
   assert.ok(
-    cinSrc.includes('const m = info.name.trim().match(/^(.+?)\\s+(the\\s+.+)$/i);'),
-    "Ascension crest shield must split hero name and rank subtitle to prevent edge overflow"
+    cinSrc.includes("const enM = !koM ? dispName.match(/^(.+?)\\s+(the\\s+.+)$/i) : null;") &&
+      cinSrc.includes("const koM = isKorean() ? dispName.match(/^(.+?)\\s*·\\s*(.+)$/) : null;"),
+    "Ascension crest shield must split hero name and rank subtitle in both EN and KO to prevent edge overflow"
   );
 }
 
@@ -5072,6 +5101,101 @@ assert.ok(
     !mainSrc.includes("span.textContent = prev.text"),
     "coalesceCombatBubble in main.ts must render localized lines via updateWorldBubbleDomText"
   );
+
+  // Full codebase line-by-line audit regression tests
+  setLocale("ko");
+  try {
+  // 1. Every single one of the 24 BL_COND_NAMES HUD pills must translate in Korean
+  for (const [, condLabel] of BL_COND_NAMES) {
+    const koCond = t(`cond.${condLabel}`, condLabel);
+    assert.notEqual(koCond, condLabel, `Missing Korean translation for cond.${condLabel}`);
+  }
+  // 2. Inventory category & verbs + Floor Bar actions & headers
+  assert.equal(t("inv.Jewelry", "Jewelry"), "장신구");
+  for (const verb of ["Unwield", "Read Spellbook", "Open / Loot", "Use / Apply", "Call / Name", "Rename"]) {
+    assert.notEqual(tVerbLabel(verb), verb, `Missing Korean verb translation for ${verb}`);
+  }
+  for (const fl of ["Drink Sink", "Read", "Struggle Free", "Remove Towel", "Remove Blindfold", "Apply Unicorn Horn"]) {
+    assert.notEqual(tFloorLabel(fl), fl, `Missing Korean floor button translation for ${fl}`);
+  }
+  assert.equal(translateTerrainNameKo("Caught in a bear trap"), "곰 덫에 걸림");
+  assert.equal(translateTerrainNameKo("Dark Area"), "어두운 구역");
+  assert.equal(translateTerrainNameKo("Strained"), "과적");
+  assert.equal(translateTerrainNameKo("Hero Actions"), "영웅 행동");
+  assert.equal(translateTerrainNameKo("Mine Wall"), "광산 벽");
+  assert.equal(translateEngineMessageKo("Standing on Dungeon Floor"), "던전 바닥 위에 서 있음");
+  assert.equal(translateEngineMessageKo("Solid rock"), "단단한 바위 벽");
+  assert.equal(tContextActionLabel("Walk to Stairs Down"), "내려가는 계단으로 이동");
+  // 3. Canvas callouts & tags
+  assert.equal(tCanvasCallout("MISS!"), "빗나감!");
+  assert.equal(tCanvasCallout("SLAIN!"), "처치!");
+  assert.equal(tCanvasCallout("LEVEL UP!"), "레벨 업!");
+  assert.equal(tCanvasCallout("PETRIFYING!"), "석화 위험!");
+  assert.equal(tCanvasHeroTag("STONE!"), "석화!");
+  assert.equal(tCanvasHeroTag("STARVING!"), "아사!");
+  assert.equal(tCanvasMonTag("STN"), "기절");
+  assert.equal(tCanvasBounceWarning(), "반사 피격!");
+  // 4. Item status tags, charge badges, and Price ID
+  assert.equal(tItemStatusTag("Offhand"), "보조 무기");
+  assert.equal(tItemStatusTag("Free"), "무료");
+  assert.equal(tItemStatusTag("In Quiver"), "화살통");
+  const rechBadge = formatDisplayChargeBadge("3 charges · Recharged 1×", "3 charges remaining · Recharged 1 time (1:3)");
+  assert.equal(rechBadge.label, "충전 3회 · 재충전 1회");
+  assert.ok(rechBadge.title.includes("1회 재충전됨"), `Charge tooltip should translate recharged text: ${rechBadge.title}`);
+  const pidHint = deducePriceCandidates("scroll labeled READ ME", 20, { charisma: 12 });
+  assert.ok(pidHint, "20 Au scroll should yield Price ID hint");
+  const koPid = formatDisplayPriceId(pidHint!);
+  assert.ok(koPid.summary.startsWith("가격 감정:"), `Price ID summary must be localized: ${koPid.summary}`);
+  assert.ok(koPid.tooltip.startsWith("기본가 "), `Price ID tooltip must be localized: ${koPid.tooltip}`);
+  // 5. Threat Guide short tags & all 13 previously-leaking monster hover tips
+  for (const shortTag of ["Curse", "Demon Lord", "Major Demon", "Heavy Melee", "Corrosive", "Lawful", "Cleric Spells & Curses"]) {
+    const tp = translateThreatProfileKo(shortTag, "");
+    assert.notEqual(tp.headline, shortTag, `Threat tag leaked in English: ${shortTag}`);
+  }
+  const lichProfile = getMonsterThreatProfile("arch-lich");
+  assert.ok(lichProfile);
+  const koLich = translateThreatProfileKo(lichProfile!.headline, lichProfile!.tip);
+  assert.notEqual(koLich.tip, lichProfile!.tip, "Lich hover tip must be translated");
+  // 6. Hero Sheet intrinsics & sources, Dungeon Atlas Drawbridge & Stash Spot
+  for (const intr of ["Drain Res", "Auto-Search", "See Invis", "Invisible", "Teleport Ctrl", "Water Walk", "Flying", "Teleportitis"]) {
+    assert.notEqual(tIntrinsicLabel(intr), intr, `Intrinsic pill leaked in English: ${intr}`);
+  }
+  assert.equal(formatDisplayIntrinsicSource("Observed"), "관찰됨");
+  assert.equal(formatDisplayIntrinsicSource("Active status"), "현재 상태");
+  assert.equal(tAtlasFeature("Drawbridge"), "도개교");
+  assert.equal(formatDisplayStashSpot("Floor (12, 8)"), "바닥 (12, 8)");
+  // 7. GETLIN Assist, Misclick Modals, Spell Cards, Crystal Ball, Conducts, Overview, IME hint, Co-op, Replay
+  const koWish = localizeGetlinAssist(buildGetlinAssist("For what do you wish?"));
+  assert.equal(koWish.title, "소원 빌기");
+  assert.ok(koWish.options[0].label.includes("은룡 비늘 갑옷"), `Wish preset must localize: ${koWish.options[0].label}`);
+  const koWarn = formatDisplayMisclickWarning({
+    title: "Bag of Holding Explosion Risk!",
+    body: "...",
+    confirmLabel: "Put In Anyway",
+  });
+  assert.equal(koWarn.title, "보관의 가방 폭발 위험!");
+  assert.equal(koWarn.confirmLabel, "그래도 넣기");
+  assert.equal(translateSpellNameKo("force bolt"), "역장 화살");
+  assert.equal(translateSpellNameKo("magic missile"), "마법 화살");
+  assert.equal(tSpellSchool("Attack"), "공격");
+  assert.equal(tCrystalBallLabel("Traps & Portals"), "함정 및 포털");
+  assert.equal(translateConductLineKo("You have been an atheist."), "신을 믿거나 기도하지 않았습니다 (무신론).");
+  assert.equal(translateOverviewBranchKo("The Gnomish Mines"), "노움 광산");
+  assert.equal(translateOverviewLevelKo("Level 3"), "지하 3층");
+  assert.equal(translateOverviewNoteKo("altar (lawful)"), "질서의 제단");
+  assert.equal(
+    translateEngineMessageKo("Switch to English keyboard or press / for Actions."),
+    "영문 키보드로 전환하거나 / 키로 행동 메뉴를 여세요."
+  );
+  assert.equal(tCoopStatus("Waiting for MCP server..."), "MCP 서버 대기 중...");
+  assert.equal(tAlignmentLabel("Lawful"), "질서");
+  assert.equal(tStatAbbrev("STR"), "힘");
+  assert.equal(formatDisplayReplayProgress("Encoding MP4 (10/100 frames)…"), "MP4 인코딩 중 (10/100 프레임)…");
+  assert.equal(formatDisplayReplayError("Export cancelled"), "내보내기가 취소되었습니다.");
+  assert.equal(translateEnginePromptKo("Adjust inventory letter to what?"), "아이템 슬롯을 어떤 문자로 변경할까요?");
+  } finally {
+    setLocale("en");
+  }
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");

@@ -1078,6 +1078,7 @@ export const ITEM_BASE_KO: Record<string, string> = {
 
 const APPEARANCE_ADJ_KO: Record<string, string> = {
   "clear": "투명한",
+  "stamped": "소인 찍힌",
   "smoky": "연기빛",
   "milky": "우윳빛",
   "swirly": "소용돌이치는",
@@ -1255,6 +1256,7 @@ export const TERRAIN_KO: Record<string, string> = {
   "neutral altar": "중립의 제단",
   "chaotic altar": "혼돈의 제단",
   "unaligned altar": "무소속 제단",
+  "unaligned high altar": "무소속 대제단",
   "lawful high altar": "질서의 대제단",
   "neutral high altar": "중립의 대제단",
   "chaotic high altar": "혼돈의 대제단",
@@ -1287,12 +1289,40 @@ export const TERRAIN_KO: Record<string, string> = {
   "cloud": "구름",
   "air": "허공",
   "dungeon floor": "던전 바닥",
+  "dungeon tile": "던전 타일",
+  "hero actions": "영웅 행동",
+  "visible hazard": "위험 지형",
   "floor of a room": "방 바닥",
   "corridor": "복도",
   "doorway": "문틀",
+  "open doorway": "열린 문틀",
+  "closed doorway": "닫힌 문틀",
   "stone wall": "석벽",
+  "mine wall": "광산 벽",
+  "gehennom wall": "게헤놈 벽",
+  "fortress wall": "요새 벽",
+  "sokoban wall": "소코반 벽",
   "wall": "벽",
   "dark part of a room": "어두운 바닥",
+  "dark area": "어두운 구역",
+  "lit room": "밝은 방",
+  "blinded face": "얼굴 오염",
+  "blindfolded": "눈가리개 착용",
+  "afflicted": "상태 이상",
+  "strained": "과적",
+  "overtaxed": "과부하",
+  "overloaded": "이동 불가",
+  "encumbered": "과적",
+  "stuck in molten lava": "용암에 빠짐",
+  "grabbed by a monster": "몬스터에게 붙잡힘",
+  "held in place": "그 자리에 구속됨",
+  "paralyzed": "마비됨",
+  "asleep": "잠듦",
+  "caught in a bear trap": "곰 덫에 걸림",
+  "stuck in a pit": "구덩이에 빠짐",
+  "stuck in a spiked pit": "가시 구덩이에 빠짐",
+  "stuck in a spider web": "거미줄에 걸림",
+  "stuck in place": "이동 불가",
   "trap": "함정",
   "bear trap": "곰 덫",
   "pit": "구덩이",
@@ -1404,6 +1434,12 @@ export function translateTerrainNameKo(raw: string): string {
   if (!trimmed) return trimmed;
   const lower = trimmed.toLowerCase();
   if (TERRAIN_KO[lower]) return TERRAIN_KO[lower];
+  // Handle raw atlas wall/tile fgName fallbacks if ever passed directly
+  if (/^mines?\s+wall\b/.test(lower)) return "광산 벽";
+  if (/^sokoban\s+wall\b/.test(lower)) return "소코반 벽";
+  if (/^gehennom\s+wall\b/.test(lower)) return "게헤놈 벽";
+  if (/^(?:fortress|castle)\s+wall\b/.test(lower)) return "요새 벽";
+  if (/^(?:main\s+)?wall\b/.test(lower)) return "석벽";
   // Strip trailing annotations like "Fountain (dry)" or "Closed Door"
   const m = trimmed.match(/^(.+?)\s*\((.+)\)$/);
   if (m) {
@@ -1756,6 +1792,15 @@ export function translateEnginePromptKo(raw: string): string {
     "what do you want to engrave here?": "바닥에 무엇을 새기시겠습니까?",
     "do you want to add to the current engraving?": "기존 글씨에 덧붙이시겠습니까?",
     "in what direction?": "어느 방향으로 향할까요?",
+    "choose a direction": "방향을 선택하세요",
+    "tap a direction or any target tile": "방향이나 목표 타일을 선택하세요",
+    "confirm": "확인",
+    "enter value": "값을 입력하세요",
+    "adjust inventory letter to what?": "아이템 슬롯을 어떤 문자로 변경할까요?",
+    "dungeon chronicle": "던전 연대기",
+    "vanquished creatures": "처치한 몬스터",
+    "known spells": "배운 주문",
+    "game history": "모험 기록",
     "for what do you wish?": "무엇을 소원하시겠습니까?",
     "drink from the fountain?": "분수의 물을 마시시겠습니까?",
     "really save?": "정말 저장하고 종료할까요?",
@@ -2437,6 +2482,7 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "thank you!": "감사합니다!",
     "never mind.": "취소했습니다.",
     "unknown command.": "알 수 없는 명령입니다.",
+    "fallen in the dungeon": "던전에서 쓰러짐",
     "searched nearby walls (5×) — nothing hidden found.": "주변 벽을 5회 탐색했지만 숨겨진 통로는 없었습니다.",
     "you cannot engrave while levitating.": "부유 중에는 바닥에 새길 수 없습니다.",
     "low hp — heal before auto-exploring.": "체력이 낮습니다. 회복 후 자동 탐험을 시작하세요.",
@@ -2947,6 +2993,20 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^'(.+?)' prefix has no effect for the (.+?) command\.$/i))) {
     return `'${m[1]}' 접두사는 ${m[2]} 명령에 효과가 없습니다.`;
+  }
+  if ((m = s.match(/^Standing on (.+)$/i))) {
+    return `${translateTerrainNameKo(m[1])} 위에 서 있음`;
+  }
+  if ((m = s.match(/^Resting \((\d+) turns?\)(?:\.\.\.|…)?$/i))) {
+    return `휴식 중 (${m[1]}턴)…`;
+  }
+  if ((m = s.match(/^(Dlvl:\d+|Home \d+|Minetown|Mine's End|Oracle|Sokoban|Medusa|Castle|Valley of the Dead|Orcus-town|Vlad's Tower|Wizard's Tower|Moloch's Sanctum|Plane of \w+|Astral Plane|Fort Ludios)\s*·\s*(.+)$/i))) {
+    return `${translateLevelDescKo(m[1])} · ${translateHeroTitleKo(m[2])}`;
+  }
+  if ((m = s.match(/^(.+?[.!])\s+(Blessed|Cursed|Uncursed)\s+(.+)$/i))) {
+    const leadKo = translateEngineMessageKo(m[1], _depth + 1);
+    const bucKo = m[2].toLowerCase() === "blessed" ? "축복받은" : m[2].toLowerCase() === "cursed" ? "저주받은" : "일반";
+    return `${leadKo} ${bucKo} ${translateItemNameKo(m[3])}`;
   }
   if ((m = s.match(/^(?:The |A |An )?(.+?)\s+(?:swings|thrusts|slashes|stabs|strikes|bashes|clubs|whips|hacks) (?:his|her|its) (.+?)(?:\s+at (?:the |a |an |your )?(.+?))?[!.]$/i))) {
     const subj = translateMonsterNameKo(m[1]);
@@ -3890,12 +3950,15 @@ export function translateThreatProfileKo(
     "stoning gaze": "석화 시선",
     "brain drain & amnesia": "뇌 흡수 및 기억 상실",
     "curse, summon & touch of cold": "저주·소환·냉기 접촉",
+    "curse": "저주·소환",
     "turns hero to slime": "슬라임 변이 공격",
     "astral rider": "종말의 기수",
     "steals quest artifact & curses": "퀘스트 유물 절도 및 저주",
     "sanctum guardian & cleric spells": "성소 수호자 · 성직 주문",
     "demon lord / unique boss": "악마 군주 / 고유 보스",
+    "demon lord": "악마 군주",
     "major demon · summons & heavy melee": "상급 악마 · 소환 및 강타",
+    "major demon": "상급 악마",
     "drains weapon & armor enchantments": "장비 강화 수치 흡수",
     "corrodes iron gear": "철제 장비 부식",
     "steals worn armor & teleports": "방어구 절도 후 순간이동",
@@ -3904,10 +3967,15 @@ export function translateThreatProfileKo(
     "confusing gaze": "혼란 시선",
     "level drain attack": "레벨 흡수 공격",
     "heavy melee / engulf threat": "강력 근접 / 삼킴 위협",
+    "heavy melee": "강력 근접",
     "corrosive / acidic body": "강산성 부식 체액",
+    "corrosive": "부식 산성",
     "fast & poisonous": "고속 이동 · 맹독",
     "temple cleric · spells & curses": "신전 사제 · 주문 및 저주",
+    "temple cleric": "신전 사제",
+    "cleric spells & curses": "성직 주문 · 저주",
     "lawful / peaceful npc": "질서 / 우호 NPC",
+    "lawful": "우호 NPC",
   };
   let koH = exactH[headline.trim().toLowerCase()] || headline;
   if (koH === headline) {
@@ -3917,7 +3985,7 @@ export function translateThreatProfileKo(
       [/level drain|energy drain/i, "레벨 흡수 위험"],
       [/brain|mind/i, "지능·기억 흡수 위험"],
       [/steal|thief|nymph|leprechaun/i, "아이템·금화 절도 주의"],
-      [/rust|corrod/i, "장비 부식 주의"],
+      [/rust|corrod|corros/i, "장비 부식 주의"],
       [/disenchant/i, "장비 강화 해제 주의"],
       [/rider|death|famine|pestilence/i, "종말의 기수"],
       [/medusa/i, "메두사의 석화 시선"],
@@ -3925,6 +3993,9 @@ export function translateThreatProfileKo(
       [/poison/i, "치명적 맹독 위험"],
       [/slime/i, "슬라임 변이 위험"],
       [/breath|dragon/i, "원소 브레스 주의"],
+      [/cleric|priest/i, "성직 주문 · 저주"],
+      [/demon/i, "상급 악마 위협"],
+      [/curse/i, "저주·소환 위험"],
     ];
     for (const [re, ko] of hMap) {
       if (re.test(headline)) {
@@ -3933,19 +4004,49 @@ export function translateThreatProfileKo(
       }
     }
   }
-  const tMap: Array<[RegExp, string]> = [
-    [/blindfold|towel|ranged|gloves/i, "눈을 가리거나 원거리 공격을 사용하세요. 시체를 만질 때는 반드시 장갑을 착용해야 합니다."],
-    [/reflection|mirror/i, "반사 효과나 거울로 시선을 되돌리거나, 눈을 가린 채 전투하세요."],
-    [/never melee|ranged|wand/i, "근접전을 피하고 마법봉·투척 무기 등 원거리 수단으로 처치하세요."],
-    [/free action/i, "자유 행동 반지 없이는 근접 공격 시 마비될 수 있습니다. 원거리로 처치하세요."],
-    [/elbereth/i, "위험할 때는 바닥에 엘베레스(Elbereth)를 새겨 접근을 차단하세요."],
-    [/unicorn horn/i, "상태 이상이나 능력치 감소 시 유니콘의 뿔을 사용하세요."],
-  ];
-  let koT = tip;
-  for (const [re, ko] of tMap) {
-    if (re.test(tip)) {
-      koT = ko;
-      break;
+  const exactT: Record<string, string> = {
+    "high magic threat; use sanctuary, magic resistance, and fast melee burst.":
+      "강력한 마법 위협입니다. 안전 지대, 마법 저항, 빠른 근접 화력으로 제압하세요.",
+    "cannot die permanently; zap past or neutralize from range. never zap death at death.":
+      "영구히 죽지 않습니다. 원거리에서 제압하고 통과하세요. 죽음의 기수에게 죽음의 마법봉은 절대 금물입니다.",
+    "fight in 1-tile bottlenecks and watch for grab attacks or summoned allies.":
+      "1칸 통로에서 상대하고 붙잡기 공격과 소환된 무리에 주의하세요.",
+    "switch off un-rustproofed iron weapons or kill from range.":
+      "녹방지되지 않은 철제 무기를 바꾸거나 원거리에서 처치하세요.",
+    "avoid melee if carrying critical gear; finish from range.":
+      "중요한 장비를 지녔다면 근접전을 피하고 원거리에서 마무리하세요.",
+    "stash excess gold in a bag or finish quickly from range.":
+      "여분의 금화는 가방에 보관하거나 원거리에서 빠르게 처치하세요.",
+    "holds you in place until slain or broken free.":
+      "처치하거나 빠져나올 때까지 제자리에 붙잡아 둡니다.",
+    "drain resistance (like excalibur) blocks xp level loss.":
+      "엑스칼리버 같은 흡수 저항이 있으면 경험치 레벨 감소를 막을 수 있습니다.",
+    "high burst damage; watch hp closely or soften at range.":
+      "순간 피해가 매우 큽니다. 체력을 주시하고 원거리로 먼저 약화시키세요.",
+    "engulfs floor loot and can corrode iron weapons.":
+      "바닥의 아이템을 삼키며 철제 무기를 부식시킬 수 있습니다.",
+    "fight in corridors 1-on-1; watch for poison without poison resistance.":
+      "복도에서 1대1로 싸우세요. 독 저항이 없다면 맹독에 주의해야 합니다.",
+    "peaceful priests guard aligned temples; hostile moloch priests cast clerical spells and summon insects.":
+      "우호적인 사제는 신전을 지키며, 적대적인 몰로크의 사제는 성직 주문과 곤충 소환을 사용합니다.",
+    "do not attack unless prepared; killing angers guards or gods.":
+      "준비 없이 공격하지 마세요. 처치하면 경비병이나 신의 분노를 삽니다.",
+  };
+  let koT = exactT[tip.trim().toLowerCase()] || tip;
+  if (koT === tip) {
+    const tMap: Array<[RegExp, string]> = [
+      [/blindfold|towel|gloves/i, "눈을 가리거나 원거리 공격을 사용하세요. 시체를 만질 때는 반드시 장갑을 착용해야 합니다."],
+      [/reflection|mirror/i, "반사 효과나 거울로 시선을 되돌리거나, 눈을 가린 채 전투하세요."],
+      [/never melee|ranged|wand/i, "근접전을 피하고 마법봉·투척 무기 등 원거리 수단으로 처치하세요."],
+      [/free action/i, "자유 행동 반지 없이는 근접 공격 시 마비될 수 있습니다. 원거리로 처치하세요."],
+      [/elbereth/i, "위험할 때는 바닥에 엘베레스(Elbereth)를 새겨 접근을 차단하세요."],
+      [/unicorn horn/i, "상태 이상이나 능력치 감소 시 유니콘의 뿔을 사용하세요."],
+    ];
+    for (const [re, ko] of tMap) {
+      if (re.test(tip)) {
+        koT = ko;
+        break;
+      }
     }
   }
   return { headline: koH, tip: koT };
@@ -4058,6 +4159,7 @@ export function translateTutorialEngravingKo(raw: string): string {
 export function translateAttrSectionTitleKo(raw: string): string {
   const s = (raw || "").trim();
   const map: Record<string, string> = {
+    "hero attributes": "영웅 능력치",
     "base attributes": "기본 능력치",
     "current attributes": "현재 능력치",
     "final attributes": "최종 능력치",
@@ -4267,5 +4369,154 @@ export function translateDeathCauseKo(raw: string): string {
   if (/burned|lava/i.test(s)) {
     return "화염과 용암에 삼켜져 사망";
   }
+  if (/perished in the dungeons of doom/i.test(s)) {
+    return "운명의 던전에서 쓰러짐";
+  }
   return s;
+}
+
+export function translateSpellNameKo(raw: string): string {
+  const s = (raw || "").trim();
+  if (!s) return s;
+  const low = s.toLowerCase();
+  const bookKo = ITEM_BASE_KO[`spellbook of ${low}`];
+  if (bookKo) {
+    return bookKo.replace(/\s*마법서$/, "").replace(/의$/, "");
+  }
+  return s;
+}
+
+export function translateConductLineKo(raw: string): string {
+  const s = (raw || "").trim().replace(/\s+/g, " ");
+  if (!s) return s;
+  const exact: Record<string, string> = {
+    "voluntary challenges": "자발적 수행 기록",
+    "you have followed no conducts.": "유지 중인 자발적 수행 기록이 없습니다.",
+    "you have gone without food.": "음식을 전혀 먹지 않고 버텼습니다 (금식).",
+    "you have followed a strict vegan diet.": "엄격한 비건 식단을 유지했습니다.",
+    "you have been a vegetarian.": "채식주의를 유지했습니다.",
+    "you have been vegetarian.": "채식주의를 유지했습니다.",
+    "you have been an atheist.": "신을 믿거나 기도하지 않았습니다 (무신론).",
+    "you have never hit with a wielded weapon.": "장착한 무기로 한 번도 공격하지 않았습니다 (무기 미사용).",
+    "you have been a pacifist.": "몬스터를 직접 죽이지 않았습니다 (평화주의).",
+    "you have been illiterate.": "두루마리나 마법서를 읽지 않았습니다 (문맹).",
+    "you have never polymorphed an object.": "아이템을 변이시킨 적이 없습니다 (물체 변이 금지).",
+    "you have never changed form.": "몸을 변신시킨 적이 없습니다 (자가 변이 금지).",
+    "you have used no wishes.": "소원을 한 번도 사용하지 않았습니다 (무소원).",
+    "you have not made any wishes.": "소원을 한 번도 사용하지 않았습니다 (무소원).",
+    "you have not wished for any artifacts.": "유물을 소원으로 빌지 않았습니다 (유물 소원 금지).",
+    "you have never genocided any monsters.": "몬스터를 멸종시킨 적이 없습니다 (무멸종).",
+    "you have not genocided any monsters.": "몬스터를 멸종시킨 적이 없습니다 (무멸종).",
+    "you have been a nudist.": "갑옷이나 옷을 입지 않고 모험했습니다.",
+    "you reached the quest.": "직업 퀘스트에 도달했습니다.",
+    "you completed your quest.": "직업 퀘스트를 완료했습니다.",
+    "you reached the castle.": "성채에 도달했습니다.",
+    "you entered gehennom.": "게헤놈에 진입했습니다.",
+    "you obtained the bell of opening.": "열림의 종을 획득했습니다.",
+    "you obtained the candelabrum of invocation.": "소환의 촛대를 획득했습니다.",
+    "you obtained the book of the dead.": "사자의 서를 획득했습니다.",
+    "you performed the invocation ritual.": "소환 의식을 완료했습니다.",
+    "you obtained the amulet of yendor.": "옌도르의 아뮬렛을 손에 넣었습니다.",
+    "you entered the elemental planes.": "원소의 차원에 진입했습니다.",
+    "you entered the astral plane.": "아스트랄 차원에 진입했습니다.",
+  };
+  const low = s.toLowerCase();
+  if (exact[low]) return exact[low];
+  let m: RegExpMatchArray | null;
+  if ((m = s.match(/^You have (?:used|made) (\d+) wish(?:es)?\.$/i))) {
+    return `소원을 ${m[1]}회 사용했습니다.`;
+  }
+  if ((m = s.match(/^You have genocided (\d+) (?:species|type)s? of monsters?\.$/i))) {
+    return `몬스터 ${m[1]}종을 멸종시켰습니다.`;
+  }
+  if ((m = s.match(/^You have been polymorphed (\d+) times?\.$/i))) {
+    return `${m[1]}회 변신했습니다.`;
+  }
+  return translateAttributeLineKo(s);
+}
+
+export function translateOverviewBranchKo(raw: string): string {
+  const s = (raw || "").trim();
+  const map: Record<string, string> = {
+    "the dungeons of doom": "운명의 던전",
+    "dungeons of doom": "운명의 던전",
+    "the gnomish mines": "노움 광산",
+    "gnomish mines": "노움 광산",
+    "sokoban": "소코반",
+    "the quest": "직업 퀘스트",
+    "quest": "직업 퀘스트",
+    "fort ludios": "루디오스 요새",
+    "gehennom": "게헤놈",
+    "vlad's tower": "블라드의 탑",
+    "elemental planes": "원소의 차원",
+    "the elemental planes": "원소의 차원",
+    "dungeon": "던전",
+  };
+  return map[s.toLowerCase()] || translateLevelDescKo(s);
+}
+
+export function translateOverviewLevelKo(raw: string): string {
+  const s = (raw || "").trim();
+  const m = s.match(/^Level\s+(\d+)(.*)$/i);
+  if (m) {
+    const rest = m[2].trim();
+    return rest ? `지하 ${m[1]}층 (${translateLevelDescKo(rest.replace(/^\(|\)$/g, ""))})` : `지하 ${m[1]}층`;
+  }
+  return translateLevelDescKo(s);
+}
+
+export function translateOverviewNoteKo(raw: string): string {
+  const s = (raw || "").trim();
+  if (!s) return s;
+  const low = s.toLowerCase();
+  const exact: Record<string, string> = {
+    "you are here": "현재 위치",
+    "fountain": "분수",
+    "fountains": "분수 여러 곳",
+    "sink": "세면대",
+    "throne": "왕좌",
+    "grave": "무덤",
+    "temple": "신전",
+    "shop": "상점",
+    "general store": "잡화점",
+    "used armor dealership": "중고 방어구점",
+    "second-hand bookstore": "고서점",
+    "liquor emporium": "주류 상점",
+    "antique weapons outlet": "무기 상점",
+    "delicatessen": "식료품점",
+    "jewelers": "보석상",
+    "quality apparel and accessories": "고급 의류·도구점",
+    "hardware store": "철물점",
+    "rare books": "희귀 마법서점",
+    "lighting store": "조명 도구점",
+    "candle shop": "양초 상점",
+    "magic portal": "마법 포털",
+    "vibrating square": "진동하는 바닥",
+    "bones": "유골층",
+  };
+  if (exact[low]) return exact[low];
+  let m: RegExpMatchArray | null;
+  if ((m = s.match(/^altar\s*\((lawful|neutral|chaotic|unaligned)\)$/i))) {
+    const aMap: Record<string, string> = { lawful: "질서", neutral: "중립", chaotic: "혼돈", unaligned: "무소속" };
+    return `${aMap[m[1].toLowerCase()]}의 제단`;
+  }
+  if ((m = s.match(/^stairs (up|down) to (.+)$/i))) {
+    const dir = m[1].toLowerCase() === "up" ? "올라가는 계단" : "내려가는 계단";
+    return `${translateOverviewBranchKo(m[2])}(으)로 ${dir}`;
+  }
+  if ((m = s.match(/^magic portal to (.+)$/i))) {
+    return `${translateOverviewBranchKo(m[1])}(으)로 이어지는 마법 포털`;
+  }
+  if ((m = s.match(/^(\d+)\s+(fountains|sinks|altars|shops|thrones|graves)$/i))) {
+    const nMap: Record<string, string> = {
+      fountains: "분수",
+      sinks: "세면대",
+      altars: "제단",
+      shops: "상점",
+      thrones: "왕좌",
+      graves: "무덤",
+    };
+    return `${nMap[m[2].toLowerCase()]} ${m[1]}곳`;
+  }
+  return translateTerrainNameKo(s);
 }

@@ -209,7 +209,8 @@ export function recordContainerStash(
 export function searchStashLedger(
   state: DungeonAtlasState,
   query: string,
-  currentDlvl = ""
+  currentDlvl = "",
+  extraTextFn?: (item: string, spotTitle: string, dlvl: string) => string
 ): StashSearchHit[] {
   const q = query.trim().toLowerCase();
   const hits: StashSearchHit[] = [];
@@ -217,7 +218,14 @@ export function searchStashLedger(
     const isCur = rec.dlvl === currentDlvl;
     for (const spot of Object.values(rec.stashes)) {
       for (const item of spot.items) {
-        if (!q || item.toLowerCase().includes(q) || spot.title.toLowerCase().includes(q) || rec.dlvl.toLowerCase().includes(q)) {
+        const extra = extraTextFn ? extraTextFn(item, spot.title, rec.dlvl).toLowerCase() : "";
+        if (
+          !q ||
+          item.toLowerCase().includes(q) ||
+          spot.title.toLowerCase().includes(q) ||
+          rec.dlvl.toLowerCase().includes(q) ||
+          extra.includes(q)
+        ) {
           hits.push({
             dlvl: rec.dlvl,
             branch: rec.branch,

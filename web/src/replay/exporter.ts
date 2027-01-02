@@ -1,5 +1,12 @@
 import type { NetHackBrowserSession } from "../engine/session";
 import type { WebGL2DungeonRenderer } from "../render/webgl2";
+import {
+  formatDisplayHeroTitle,
+  formatDisplayLevel,
+  formatDisplayMessage,
+  isKorean,
+  t,
+} from "../i18n/index";
 import { buildDirectorTimeline } from "./director";
 import { Mp4VideoMuxer } from "./mp4Muxer";
 import {
@@ -115,14 +122,16 @@ export function drawReplayCinemaOverlay(
     for (let i = 0; i < lines.length; i++) {
       const isNewest = i === lines.length - 1;
       ctx.fillStyle = isNewest ? "#f7ebd0" : "#b0c3df";
-      const txt = lines[i].length > maxChars ? lines[i].slice(0, maxChars - 1) + "…" : lines[i];
+      const localized = formatDisplayMessage(lines[i]);
+      const txt = localized.length > maxChars ? localized.slice(0, maxChars - 1) + "…" : localized;
       ctx.fillText(txt, margin + padX, margin + padY + i * lineH);
     }
   }
 
   // 2. Top-right depth & turn badge
   const badgeFontPx = Math.round(14 * s);
-  const badgeText = `${frame.dlvl || "Dlvl:1"}  ·  Turn ${frame.turn}`;
+  const dlvlDisplay = formatDisplayLevel(frame.dlvl || "Dlvl:1");
+  const badgeText = isKorean() ? `${dlvlDisplay}  ·  ${frame.turn}턴` : `${dlvlDisplay}  ·  Turn ${frame.turn}`;
   ctx.font = `700 ${badgeFontPx}px "JetBrains Mono", "SF Mono", Menlo, monospace`;
   const badgeH = Math.round(32 * s);
   const badgePadX = Math.round(14 * s);
@@ -141,7 +150,8 @@ export function drawReplayCinemaOverlay(
   if (caption) {
     const capFontPx = Math.round(15 * s);
     ctx.font = `700 ${capFontPx}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
-    const capText = caption.length > 72 ? caption.slice(0, 71) + "…" : caption;
+    const localizedCap = formatDisplayMessage(caption);
+    const capText = localizedCap.length > 72 ? localizedCap.slice(0, 71) + "…" : localizedCap;
     const capH = Math.round(34 * s);
     const capW = Math.min(w - margin * 2, Math.ceil(ctx.measureText(capText).width) + Math.round(34 * s));
     const capX = Math.round((w - capW) / 2);
@@ -185,7 +195,11 @@ export function drawReplayCinemaOverlay(
   ctx.font = `700 ${Math.round(14.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
   ctx.fillStyle = "#f5cc74";
   ctx.textBaseline = "top";
-  const heroLine = frame.heroTitle || "Adventurer";
+  const heroLine = frame.heroTitle
+    ? formatDisplayHeroTitle(frame.heroTitle)
+    : isKorean()
+      ? "모험가"
+      : "Adventurer";
   ctx.fillText(heroLine.slice(0, 38), innerX, cardY + Math.round(10 * s));
 
   // HP bar
@@ -203,7 +217,7 @@ export function drawReplayCinemaOverlay(
   ctx.fillText(`HP ${frame.hp}/${frame.hpMax}`, innerX + barW + Math.round(12 * s), barY - Math.round(2 * s));
 
   // Secondary stat line
-  const hungerTag = frame.hunger ? `  ·  ${frame.hunger}` : "";
+  const hungerTag = frame.hunger ? `  ·  ${t(`hunger.${frame.hunger}`, frame.hunger)}` : "";
   ctx.font = `600 ${Math.round(12.5 * s)}px "JetBrains Mono", "SF Mono", Menlo, monospace`;
   ctx.fillStyle = "#bdd0eb";
   ctx.fillText(

@@ -894,7 +894,7 @@ export function buildTileContextActions(
 
   if (fgLow.includes("altar")) {
     actions.push({ id: "walk", label: "Walk to Altar", icon: ">", primary: true, kind: "walk", targetX: cell.x, targetY: cell.y });
-    return { title: fgName, subtitle: "Stand on altar to pray or offer", x: cell.x, y: cell.y, actions };
+    return { title: formatTileDisplayName(fgName, displayFg), subtitle: "Stand on altar to pray or offer", x: cell.x, y: cell.y, actions };
   }
 
   if (fgLow.includes("staircase") || fgLow.includes("ladder")) {
@@ -908,7 +908,7 @@ export function buildTileContextActions(
       targetX: cell.x,
       targetY: cell.y,
     });
-    return { title: fgName, subtitle: `Distance ${dist}`, x: cell.x, y: cell.y, actions };
+    return { title: formatTileDisplayName(fgName, displayFg), subtitle: `Distance ${dist}`, x: cell.x, y: cell.y, actions };
   }
 
   if (fgLow.includes("trap") || fgLow === "pit" || fgLow === "spiked pit" || fgLow === "web" || fgLow === "land mine") {
@@ -926,7 +926,7 @@ export function buildTileContextActions(
       },
       { id: "walk", label: "Step Carefully", icon: ">", kind: "walk", targetX: cell.x, targetY: cell.y }
     );
-    return { title: fgName, subtitle: `Hazard · Distance ${dist}`, x: cell.x, y: cell.y, actions };
+    return { title: formatTileDisplayName(fgName, displayFg), subtitle: `Hazard · Distance ${dist}`, x: cell.x, y: cell.y, actions };
   }
 
   // 7. Objects / Loot on floor (with dedicated Chest / Box / Container actions, plus Statues!)
@@ -1027,7 +1027,7 @@ export function buildTileContextActions(
       { id: "search", label: "Search for Secret Doors", icon: "?", hint: "s", primary: true, kind: "keys", keys: "sssss" },
       { id: "kick", label: "Kick Wall", icon: "K", hint: "^D", kind: "walk_then_dir", keys: "\x04", targetX: cell.x, targetY: cell.y }
     );
-    return { title: fgName, subtitle: "Solid rock", x: cell.x, y: cell.y, actions };
+    return { title: formatTileDisplayName(fgName, displayFg), subtitle: "Solid rock", x: cell.x, y: cell.y, actions };
   }
 
   // 9. Default Floor / Corridor
@@ -1036,7 +1036,7 @@ export function buildTileContextActions(
     { id: "explore", label: "Auto-Explore", icon: "*", kind: "auto_explore" },
     { id: "search", label: "Search Nearby", icon: "?", hint: "s", kind: "keys", keys: "s" }
   );
-  return { title: fgName, subtitle: `Distance ${dist}`, x: cell.x, y: cell.y, actions };
+  return { title: formatTileDisplayName(fgName, displayFg), subtitle: `Distance ${dist}`, x: cell.x, y: cell.y, actions };
 }
 
 /**

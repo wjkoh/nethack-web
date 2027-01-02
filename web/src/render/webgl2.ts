@@ -3,6 +3,12 @@ import { computeMonsterHudAnchor } from "../ui/worldBubbles";
 import { isMaskedTrapCell } from "../ui/tacticalOverlays";
 import { resolveDisplayTileId } from "../ui/textParser";
 import {
+  tCanvasBounceWarning,
+  tCanvasCallout,
+  tCanvasHeroTag,
+  tCanvasMonTag,
+} from "../i18n/index";
+import {
   MG_FLAGS,
   TERRAIN_TYP,
   WEB_MON,
@@ -1181,7 +1187,7 @@ export class WebGL2DungeonRenderer {
       if ((session.condMask & 0x00040000) !== 0) heroTags.push("SLIMED");
       if (session.heroTelem.uhs >= 4) heroTags.push("STARVING!");
       if (heroTags.length > 0) {
-        const txt = heroTags.slice(0, 2).join(" ");
+        const txt = heroTags.slice(0, 2).map((tg) => tCanvasHeroTag(tg)).join(" ");
         ctx.font = `800 ${Math.max(9, Math.floor(tilePx * 0.24))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
         ctx.textAlign = "center";
         ctx.textBaseline = "bottom";
@@ -1243,7 +1249,7 @@ export class WebGL2DungeonRenderer {
         if ((mon.flags & WEB_MON.FLEEING) !== 0) tags.push("RUN");
         if ((mon.flags & WEB_MON.BLIND) !== 0) tags.push("BLD");
         if (tags.length > 0) {
-          const tagText = tags.join(" ");
+          const tagText = tags.map((tg) => tCanvasMonTag(tg)).join(" ");
           ctx.font = `800 ${Math.max(9, Math.floor(tilePx * 0.24))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
           ctx.textAlign = "center";
           ctx.textBaseline = anchor.tagBaseline;
@@ -1359,10 +1365,11 @@ export class WebGL2DungeonRenderer {
         ctx.font = `800 ${Math.max(10, Math.floor(tilePx * 0.26))}px ui-monospace, SFMono-Regular, Menlo, monospace`;
         ctx.textAlign = "center";
         ctx.textBaseline = "bottom";
+        const bounceTxt = tCanvasBounceWarning();
         ctx.fillStyle = "#080a0f";
-        ctx.fillText("BOUNCE HIT!", ox + 1, oy - tilePx * 0.52 + 1);
+        ctx.fillText(bounceTxt, ox + 1, oy - tilePx * 0.52 + 1);
         ctx.fillStyle = "#ff6478";
-        ctx.fillText("BOUNCE HIT!", ox, oy - tilePx * 0.52);
+        ctx.fillText(bounceTxt, ox, oy - tilePx * 0.52);
       }
       ctx.restore();
     }
@@ -1529,11 +1536,12 @@ export class WebGL2DungeonRenderer {
       const horizShift = c.text === "SLAIN!" ? -fontPx * 0.65 : (stackIdx > 0 && /^[-+]\d+$/.test(c.text) ? fontPx * 0.65 : 0);
       const sx = (c.x - camLeft + 0.5) * tilePx + horizShift;
       const sy = (c.y - camTop - age * 0.9) * tilePx - stackIdx * (fontPx + 3);
+      const displayCallout = tCanvasCallout(c.text);
       ctx.globalAlpha = 1 - age * age;
       ctx.fillStyle = "#080a0f";
-      ctx.fillText(c.text, sx + 2, sy + 2);
+      ctx.fillText(displayCallout, sx + 2, sy + 2);
       ctx.fillStyle = c.color;
-      ctx.fillText(c.text, sx, sy);
+      ctx.fillText(displayCallout, sx, sy);
     }
     ctx.globalAlpha = 1;
   }

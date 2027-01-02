@@ -48,10 +48,10 @@ export function classifyReplayBeat(
     return { beat: "milestone", caption: `Clutch recovery (${prev.hp} → ${cur.hp} HP)!` };
   }
 
-  // Major narrative milestone messages
+  // Major narrative milestone messages (keep full canonical text so i18n translates cleanly before slicing)
   const milestoneMsg = msgs.find((m) => MILESTONE_RE.test(m));
   if (milestoneMsg) {
-    return { beat: "milestone", caption: milestoneMsg.slice(0, 72) };
+    return { beat: "milestone", caption: milestoneMsg };
   }
 
   // Combat, damage callouts, or zaps
@@ -62,7 +62,7 @@ export function classifyReplayBeat(
     COMBAT_RE.test(joined)
   ) {
     const killMsg = msgs.find((m) => /you kill|you destroy|slain/i.test(m));
-    return { beat: "combat", caption: killMsg ? killMsg.slice(0, 64) : undefined };
+    return { beat: "combat", caption: killMsg || undefined };
   }
 
   // Pure waiting / resting on the same tile with no messages
