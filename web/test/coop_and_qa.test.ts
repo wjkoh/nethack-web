@@ -962,7 +962,7 @@ test("IME Input, Safety Guardrails, Co-op Bridge & Ascension QA (175-206)", () =
       "Threat strip must cap to 2 cards on mobile portrait widths",
     );
     assert.ok(
-      css.includes("#threat-strip {\n    top: calc(56px + env(safe-area-inset-top, 0px));"),
+      css.includes("#threat-strip {\n    top: calc(68px + env(safe-area-inset-top, 0px));"),
       "Mobile threat strip must dock directly beneath #mobile-top-right",
     );
   }

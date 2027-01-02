@@ -2677,14 +2677,16 @@ button:disabled {
     font-size: 11px;
   }
   #btn-recenter-cam {
-    top: calc(56px + env(safe-area-inset-top, 0px));
+    top: calc(68px + env(safe-area-inset-top, 0px));
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    transform: none;
     padding: 8px 14px;
     min-width: 44px;
     min-height: 44px;
     font-size: 12px;
   }
   #threat-strip {
-    top: calc(56px + env(safe-area-inset-top, 0px));
+    top: calc(68px + env(safe-area-inset-top, 0px));
     right: calc(8px + env(safe-area-inset-right, 0px));
     width: min(176px, calc(52vw - 12px));
     gap: 4px;
@@ -2753,6 +2755,67 @@ button:disabled {
   #actions-deck {
     width: calc(100vw - 20px);
     max-height: calc(100vh - 140px);
+  }
+}
+
+/* Compact Mobile Landscape Ergonomics (e.g. 844x390 phone rotated sideways) */
+@media (max-height: 500px) and (orientation: landscape) {
+  #minimap-panel {
+    display: none;
+  }
+  #mobile-top-right {
+    position: absolute;
+    top: calc(6px + env(safe-area-inset-top, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    z-index: 14;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 7px;
+  }
+  #btn-mobile-atlas {
+    min-width: 44px;
+    min-height: 36px;
+    padding: 4px 9px;
+    font-size: 11px;
+  }
+  #top-left-bar {
+    top: calc(6px + env(safe-area-inset-top, 0px));
+    left: calc(8px + env(safe-area-inset-left, 0px));
+  }
+  #msg-panel {
+    top: calc(6px + env(safe-area-inset-top, 0px));
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    width: min(290px, 44vw);
+    max-height: 108px;
+  }
+  #btn-recenter-cam {
+    top: calc(6px + env(safe-area-inset-top, 0px));
+    min-height: 36px;
+    padding: 4px 12px;
+  }
+  #status-panel {
+    bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    padding: 4px 8px;
+    gap: 2px;
+  }
+  .status-head {
+    font-size: 11.5px;
+  }
+  #dock-panel {
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    padding: 3px 6px;
+  }
+  #dock-panel button {
+    min-height: 38px;
+    padding: 5px 9px;
+  }
+  #dock-panel button kbd, #dock-panel .dock-sep, #btn-mode-clean, #btn-mode-ascii, #btn-keys-mode {
+    display: none !important;
   }
 }
 
