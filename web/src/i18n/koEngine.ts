@@ -1287,6 +1287,11 @@ export const TERRAIN_KO: Record<string, string> = {
   "iron bars": "철창",
   "tree": "나무",
   "cloud": "구름",
+  "vapor cloud": "수증기 구름",
+  "poison gas cloud": "독가스 구름",
+  "gas cloud": "가스 구름",
+  "fog/vapor cloud": "안개·수증기 구름",
+  "cloudy area": "구름 지대",
   "air": "허공",
   "dungeon floor": "던전 바닥",
   "dungeon tile": "던전 타일",
@@ -1972,7 +1977,7 @@ export function translateEnginePromptKo(raw: string): string {
   if ((m = clean.match(/^Name (?:a|an|the) (.+?):?$/i))) {
     return `${translateItemNameKo(m[1])} 이름 입력`;
   }
-  if ((m = clean.match(/^Really step (?:onto|into) that (.+?)\?$/i))) {
+  if ((m = clean.match(/^(?:Really\s+)?(?:Step|Float|Fly|Ride|Crawl|Slither|Swim)\s+(?:onto|into)\s+(?:that\s+|the\s+|a\s+|an\s+)?(.+?)\?$/i))) {
     return `정말로 ${translateTerrainNameKo(m[1])} 쪽으로 들어가시겠습니까?`;
   }
   if ((m = clean.match(/^You have (?:a little trouble|trouble|much trouble|extreme difficulty) lifting (.+?)\.\s+Continue\?$/i))) {
@@ -2167,6 +2172,10 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "you find yourself reading the first line over and over again.": "첫 줄만 계속 반복해서 읽고 있습니다.",
     "you find yourself reading the next line over and over again.": "같은 줄만 계속 반복해서 읽고 있습니다.",
     "you turn the pages of the book of the dead...": "사자의 서 페이지를 넘깁니다...",
+    "the gas cloud around you dissipates.": "주변의 가스 구름이 흩어졌습니다.",
+    "the gas cloud enveloping you dissipates.": "당신을 감싸고 있던 가스 구름이 흩어졌습니다.",
+    "the gas cloud has dissipated.": "가스 구름이 흩어졌습니다.",
+    "the gas cloud blows away.": "가스 구름이 바람에 날려 흩어졌습니다.",
     "you free yourself from the bear trap.": "곰 덫에서 빠져나왔습니다.",
     "you are stuck in a web!": "거미줄에 걸렸습니다!",
     "you break free of the web.": "거미줄을 뚫고 빠져나왔습니다.",
@@ -3190,6 +3199,9 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^You know "([^"]+)" quite well already\.$/i))) {
     return `"${translateSpellNameKo(m[1])}" 주문은 이미 충분히 잘 알고 있습니다.`;
+  }
+  if (/^You see (?:a |the |some )?gas clouds? dissipate\.$/i.test(s)) {
+    return "가스 구름이 흩어지는 것이 보입니다.";
   }
   if ((m = s.match(/^Standing on (.+)$/i))) {
     return `${translateTerrainNameKo(m[1])} 위에 서 있음`;

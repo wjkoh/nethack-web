@@ -5296,6 +5296,18 @@ assert.ok(
   assert.equal(translateItemNameKo("3 worthless pieces of blue glass"), "푸른 유리 조각 3개");
   assert.equal(translateItemNameKo("2 rubies"), "루비 2개");
   assert.equal(translateMonsterNameKo("human zombies"), "인간 좀비");
+  assert.equal(
+    translateEnginePromptKo("Step into vapor cloud?"),
+    "정말로 수증기 구름 쪽으로 들어가시겠습니까?"
+  );
+  assert.equal(
+    translateEnginePromptKo("Step into that poison gas cloud?"),
+    "정말로 독가스 구름 쪽으로 들어가시겠습니까?"
+  );
+  assert.equal(
+    translateEngineMessageKo("The gas cloud around you dissipates."),
+    "주변의 가스 구름이 흩어졌습니다."
+  );
   // Regression test: Auto-Explore must abort when blind and never oscillate between two visited frontiers
   assert.equal(
     getPathAbortReason({
