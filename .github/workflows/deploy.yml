@@ -50,7 +50,7 @@ jobs:
           pnpm --dir web typecheck
           pnpm --dir web validate:html
           node scripts/validate_css.mjs
-          node scripts/audit_ko_coverage.mjs --min-core=96 --min-prompts=100
+          node scripts/audit_ko_coverage.mjs --min-core=99 --min-prompts=100
 
       - name: Run catalog, protocol, UX, WASM integration, MCP, and spectator suites
         run: |

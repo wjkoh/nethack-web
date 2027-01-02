@@ -36,6 +36,8 @@ const MOOD_KO: Readonly<Record<string, string>> = {
   sad: "슬픔을",
   displeased: "불쾌해하고",
   "slightly mollified": "조금 누그러진 듯",
+  mollified: "화가 누그러진 듯",
+  "cosmic (not a new fact)": "우주적인 듯(새삼스러운 사실은 아니지만)",
   groovy: "기분이 좋아진 듯",
   angry: "화난 듯",
   furious: "격노한 듯",
@@ -66,6 +68,8 @@ const MOOD_KO: Readonly<Record<string, string>> = {
 };
 
 const GOD_VOICE_KO: Readonly<Record<string, string>> = {
+  "booms out": "우렁차게 울려 퍼집니다",
+  "rings out": "장엄하게 울려 퍼집니다",
   booms: "우렁차게 울립니다",
   thunders: "천둥처럼 울립니다",
   echoes: "메아리칩니다",
@@ -74,6 +78,164 @@ const GOD_VOICE_KO: Readonly<Record<string, string>> = {
   rumbles: "울립니다",
   intones: "엄숙히 읊조립니다",
 };
+
+const GOD_QUOTE_KO: Readonly<Record<string, string>> = {
+  '"thou hast angered me."': '"네가 나를 분노하게 하였노라."',
+  '"use my gift wisely!"': '"나의 선물을 지혜롭게 사용하라!"',
+  '"how darest thou desecrate my altar!"': '"감히 나의 제단을 더럽히다니!"',
+  '"thou hast pleased me with thy progress,"': '"네 정진이 나를 기쁘게 하였노라,"',
+  '"vile creature, thou durst call upon me?"': '"추악한 존재여, 네가 감히 나를 부르느냐?"',
+  '"walk no more, perversion of nature!"': '"자연의 섭리를 거스르는 자여, 더는 걷지 못하리라!"',
+  '"i believe it not!"': '"믿을 수 없구나!"',
+  '"mortal, thou hast done well!"': '"필멸자여, 참으로 잘하였노라!"',
+  '"suffer, infidel!"': '"고통을 겪어라, 이교도여!"',
+};
+
+const MON_NOISE_KO: Readonly<Record<string, string>> = {
+  "makes no sound": "아무 소리도 내지 않습니다",
+  "whispers inaudibly. all you can make out is \"moon\"":
+    "들릴 듯 말 듯 속삭입니다. 겨우 알아들을 수 있는 말은 \"달\"뿐입니다",
+  "describes a recent article in \"spelunker today\" magazine":
+    "최근 \"동굴 탐험가 투데이\" 잡지에 실린 기사에 대해 설명합니다",
+  "complains about unpleasant dungeon conditions": "불쾌한 던전 환경에 대해 불평합니다",
+  "is busy reading a copy of sandman #8": "샌드맨 8권을 읽느라 정신이 팔려 있습니다",
+  "shouts \"fee fie foe foo!\" and guffaws": "\"피 파이 포 푸!\"라고 외치며 호탕하게 웃습니다",
+  "complains about a diet of mutton": "양고기 식단에 대해 불평합니다",
+  "asks you about the one ring": "당신에게 절대 반지에 대해 묻습니다",
+  "wants nothing to do with you": "당신과 엮이고 싶어 하지 않습니다",
+  "discusses dungeon exploration": "던전 탐험에 대해 이야기합니다",
+  "asks for a potion of healing": "치유의 물약을 달라고 청합니다",
+  "seems to mutter a cantrip": "짧은 주문을 중얼거리는 듯합니다",
+  "mumbles incomprehensibly": "알아들을 수 없는 말을 중얼거립니다",
+  "talks about spellcraft": "마법술에 대해 이야기합니다",
+  "talks about mining": "채광에 대해 이야기합니다",
+  "discusses hunting": "사냥에 대해 이야기합니다",
+  "wails mournfully": "구슬프게 통곡합니다",
+  "comes on to you": "당신에게 은근히 추파를 던집니다",
+  "buzzes angrily": "성난 듯 윙윙거립니다",
+  "threatens you": "당신을 위협합니다",
+  "imitates you": "당신을 흉내 냅니다",
+  "cajoles you": "당신을 살살 구슬립니다",
+  "curses orcs": "오크들을 저주합니다",
+  howls: "울부짖습니다",
+  whines: "낑낑거립니다",
+  whimpers: "훌쩍거리며 웁니다",
+  yips: "깽깽 짖습니다",
+  barks: "짖습니다",
+  growls: "으르렁거립니다",
+  yowls: "날카롭게 웁니다",
+  yelps: "깨갱 소리를 냅니다",
+  meows: "야옹거립니다",
+  purrs: "그르렁거립니다",
+  mews: "야옹 하고 웁니다",
+  snarls: "으르렁거리며 이빨을 드러냅니다",
+  roars: "포효합니다",
+  squeaks: "찍찍거립니다",
+  squeals: "끽끽 비명을 지릅니다",
+  squawks: "깩깩 울어댑니다",
+  screeches: "날카롭게 깩 소리를 지릅니다",
+  screaks: "끼익 소리를 지릅니다",
+  hisses: "쉬익거립니다",
+  drones: "웅웅거립니다",
+  buzzes: "윙윙거립니다",
+  grunts: "꿀꿀거리며 신음합니다",
+  neighs: "히히힝 하고 웁니다",
+  whinnies: "낮게 히힝거립니다",
+  whickers: "나직하게 콧소리를 냅니다",
+  moos: "음메 하고 웁니다",
+  lows: "나직이 음메 하고 웁니다",
+  bellows: "우렁차게 포효합니다",
+  chirps: "짹짹거립니다",
+  wails: "통곡합니다",
+  groans: "신음합니다",
+  moans: "괴롭게 신음합니다",
+  gurgles: "꾸르륵거립니다",
+  burbles: "보글거리며 중얼거립니다",
+  trumpets: "우렁차게 나팔 같은 울음소리를 냅니다",
+  shrieks: "날카롭게 비명을 지릅니다",
+  screams: "비명을 지릅니다",
+  giggles: "킥킥 웃습니다",
+  chuckles: "키득키득 웃습니다",
+  snickers: "낄낄거립니다",
+  laughs: "웃음을 터뜨립니다",
+  arches: "등을 바짝 세웁니다",
+  recoils: "흠칫 뒤로 물러납니다",
+  bluffs: "허세를 부립니다",
+  quivers: "부르르 떨립니다",
+  thrashes: "몸부림칩니다",
+  cringes: "움츠러듭니다",
+  commotions: "소란을 피웁니다",
+  beeps: "삐 소리를 냅니다",
+  boings: "통 하고 튕기는 소리를 냅니다",
+  sings: "노래를 부릅니다",
+  belches: "크게 트림합니다",
+  creaks: "삐걱거립니다",
+  coughs: "기침합니다",
+  rattles: "달그락거립니다",
+  ululates: "구슬프게 울부짖습니다",
+  pops: "뻥 소리를 냅니다",
+  jingles: "딸랑거립니다",
+  sniffles: "훌쩍거립니다",
+  tinkles: "찰랑거립니다",
+  eeps: "익 소리를 냅니다",
+  clatters: "덜그럭거립니다",
+  hums: "흥얼거립니다",
+  sizzles: "지글거립니다",
+  twitters: "지저귑니다",
+  wheezes: "쉭쉭 숨을 몰아쉽니다",
+  rustles: "바스락거립니다",
+  honks: "빵빵거립니다",
+  lisps: "혀 짧은 소리를 냅니다",
+  yodels: "요들송을 부릅니다",
+  coos: "구구거립니다",
+  burps: "트림합니다",
+  booms: "우렁차게 울립니다",
+  murmurs: "중얼거립니다",
+  oinks: "꿀꿀거립니다",
+  quacks: "꽥꽥거립니다",
+  rumbles: "우르릉거립니다",
+  twangs: "팅 하고 줄 튕기는 소리를 냅니다",
+  toots: "뿌우 소리를 냅니다",
+  gargles: "가글 소리를 냅니다",
+  hoots: "부엉부엉 웁니다",
+  warbles: "지저귀듯 노래합니다",
+};
+
+const MON_NOISE_RE = new RegExp(
+  `^(.+?)\\s+(${Object.keys(MON_NOISE_KO)
+    .sort((a, b) => b.length - a.length)
+    .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|")})([.!])$`,
+  "i"
+);
+
+const IZCHAK_LINE_KO: Readonly<Record<string, string>> = {
+  "says: 'these shopping malls give me a headache.'":
+    "말합니다: '이런 쇼핑몰들은 골치가 아프군요.'",
+  "says: 'slow down. think clearly.'":
+    "말합니다: '서두르지 마세요. 차분히 생각하세요.'",
+  "says: 'you need to take things one at a time.'":
+    "말합니다: '일은 한 번에 하나씩 차근차근 처리해야 합니다.'",
+  "says: 'i don't like poofy coffee... give me colombian supremo.'":
+    "말합니다: '거품만 잔뜩 든 커피는 별로예요... 콜롬비아 수프리모가 최고죠.'",
+  "says that getting the devteam's agreement on anything is difficult.":
+    "개발팀의 합의를 끌어내는 건 무엇이든 어렵다고 말합니다.",
+  "says that he has noticed those who serve their deity will prosper.":
+    "자신의 신을 섬기는 이들이 번영하는 것을 보아 왔다고 말합니다.",
+  "says: 'don't try to steal from me - i have friends in high places!'":
+    "말합니다: '내 물건을 훔칠 생각은 마세요. 높은 곳에 든든한 친구들이 있으니까요!'",
+  "says: 'you may well need something from this shop in the future.'":
+    "말합니다: '앞으로 이 가게의 물건이 꼭 필요해질 날이 올 겁니다.'",
+  "comments about the valley of the dead as being a gateway.":
+    "죽은 자의 계곡이 관문 역할을 한다는 이야기를 합니다.",
+};
+
+const IZCHAK_RE = new RegExp(
+  `^(.+?)\\s+(${Object.keys(IZCHAK_LINE_KO)
+    .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|")})$`,
+  "i"
+);
 
 function stripPossessive(raw: string): string {
   return raw.trim().replace(/(?:'s|s')$/i, "");
@@ -315,6 +477,75 @@ export const shopsReligionPack: KoMessagePack = {
     "you feel like you are falling apart.": "몸이 산산이 무너져 내리는 기분입니다.",
     "unfortunately, your voice falters.": "안타깝게도 목소리가 갈라져 나오지 않습니다.",
     "\"thou shalt pay, infidel!\"": "\"이교도여, 대가를 치르리라!\"",
+    "you feel an urge to return to the surface.": "지상으로 돌아가고 싶은 충동이 듭니다.",
+    "you feel ashamed.": "부끄러운 기분이 듭니다.",
+    "you feel homesick.": "고향이 그리워집니다.",
+
+    // sounds.c dialogues & ambient hallucination sounds
+    "you hear queen beruthiel's cats!": "베루시엘 여왕의 고양이들 소리가 들립니다!",
+    "you hear doctor dolittle!": "두리틀 박사의 목소리가 들립니다!",
+    "you hear someone say \"no more woodchucks!\"": "누군가 \"마멋은 이제 그만!\"이라고 외치는 소리가 들립니다.",
+    "you hear a loud zot!": "커다란 '조트!' 소리가 들립니다!",
+    "you hear a soda fountain!": "탄산음료 기계 소리가 들립니다!",
+    "you hear dishes being washed!": "설거지하는 소리가 들립니다!",
+    "you hear donald duck!": "도널드 덕의 목소리가 들립니다!",
+    "you hear general macarthur!": "맥아더 장군의 목소리가 들립니다!",
+    "you hear neiman and marcus arguing!": "니먼과 마커스가 다투는 소리가 들립니다!",
+    "you hear the quarterback calling the play.": "쿼터백이 작전을 외치는 소리가 들립니다.",
+    "\"nevermore!\"": "\"다시는 없으리라!\"",
+    "\"sorry, i'm all out of wishes.\"": "\"미안하지만 소원이 다 떨어졌소.\"",
+    "\"i'm free!\"": "\"난 자유다!\"",
+    "\"this will teach you not to disturb me!\"": "\"나를 방해하면 어떻게 되는지 똑똑히 보여주마!\"",
+    "\"get me out of here.\"": "\"여기서 나를 꺼내 줘.\"",
+    "\"huh?\"": "\"응?\"",
+    "\"what?\"": "\"뭐라고?\"",
+    "\"eh?\"": "\"어?\"",
+    "\"i can't see!\"": "\"앞이 보이지 않아!\"",
+    "\"i'm trapped!\"": "\"덫에 걸렸어!\"",
+    "\"phase one, collect underpants.\"": "\"1단계, 속옷을 모은다.\"",
+    "\"phase three, profit!\"": "\"3단계, 이윤 창출!\"",
+    "\"many enter the dungeon, and few return to the sunlit lands.\"": "\"수많은 이들이 던전에 들어오지만 햇빛 드는 땅으로 돌아가는 자는 극소수뿐이지.\"",
+    "\"aloha.\"": "\"알로하.\"",
+    "\"hello, sailor.\"": "\"안녕, 선원 아저씨.\"",
+    "\"just the facts, sir.\"": "\"사실만 말씀해 주십시오, 나리.\"",
+    "\"just the facts, ma'am.\"": "\"사실만 말씀해 주십시오, 부인.\"",
+    "\"anything you say can be used against you.\"": "\"당신이 하는 모든 말은 불리한 증거로 쓰일 수 있소.\"",
+    "\"you're under arrest!\"": "\"당신을 체포한다!\"",
+    "\"stop in the name of the law!\"": "\"법의 이름으로 멈춰라!\"",
+    "\"it's not too late.\"": "\"아직 늦지 않았습니다.\"",
+    "\"we're all doomed.\"": "\"우리는 모두 끝장났어.\"",
+    "\"i hate this job!\"": "\"이 일은 정말 지긋지긋해!\"",
+    "\"put that weapon away before you hurt someone!\"": "\"누군가 다치기 전에 그 무기 치워요!\"",
+    "\"doc, i can't help you unless you cooperate.\"": "\"선생님, 협조해 주지 않으시면 도와드릴 수 없어요.\"",
+    "\"please undress so i can examine you.\"": "\"진찰할 수 있게 옷을 벗어 주세요.\"",
+    "\"take off your shirt, please.\"": "\"셔츠를 벗어 주세요.\"",
+    "\"relax, this won't hurt a bit.\"": "\"긴장 푸세요, 조금도 안 아플 거예요.\"",
+    "\"resistance is useless!\"": "\"저항은 무의미하다!\"",
+    "\"you're dog meat!\"": "\"넌 개밥 신세다!\"",
+    "\"surrender!\"": "\"항복하라!\"",
+    "\"what lousy pay we're getting here!\"": "\"여기 급여가 정말 형편없군!\"",
+    "\"the food's not fit for orcs!\"": "\"밥이 오크도 못 먹을 수준이야!\"",
+    "\"my feet hurt, i've been on them all day!\"": "\"하루 종일 서 있었더니 발이 아파 죽겠네!\"",
+    "\"who do you think you are, war?\"": "\"네가 스스로를 전쟁이라도 되는 줄 아느냐?\"",
+    "who do you think you are, war?": "네가 스스로를 전쟁이라도 되는 줄 아느냐?",
+    "\"15 minutes could save you 15 zorkmids.\"": "\"15분만 투자하면 15 조크미드를 아낄 수 있습니다.\"",
+    "\"good evening to you master!\"": "\"좋은 밤입니다, 주인님!\"",
+    "\"good day to you master. why do we not rest?\"": "\"좋은 낮입니다, 주인님. 잠시 쉬지 않으시겠습니까?\"",
+    "\"i can stand this craving no longer!\"": "\"이 갈증을 더는 견딜 수 없소!\"",
+    "\"child of the night, i can stand this craving no longer!\"": "\"밤의 아이여, 이 갈증을 더는 견딜 수 없소!\"",
+    "\"i beg you, help me satisfy this growing craving!\"": "\"부탁하오, 커져 가는 이 갈증을 채울 수 있게 도와주오!\"",
+    "\"child of the night, i beg you, help me satisfy this growing craving!\"": "\"밤의 아이여, 커져 가는 이 갈증을 채울 수 있게 도와주오!\"",
+    "\"i find myself growing a little weary.\"": "\"조금 피로해지는군.\"",
+    "\"child of the night, i find myself growing a little weary.\"": "\"밤의 아이여, 조금 피로해지는군.\"",
+    "\"good feeding brother!\"": "\"풍성한 사냥 되길, 형제여!\"",
+    "\"good feeding sister!\"": "\"풍성한 사냥 되길, 자매여!\"",
+    "\"how nice to hear you, child of the night!\"": "\"목소리를 들으니 반갑구나, 밤의 아이여!\"",
+    "\"i only drink... potions.\"": "\"나는 오직... 물약만 마실 뿐이오.\"",
+    "\"this is my hunting ground that you dare to prowl!\"": "\"감히 내 사냥터를 어슬렁거리다니!\"",
+    "\"fool! your silver sheen does not frighten me!\"": "\"어리석은 자여! 네 은빛 광택 따위는 두렵지 않다!\"",
+    "\"young fool! your silver sheen does not frighten me!\"": "\"어린 바보여! 네 은빛 광택 따위는 두렵지 않다!\"",
+    "moreover, you have no gold.": "게다가 가진 금화도 없습니다.",
+    "moreover, you seem to have no gold.": "게다가 가진 금화도 없는 듯합니다.",
 
     // priest.c (12)
     "you have an eerie feeling...": "으스스한 기분이 듭니다...",
@@ -462,7 +693,7 @@ export const shopsReligionPack: KoMessagePack = {
       "{1:mon:은/는} 아직 식사 중입니다.",
     ],
     [
-      /^(.+?) is still (.+)\.$/i,
+      /^(.+?) is still (eating|trapped|cursed|dagger)\.$/i,
       (m, tr) => `${tr.withJosa(trMon(m[1], tr), "은/는")} 아직 ${trMood(m[2], tr)}입니다.`,
     ],
     [
@@ -486,14 +717,25 @@ export const shopsReligionPack: KoMessagePack = {
     ],
     [
       /^(.+?) seems (.+?) over your return to (.+?) (.+)!$/i,
-      (m, tr) => `${tr.withJosa(trMon(m[1], tr), "은/는")} 당신이 ${trShopPlace(m[3], m[4], tr)}에 돌아온 것을 보고 매우 화가 난 듯합니다!`,
+      (m, tr) => {
+        const a = m[2].trim().toLowerCase();
+        const mood =
+          a === "quite upset"
+            ? "몹시 언짢아하는"
+            : a === "ticked off"
+              ? "단단히 화가 난"
+              : a === "furious"
+                ? "극도로 격노한"
+                : "매우 화가 난";
+        return `${tr.withJosa(trMon(m[1], tr), "은/는")} 당신이 ${trShopPlace(m[3], m[4], tr)}에 돌아온 것을 보고 ${mood} 듯합니다!`;
+      },
     ],
     [
       /^(.+?) seems (.+?) that you want to sell that\.$/i,
       (m, tr) => `${tr.withJosa(trMon(m[1], tr), "은/는")} 당신이 그것을 팔려 하자 ${trMood(m[2], tr)} 보입니다.`,
     ],
     [
-      /^(.+?) seems (more amiable|really chill|slightly mollified|groovy|happy|pleased|calmer|dagger)\.$/i,
+      /^(.+?) seems (more amiable|really chill|slightly mollified|mollified|cosmic \(not a new fact\)|groovy|happy|pleased|calmer|dagger)\.$/i,
       (m, tr) => `${tr.withJosa(trDeity(m[1], tr), "은/는")} ${trMood(m[2], tr)} 보입니다.`,
     ],
     [
@@ -556,11 +798,23 @@ export const shopsReligionPack: KoMessagePack = {
       (m, tr) => `${tr.withJosa(trMon(m[1], tr), "이/가")} 마지못해 ${tr.terr(m[3])} 위로 발을 옮겼습니다.`,
     ],
     [
-      /^It (devours|eats) (.+)\.$/i,
+      /^It (devours|eats|dagger) (.+)\.$/i,
       (m, tr) =>
         m[1].toLowerCase() === "devours"
           ? `그것이 ${tr.withJosa(tr.item(m[2]), "을/를")} 게걸스럽게 삼켰습니다.`
           : `그것이 ${tr.withJosa(tr.item(m[2]), "을/를")} 먹었습니다.`,
+    ],
+    [
+      /^(.+?) devours (.+)\.$/i,
+      "{1:mon:이/가} {2:item:을/를} 게걸스럽게 삼켰습니다.",
+    ],
+    [
+      /^(.+?) eats (.+)\.$/i,
+      "{1:mon:이/가} {2:item:을/를} 먹었습니다.",
+    ],
+    [
+      /^The goblin dagger dagger\.$/i,
+      "고블린이 단검을 먹었습니다.",
     ],
 
     // =========================================================================
@@ -663,7 +917,11 @@ export const shopsReligionPack: KoMessagePack = {
       "{1:mon:이/가} 당신을 꾸짖으며 말합니다:",
     ],
     [
-      /^(.+?) (?:says|mutters|whispers|mumbles|chants|growls|hisses|snarls|murmurs|utters) something\.$/i,
+      /^(.+?) signs something\.$/i,
+      "{1:mon:이/가} 수화로 무언가를 전합니다.",
+    ],
+    [
+      /^(.+?) (?:says|mutters|whispers|mumbles|chants|growls|hisses|snarls|murmurs|utters|dagger) something\.$/i,
       "{1:mon:이/가} 무언가를 중얼거립니다.",
     ],
 
@@ -712,6 +970,25 @@ export const shopsReligionPack: KoMessagePack = {
     [
       /^"Destroy (.+?), my servants!"$/i,
       "\"나의 종복들이여, 저 자를 파멸시켜라!\"",
+    ],
+    [
+      /^You feel that (.+?) is (well-pleased|pleased as punch|pleased|satisfied|ticklish|full)\.$/i,
+      (m, tr) => {
+        const k = m[2].toLowerCase();
+        const moodKo =
+          k === "well-pleased"
+            ? "몹시 흡족해하신다고"
+            : k === "pleased"
+              ? "흡족해하신다고"
+              : k === "satisfied"
+                ? "만족해하신다고"
+                : k === "pleased as punch"
+                  ? "더없이 신나하신다고"
+                  : k === "ticklish"
+                    ? "간지러워하신다고"
+                    : "배불러하신다고";
+        return `${tr.withJosa(trDeity(m[1], tr), "이/가")} ${moodKo} 느낍니다.`;
+      },
     ],
     [
       /^You feel that (.+?) is (.+)\.$/i,
@@ -810,8 +1087,36 @@ export const shopsReligionPack: KoMessagePack = {
       (m) => `제단 위의 물약이 잠시 ${trColor(m[2])} 빛을 발했습니다.`,
     ],
     [
-      /^The voice of (.+?) (\S+): (.+)$/i,
-      (m, tr) => `${trDeity(m[1], tr)}의 목소리가 ${GOD_VOICE_KO[m[2].toLowerCase()] || "울려 퍼집니다"}: ${m[3]}`,
+      /^The voice of (.+?) (booms out|rings out|booms|thunders|echoes|resonates|whispers|rumbles|intones):(?:\s*(.+))?$/i,
+      (m, tr) => {
+        const voiceKo = GOD_VOICE_KO[m[2].toLowerCase()] || "울려 퍼집니다";
+        const rawQ = (m[3] || "").trim();
+        if (!rawQ) return `${trDeity(m[1], tr)}의 목소리가 ${voiceKo}:`;
+        const desecM = rawQ.match(/^"So, mortal!\s+You dare desecrate my (High Temple|altar)!"$/i);
+        const qKo = desecM
+          ? `"이런, 필멸자여! 감히 나의 ${/temple/i.test(desecM[1]) ? "대신전" : "제단"}을 더럽히다니!"`
+          : GOD_QUOTE_KO[rawQ.toLowerCase()] || rawQ;
+        return `${trDeity(m[1], tr)}의 목소리가 ${voiceKo}: ${qKo}`;
+      },
+    ],
+    [
+      /^"and thus I grant thee the gift of (Telepathy|Speed|Stealth|my protection)!"$/i,
+      (m) => {
+        const k = m[1].toLowerCase();
+        const gift =
+          k === "telepathy"
+            ? "텔레파시"
+            : k === "speed"
+              ? "신속"
+              : k === "stealth"
+                ? "은신"
+                : "나의 가호";
+        return `"그리하여 그대에게 ${gift}의 선물을 내리노라!"`;
+      },
+    ],
+    [
+      /^A cloud of (.+?) smoke surrounds you\.\.\.$/i,
+      (m) => `${trColor(m[1])} 연기 구름이 당신을 감쌉니다...`,
     ],
     [
       /^Your sacrifice is consumed in a (.+)!$/i,
@@ -934,8 +1239,31 @@ export const shopsReligionPack: KoMessagePack = {
       (m, tr) => `${tr.withJosa(tr.item(m[1]), "이/가")} ${trMon(m[2], tr)}의 ${trBody(m[3])} 속으로 떨어졌습니다.`,
     ],
     [
-      /^(.+?) (?:lands?|appears?) (?:at|beneath) your (.+)!$/i,
-      (m, tr) => `${tr.withJosa(tr.item(m[1]), "이/가")} 당신의 ${trBody(m[2])} 아래에 나타났습니다!`,
+      /^(.+?) (?:lands?|appears?|dagger) (?:at|beneath|dagger) your (.+)!$/i,
+      "{1:ent:이/가} 당신의 {2:body} 아래에 나타났습니다!",
+    ],
+    [
+      /^(.+?) softly glows? (.+?)(?: and (?:is|are) now as good as new)?\.$/i,
+      (m, tr) => {
+        const repaired = /as good as new/i.test(m[0]) ? " 새것처럼 말끔해졌습니다." : "";
+        return `${tr.withJosa(tr.item(m[1]), "이/가")} 은은한 ${trColor(m[2])} 빛을 발합니다.${repaired}`;
+      },
+    ],
+    [
+      /^The goblin daggerdagger\.$/i,
+      "고블린의 무기가 은은한 빛을 발합니다.",
+    ],
+    [
+      /^A voice \(could it be (.+?)\?\) whispers:$/i,
+      "어디선가 목소리({1:deity}일까?)가 속삭입니다:",
+    ],
+    [
+      /^Despite your deafness, you seem to hear (.+?) say:$/i,
+      "귀가 들리지 않는데도 {1:deity:이/가} 말하는 소리가 들리는 듯합니다:",
+    ],
+    [
+      /^The goblin daggerdagger:$/i,
+      "신의 목소리가 속삭입니다:",
     ],
 
     // =========================================================================
@@ -1095,8 +1423,90 @@ export const shopsReligionPack: KoMessagePack = {
       "{1:mon:이/가} 재고 목록을 꼼꼼히 훑어보고 있습니다.",
     ],
     [
-      /^"([^,]+), ([^!]+)! Welcome\S* to (.+?) (.+)!"$/i,
-      (m, tr) => `"어서 오십시오, ${m[2]}님! ${trShopPlace(m[3], m[4], tr)}에 오신 것을 환영합니다!"`,
+      /^"([^,]+), ([^!]+)! Welcome( again)? to (.+?) (.+)!"$/i,
+      (m, tr) => {
+        const again = m[3] ? " 다시" : "";
+        return `"어서 오십시오, ${m[2]}님! ${trShopPlace(m[4], m[5], tr)}에${again} 오신 것을 환영합니다!"`;
+      },
+    ],
+    [
+      /^"(.+?), no charge!"$/i,
+      "\"{1:item}, 무료입니다!\"",
+    ],
+    [
+      /^You (bought|sold|paid for) (.+?) (?:for|at a cost of) (\d+) (gold pieces?|zorkmids?)\.$/i,
+      (m, tr) => {
+        const act = m[1].toLowerCase();
+        const verb = act === "bought" ? "구입했습니다" : act === "sold" ? "판매했습니다" : "값을 치렀습니다";
+        const objKo = act === "paid for" ? `${tr.item(m[2])}의` : tr.withJosa(tr.item(m[2]), "을/를");
+        return `${objKo} ${trCurrency(m[3], m[4])}에 ${verb}.`;
+      },
+    ],
+    [
+      /^You sold some items inside (.+?) for (\d+) (gold pieces?|zorkmids?)\.$/i,
+      (m, tr) => `${tr.item(m[1])} 안의 물건 일부를 ${trCurrency(m[2], m[3])}에 판매했습니다.`,
+    ],
+    [
+      /^(.+?); you (bought|sold|paid for) (?:it|them) (?:for|at a cost of) (\d+) (gold pieces?|zorkmids?)\.$/i,
+      (m, tr) => {
+        const act = m[2].toLowerCase();
+        const verb = act === "bought" ? "구입했습니다" : act === "sold" ? "판매했습니다" : "값을 치렀습니다";
+        return `${tr.item(m[1])}; ${trCurrency(m[3], m[4])}에 ${verb}.`;
+      },
+    ],
+    [
+      /^(?:(.+?); you|You) (?:traded|relinquish) (.+?) (?:for|and acquire) (\d+) (zorkmids?) in (additional )?credit\.$/i,
+      (m, tr) => {
+        const add = m[5] ? "추가 " : "";
+        const amt = trCurrency(m[3], m[4]);
+        if (m[1]) return `${tr.item(m[1])}; ${add}예치금 ${amt}와 교환했습니다.`;
+        return `${tr.withJosa(tr.item(m[2]), "을/를")} 넘기고 ${add}예치금 ${amt}를 받았습니다.`;
+      },
+    ],
+    [
+      /^You relinquish (.+?) and receive (\d+) (gold pieces?) in compensation\.$/i,
+      (m, tr) => `${tr.withJosa(tr.item(m[1]), "을/를")} 넘기고 보상으로 ${trCurrency(m[2], m[3])}를 받았습니다.`,
+    ],
+    [
+      /^"(?:This is no free library, (cad|minx|beast|fiend)!\s+)?You owe( an additional)? (\d+) (zorkmids?)\."$/i,
+      (m) => {
+        const insultMap: Record<string, string> = {
+          cad: "무례한 놈",
+          minx: "얄미운 것",
+          beast: "짐승 같은 놈",
+          fiend: "악귀 같은 놈",
+        };
+        const pref = m[1] ? `여기는 무료 도서관이 아니오, ${insultMap[m[1].toLowerCase()] || m[1]}! ` : "";
+        const add = m[2] ? "추가로 " : "";
+        return `"${pref}${add}${trCurrency(m[3], m[4])}를 빚지셨소."`;
+      },
+    ],
+    [
+      /^"That will cost you (\d+) (zorkmids?) \(Yendorian Fuel Tax\)\."$/i,
+      (m) => `"그건 ${trCurrency(m[1], m[2])}입니다 (엔도르 연료세 포함)."`,
+    ],
+    [
+      /^"(Whoa!|Watch it!)?\s*Emptying that will cost you (\d+) (zorkmids?)\."$/i,
+      (m) => {
+        const pref = !m[1] ? "" : /^whoa/i.test(m[1]) ? "잠깐! " : "조심하시오! ";
+        return `"${pref}그걸 비우면 ${trCurrency(m[2], m[3])}를 내셔야 합니다."`;
+      },
+    ],
+    [
+      /^"(Hey!)?\s*(Ahem\.)?\s*Usage fee, (\d+) (zorkmids?)\."$/i,
+      (m) => {
+        const p1 = m[1] ? "이봐요! " : "";
+        const p2 = m[2] ? "흠. " : "";
+        return `"${p1}${p2}사용료 ${trCurrency(m[3], m[4])}입니다."`;
+      },
+    ],
+    [
+      /^Besides, you don't have enough to interest (him|her|it|them)\.$/i,
+      "게다가 상대의 관심을 끌 만큼 충분한 금화도 없습니다.",
+    ],
+    [
+      IZCHAK_RE,
+      (m, tr) => `${tr.withJosa(trMon(m[1], tr), "이/가")} ${IZCHAK_LINE_KO[m[2].toLowerCase()]}`,
     ],
     [
       /^You enter ((?:.+?(?:'s|s'))|dagger) (.+?)( again)?!$/i,
@@ -1248,7 +1658,7 @@ export const shopsReligionPack: KoMessagePack = {
       "{1:mon:이/가} 감사히 당신의 소지품을 모두 물려받았습니다.",
     ],
     [
-      /^(.+?) (takes|claims|confiscates|seizes) all your possessions\.$/i,
+      /^(.+?) (?:(?:wakes up and )?(?:comes and )?takes|claims|confiscates|seizes|dagger) all your possessions\.$/i,
       "{1:mon:이/가} 당신의 소지품을 모두 가져갔습니다.",
     ],
     [
@@ -1282,8 +1692,14 @@ export const shopsReligionPack: KoMessagePack = {
       },
     ],
     [
-      /^(.+?) (\d+) (?:zorkmids?|gold pieces?) (per|for this|for the contents of this) (.+?)\."$/i,
-      (m, tr) => `${tr.item(m[4])}의 가격은 ${trCurrency(m[2])}입니다."`,
+      /^(.+?) (\d+) (zorkmids?|gold pieces?|dagger) (per|for this|for the contents of this|dagger) (.+?)\."$/i,
+      (m, tr) => {
+        const cleanItem = m[5].replace(/\s+and its contents$/i, "");
+        const itemKo = cleanItem.toLowerCase() === "daggerdagger" ? "물건" : tr.item(cleanItem);
+        const withCont = /\band its contents$/i.test(m[5]) ? " 및 내용물" : "";
+        const per = m[4].toLowerCase() === "per" ? " 개당" : "";
+        return `"${itemKo}${withCont}의 가격은${per} ${trCurrency(m[2], m[3])}입니다."`;
+      },
     ],
     [
       /^(.+?) does not notice\.$/i,
@@ -1373,7 +1789,11 @@ export const shopsReligionPack: KoMessagePack = {
       "{1:mon:이/가} 달려들어 당신의 배낭을 움켜쥐었습니다!",
     ],
     [
-      /^(.+?) (grabs|seizes|snatches|clutches) your backpack!$/i,
+      /^(.+?) knocks off your backpack!$/i,
+      "{1:mon:이/가} 당신의 배낭을 쳐서 떨어뜨렸습니다!",
+    ],
+    [
+      /^(.+?) (?:grabs|seizes|snatches|clutches|dagger) your backpack!$/i,
       "{1:mon:이/가} 당신의 배낭을 움켜쥐었습니다!",
     ],
     [
@@ -1723,6 +2143,61 @@ export const shopsReligionPack: KoMessagePack = {
     [
       /^(.+?) remits your gold to the vault\.$/i,
       "{1:mon:이/가} 당신의 금화를 금고로 송금했습니다.",
+    ],
+
+    // =========================================================================
+    // sounds.c — monster noises, vampire quotes, gasps, tiphat reactions
+    // =========================================================================
+    [
+      /^"I vant to suck your (.+?)!"$/i,
+      (m) => {
+        const b = m[1].trim().toLowerCase();
+        const ko = b === "blood" ? "피" : b === "ichor" ? "영액" : b === "juice" ? "즙" : b === "sap" ? "수액" : trBody(m[1]);
+        return `"네 ${ko}를 빨아먹어 주지!"`;
+      },
+    ],
+    [
+      /^"I vill come after (.+?) without regret!"$/i,
+      (m, tr) => `"나는 후회 없이 ${tr.withJosa(trMon(m[1], tr), "을/를")} 쫓아갈 것이다!"`,
+    ],
+    [
+      /^(.+?)\s+gasps([.!])$/i,
+      "{1:mon:이/가} 깜짝 놀라 숨을 들이쉽니다{2}",
+    ],
+    [
+      /^(.+?)\s+exclaims\s+"(Uh-oh\.|Oh my!|What\?|Why\?)"$/i,
+      (m, tr) => {
+        const exMap: Record<string, string> = {
+          "uh-oh.": "이런.",
+          "oh my!": "세상에!",
+          "what?": "뭐라고?",
+          "why?": "어째서?",
+        };
+        return `${tr.withJosa(trMon(m[1], tr), "이/가")} "${exMap[m[2].toLowerCase()]}" 하고 외칩니다.`;
+      },
+    ],
+    [
+      /^(.+?)\s+(curses|gestures rudely|gestures offensively)(?:\s+and\s+(gestures rudely|gestures offensively))?\s+at you\.\.\.$/i,
+      (m, tr) => {
+        const act1 = m[2].toLowerCase();
+        const act2 = (m[3] || "").toLowerCase();
+        const mon = tr.withJosa(trMon(m[1], tr), "이/가");
+        if (act2) {
+          const second = act2.includes("rudely") ? "무례한 손짓을 합니다" : "모욕적인 손짓을 합니다";
+          return `${mon} 당신을 향해 욕설을 내뱉으며 ${second}...`;
+        }
+        const single =
+          act1 === "curses"
+            ? "욕설을 내뱉습니다"
+            : act1.includes("rudely")
+              ? "무례한 손짓을 합니다"
+              : "모욕적인 손짓을 합니다";
+        return `${mon} 당신을 향해 ${single}...`;
+      },
+    ],
+    [
+      MON_NOISE_RE,
+      (m, tr) => `${tr.withJosa(trMon(m[1], tr), "이/가")} ${MON_NOISE_KO[m[2].toLowerCase()]}${m[3]}`,
     ],
   ],
 };

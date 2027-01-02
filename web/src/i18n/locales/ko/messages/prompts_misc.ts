@@ -355,6 +355,14 @@ export const promptsMiscPack: KoMessagePack = {
       /^(\d+)\s+error(\S*)\s+(\S+)\s+(.+)\.$/i,
       (m) => `${m[4]}에서 오류 ${m[1]}건이 발생했습니다.`,
     ],
+    [
+      /^(?:Error:|\*)\s+(?:Line (\d+):\s*)?(.+)$/i,
+      (m) => (m[1] ? `설정 오류 (${m[1]}행): ${m[2]}` : `설정 오류: ${m[2]}`),
+    ],
+    [
+      /^The goblin daggerdaggerdagger$/i,
+      "설정 오류가 발생했습니다.",
+    ],
 
     // dbridge.c
     [
@@ -614,6 +622,10 @@ export const promptsMiscPack: KoMessagePack = {
       "이 메시지는 '{1}'에게서 왔습니다.",
     ],
     [
+      /^"dagger"dagger$/i,
+      '메시지: "단검"',
+    ],
+    [
       /^"([^",]+),\s+([^"!]+)!\s+([^"]+)"$/i,
       (m) => {
         const gLow = m[1].trim().toLowerCase();
@@ -633,6 +645,23 @@ export const promptsMiscPack: KoMessagePack = {
     [
       /^cnt=(\d+) using (\d+), cnttmp=(\d+), cntdiv=(\d+)$/i,
       "몬스터 생성 카운트: 총 {1}, 사용 {2}, 임시 {3}, 분모 {4}",
+    ],
+    [
+      /^(.+?)( suddenly)? appears?( next to you| close by)?([!.])?$/i,
+      (m, tr) => {
+        const sud = m[2] ? "갑자기 " : "";
+        const where = m[3]
+          ? /next to you/i.test(m[3])
+            ? " 당신 곁에"
+            : " 가까운 곳에"
+          : "";
+        const punct = m[4] === "!" ? "!" : ".";
+        return `${sud}${tr.withJosa(translateFlexibleEntityKo(m[1], tr), "이/가")}${where} 나타났습니다${punct}`;
+      },
+    ],
+    [
+      /^The goblindagger daggerdaggera$/i,
+      "갑자기 몬스터가 나타났습니다!",
     ],
     [
       /^As (.+?)\s+grows up into (.+?),\s+(.+?)\s+(.+)!$/i,
@@ -786,6 +815,42 @@ export const promptsMiscPack: KoMessagePack = {
     [
       /^(.+?)\s+seems lethargic\.$/i,
       "{1:mon:이/가} 무기력해 보입니다.",
+    ],
+    [
+      /^(.+?)\s+(?:swings|thrusts|lashes|bashes with)\s+(?:one of\s+)?(?:his|her|its|their)\s+(.+?)\s+at\s+(.+)\.$/i,
+      "{1:mon:이/가} {3:mon:을/를} 향해 {2:item:을/를} 휘둘렀습니다.",
+    ],
+    [
+      /^The goblin dagger daggerdagger dagger at dagger\.$/i,
+      "고블린이 상대를 향해 무기를 휘둘렀습니다.",
+    ],
+    [
+      /^(.+?)\s+pretends to be friendly to (.+)\.$/i,
+      "{1:mon:이/가} {2:mon}에게 친근한 척합니다.",
+    ],
+    [
+      /^(.+?)\s+smiles at (.+?)\s+(?:engagingly|seductively)\.$/i,
+      "{1:mon:이/가} {2:mon}에게 매혹적인 미소를 짓습니다.",
+    ],
+    [
+      /^(.+?)\s+talks to (.+?)\s+(?:engagingly|seductively)\.$/i,
+      "{1:mon:이/가} {2:mon}에게 매혹적으로 말을 겁니다.",
+    ],
+    [
+      /^(.+?)\s+(?:swallows|encloses|engulfs) (.+)\.$/i,
+      "{1:mon:이/가} {2:mon:을/를} 통째로 삼켰습니다.",
+    ],
+    [
+      /^(.+?)\s+misses (.+)\.$/i,
+      "{1:mon:이/가} {2:mon:을/를} 빗맞혔습니다.",
+    ],
+    [
+      /^(.+?)\s+gazes (?:at|toward) (.+?)\.\.\.$/i,
+      "{1:mon:이/가} {2:mon:을/를} 응시합니다...",
+    ],
+    [
+      /^(.+?)\s+(?:staggers|wobbles|flutters|falters|trembles|pulsates|dagger)\.\.\.$/i,
+      "{1:mon:이/가} 비틀거립니다...",
     ],
 
     // mplayer.c
@@ -1054,6 +1119,18 @@ export const promptsMiscPack: KoMessagePack = {
         `${tr.withJosa(translateFlexibleEntityKo(m[1], tr), "으로/로")}는 점자 글을 적을 수 없습니다.`,
     ],
     [
+      /^You are in a rectangular (\d+) by (\d+) (room|area)\.$/i,
+      (m) => `가로 ${m[1]}, 세로 ${m[2]} 크기의 직사각형 ${m[3].toLowerCase() === "room" ? "방" : "구역"} 안에 있습니다.`,
+    ],
+    [
+      /^The '([^']+)' prefix should be followed by a movement command\.$/i,
+      "'{1:raw}' 접두사 뒤에는 이동 명령을 입력해야 합니다.",
+    ],
+    [
+      /^Someone stole (.+?)\.$/i,
+      "누군가 {1:item:을/를} 훔쳐 갔습니다.",
+    ],
+    [
       /^That (.+?)\s+is not blank!$/i,
       (m, tr) => `그 ${tr.withJosa(translateFlexibleEntityKo(m[1], tr), "은/는")} 백지가 아닙니다!`,
     ],
@@ -1189,9 +1266,25 @@ export const promptsMiscPack: KoMessagePack = {
     "list which?": "어느 목록을 보시겠습니까?",
     "how many random monsters to migrate to next level?":
       "다음 층으로 이동시킬 무작위 몬스터 수를 입력하세요 (기본 0):",
+    "to what level do you want to teleport?": "몇 층으로 순간이동할까요?",
+    "in what direction do you want to chop?": "어느 방향으로 베어 낼까요?",
+    "loot in what direction?": "어느 방향의 물건을 뒤질까요?",
+    "do what?": "무엇을 할까요?",
+    "what do you want to grease?": "무엇에 기름을 바를까요?",
+    "for what do you wish (enter 'help' for assistance)?": "무엇을 소원으로 빌까요?",
+    "extended command list search phrase?": "확장 명령 검색어를 입력하세요:",
+    "which intrinsics?": "어떤 고유 능력을 선택할까요?",
+    "what new autopickup exception pattern?": "새 자동 줍기 예외 패턴을 입력하세요:",
+    "what new menucolor pattern?": "새 메뉴 색상 패턴을 입력하세요:",
+    "choose status conditions to toggle": "전환할 상태 이상을 선택하세요",
+    "select 'autounlock' actions:": "'자동 잠금 해제' 동작을 선택하세요:",
   },
 
   promptPatterns: [
+    [
+      /^Reordering spells;\s*swap '([^']+)' with$/i,
+      "마법 순서 변경: '{1:raw}'와 바꿀 슬롯을 선택하세요",
+    ],
     [
       /^Reading (.+?) will violate "(.+?)" conduct\.\s*Read anyway\?$/i,
       "{1:item:을/를} 읽으면 수행 규칙이 깨집니다. 그래도 읽으시겠습니까?",

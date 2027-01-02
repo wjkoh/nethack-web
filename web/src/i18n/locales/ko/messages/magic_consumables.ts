@@ -94,6 +94,7 @@ const ADJ_OR_WORD_KO: Readonly<Record<string, string>> = {
   peculiar: "특이한",
   familiar: "익숙한",
   warm: "따뜻한",
+  lukewarm: "미지근한",
   hot: "뜨거운",
   cold: "차가운",
   cool: "시원한",
@@ -402,6 +403,119 @@ function translateActionVerbKo(rawVerb: string): string {
   return "작용했습니다";
 }
 
+const KEY_HEAT_KO: Readonly<Record<string, string>> = {
+  cool: "서늘하게",
+  "slightly warm": "살짝 따뜻하게",
+  lukewarm: "미지근하게",
+  warm: "따뜻하게",
+  "very warm": "매우 따뜻하게",
+  hot: "뜨겁게",
+  "very hot": "매우 뜨겁게",
+  "like fire": "불처럼 뜨겁게",
+};
+
+const TINTXT_KO: Readonly<Record<string, string>> = {
+  rotten: "썩은",
+  homemade: "수제",
+  "soup made from": "수프로 끓인",
+  "french fried": "기름에 튀긴",
+  pickled: "절인",
+  boiled: "삶은",
+  smoked: "훈제",
+  dried: "말린",
+  "deep fried": "바삭하게 튀긴",
+  szechuan: "사천식",
+  broiled: "석쇠에 구운",
+  "stir fried": "볶은",
+  sauteed: "소테한",
+  candied: "설탕에 절인",
+  pureed: "으깬",
+};
+
+const FOODWORD_KO: Readonly<Record<string, string>> = {
+  meal: "식사",
+  liquid: "액체",
+  wax: "밀랍",
+  food: "음식",
+  meat: "고기",
+  flesh: "살점",
+  paper: "종이",
+  cloth: "천",
+  leather: "가죽",
+  wood: "나무",
+  bone: "뼈",
+  scale: "비늘",
+  "dragon hide": "드래곤 가죽",
+  metal: "금속",
+  iron: "철",
+  copper: "구리",
+  silver: "은",
+  gold: "금",
+  platinum: "백금",
+  mithril: "미스릴",
+  plastic: "플라스틱",
+  glass: "유리",
+  mineral: "광물",
+  gemstone: "보석",
+  ice: "얼음",
+  "rich food": "호화로운 식사",
+  stone: "돌",
+};
+
+const BOTTLE_KO: Readonly<Record<string, string>> = {
+  bottle: "병",
+  phial: "약병",
+  flagon: "술병",
+  carafe: "유리병",
+  flask: "플라스크",
+  jar: "단지",
+  vial: "유리 약병",
+  jug: "주전자",
+  pitcher: "물병",
+  barrel: "나무통",
+  tin: "깡통",
+  bag: "자루",
+  box: "상자",
+  glass: "유리잔",
+  beaker: "비커",
+  tumbler: "텀블러",
+  vase: "꽃병",
+  flowerpot: "화분",
+  pan: "냄비",
+  thingy: "물건",
+  mug: "머그잔",
+  teacup: "찻잔",
+  teapot: "찻주전자",
+  keg: "술통",
+  bucket: "양동이",
+  thermos: "보온병",
+  amphora: "암포라",
+  wineskin: "가죽 물병",
+  parcel: "꾸러미",
+  bowl: "사발",
+  ampoule: "앰플",
+};
+
+const FLASH_TYPE_KO: Readonly<Record<string, string>> = {
+  "magic missile": "마법 화살",
+  "bolt of fire": "화염 광선",
+  "bolt of cold": "냉기 광선",
+  "sleep ray": "수면 광선",
+  "death ray": "죽음의 광선",
+  "bolt of lightning": "번개 광선",
+  fireball: "화염구",
+  "cone of cold": "냉기 원뿔",
+  "finger of death": "죽음의 손가락",
+  "blast of missiles": "마법 화살 폭풍",
+  "blast of fire": "화염 브레스",
+  "blast of frost": "냉기 브레스",
+  "blast of sleep gas": "수면 가스 브레스",
+  "blast of disintegration": "분해 광선",
+  "blast of lightning": "번개 브레스",
+  "blast of poison gas": "독가스 브레스",
+  "blast of acid": "산성액 브레스",
+};
+
 export const magicConsumablesPack: KoMessagePack = {
   exact: {
     // ===== artifact.c =====
@@ -421,8 +535,34 @@ export const magicConsumablesPack: KoMessagePack = {
     // ===== attrib.c =====
     "your cap constricts briefly, then relaxes again.": "모자가 잠시 머리를 조였다가 다시 느슨해졌습니다.",
     "the poison was deadly...": "독이 치명적이었습니다...",
+    "you feel weaker!": "힘이 빠지며 약해진 기분이 듭니다!",
+    "you feel weaker.": "힘이 빠지며 약해진 기분이 듭니다.",
+    "you feel innately weaker!": "타고난 힘이 약해진 기분이 듭니다!",
+    "you feel innately weaker.": "타고난 힘이 약해진 기분이 듭니다.",
+    "your brain is on fire!": "머릿속이 불타는 듯이 뜨겁습니다!",
+    "your brain is on fire.": "머릿속이 불타는 듯이 뜨겁습니다.",
+    "your judgement is impaired!": "판단력이 흐려졌습니다!",
+    "your judgement is impaired.": "판단력이 흐려졌습니다.",
+    "your muscles won't obey you!": "근육이 말을 듣지 않습니다!",
+    "you feel very sick!": "속이 몹시 아프고 메스껍습니다!",
+    "you feel sick inside!": "몸속 깊은 곳부터 병든 기분이 듭니다!",
+    "you feel sick inside.": "몸속 깊은 곳부터 병든 기분이 듭니다.",
+    "you break out in hives!": "온몸에 두드러기가 돋았습니다!",
 
     // ===== eat.c =====
+    "you be chillin'.": "몸이 쿨하게 식는 기분이 듭니다.",
+    "you feel very firm.": "몸이 아주 단단해진 기분이 듭니다.",
+    "you feel totally together, man.": "온몸이 완벽하게 하나로 뭉친 기분입니다, 이봐요.",
+    "you feel especially healthy.": "유난히 건강해진 기분이 듭니다.",
+    "you feel diffuse.": "몸이 사방으로 흩어지는 듯한 기분이 듭니다.",
+    "you feel centered in your personal space.": "나만의 공간 중심에 딱 자리 잡은 기분이 듭니다.",
+    "you feel in touch with the cosmos.": "우주와 하나 되어 교감하는 기분이 듭니다.",
+    "you feel secure from flashbacks.": "플래시백으로부터 안전해진 기분이 듭니다.",
+    "you feel unusually limber.": "몸이 유난히 유연해진 기분이 듭니다.",
+    "tastes great! less filling!": "끝내주는 맛! 부담 없는 가벼움!",
+    "four out of five dentists agree.": "치과의사 다섯 명 중 네 명이 추천하는 맛입니다.",
+    "you now have a lesser case of the munchies.": "이제 출출함이 조금 덜해졌습니다.",
+    "you still have the munchies.": "여전히 군것질이 당깁니다.",
     "you feel like a glutton!": "폭식가가 된 기분입니다!",
     "you choke, but recover your composure.": "목이 메었지만 이내 평정을 되찾았습니다.",
     "you stuff yourself and then vomit voluminously.": "너무 많이 먹어 결국 한꺼번에 토해내고 말았습니다.",
@@ -587,8 +727,12 @@ export const magicConsumablesPack: KoMessagePack = {
     "\"you freed me!\"": "\"당신이 나를 해방시켜 주었군!\"",
     "\"it is about time!\"": "\"이제야 나올 때가 됐군!\"",
     "\"you disturbed me, fool!\"": "\"감히 나를 방해하다니, 어리석은 놈!\"",
+    "everything feels so boring now.": "이제 모든 것이 너무 지루하게 느껴집니다.",
+    "oh wow! everything feels so cosmic!": "와! 모든 것이 너무나 우주적으로 느껴집니다!",
+    "you are unable to hear anything.": "아무 소리도 들리지 않습니다.",
 
     // ===== read.c =====
+    "you can't feel any braille writing.": "점자 글씨가 전혀 만져지지 않습니다.",
     "you break up the cookie and throw away the pieces.": "포춘 쿠키를 부숴 조각을 버렸습니다.",
     "it reads:": "다음과 같이 적혀 있습니다:",
     "you feel the embossed numbers:": "손끝으로 양각된 숫자가 만져집니다:",
@@ -726,6 +870,8 @@ export const magicConsumablesPack: KoMessagePack = {
     "you feel guilty about damaging such a historic statue.": "이토록 유서 깊은 석상을 손상시켜 죄책감이 듭니다.",
     "you aren't hurt!": "다치지 않았습니다!",
     "nothing fitting that description exists in the game.": "그 설명에 해당하는 것은 이 게임에 존재하지 않습니다.",
+    "the iron bars corrode away.": "철창이 부식되어 녹아 없어졌습니다.",
+    "the iron bars melt.": "철창이 녹아내렸습니다.",
   },
 
   patterns: [
@@ -733,8 +879,8 @@ export const magicConsumablesPack: KoMessagePack = {
     // 1. artifact.c (specific patterns first)
     // =========================================================================
     [
-      /^You are blasted by (.+?) power!$/i,
-      (m, tr) => `${translateEntKo(m[1], tr)}의 힘에 강타당했습니다!`,
+      /^You are blasted by (.+?)(?:'s)? power!$/i,
+      (m, tr) => `${translateEntKo(m[1], tr)}의 강력한 힘에 강타당했습니다!`,
     ],
     [
       /^(.+?)\s+evades?\s+your grasp!$/i,
@@ -892,7 +1038,11 @@ export const magicConsumablesPack: KoMessagePack = {
     ],
     [
       /^The Key feels (.+?)([.!a]?)$/i,
-      (m, tr) => `열쇠가 ${translateTokenKo(m[1], tr)} 느껴집니다.`,
+      (m, tr) => {
+        const key = m[1].trim().toLowerCase();
+        const punct = m[2] === "!" ? "!" : ".";
+        return `열쇠가 ${KEY_HEAT_KO[key] || translateTokenKo(m[1], tr)} 느껴집니다${punct}`;
+      },
     ],
 
     // =========================================================================
@@ -939,7 +1089,10 @@ export const magicConsumablesPack: KoMessagePack = {
     // =========================================================================
     [
       /^You choke over your (.+?)\.$/i,
-      "{1:ent:을/를} 먹다 목에 걸렸습니다.",
+      (m, tr) => {
+        const fw = FOODWORD_KO[m[1].trim().toLowerCase()] || translateEntKo(m[1], tr);
+        return `${tr.withJosa(fw, "을/를")} 먹다 목에 걸렸습니다.`;
+      },
     ],
     [
       /^You finish (\S+)\s+(.+?)\.$/i,
@@ -982,12 +1135,31 @@ export const magicConsumablesPack: KoMessagePack = {
       "{1:ent} 냄새가 납니다.",
     ],
     [
+      /^You consume (rotten|homemade|soup made from|french fried|pickled|boiled|smoked|dried|deep fried|szechuan|broiled|stir fried|sauteed|candied|pureed) (.+?)\.$/i,
+      (m, tr) => {
+        const key = m[1].toLowerCase();
+        const mon = tr.mon(m[2]);
+        const dish = key === "soup made from" ? `${mon} 수프` : `${TINTXT_KO[key]} ${mon}`;
+        return `${tr.withJosa(dish, "을/를")} 먹어 치웠습니다.`;
+      },
+    ],
+    [
       /^You consume (.+?)\.$/i,
       "{1:item:을/를} 먹어 치웠습니다.",
     ],
     [
+      /^Eating (.+?) food made your (.+?)\s+(very|even more)\s+slippery\.$/i,
+      (m, tr) => {
+        const prep = TINTXT_KO[m[1].trim().toLowerCase()] || translateTokenKo(m[1], tr);
+        const partRaw = m[2].trim();
+        const part = /^gloves$/i.test(partRaw) ? "장갑" : translateBodyPartKo(partRaw);
+        const deg = /^even/i.test(m[3]) ? "훨씬 더" : "매우";
+        return `${prep} 음식을 먹어 ${tr.withJosa(part, "이/가")} ${deg} 미끄러워졌습니다.`;
+      },
+    ],
+    [
       /^Eating (.+?) food made your (.+?) slippery\.$/i,
-      (m, tr) => `${translateTokenKo(m[1], tr)} 음식을 먹어 ${tr.withJosa(translateBodyPartKo(m[2]), "이/가")} 미끄러워졌습니다.`,
+      (m, tr) => `${TINTXT_KO[m[1].trim().toLowerCase()] || translateTokenKo(m[1], tr)} 음식을 먹어 ${tr.withJosa(translateBodyPartKo(m[2]), "이/가")} 미끄러워졌습니다.`,
     ],
     [
       /^It contains some decaying(.*?) substance\.$/i,
@@ -1051,7 +1223,7 @@ export const magicConsumablesPack: KoMessagePack = {
       },
     ],
     [
-      /^This (.+?) is (.+?)[.!]*$/i,
+      /^(?!This book is so dull\b)(?!This .+ creature is called\b)(?!This message is from\b)This (.+?) is (.+?)[.!]*$/i,
       (m, tr) => `이 ${tr.withJosa(translateEntKo(m[1], tr), "은/는")} ${translateTokenKo(m[2], tr)} 상태입니다.`,
     ],
     [
@@ -1360,7 +1532,11 @@ export const magicConsumablesPack: KoMessagePack = {
     ],
     [
       /^Your web fails to impede access to the (.+?)\.$/i,
-      "거미줄이 {1:terr} 쪽 통행을 막지 못했습니다.",
+      (m, tr) => {
+        const low = m[1].trim().toLowerCase();
+        const dest = low === "stairs" ? "계단" : low === "ladder" ? "사다리" : translateEntKo(m[1], tr);
+        return `거미줄이 ${dest} 쪽 통행을 막지 못했습니다.`;
+      },
     ],
     [
       /^(.+?) seems not to notice your gaze\.$/i,
@@ -1452,7 +1628,17 @@ export const magicConsumablesPack: KoMessagePack = {
     ],
     [
       /^This burns like (.+?)!$/i,
-      "{1:ent}처럼 타는 듯이 따갑습니다!",
+      (m, tr) => {
+        const low = m[1].trim().toLowerCase();
+        const burnMap: Record<string, string> = {
+          acid: "산성액",
+          fire: "불",
+          lava: "용암",
+          "molten lava": "녹아내린 용암",
+          "boiling water": "끓는 물",
+        };
+        return `${burnMap[low] || translateEntKo(m[1], tr)}처럼 타는 듯이 따갑습니다!`;
+      },
     ],
     [
       /^Your affinity to (.+?) disappears!$/i,
@@ -1506,12 +1692,37 @@ export const magicConsumablesPack: KoMessagePack = {
       (m, tr) => `${tr.withJosa(translateEntKo(m[1], tr), "이/가")} ${translateTokenKo(m[2], tr)} 오라를 두르고 빛납니다.`,
     ],
     [
+      /^Your (.+?) momentarily (itch(?:es)?|twitch(?:es)?)\.$/i,
+      (m, tr) =>
+        `${tr.withJosa(translateBodyPartKo(m[1]), "이/가")} 잠시 ${/^itch/i.test(m[2]) ? "가려웠습니다" : "씰룩거렸습니다"}.`,
+    ],
+    [
+      /^Your vision seems to (brighten|dim|flatten) for a moment but is (normal|sadder|happier) now\.$/i,
+      (m) => {
+        const v = m[1].toLowerCase();
+        const s = m[2].toLowerCase();
+        const vKo = v === "brighten" ? "밝아지는" : v === "dim" ? "어두워지는" : "평평해지는";
+        const sKo = s === "sadder" ? "더 우울해" : s === "happier" ? "더 행복해" : "정상으로 돌아온";
+        return `시야가 잠시 ${vKo} 듯하더니 이제 ${sKo} 것 같습니다.`;
+      },
+    ],
+    [
       /^The (.+?) crashes on your (.+?) and breaks into shards\.$/i,
-      "{1:item:이/가} 당신의 {2:body}에 부딪혀 산산조각 났습니다.",
+      (m, tr) => {
+        const b = BOTTLE_KO[m[1].trim().toLowerCase()] || tr.item(m[1]);
+        return `${tr.withJosa(b, "이/가")} 당신의 ${translateBodyPartKo(m[2])}에 부딪혀 산산조각 났습니다.`;
+      },
     ],
     [
       /^The (.+?) crashes on (.+?) and breaks into shards\.$/i,
-      "{1:item:이/가} {2:ent}에 부딪혀 산산조각 났습니다.",
+      (m, tr) => {
+        const b = BOTTLE_KO[m[1].trim().toLowerCase()] || tr.item(m[1]);
+        const tgtM = m[2].match(/^(.+?)'s?\s+(head|body|saddle)$/i);
+        const tgtKo = tgtM
+          ? `${tr.mon(tgtM[1])}의 ${tgtM[2].toLowerCase() === "saddle" ? "안장" : translateBodyPartKo(tgtM[2])}`
+          : translateEntKo(m[2], tr);
+        return `${tr.withJosa(b, "이/가")} ${tgtKo}에 부딪혀 산산조각 났습니다.`;
+      },
     ],
     [
       /^(.+?) (\S+) wet\.$/i,
@@ -1658,6 +1869,17 @@ export const magicConsumablesPack: KoMessagePack = {
       (m, tr) => `${translatePossessiveSubjectKo(m[1], tr)} 셔츠가 ${translateEntKo(m[2], tr)}에 가려져 보이지 않습니다.`,
     ],
     [
+      /^(?:The design|It) features (.+?) on an? (.+?) background\.$/i,
+      (m, tr) => {
+        const bg = translateColorKo(m[2]);
+        const motif = m[1]
+          .split(/\s+and\s+|,\s*/i)
+          .map((part) => translateEntKo(part.trim(), tr))
+          .join(", ");
+        return `${bg} 바탕에 ${motif} 무늬가 그려져 있습니다.`;
+      },
+    ],
+    [
       /^(.+?) features (.+?)\.$/i,
       "{1:item}에는 {2:raw} 문양이 새겨져 있습니다.",
     ],
@@ -1678,8 +1900,11 @@ export const magicConsumablesPack: KoMessagePack = {
       "이 {1:item}에는 라벨이 붙어 있지 않습니다.",
     ],
     [
-      /^"Magic Marker\(TM\) (.+?) Red Ink Marker Pen\. Water Soluble\."$/i,
-      "\"매직 마커(TM) {1:raw} 붉은 잉크 마커펜. 수용성.\"",
+      /^"Magic Marker\(TM\) (.+?) Red Ink Marker Pen\.\s+Water Soluble\."$/i,
+      (m) => {
+        const brand = m[1].trim().toLowerCase() === "scorpion" ? "스콜피온" : m[1].trim();
+        return `"매직 마커(TM) ${brand} 붉은 잉크 마커펜. 수용성."`;
+      },
     ],
     [
       /^The wrapper reads: "(.+?)"\.$/i,
@@ -2289,7 +2514,7 @@ export const magicConsumablesPack: KoMessagePack = {
       "피가 당신의 {3:body} 위로 흘러내립니다.",
     ],
     [
-      /^You find (.+?)([.!a]?)$/i,
+      /^You find (?!it hard to breathe\b|yourself\b)(.+?)([.!a]?)$/i,
       "{1:ent:을/를} 발견했습니다!",
     ],
     [
@@ -2301,7 +2526,7 @@ export const magicConsumablesPack: KoMessagePack = {
       "{1:item:이/가} 통통 튀어 나가는 소리가 들립니다.",
     ],
     [
-      /^(.+?) (\S+) over (.+?)\.$/i,
+      /^(.+?) (flies|fly|skips?|sails?|glides?|soars?|passes?|arcs?|bounces?|leaps?|jumps?) over (.+?)\.$/i,
       "{1:ent:이/가} {3:terr} 위로 날아갔습니다.",
     ],
     [
@@ -2415,6 +2640,99 @@ export const magicConsumablesPack: KoMessagePack = {
     [
       /^(.+?) to the (north|south|east|west|northeast|northwest|southeast|southwest|left|right|up|down)\.$/i,
       "{1:ent:이/가} {2:dir} 방향을 가리킵니다.",
+    ],
+    // exper.c:224 — Goodbye() level %d.
+    [
+      /^(?:Goodbye|Fare thee well|Sayonara|Aloha|Farvel|The goblin) level (\d+)\.$/i,
+      "레벨 {1:num:과/와} 작별했습니다. 경험 레벨이 떨어졌습니다.",
+    ],
+    // artifact.c:1428 — stun/confuse hit feedback
+    [
+      /^(.+?) (?:is|are) stunned and confused([.!])$/i,
+      "{1:mon:이/가} 기절하고 혼란에 빠졌습니다{2:raw}",
+    ],
+    [
+      /^(.+?) (?:is|are) (stunned|confused)([.!])$/i,
+      (m, tr) =>
+        `${tr.withJosa(tr.mon(m[1]), "이/가")} ${m[2].toLowerCase() === "stunned" ? "기절했습니다" : "혼란에 빠졌습니다"}${m[3]}`,
+    ],
+    // artifact.c:2489 — Sting/Orcrist/Grimtooth glow
+    [
+      /^(.+?) (?:quivers?|flickers?|glimmers?|gleams?) (blue|red|green|yellow|white|black|orange|violet|purple|silver|gold|cyan)([.!])$/i,
+      "{1:item:이/가} {2:color} 빛을 발합니다{3:raw}",
+    ],
+    // eat.c:2014 — corpse taste feedback
+    [
+      /^(?:This |The )?(.+?) (?:is|tastes) (delicious|gr-r-reat|gnarly|okay|copacetic|stringy|gamey|fatty|tough|terrible|grody)([.!])$/i,
+      (m, tr) => {
+        const t = m[2].toLowerCase();
+        const desc =
+          t === "delicious" || t === "gr-r-reat" || t === "gnarly"
+            ? "정말 맛있습니다!"
+            : t === "okay" || t === "copacetic"
+            ? "그럭저럭 먹을 만합니다."
+            : t === "stringy"
+            ? "질기고 실처럼 찢어집니다."
+            : t === "gamey"
+            ? "누린내가 납니다."
+            : t === "fatty"
+            ? "기름집니다."
+            : t === "tough"
+            ? "질깁니다."
+            : "끔찍한 맛입니다!";
+        return `${tr.withJosa(translateEntKo(m[1], tr), "은/는")} ${desc}`;
+      },
+    ],
+    // zap.c:3994 — skipping stones/weapons over water
+    [
+      /^(.+?) skips?( again)?\.$/i,
+      (m, tr) => `${tr.withJosa(tr.item(m[1]), "이/가")} 물 위를 ${m[2] ? "다시 " : ""}통통 튀었습니다.`,
+    ],
+    // zap.c:73 — flash_types hits/misses <mon>[.!]
+    [
+      /^The (magic missile|bolt of fire|bolt of cold|sleep ray|death ray|bolt of lightning|fireball|cone of cold|finger of death|blast of missiles|blast of fire|blast of frost|blast of sleep gas|blast of disintegration|blast of lightning|blast of poison gas|blast of acid) (hits|misses) (.+?)([.!])$/i,
+      (m, tr) => {
+        const fx = FLASH_TYPE_KO[m[1].toLowerCase()] || m[1];
+        const rawTgt = m[3].trim();
+        const tgt = /^you$/i.test(rawTgt) ? "당신" : /^it$/i.test(rawTgt) ? "그것" : tr.mon(rawTgt);
+        if (m[2].toLowerCase() === "misses") {
+          return `${tr.withJosa(fx, "이/가")} ${tgt}에게 빗나갔습니다${m[4]}`;
+        }
+        return `${tr.withJosa(fx, "이/가")} ${tr.withJosa(tgt, "을/를")} 강타했습니다${m[4]}`;
+      },
+    ],
+    // zap.c:5959 & trap.c:4545 — destroy_items() feedback
+    [
+      /^(One of |Some of |Both of |All of |(\d+) of )?(.+?) (freezes? and shatters?|boils? and explodes?|ignites? and explodes?|catch(?:es)? fire and burns?|turns? to dust and vanish(?:es)?|breaks? apart and explodes?)([.!])$/i,
+      (m, tr) => {
+        const multLow = (m[1] || "").trim().toLowerCase();
+        const multKo = m[2]
+          ? ` 중 ${m[2]}개`
+          : multLow === "one of"
+            ? " 중 하나"
+            : multLow === "some of"
+              ? " 일부"
+              : multLow === "both of"
+                ? " 둘 다"
+                : multLow === "all of"
+                  ? " 모두"
+                  : "";
+        const subj = `${tr.item(m[3])}${multKo}`;
+        const v = m[4].toLowerCase();
+        const punct = m[5] || "!";
+        const act = v.startsWith("freeze")
+          ? `얼어 산산조각 났습니다${punct}`
+          : v.startsWith("boil")
+            ? `끓어올라 폭발했습니다${punct}`
+            : v.startsWith("ignite")
+              ? `불이 붙어 폭발했습니다${punct}`
+              : v.startsWith("catch")
+                ? `불이 붙어 타 버렸습니다${punct}`
+                : v.startsWith("turn")
+                  ? `먼지가 되어 사라졌습니다${punct}`
+                  : `부서지며 폭발했습니다${punct}`;
+        return `${tr.withJosa(subj, "이/가")} ${act}`;
+      },
     ],
   ],
 };

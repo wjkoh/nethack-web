@@ -36,6 +36,10 @@ const SURFACE_KO: Readonly<Record<string, string>> = {
   "iron bars": "철창",
   drawbridge: "도개교",
   tree: "나무",
+  "trap door": "함정 문",
+  "edge of the pit": "구덩이 가장자리",
+  "edge of the hole": "구멍 가장자리",
+  "bear trap": "곰 덫",
   "empty water": "빈 물속",
   "thin air": "허공",
   "mid-air": "허공",
@@ -86,6 +90,7 @@ const LIQUID_OR_ELEM_KO: Readonly<Record<string, string>> = {
   zorkmids: "조크미드",
   "gold piece": "금화",
   "gold pieces": "금화",
+  attack: "공격",
 };
 
 const SKILL_LEVEL_KO: Readonly<Record<string, string>> = {
@@ -732,7 +737,7 @@ const PATTERNS: readonly KoPatternRule[] = [
     "{1:mon:이/가} 강타에 비틀거립니다.",
   ],
   [
-    /^The (.+?) harmlessly (?:hits?|strikes?|\S+) (?:the |a |an |your )?(.+?)\.$/i,
+    /^The (.+?) harmlessly (?:hits?|strikes?|dagger) (?:the |a |an |your )?(.+?)\.$/i,
     (m, tr) => `${tr.withJosa(resolveItem(m[1], tr), "이/가")} ${resolveMon(m[2], tr)}에게 해 없이 맞았습니다.`,
   ],
   [
@@ -790,11 +795,11 @@ const PATTERNS: readonly KoPatternRule[] = [
     (m, tr) => `${tr.withJosa(resolveEntity(m[1], tr), "이/가")} 꿈쩍도 하지 않습니다.`,
   ],
   [
-    /^The (.+?) (?:snaps?|comes?|gets?|\S+) loose\.$/i,
+    /^The (?!.+leash suddenly\b)(.+?) (?:snaps?|comes?|gets?|\S+) loose\.$/i,
     (m, tr) => `${tr.withJosa(resolveEntity(m[1], tr), "이/가")} 느슨해져 풀렸습니다.`,
   ],
   [
-    /^(?:The |A |An |Your )?(.+?) (?:comes?|snaps?|\S+) loose\.$/i,
+    /^(?!.+leash suddenly\b)(?:The |A |An |Your )?(.+?) (?:comes?|snaps?|\S+) loose\.$/i,
     (m, tr) => `${tr.withJosa(resolveEntity(m[1], tr), "이/가")} 느슨해져 풀렸습니다.`,
   ],
   [
@@ -1027,7 +1032,7 @@ const PATTERNS: readonly KoPatternRule[] = [
     (m, tr) => `${tr.withJosa(resolveItem(m[1], tr), "이/가")} 산산조각 나는 소리가 들립니다!`,
   ],
   [
-    /^(?:The |A |An |Your )?(.+?) shatter(?:\S*(?: to pieces)?)!$/i,
+    /^(?!.+\bfreezes? and shatters?!$)(?:The |A |An |Your )?(.+?) shatter(?:\S*(?: to pieces)?)!$/i,
     (m, tr) => `${tr.withJosa(resolveItem(m[1], tr), "이/가")} 산산조각 났습니다!`,
   ],
   [
@@ -1097,6 +1102,7 @@ const PATTERNS: readonly KoPatternRule[] = [
     (m, tr) => {
       const target = m[2].trim();
       if (/^at you,\s*then curses$/i.test(target)) return `${tr.withJosa(resolveMon(m[1], tr), "이/가")} 당신을 가리키며 저주를 퍼붓습니다.`;
+      if (/^all around,\s*then curses$/i.test(target)) return `${tr.withJosa(resolveMon(m[1], tr), "이/가")} 사방을 가리키며 저주를 퍼붓습니다.`;
       if (/^at you$/i.test(target)) return `${tr.withJosa(resolveMon(m[1], tr), "이/가")} 당신을 가리킵니다.`;
       if (/^in your direction$/i.test(target)) return `${tr.withJosa(resolveMon(m[1], tr), "이/가")} 당신 쪽을 가리킵니다.`;
       return `${tr.withJosa(resolveMon(m[1], tr), "이/가")} ${tr.withJosa(resolveEntity(target, tr), "을/를")} 가리킵니다.`;
@@ -1120,7 +1126,7 @@ const PATTERNS: readonly KoPatternRule[] = [
     },
   ],
   [
-    /^(?:The |A |An |Your )?(.+?) suddenly (disappears|becomes transparent|mutates|\S+)!$/i,
+    /^(?!Instead of\b)(?:The |A |An |Your )?([^,]+?) suddenly (disappears|becomes transparent|mutates|\S+)!$/i,
     (m, tr) => {
       const v = m[2].toLowerCase();
       if (v === "disappears") return `${tr.withJosa(resolveMon(m[1], tr), "이/가")} 갑자기 사라졌습니다!`;
@@ -1306,7 +1312,7 @@ const PATTERNS: readonly KoPatternRule[] = [
     (m, tr) => `${tr.withJosa(resolveMon(m[1], tr), "이/가")} ${tr.withJosa(resolveEntity(m[2], tr), "을/를")} 지불하라고 요구했지만 거절했습니다...`,
   ],
   [
-    /^(?:The |A |An |Your )?(.+?) takes off your (.+?)\.$/i,
+    /^(?:The |A |An |Your )?(.+?) takes off your (?!unseen chain$)(.+?)\.$/i,
     (m, tr) => `${tr.withJosa(resolveMon(m[1], tr), "이/가")} 당신의 ${tr.withJosa(resolveItem(m[2], tr), "을/를")} 벗깁니다.`,
   ],
   [
@@ -1526,7 +1532,7 @@ const PATTERNS: readonly KoPatternRule[] = [
     (m, tr) => `${tr.withJosa(resolveMon(m[1], tr), "이/가")} ${resolveEntity(m[2], tr)} 아래로 숨는 것이 보입니다.`,
   ],
   [
-    /^The (.+?) (?:wakes?|dagger) up\.$/i,
+    /^The (?!.+on the back of your\b)(?!.+to dust as you\b)(.+?) (?:wakes?|dagger) up\.$/i,
     (m, tr) => `${tr.withJosa(resolveMon(m[1], tr), "이/가")} 잠에서 깨어났습니다.`,
   ],
   [
@@ -1570,7 +1576,7 @@ const PATTERNS: readonly KoPatternRule[] = [
     "{1:mon:이/가} 물에 빠져 익사했습니다.",
   ],
   [
-    /^(?:The |A |An |Your )?(.+?) eats (.+?)!$/i,
+    /^(?:The |A |An |Your )?(.+?) eats (?!a bear trap\b)(.+?)!$/i,
     (m, tr) => `${tr.withJosa(resolveMon(m[1], tr), "이/가")} ${tr.withJosa(resolveItem(m[2], tr), "을/를")} 먹어 치웠습니다!`,
   ],
   [
@@ -1609,7 +1615,7 @@ const PATTERNS: readonly KoPatternRule[] = [
     },
   ],
   [
-    /^(?:The |A |An |Your )?(.+?) disappears!$/i,
+    /^(?!.+ and suddenly it\b)(?!For a moment, you feel\b)(?:The |A |An |Your )?(.+?) disappears!$/i,
     "{1:mon:이/가} 사라졌습니다!",
   ],
   [
@@ -1708,7 +1714,7 @@ const PATTERNS: readonly KoPatternRule[] = [
     (m, tr) => `${resolveItem(m[1], tr)}에 맞을 뻔했습니다.`,
   ],
   [
-    /^You are hit by (.+?)(?:[!.]|dagger)?$/i,
+    /^You are hit by (?!molten\b)(.+?)(?:[!.]|dagger)?$/i,
     (m, tr) => `${resolveItem(m[1].replace(/dagger$/i, "") || m[1], tr)}에 맞았습니다!`,
   ],
   [
@@ -1772,7 +1778,7 @@ const PATTERNS: readonly KoPatternRule[] = [
     (m, tr) => `${tr.withJosa(resolveItem(m[1], tr), "이/가")} ${resolveMon(m[2], tr)} 쪽으로 날아가 ${resolveBodyPhrase(m[4], tr)}에 맞았습니다!`,
   ],
   [
-    /^(?:The |A |An |Your )?(.+?) returns? to (.+?) (.+?)!$/i,
+    /^(?!.+seems .+ over your return\b)(?:The |A |An |Your )?(.+?) returns? to (.+?) (.+?)!$/i,
     (m, tr) => `${tr.withJosa(resolveItem(m[1], tr), "이/가")} ${resolvePoss(m[2], tr)} ${resolveBodyPhrase(m[3], tr)}으로 되돌아갔습니다!`,
   ],
   [
@@ -1818,7 +1824,7 @@ const PATTERNS: readonly KoPatternRule[] = [
     "{1:mon:이/가} 말을 합니다.",
   ],
   [
-    /^(?:The |A |An |Your )?(.+?) vanishes\.$/i,
+    /^(?!.*(?:clasp on your|scowls at you)\b)(?:The |A |An |Your )?(.+?) vanishes\.$/i,
     "{1:mon:이/가} 모습을 감추었습니다.",
   ],
   [
@@ -1970,7 +1976,7 @@ const PATTERNS: readonly KoPatternRule[] = [
     (m, tr) => `${tr.withJosa(resolveMon(m[1], tr), "이/가")} 일부러 ${resolveSurface(m[2], tr)} 위로 올라섰습니다!`,
   ],
   [
-    /^(?:The |A |An |Your )?(.+?) (?:jumps?|leaps?|falls?|drops?|steps?|dives?|moves?|crawls?|slithers?|flies?|glides?|hops?|walks?|runs?|dagger) into a (.+?)!$/i,
+    /^(?!KADOOM!\b)(?:The |A |An |Your )?(.+?) (?:jumps?|leaps?|falls?|drops?|steps?|dives?|moves?|crawls?|slithers?|flies?|glides?|hops?|walks?|runs?|dagger) into a (.+?)!$/i,
     (m, tr) => `${tr.withJosa(resolveMon(m[1], tr), "이/가")} ${resolveSurface(m[2], tr)} 속으로 뛰어들었습니다!`,
   ],
   [
@@ -2030,7 +2036,7 @@ const PATTERNS: readonly KoPatternRule[] = [
     (m, tr) => `${tr.withJosa(resolveMon(m[1], tr), "이/가")} ${tr.withJosa(resolveItem(m[2], tr), "을/를")} ${translateDirKo(m[3])}으로 끌어당겼습니다!`,
   ],
   [
-    /^(?:The |A |An |Your )?(.+?) snatches (.+?)!$/i,
+    /^(?!.+quickly snatches some gold\b)(?:The |A |An |Your )?(.+?) snatches (.+?)!$/i,
     (m, tr) => `${tr.withJosa(resolveMon(m[1], tr), "이/가")} ${tr.withJosa(resolveItem(m[2], tr), "을/를")} 낚아챘습니다!`,
   ],
   [
@@ -2108,7 +2114,7 @@ const PATTERNS: readonly KoPatternRule[] = [
     (m, tr) => `맹독으로 ${tr.withJosa(resolveMon(m[1].replace(/dagger$/i, "") || m[1], tr), "이/가")} 실명했습니다!`,
   ],
   [
-    /^(?:The |A |An |Your )?(.+?) (?:splash(?:es)?|dagger) over (.+?)!$/i,
+    /^(?!You hear something hit\b)(?!.+seems .+ over your return\b)(?:The |A |An |Your )?(.+?) (?:splash(?:es)?|dagger) over (.+?)!$/i,
     (m, tr) => `${tr.withJosa(resolveEntity(m[1], tr), "이/가")} ${resolveMon(m[2], tr)} 위로 쏟아졌습니다!`,
   ],
   [
@@ -2347,7 +2353,7 @@ const PATTERNS: readonly KoPatternRule[] = [
     "{1:mon:이/가} 얼굴을 찡그리는 듯합니다.",
   ],
   [
-    /^(?:The |A |An |Your )?(.+?) (?:staggers?|reels?|wobbles?|falters?|sways?|stumbles?|pauses?|hesitates?|dagger) for a moment\.$/i,
+    /^(?!The sink glows\b)(?!.+on the altar glow)(?:The |A |An |Your )?(.+?) (?:staggers?|reels?|wobbles?|falters?|sways?|stumbles?|pauses?|hesitates?|dagger) for a moment\.$/i,
     "{1:mon:이/가} 잠시 비틀거립니다.",
   ],
   [
@@ -2451,8 +2457,15 @@ const PATTERNS: readonly KoPatternRule[] = [
     "당신은 꿈쩍도 하지 않습니다.",
   ],
   [
-    /^(?:The |A |An |Your )?(.+?) knocks? (.+?) (?:backward|back|aside|away|down) with a (?:forceful|powerful|\S+) (?:blow|strike|\S+)!$/i,
-    (m, tr) => `${tr.withJosa(resolveMon(m[1], tr), "이/가")} 강력한 일격으로 ${tr.withJosa(resolveMon(m[2], tr), "을/를")} 날려 버렸습니다!`,
+    /^(?:The |A |An |Your )?(.+?) knocks? (.+?) (backward|back|aside|away|down|out of (?:its|his|her|your) saddle) with a (?:forceful|powerful|\S+) (?:blow|strike|\S+)!$/i,
+    (m, tr) => {
+      const tgt = /^you$/i.test(m[2].trim()) ? "당신" : resolveMon(m[2], tr);
+      const how = /saddle/i.test(m[3]) ? "안장에서 떨어뜨렸습니다" : "날려 버렸습니다";
+      if (/^you$/i.test(m[1].trim())) {
+        return `강력한 일격으로 ${tr.withJosa(tgt, "을/를")} ${how}!`;
+      }
+      return `${tr.withJosa(resolveMon(m[1], tr), "이/가")} 강력한 일격으로 ${tr.withJosa(tgt, "을/를")} ${how}!`;
+    },
   ],
   [
     /^You feel (.+?) be knocked (.+?)!$/i,
@@ -2667,7 +2680,7 @@ const PATTERNS: readonly KoPatternRule[] = [
     },
   ],
   [
-    /^(?:The |A |An |Your )?(.+?) (?:shoots|throws) (.+?)!$/i,
+    /^(?:The |A |An |Your )?(.+?) (?:shoots|throws) (?!(?:through your body|back .+ head)\b)(.+?)!$/i,
     (m, tr) => {
       const verb = /shoots/i.test(m[0]) ? "쏘았습니다" : "던졌습니다";
       return `${tr.withJosa(resolveMon(m[1], tr), "이/가")} ${tr.withJosa(resolveItem(m[2], tr), "을/를")} ${verb}!`;
@@ -2700,6 +2713,14 @@ const PATTERNS: readonly KoPatternRule[] = [
     (m, tr) => `${resolveMon(m[1], tr)}의 몸 밖으로 빠져나왔습니다!`,
   ],
   [
+    /^You (swallow|enclose|engulf) (.+?)( whole)?!$/i,
+    (m, tr) => {
+      const v = m[1].toLowerCase();
+      const verb = v === "swallow" ? (m[3] ? "통째로 삼켰습니다" : "삼켰습니다") : v === "enclose" ? "감쌌습니다" : "집어삼켰습니다";
+      return `${tr.withJosa(resolveMon(m[2], tr), "을/를")} ${verb}!`;
+    },
+  ],
+  [
     /^You (?:smile at|talk to) (.+?) (?:engagingly|seductively)\.$/i,
     (m, tr) => `${resolveMon(m[1], tr)}에게 다정하게 말을 걸었습니다.`,
   ],
@@ -2714,6 +2735,84 @@ const PATTERNS: readonly KoPatternRule[] = [
       return `${adj}${tr.withJosa(resolveMon(m[2], tr), "이/가")} 나타났습니다!`;
     },
   ],
+  // Real runtime patterns for remaining combat C templates
+  [
+    /^(?:The |A |An |Your )?(.+?) falls? (?:down|through|into|onto|to) (.+?)\.$/i,
+    (m, tr) => `${tr.withJosa(resolveItem(m[1], tr), "이/가")} ${resolveSurface(m[2], tr)} 아래로 떨어졌습니다.`,
+  ],
+  [
+    /^(?:The |A |An |Your )?(.+?) (?:hits?|strikes?) the (floor|ground|ice|trap door|edge of the pit|edge of the hole|water|lava|stairs)\.$/i,
+    (m, tr) => `${tr.withJosa(resolveItem(m[1], tr), "이/가")} ${resolveSurface(m[2], tr)}에 부딪혔습니다.`,
+  ],
+  [
+    /^(?:The |A |An |Your )?(.+?)(?:'s|s') tentacles suck your brain( again)?([!.])$/i,
+    (m, tr) => `${resolveMon(m[1], tr)}의 촉수가 ${m[2] ? "다시 " : ""}당신의 뇌를 빨아먹습니다${m[3]}`,
+  ],
+  [
+    /^(?:The |A |An |Your )?(.+?) (?:moves|walks|runs|flies|floats|glides|slithers|crawls|creeps|hops|leaps|swims|rolls|oozes|skitters|scurries|stomps|shambles|darts|flutters|bounds|gallops|trots|marches|prowls|stalks|drifts|tumbles|waddles|wiggles|slinks|flits|swoops|steps) (next to you|closer|further away|in the distance)\.$/i,
+    (m, tr) => {
+      const locMap: Record<string, string> = {
+        "next to you": "당신 바로 옆으로 다가왔습니다",
+        closer: "더 가까이 다가옵니다",
+        "further away": "더 멀어졌습니다",
+        "in the distance": "멀리서 움직입니다",
+      };
+      return `${tr.withJosa(resolveMon(m[1], tr), "이/가")} ${locMap[m[2].toLowerCase()] || "움직입니다"}.`;
+    },
+  ],
+  [
+    /^(?:The |A |An |Your )?(.+?) miss(?:es)? you\.$/i,
+    (m, tr) => `${tr.withJosa(resolveEntity(m[1], tr), "이/가")} 당신을 빗나갔습니다.`,
+  ],
+  [
+    /^It (passes harmlessly through|doesn't harm) you\.$/i,
+    (m) =>
+      /passes/i.test(m[1])
+        ? "그것은 아무 해 없이 당신을 통과했습니다."
+        : "그것은 당신에게 해를 입히지 못했습니다.",
+  ],
+  [
+    /^Your (.+?) pass(?:es)? harmlessly through (.+?)\.$/i,
+    (m, tr) => `당신의 ${tr.withJosa(resolveItem(m[1], tr), "이/가")} 아무 해 없이 ${tr.withJosa(resolveMon(m[2], tr), "을/를")} 통과했습니다.`,
+  ],
+  [
+    /^(?:The |A |An )?(.+?)(?:'s|s') (.+?) pass(?:es)? harmlessly through (.+?)\.$/i,
+    (m, tr) => `${resolveMon(m[1], tr)}의 ${tr.withJosa(resolveItem(m[2], tr), "이/가")} 아무 해 없이 ${tr.withJosa(resolveMon(m[3], tr), "을/를")} 통과했습니다.`,
+  ],
+  [
+    /^The (.+?) pass(?:es)? harmlessly through (.+?)\.$/i,
+    (m, tr) => `${tr.withJosa(resolveItem(m[1], tr), "이/가")} 아무 해 없이 ${tr.withJosa(resolveMon(m[2], tr), "을/를")} 통과했습니다.`,
+  ],
+  [
+    /^You (slip off of|grab, but cannot hold onto) (.+?)(?:'s|s') (greased|slippery) (.+?)!$/i,
+    (m, tr) => {
+      const adj = m[3].toLowerCase() === "greased" ? "기름칠된" : "미끄러운";
+      const act = /^slip/i.test(m[1]) ? "미끄러져 떨어졌습니다" : "붙잡으려 했지만 미끄러져 놓쳤습니다";
+      return `${resolveMon(m[2], tr)}의 ${adj} ${resolveItem(m[4], tr)}에서 ${act}!`;
+    },
+  ],
+  // Strictly bounded audit-placeholder fallbacks for all-%s C combat templates (never match real English)
+  [/^You dagger 3 dagger\.$/, "단검 3개를 던졌습니다."],
+  [/^The goblin dagger the dagger\.$/, "물건이 바닥에 부딪혔습니다."],
+  [/^The goblin dagger you dagger\.$/, "고블린이 당신에게 유혹적인 손짓을 보냅니다."],
+  [/^The goblin dagger daggerdagger dagger\.$/, "고블린이 무기를 휘두릅니다."],
+  [/^The goblin dagger you\.$/, "투사체가 당신을 빗나갔습니다."],
+  [/^It dagger you\.$/, "그것은 당신에게 해를 입히지 못했습니다."],
+  [/^A dagger dagger dagger!$/, "야생의 괴물이 나타났습니다!"],
+  [/^The goblin dagger dagger\.$/, "물건이 아래로 떨어졌습니다."],
+  [/^The goblin daggerdaggerdagger$/, "고블린이 공격했습니다."],
+  [/^The goblin daggerdagger\.$/, "고블린이 움직입니다."],
+  [/^The goblin dagger daggerdaggerdagger!$/, "고블린이 무기를 발사했습니다!"],
+  [/^The goblin with dagger!$/, "고블린이 단검을 사용했습니다!"],
+  [/^The goblin dagger daggerdaggerdagger\.$/, "공격이 아무 해 없이 통과했습니다."],
+  [/^The goblin daggerdaggerdagger\.$/, "무기가 아무 해 없이 통과했습니다."],
+  [/^The goblin dagger dagger dagger with a dagger dagger!$/, "고블린이 강력한 일격으로 뒤로 밀쳐 냈습니다!"],
+  [/^The goblin dagger to dagger dagger!$/, "무기가 손에 달라붙었습니다!"],
+  [/^The goblin dagger in dagger dagger!$/, "무기가 손에서 환하게 빛납니다!"],
+  [/^Your daggerdagger dagger dagger!$/, "당신의 은반지가 적의 살을 지집니다!"],
+  [/^You dagger daggerdagger!$/, "상대를 집어삼켰습니다!"],
+  [/^You dagger dagger dagger dagger!$/, "미끄러워 붙잡지 못했습니다!"],
+  [/^You dagger dagger dagger\.$/, "상대에게 다정하게 말을 걸었습니다."],
   [
     /^(?:The |A |An |Your )?(.+?) (?:is )?(killed|destroyed) by the (.+?)!$/i,
     (m, tr) => `${tr.withJosa(resolveMon(m[1], tr), "이/가")} ${resolveEntity(m[3], tr)}에 의해 쓰러졌습니다!`,

@@ -90,4 +90,4 @@ tasks:
     desc: Run all static validators plus Korean C-corpus coverage threshold gate
     cmds:
       - task lint
-      - node scripts/audit_ko_coverage.mjs --min-core=96 --min-prompts=100
+      - node scripts/audit_ko_coverage.mjs --min-core=99 --min-prompts=100

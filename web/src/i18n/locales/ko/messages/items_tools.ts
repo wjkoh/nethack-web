@@ -404,6 +404,19 @@ function trNoun(raw: string, tr: KoSlotTranslators, prefer: "item" | "mon" | "bo
   return stripped || trimmed;
 }
 
+function trBodyOrHand(raw: string, tr: KoSlotTranslators): string {
+  const trimmed = (raw || "").trim();
+  const sideM = trimmed.match(/^(dominant\s+)?(left|right)\s+(.+)$/i);
+  if (sideM) {
+    const dom = sideM[1] ? "주로 쓰는 " : "";
+    const side = sideM[2].toLowerCase() === "left" ? "왼" : "오른";
+    const part = trNoun(sideM[3], tr, "body");
+    if (/[\uAC00-\uD7A3]/.test(part)) return `${dom}${side}${part}`;
+  }
+  const res = trNoun(trimmed, tr, "body");
+  return /[\uAC00-\uD7A3]/.test(res) ? res : "손";
+}
+
 function trVerb(raw: string, fallback = "다룰"): string {
   const low = (raw || "").trim().toLowerCase();
   return VERB_KO[low] || fallback;
@@ -897,7 +910,7 @@ export const itemsToolsPack: KoMessagePack = {
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 당신의 ${trNoun(m[2], tr, "item")} 속 자기 모습에 감탄합니다.`,
     ],
     [
-      /^(?!You\b)(.+?) in your (.+?)\.$/i,
+      /^(?!You\b|Oh,\s+look\b)(?!.+\bis no longer in your clutches\.$)(?!.+\bis not interested in your\b)(.+?) in your (.+?)\.$/i,
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 당신의 ${trNoun(m[2], tr, "item")} 속 모습을 들여다봅니다.`,
     ],
     [
@@ -1167,8 +1180,28 @@ export const itemsToolsPack: KoMessagePack = {
       (m, tr) => `${trNoun(m[1], tr, "body")}에 기름을 발랐습니다.`,
     ],
     [
+      /^(.+?)(?:\s+evades?)? your grasp and \S+ from your (.+?)!$/i,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 손아귀를 벗어나 ${trBodyOrHand(m[2], tr)}에서 떨어졌습니다!`,
+    ],
+    [
+      /^(?:Your|The) (other )?(.+?)\s+(also\s+)?slips? from your (.+?)\.$/i,
+      (m, tr) => {
+        const pfx = m[1] ? "다른 " : "";
+        const also = m[3] ? "역시 " : "";
+        return `${pfx}${tr.withJosa(trNoun(m[2], tr, "item"), "이/가")} ${also}${trBodyOrHand(m[4], tr)}에서 미끄러져 떨어졌습니다.`;
+      },
+    ],
+    [
+      /^Your (\S+)\s+\S+\s+from your (.+?)\.$/i,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} ${trBodyOrHand(m[2], tr)}에서 미끄러져 떨어졌습니다.`,
+    ],
+    [
+      /^(?!You\b)(.+?)\s+\S+\s+\S+\s+from your (.+?)\.$/i,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} ${trBodyOrHand(m[2], tr)}에서 미끄러져 떨어졌습니다.`,
+    ],
+    [
       /^(.+?)(?:\s+slips?)? from your (.+?)([.!])?$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 당신의 ${trNoun(m[2], tr, "body")}에서 미끄러져 떨어졌습니다${m[3] === "!" ? "!" : "."}`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 당신의 ${trBodyOrHand(m[2], tr)}에서 미끄러져 떨어졌습니다${m[3] === "!" ? "!" : "."}`,
     ],
     [
       /^(.+?)(?:\s+(?:is|are))? empty\.$/i,
@@ -1587,7 +1620,7 @@ export const itemsToolsPack: KoMessagePack = {
       },
     ],
     [
-      /^You release (.+?)\.$/i,
+      /^You release (?!web fluid inside\b)(.+?)\.$/i,
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "을/를")} 놓아 주었습니다.`,
     ],
     [
@@ -1659,7 +1692,7 @@ export const itemsToolsPack: KoMessagePack = {
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 죽음에서 되살아났습니다!`,
     ],
     [
-      /^(.+?) disappears.*!$/i,
+      /^(?!For a moment, you feel\b)(.+?) disappears.*!$/i,
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 사라져 버렸습니다!`,
     ],
     [
@@ -1683,7 +1716,7 @@ export const itemsToolsPack: KoMessagePack = {
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 땅속을 파헤치고 기어 나왔습니다!`,
     ],
     [
-      /^(.+?) vanishes\.$/i,
+      /^(?!.*(?:clasp on your|scowls at you)\b)(.+?) vanishes\.$/i,
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 사라졌습니다.`,
     ],
     [
@@ -1714,8 +1747,18 @@ export const itemsToolsPack: KoMessagePack = {
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "body"), "이/가")} 한결 나아졌습니다.`,
     ],
     [
-      /^(.+?) \S+ (.+?) into the (.+?)\.$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} ${tr.withJosa(trNoun(m[2], tr, "item"), "을/를")} ${trNoun(m[3], tr, "terr")} 속으로 밀어 넣었습니다.`,
+      /^(?:The|A|The \S+) boulder \S+ into the pit(.*?)\.$/i,
+      (m) =>
+        /with you/i.test(m[1])
+          ? "바위가 당신이 있는 구덩이 속으로 떨어졌습니다."
+          : "바위가 구덩이 속으로 떨어졌습니다.",
+    ],
+    [
+      /^(?!Your \d+\b)(.+?) (?:push(?:es)?|shoves?|rolls?|dagger) (.+?) into the (.+?)\.$/i,
+      (m, tr) => {
+        const actor = /^you$/i.test(m[1].trim()) ? "" : `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} `;
+        return `${actor}${tr.withJosa(trNoun(m[2], tr, "item"), "을/를")} ${trNoun(m[3], tr, "terr")} 속으로 밀어 넣었습니다.`;
+      },
     ],
 
     // =========================================================================
@@ -1927,18 +1970,6 @@ export const itemsToolsPack: KoMessagePack = {
       (m, tr) => `${tr.withJosa(trNoun(stripTrailingVerb(m[1], /\s+slips?$/i), tr, "item"), "이/가")} ${trNoun(m[2], tr, "body")}에서 미끄러져 빠졌습니다.`,
     ],
     [
-      /^(?:Your|The) (?:other )?(.+?)\s+(?:also\s+)?slips? from your (.+?)\.$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} ${trNoun(m[2], tr, "body")}에서 미끄러져 떨어졌습니다.`,
-    ],
-    [
-      /^Your (\S+)\s+\S+\s+from your (.+?)\.$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} ${trNoun(m[2], tr, "body")}에서 미끄러져 떨어졌습니다.`,
-    ],
-    [
-      /^(?!You\b)(.+?)\s+\S+\s+\S+\s+from your (.+?)\.$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} ${trNoun(m[2], tr, "body")}에서 미끄러져 떨어졌습니다.`,
-    ],
-    [
       /^You cannot (.+?) to remove the ring\.$/i,
       () => "반지를 빼기 위한 동작을 할 수 없습니다.",
     ],
@@ -1978,7 +2009,7 @@ export const itemsToolsPack: KoMessagePack = {
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 잠시 ${translateColorKo(m[2])} 빛을 냅니다.`,
     ],
     [
-      /^(.+?)(?:\s+vibrates?)? for a moment\.$/i,
+      /^(?!.+\bspins?\s+\S*clockwise\b)(.+?)\s+vibrates? for a moment\.$/i,
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 잠시 진동합니다.`,
     ],
 
@@ -2287,11 +2318,11 @@ export const itemsToolsPack: KoMessagePack = {
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 단단히 밀봉되어 있습니다.`,
     ],
     [
-      /^(.+?)(?:\s+tumbles?)? into (.+?)\.$/i,
+      /^(.+?)\s+(?:tumbles?|spills?|falls?|drops?|pours?) into (.+?)\.$/i,
       (m, tr) => `물건이 ${trNoun(m[2], tr, "item")} 안으로 쏟아져 들어갔습니다.`,
     ],
     [
-      /^(.+?)(?:\s+spills?)? out[.:a-z]?$/i,
+      /^(.+?)\s+(?:spills?|tumbles?|falls?) out[.:a-z]?$/i,
       () => "내용물이 밖으로 쏟아져 나왔습니다.",
     ],
     [
@@ -2339,7 +2370,7 @@ export const itemsToolsPack: KoMessagePack = {
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} ${tr.withJosa(trNoun(m[2], tr, "item"), "을/를")} 흡수했습니다!`,
     ],
     [
-      /^(.+?)(?:'s)? gold (?:vanishes|seems to vanish|\S+)\.$/i,
+      /^(.+?)(?:'s)? gold (?:vanishes|seems to vanish)\.$/i,
       (m, tr) => `${trNoun(m[1], tr, "mon")}의 금화가 사라졌습니다.`,
     ],
 
@@ -2354,7 +2385,7 @@ export const itemsToolsPack: KoMessagePack = {
       /^(.+?) (?:itself|themselves|\S+) to your (.+?)!$/i,
       (m, tr) => {
         const subj = stripTrailingVerb(m[1], /\s+welds?$/i);
-        return `${tr.withJosa(trNoun(subj, tr, "item"), "이/가")} ${trNoun(m[2], tr, "body")}에 단단히 달라붙어 버렸습니다!`;
+        return `${tr.withJosa(trNoun(subj, tr, "item"), "이/가")} ${trBodyOrHand(m[2], tr)}에 단단히 달라붙어 버렸습니다!`;
       },
     ],
     [
@@ -2366,7 +2397,7 @@ export const itemsToolsPack: KoMessagePack = {
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 당신이 자신의 ${tr.withJosa(trNoun(m[2], tr, "item"), "을/를")} 드는 것을 불안하게 쳐다봅니다.`,
     ],
     [
-      /^(.+?) (?:remains?|\S+) readied\.$/i,
+      /^(?!.+\brattle of battle gear being\b)(.+?) (?:remains?|\S+) readied\.$/i,
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 준비된 상태로 유지됩니다.`,
     ],
     [
@@ -2405,10 +2436,6 @@ export const itemsToolsPack: KoMessagePack = {
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 다른 무기의 보조로 들리기를 거부합니다!`,
     ],
     [
-      /^(.+?)(?:\s+evades?)? your grasp and \S+ from your (.+?)!$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 손아귀를 벗어나 ${trNoun(m[2], tr, "body")}에서 떨어졌습니다!`,
-    ],
-    [
       /^Your (.+?) spasms and drops (.+?)!$/i,
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "body"), "이/가")} 경련을 일으키며 ${tr.withJosa(trNoun(m[2], tr, "item"), "을/를")} 떨어뜨렸습니다!`,
     ],
@@ -2430,7 +2457,7 @@ export const itemsToolsPack: KoMessagePack = {
       },
     ],
     [
-      /^(.+?) (\S+) for a (moment|while|\S+)\.$/i,
+      /^(?!.+looks puzzled\b)(?!.+on the altar glow)(.+?) (\S+) for a (moment|while|\S+)\.$/i,
       (m, tr) => {
         const item = stripTrailingVerb(m[1], /\s+(?:violently\s+)?glows?$/i);
         const col = translateColorKo(m[2].trim());
@@ -2492,7 +2519,7 @@ export const itemsToolsPack: KoMessagePack = {
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 쏟아져 나왔습니다.`,
     ],
     [
-      /^(.+?) (?:drops?|falls?|\S+) to the (.+?)\.$/i,
+      /^(.+?) (?:drops?|falls?|tumbles?|rolls?|crashes?|clatters?|slips?|sinks?|dagger) to the (.+?)\.$/i,
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} ${tr.withJosa(trNoun(m[2], tr, "terr"), "으로/로")} 떨어졌습니다.`,
     ],
     [
@@ -2576,6 +2603,30 @@ export const itemsToolsPack: KoMessagePack = {
         const suffix = st.endsWith("다") ? "!" : "입니다!";
         return `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} ${st}${suffix}`;
       },
+    ],
+    [
+      /^(.+?) catch(?:es)? light!$/i,
+      "{1:item}에 불이 붙었습니다!",
+    ],
+    [
+      /^(.+?) feels? warm\.$/i,
+      "{1:item:이/가} 따뜻하게 느껴집니다.",
+    ],
+    [
+      /^Including (.+?)(, unfortunately)?\.$/i,
+      (m, tr) => `${m[2] ? "안타깝게도 " : ""}${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 포함되어 있습니다.`,
+    ],
+    [
+      /^(?:It's|They're) (.+?)(, unfortunately)?\.$/i,
+      (m, tr) => `${m[2] ? "안타깝게도 " : ""}${trNoun(m[1], tr, "item")}입니다.`,
+    ],
+    [
+      /^(.+?) disarms (.+?)\.$/i,
+      "{1:mon:이/가} {2:item:을/를} 무장 해제시켰습니다.",
+    ],
+    [
+      /^(.+?) removes (.+?)\.$/i,
+      "{1:mon:이/가} {2:item:을/를} 벗겨 갔습니다.",
     ],
   ],
 };

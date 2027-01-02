@@ -101,6 +101,7 @@ const BODY_PART_KO: Readonly<Record<string, string>> = {
   beak: "부리",
   fang: "송곳니",
   fangs: "송곳니",
+  peduncle: "줄기",
   body: "몸",
 };
 
@@ -239,20 +240,49 @@ export interface KoPatternIndex {
   totalRules: number;
 }
 
+function hasTopLevelAlternation(src: string): boolean {
+  let depth = 0;
+  let inClass = false;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === "\\") {
+      i++;
+      continue;
+    }
+    if (inClass) {
+      if (ch === "]") inClass = false;
+      continue;
+    }
+    if (ch === "[") {
+      inClass = true;
+    } else if (ch === "(") {
+      depth++;
+    } else if (ch === ")") {
+      if (depth > 0) depth--;
+    } else if (ch === "|" && depth === 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function extractStaticPrefix(re: RegExp): { kind: "two" | "one" | "quote" | "wild"; key: string } {
   const src = re.source;
-  if (!src.startsWith("^")) return { kind: "wild", key: "" };
+  if (!src.startsWith("^") || hasTopLevelAlternation(src)) return { kind: "wild", key: "" };
   const body = src.slice(1);
   if (body.startsWith('"') || body.startsWith('\\"')) {
     return { kind: "quote", key: '"' };
   }
   // Match two static leading words like `You feel `, `You don't `, `The scroll `
-  const twoM = body.match(/^([A-Za-z][A-Za-z'-]*)(?:\\s\+| )([A-Za-z][A-Za-z'-]*)(?=\\s| |[.!?,:;]|$)/);
+  // Require strict literal boundary (never unescaped `?`, `*`, `.`, `{`, etc. which quantify the last char)
+  const twoM = body.match(
+    /^([A-Za-z][A-Za-z'-]*)(?:\\s\+| )([A-Za-z][A-Za-z'-]*)(?=\\s\+| |,|!|:|;|\\\.|\\\?|\\b|$)/
+  );
   if (twoM) {
     return { kind: "two", key: `${twoM[1].toLowerCase()} ${twoM[2].toLowerCase()}` };
   }
   // Match a single static leading word like `You `, `Your `, `The `, `Somehow,`
-  const oneM = body.match(/^([A-Za-z][A-Za-z'-]*)(?=\\s| |[,.:;!?]|$)/);
+  const oneM = body.match(/^([A-Za-z][A-Za-z'-]*)(?=\\s\+| |,|!|:|;|\\\.|\\\?|\\b|$)/);
   if (oneM) {
     return { kind: "one", key: oneM[1].toLowerCase() };
   }

@@ -67,6 +67,8 @@ export const TERRAIN_KO: Record<string, string> = {
   "floor of a room": "방 바닥",
   "corridor": "복도",
   "doorway": "문틀",
+  "broken door": "부서진 문",
+  "door": "문",
   "no door": "빈 문틀",
   "open doorway": "열린 문틀",
   "closed doorway": "닫힌 문틀",

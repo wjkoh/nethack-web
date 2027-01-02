@@ -45,6 +45,7 @@ import {
 } from "../src/i18n/index.ts";
 import {
   koLocalePack,
+  translateAttributeLineKo,
   translateConductLineKo,
   translateDeathCauseKo,
   translateEngineMessageKo,
@@ -1222,10 +1223,70 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
       "The guardian Angel of Tyr knocks the fire ant backward with a powerful blow!",
       "Your magic marker can't create braille text.",
       '"Come back when you have more gold!"',
+      "You bought a dagger for 10 gold pieces.",
+      "Your potion of healing freezes and shatters!",
+      "The bottle crashes on your head and breaks into shards.",
+      "The blast of poison gas hits the horned devil.",
     ];
     for (const sample of samples) {
       assert.equal(runKoPatternIndex(sample, idx, slotTr), runKoPatternRules(sample, allRules, slotTr), `Index mismatch on: ${sample}`);
     }
+
+    // 224. Dynamic C string-table families (insight.c, end.c, timeout.c, sounds.c, shk.c, pray.c, zap.c, eat.c, potion.c, attrib.c) & 10,000-turn fuzz regressions
+    const assertKo = (en: string, fn: (s: string) => string = translateEngineMessageKo) => {
+      const ko = fn(en);
+      assert.ok(/[\uAC00-\uD7A3]/.test(ko), `Expected Korean output for "${en}", got "${ko}"`);
+      assert.ok(!/안으로 쏟아져 들어갔습니다/.test(ko) || en.includes("tumble"), `Misfired container-pour regex on "${en}" -> "${ko}"`);
+      assert.ok(!/금화가 사라졌습니다/.test(ko) || en.includes("vanish"), `Misfired gold-loss regex on "${en}" -> "${ko}"`);
+      return ko;
+    };
+    // insight.c enlightenment (present + past + conducts + achievements)
+    assertKo("You are the Hand of Elbereth.", translateAttributeLineKo);
+    assertKo("You were piously aligned.", translateAttributeLineKo);
+    assertKo("You are fire resistant.", translateAttributeLineKo);
+    assertKo("You are burdened; movement is slightly slowed.", translateAttributeLineKo);
+    assertKo("You have never had a pet.", translateConductLineKo);
+    assertKo("You have entered the Gnomish Mines.", translateConductLineKo);
+    assertKo("You ascended!", translateConductLineKo);
+    // end.c deaths[] & ends[] summary
+    assertKo("turned into slime", translateDeathCauseKo);
+    assertKo("ascended", translateDeathCauseKo);
+    assertKo("You died in The Dungeons of Doom on dungeon level 12 with 4500 points,");
+    assertKo("and 300 pieces of gold, after 2100 moves.");
+    // timeout.c, attrib.c, do.c, hack.c, mthrowu.c
+    assertKo("You are feeling mildly nauseated.");
+    assertKo("You find it hard to breathe.");
+    assertKo("You start to feel bloated.");
+    assertKo("You feel innately weaker!");
+    assertKo("The ice seems very soft and slushy.");
+    assertKo("You have a sense of deja vu.");
+    // sounds.c, shk.c, pray.c
+    assertKo("The goblin meows.");
+    assertKo("You bought a dagger for 10 gold pieces.");
+    assertKo("The voice of Tyr booms out: \"Thou hast angered me.\"");
+    assert.ok(
+      !translateEngineMessageKo('The voice of Tyr booms out: "Thou hast angered me."').includes("Tyr booms"),
+      "godvoices[4] must not corrupt deity name with 'booms'",
+    );
+    // zap.c, eat.c, potion.c
+    assertKo("Your potion of healing freezes and shatters!");
+    assertKo("The bottle crashes on your head and breaks into shards.");
+    assertKo("You consume homemade newt.");
+    assertKo("You choke over your metal.");
+    // 10,000-turn WASM fuzz regressions
+    assert.equal(translateEngineMessageKo("(southeast): a blessed +1 mace."), "(남동): 축복받은 +1 메이스");
+    assert.equal(
+      translateEngineMessageKo('You add the "healing" spell to your repertoire, as \'b\'.'),
+      '"치유" 주문을 \'b\' 슬롯에 등록했습니다.',
+    );
+    assertKo("The blast of poison gas hits the horned devil.");
+    assertKo("The design features jellyfish on a yellow background.");
+    assertKo("The Wizard of Yendor points all around, then curses.");
+    assertKo("You are now wearing a wet towel around your head.");
+    assertKo("This burns like acid!");
+    assertKo("You succeed in opening the tin.");
+    assertKo("To what level do you want to teleport?", translateEnginePromptKo);
+    assertKo("In what direction do you want to chop?", translateEnginePromptKo);
   }
 
   // Lazy-loading guardrail: i18n/index.ts must only dynamically import locales/ko, never statically
