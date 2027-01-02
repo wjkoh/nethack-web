@@ -5316,6 +5316,8 @@ assert.ok(
     translateEngineMessageKo("The goblin is caught in a spider web."),
     "고블린이 거미줄에 걸렸습니다."
   );
+  assert.equal(translateItemNameKo("your fingertip"), "손가락 끝");
+  assert.equal(translateItemNameKo("bare hands"), "맨손");
   // Regression test: Auto-Explore must abort when blind and never oscillate between two visited frontiers
   assert.equal(
     getPathAbortReason({
