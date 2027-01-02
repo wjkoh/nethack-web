@@ -4716,6 +4716,13 @@ assert.ok(
   const css = fs.readFileSync(nodePath.resolve("web/src/ui/styles.css"), "utf8");
   assert.ok(html.includes('id="btn-log-copy"'), "Event Chronicle header must expose Copy button");
   assert.ok(css.includes("#msg-log {") && css.includes("user-select: text;"), "Event Chronicle log must allow drag-selection");
+  assert.equal(withJosa("강아지", "와/과"), "강아지와");
+  assert.equal(withJosa("고블린", "와/과"), "고블린과");
+  assert.equal(translateEngineMessageKo("You displace your little dog."), "동료 강아지와 자리를 바꿨습니다.");
+  assert.equal(
+    translateEngineMessageKo("You stop. Your little dog is in the way!"),
+    "발걸음을 멈췄습니다. 동료 강아지가 길을 막고 있습니다!"
+  );
   assert.equal(translateEngineMessageKo("Picked up Food Ration"), "식량을 주웠습니다.");
   assert.equal(translateEngineMessageKo("Wielded +1 Dwarvish Spear"), "+1 드워프 창을 무기로 장착했습니다.");
   assert.ok(

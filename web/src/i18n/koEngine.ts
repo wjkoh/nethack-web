@@ -33,6 +33,9 @@ export function withJosa(
 ): string {
   const cleaned = word.replace(/[\s"'`.,!?;:)\]}]+$/g, "");
   const has = hasHangulBatchim(cleaned);
+  if (pair === "와/과") {
+    return `${word}${has ? "과" : "와"}`;
+  }
   if (pair === "으로/로") {
     const ch = cleaned ? cleaned.charCodeAt(cleaned.length - 1) : 0;
     const isRieul = ch >= 0xac00 && ch <= 0xd7a3 && (ch - 0xac00) % 28 === 8;
@@ -1605,6 +1608,66 @@ export function translateEngineMessageKo(raw: string): string {
   }
   if ((m = s.match(/^You offer (.+) to ([^.]+)\.$/i))) {
     return `${m[2]}에게 ${withJosa(translateItemNameKo(m[1]), "을/를")} 제물로 바쳤습니다.`;
+  }
+
+  // Movement stop / obstacle / pet / presence sentences
+  if ((m = s.match(/^You stop\.\s+Your (.+?) is in the way!?$/i))) {
+    return `발걸음을 멈췄습니다. 동료 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} 길을 막고 있습니다!`;
+  }
+  if ((m = s.match(/^You stop\.\s+(?:The |A |An )?(.+?) is in the way!?$/i))) {
+    return `발걸음을 멈췄습니다. ${withJosa(translateMonsterNameKo(m[1]), "이/가")} 길을 막고 있습니다!`;
+  }
+  if ((m = s.match(/^Your (.+?) is in the way!?$/i))) {
+    return `동료 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} 길을 막고 있습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?) is in the way!?$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 길을 막고 있습니다!`;
+  }
+  if ((m = s.match(/^You stop\.$/i))) {
+    return "이동을 멈췄습니다.";
+  }
+  if ((m = s.match(/^There is (?:a |an )?(staircase up|staircase down|ladder up|ladder down|fountain|sink|throne|grave|magic portal|opulent throne) here\.$/i))) {
+    const map: Record<string, string> = {
+      "staircase up": "올라가는 계단",
+      "staircase down": "내려가는 계단",
+      "ladder up": "올라가는 사다리",
+      "ladder down": "내려가는 사다리",
+      "fountain": "분수",
+      "sink": "세면대",
+      "throne": "왕좌",
+      "opulent throne": "화려한 왕좌",
+      "grave": "무덤",
+      "magic portal": "마법 포털",
+    };
+    const feat = map[m[1].toLowerCase()] || translateTerrainNameKo(m[1]);
+    return `이곳에 ${withJosa(feat, "이/가")} 있습니다.`;
+  }
+  if ((m = s.match(/^You see no way to go (?:up|down) here\.$/i))) {
+    return "여기서는 오르내릴 길이 없습니다.";
+  }
+  if ((m = s.match(/^Your (.+?) seems (?:hungry|very hungry)\.?$/i))) {
+    return `동료 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} 배가 고픈 듯 보입니다.`;
+  }
+  if ((m = s.match(/^Your (.+?) looks (?:confused|stunned|sleepy)\.?$/i))) {
+    return `동료 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} 상태 이상에 걸린 듯 보입니다.`;
+  }
+  if ((m = s.match(/^Your (.+?) kills (?:the |a |an )?(.+?)!?$/i))) {
+    return `동료 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${withJosa(translateMonsterNameKo(m[2]), "을/를")} 처치했습니다!`;
+  }
+  if ((m = s.match(/^Your (.+?) hits (?:the |a |an )?(.+?)([!.])$/i))) {
+    return `동료 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${withJosa(translateMonsterNameKo(m[2]), "을/를")} 명중시켰습니다${m[3]}`;
+  }
+  if ((m = s.match(/^Your (.+?) bites (?:the |a |an )?(.+?)([!.])$/i))) {
+    return `동료 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${withJosa(translateMonsterNameKo(m[2]), "을/를")} 물었습니다${m[3]}`;
+  }
+  if ((m = s.match(/^Your (.+?) misses (?:the |a |an )?(.+?)\.$/i))) {
+    return `동료 ${translateMonsterNameKo(m[1])}의 공격이 빗나갔습니다.`;
+  }
+  if ((m = s.match(/^You pet your (.+?)\.$/i))) {
+    return `동료 ${withJosa(translateMonsterNameKo(m[1]), "을/를")} 쓰다듬었습니다.`;
+  }
+  if ((m = s.match(/^You feel (?:more |less )?protected\.$/i))) {
+    return /less/i.test(s) ? "보호막이 약해지는 기분이 듭니다." : "보호받는 기분이 듭니다.";
   }
 
   // Pet messages
