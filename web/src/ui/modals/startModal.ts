@@ -112,23 +112,30 @@ export function openStartModal(deps: StartModalDeps, notice?: string): void {
   showModal((el) => {
     const hdrRow = makeEl("div", "start-modal-hdr");
     hdrRow.appendChild(makeEl("h3", "modal-title", t("start.title", "NetHack 5.0.1 · WebGL2 Shader-Core Edition")));
+    el.appendChild(hdrRow);
+
+    const langRow = makeEl("div", "start-lang-row");
+    const langLbl = makeEl("span", "start-lang-label", `🌐 ${t("start.lang_aria", "Language")}`);
+    langRow.appendChild(langLbl);
 
     const langBar = makeEl("div", "lang-switcher");
     langBar.id = "start-lang-switcher";
     langBar.setAttribute("role", "group");
     langBar.setAttribute("aria-label", t("start.lang_aria", "Language"));
     for (const loc of getSupportedLocales()) {
-      const lb = makeEl("button", undefined, loc.shortLabel);
+      const isCurrent = getLocale() === loc.code;
+      const lb = makeEl("button", undefined, loc.nativeLabel);
       lb.type = "button";
       lb.id = `btn-start-lang-${loc.code}`;
-      lb.classList.toggle("active", getLocale() === loc.code);
+      lb.classList.toggle("active", isCurrent);
+      lb.setAttribute("aria-pressed", String(isCurrent));
       lb.onclick = () => {
         void setLocale(loc.code).then(() => openStartModal(deps, notice));
       };
       langBar.appendChild(lb);
     }
-    hdrRow.appendChild(langBar);
-    el.appendChild(hdrRow);
+    langRow.appendChild(langBar);
+    el.appendChild(langRow);
 
     el.appendChild(
       makeEl(
