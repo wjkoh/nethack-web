@@ -5285,6 +5285,17 @@ assert.ok(
     translateEngineMessageKo('You know "force bolt" quite well already.'),
     '"역장 화살" 주문은 이미 충분히 잘 알고 있습니다.'
   );
+  // Plural singularization matrix (-ies vs -ie+s, -ves vs -fe/-ff, "X of Y" plurals)
+  assert.equal(translateItemNameKo("2 cream pies"), "크림 파이 2개");
+  assert.equal(translateEngineMessageKo("You see here 2 cream pies."), "바닥에 크림 파이 2개가 있습니다.");
+  assert.equal(translateEngineMessageKo("Picked up 2× Cream Pies"), "크림 파이 2개를 주웠습니다.");
+  assert.equal(translateItemNameKo("3 fortune cookies"), "포춘 쿠키 3개");
+  assert.equal(translateItemNameKo("2 knives"), "나이프 2개");
+  assert.equal(translateItemNameKo("2 eucalyptus leaves"), "유칼립투스 잎 2개");
+  assert.equal(translateItemNameKo("2 sprigs of wolfsbane"), "늑대독 풀 2개");
+  assert.equal(translateItemNameKo("3 worthless pieces of blue glass"), "푸른 유리 조각 3개");
+  assert.equal(translateItemNameKo("2 rubies"), "루비 2개");
+  assert.equal(translateMonsterNameKo("human zombies"), "인간 좀비");
   // Regression test: Auto-Explore must abort when blind and never oscillate between two visited frontiers
   assert.equal(
     getPathAbortReason({

@@ -1356,6 +1356,51 @@ export const TERRAIN_KO: Record<string, string> = {
   "cursed item": "저주받은 아이템",
 };
 
+function lookupWithPlural(dict: Record<string, string>, low: string): string | undefined {
+  if (dict[low]) return dict[low];
+  const tryStem = (stem: string): string | undefined => {
+    if (dict[stem]) return dict[stem];
+    if (stem.endsWith("s") && !stem.endsWith("ss") && !stem.endsWith("us") && !stem.endsWith("is")) {
+      const s1 = stem.slice(0, -1);
+      if (dict[s1]) return dict[s1];
+    }
+    if (stem.endsWith("es") && stem.length > 3) {
+      const s2 = stem.slice(0, -2);
+      if (dict[s2]) return dict[s2];
+    }
+    if (stem.endsWith("ies") && stem.length > 4) {
+      const s3 = stem.slice(0, -3) + "y";
+      if (dict[s3]) return dict[s3];
+    }
+    if (stem.endsWith("ves") && stem.length > 4) {
+      for (const suf of ["f", "fe", "ff"]) {
+        const s4 = stem.slice(0, -3) + suf;
+        if (dict[s4]) return dict[s4];
+      }
+    }
+    return undefined;
+  };
+  const direct = tryStem(low);
+  if (direct) return direct;
+  // Handle "X of Y" plurals like "worthless pieces of blue glass", "sprigs of wolfsbane", "cans of grease"
+  const ofIdx = low.indexOf(" of ");
+  if (ofIdx > 2) {
+    const head = low.slice(0, ofIdx);
+    const tail = low.slice(ofIdx);
+    const headCandidates: string[] = [];
+    if (head.endsWith("s")) headCandidates.push(head.slice(0, -1));
+    if (head.endsWith("es") && head.length > 3) headCandidates.push(head.slice(0, -2));
+    if (head.endsWith("ies") && head.length > 4) headCandidates.push(head.slice(0, -3) + "y");
+    if (head.endsWith("ves") && head.length > 4) {
+      headCandidates.push(head.slice(0, -3) + "f", head.slice(0, -3) + "fe", head.slice(0, -3) + "ff");
+    }
+    for (const h of headCandidates) {
+      if (dict[h + tail]) return dict[h + tail];
+    }
+  }
+  return undefined;
+}
+
 function singularizeSimple(s: string): string {
   if (s.endsWith("ies") && s.length > 4) return s.slice(0, -3) + "y";
   if (s.endsWith("ves") && s.length > 4) return s.slice(0, -3) + "f";
@@ -1394,7 +1439,8 @@ export function translateMonsterNameKo(raw: string): string {
     "invisible monster": "투명 몬스터",
   };
   if (pronounMap[lower]) return pronounMap[lower];
-  if (MONSTER_KO[lower]) return MONSTER_KO[lower];
+  const directMon = lookupWithPlural(MONSTER_KO, lower);
+  if (directMon) return directMon;
   // Handle saddled / poor / angry / invisible monster adjectives
   const saddledM = core.match(/^saddled\s+(.+)$/i);
   if (saddledM) return `안장 얹은 ${translateMonsterNameKo(saddledM[1])}`;
@@ -1671,12 +1717,10 @@ export function translateItemNameKo(raw: string): string {
   // Translate core noun
   let coreKo = s;
   const low = s.toLowerCase();
-  const sing = singularizeSimple(low);
+  const baseHit = lookupWithPlural(ITEM_BASE_KO, low);
 
-  if (ITEM_BASE_KO[low]) {
-    coreKo = ITEM_BASE_KO[low];
-  } else if (ITEM_BASE_KO[sing]) {
-    coreKo = ITEM_BASE_KO[sing];
+  if (baseHit) {
+    coreKo = baseHit;
   } else if (/^(.+?)\s+corpses?$/i.test(low)) {
     const m = low.match(/^(.+?)\s+corpses?$/i)!;
     coreKo = `${translateMonsterNameKo(m[1])} 시체`;
