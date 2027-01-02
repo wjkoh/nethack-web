@@ -2059,7 +2059,29 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "you are blind!": "눈이 멀었습니다!",
     "everything suddenly goes dark.": "갑자기 사방이 캄캄해졌습니다.",
     "you start to float in the air!": "몸이 공중으로 떠오르기 시작합니다!",
+    "you float slightly lower.": "몸이 조금 아래로 내려앉습니다.",
+    "you wobble unsteadily in the air.": "공중에서 몸이 불안정하게 흔들립니다.",
+    "you wobble unsteadily over the water.": "물 위 공중에서 몸이 불안정하게 흔들립니다!",
+    "you wobble unsteadily over the pool.": "웅덩이 위 공중에서 몸이 불안정하게 흔들립니다!",
+    "you wobble unsteadily over the molten lava.": "용암 위 공중에서 몸이 불안정하게 흔들립니다!",
     "you float gently to the ground.": "바닥으로 부드럽게 내려앉았습니다.",
+    "you float gently to the floor.": "바닥으로 부드럽게 내려앉았습니다.",
+    "you float gently to the ice.": "얼음 위로 부드럽게 내려앉았습니다.",
+    "you are slowing down.": "움직임이 둔해지고 있습니다!",
+    "your limbs are stiffening.": "사지가 점점 굳어지고 있습니다!",
+    "your limbs have turned to stone.": "사지가 돌로 변해 버렸습니다!",
+    "you have turned to stone.": "몸이 완전히 돌로 굳어 버렸습니다!",
+    "you are a statue.": "당신은 석상이 되어 버렸습니다.",
+    "you are turning a little green.": "몸이 조금씩 초록빛으로 변해 갑니다!",
+    "your limbs are getting oozy.": "사지가 끈적한 점액으로 녹아내립니다!",
+    "your skin begins to peel away.": "피부가 벗겨지기 시작합니다!",
+    "you are turning into green slime.": "그린 슬라임으로 변해 가고 있습니다!",
+    "you have become green slime.": "그린 슬라임이 되어 버렸습니다.",
+    "you can no longer breathe.": "더 이상 숨을 쉴 수 없습니다!",
+    "you are no longer invisible.": "투명 상태가 풀렸습니다.",
+    "you can no longer see through yourself.": "몸이 다시 보이게 되었습니다.",
+    "you no longer feel safe from acid.": "산성 저항 효과가 사라졌습니다.",
+    "you no longer feel secure from petrification.": "석화 방지 효과가 사라졌습니다.",
     "you hear someone counting money.": "어디선가 동전 세는 소리가 들립니다.",
     "you hear someone counting gold coins.": "어디선가 금화 세는 소리가 들립니다.",
     "you hear someone searching.": "어디선가 누군가 무언가를 찾는 소리가 들립니다.",
@@ -2623,6 +2645,12 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^You pet your (.+?)\.$/i))) {
     return `동료 ${withJosa(translateMonsterNameKo(m[1]), "을/를")} 쓰다듬었습니다.`;
+  }
+  if ((m = s.match(/^You float gently to the (.+?)\.$/i))) {
+    return `${translateTerrainNameKo(m[1])} 위로 부드럽게 내려앉았습니다.`;
+  }
+  if ((m = s.match(/^You wobble unsteadily (?:in|over) the (.+?)\.$/i))) {
+    return `${translateTerrainNameKo(m[1])} 위에서 몸이 불안정하게 흔들립니다.`;
   }
   if ((m = s.match(/^You feel (?:more |less )?protected\.$/i))) {
     return /less/i.test(s) ? "보호막이 약해지는 기분이 듭니다." : "보호받는 기분이 듭니다.";

@@ -4896,6 +4896,18 @@ assert.ok(
     translateEngineMessageKo("Note that your AC changed because your armor has been removed for the tutorial."),
     "튜토리얼 진행을 위해 갑옷이 해제되어 방어도(AC)가 변경되었습니다."
   );
+  assert.equal(
+    translateEngineMessageKo("You wobble unsteadily in the air."),
+    "공중에서 몸이 불안정하게 흔들립니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("You float gently to the floor."),
+    "바닥으로 부드럽게 내려앉았습니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("Your limbs are stiffening."),
+    "사지가 점점 굳어지고 있습니다!"
+  );
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");
