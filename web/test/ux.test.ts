@@ -4940,6 +4940,10 @@ assert.ok(
     translateEngineMessageKo("The goblin doesn't seem harmed."),
     "고블린은 전혀 다치지 않은 듯합니다."
   );
+  assert.equal(
+    translateEngineMessageKo("This water gives you bad breath!"),
+    "이 물을 마시자 입에서 지독한 냄새가 납니다!"
+  );
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");

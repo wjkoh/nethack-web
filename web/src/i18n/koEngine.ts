@@ -2278,6 +2278,11 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "a wisp of vapor escapes the fountain...": "분수에서 수증기가 피어오릅니다...",
     "a large bubble rises to the surface and pops.": "커다란 물방울이 수면 위로 올라와 터졌습니다.",
     "this water's no good!": "이 물은 마실 수 없을 정도로 상했습니다!",
+    "this water gives you bad breath!": "이 물을 마시자 입에서 지독한 냄새가 납니다!",
+    "this water contains toxic wastes!": "이 물에는 유독 물질이 섞여 있습니다!",
+    "yuk, this water tastes awful.": "으악, 이 물은 끔찍한 맛이 납니다.",
+    "the sink seems quite dirty.": "세면대가 상당히 더러워 보입니다.",
+    "the drain seems less clogged.": "배수구가 덜 막힌 것 같습니다.",
     "wow! this makes you feel great!": "와! 온몸에 활력이 넘칩니다!",
     "a feeling of loss comes over you.": "알 수 없는 상실감이 밀려옵니다.",
     "you see an image of someone stalking you.": "누군가 당신을 뒤쫓는 환영이 보입니다.",
@@ -2748,6 +2753,21 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^You pet your (.+?)\.$/i))) {
     return `동료 ${withJosa(translateMonsterNameKo(m[1]), "을/를")} 쓰다듬었습니다.`;
+  }
+  if ((m = s.match(/^This (.+?) gives you bad breath!$/i))) {
+    return "이 물을 마시자 입에서 지독한 냄새가 납니다!";
+  }
+  if ((m = s.match(/^This (.+?) contains toxic wastes!$/i))) {
+    return "이 물에는 유독 물질이 섞여 있습니다!";
+  }
+  if ((m = s.match(/^Yuk,\s+this (.+?) tastes awful\.$/i))) {
+    return "으악, 끔찍한 맛이 납니다.";
+  }
+  if ((m = s.match(/^Far below you,\s+you see coins glistening in the (.+?)\.$/i))) {
+    return "저 아래 물속에서 동전들이 반짝이는 것이 보입니다.";
+  }
+  if ((m = s.match(/^Eek!\s+There's (?:a |an |the )?(.+?) in the sink!$/i))) {
+    return `으악! 세면대 안에 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} 있습니다!`;
   }
   if ((m = s.match(/^You (attract|unleash) (.+?)!$/i))) {
     const verb = m[1].toLowerCase() === "unleash" ? "풀어놓고 말았습니다!" : "불러들이고 말았습니다!";
