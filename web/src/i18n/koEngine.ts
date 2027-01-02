@@ -3015,6 +3015,30 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   if ((m = s.match(/^Wait!\s+That's (?:a |an )?(.+?)!$/i))) {
     return `잠깐! 그건 ${translateMonsterNameKo(m[1])}입니다!`;
   }
+  if (/^A gush of water hits you!$/i.test(s)) {
+    return "물줄기가 당신에게 쏟아졌습니다!";
+  }
+  if ((m = s.match(/^A gush of water hits you on the (.+?)!$/i))) {
+    const partMap: Record<string, string> = { head: "머리", skull: "머리", helmet: "투구", face: "얼굴" };
+    return `물줄기가 당신의 ${partMap[m[1].toLowerCase()] || m[1]}에 쏟아졌습니다!`;
+  }
+  if ((m = s.match(/^A gush of water hits your (left|right) (.+?)!$/i))) {
+    const side = m[1].toLowerCase() === "left" ? "왼" : "오른";
+    const partMap: Record<string, string> = { arm: "팔", wing: "날개", foreleg: "앞다리", tentacle: "촉수" };
+    return `물줄기가 당신의 ${side}${partMap[m[2].toLowerCase()] || m[2]}에 쏟아졌습니다!`;
+  }
+  if ((m = s.match(/^A gush of water hits (?:the |a |an |your )?(.+?) on the (.+?)!$/i))) {
+    const partMap: Record<string, string> = { head: "머리", skull: "머리", face: "얼굴" };
+    return `물줄기가 ${translateMonsterNameKo(m[1])}의 ${partMap[m[2].toLowerCase()] || m[2]}에 쏟아졌습니다!`;
+  }
+  if ((m = s.match(/^A gush of water hits (?:the |a |an |your )?(.+?)'s? (left|right) (.+?)!$/i))) {
+    const side = m[2].toLowerCase() === "left" ? "왼" : "오른";
+    const partMap: Record<string, string> = { arm: "팔", wing: "날개", foreleg: "앞다리", tentacle: "촉수" };
+    return `물줄기가 ${translateMonsterNameKo(m[1])}의 ${side}${partMap[m[3].toLowerCase()] || m[3]}에 쏟아졌습니다!`;
+  }
+  if ((m = s.match(/^A gush of water hits (?:the |a |an |your )?(.+?)!$/i))) {
+    return `물줄기가 ${translateMonsterNameKo(m[1])}에게 쏟아졌습니다!`;
+  }
   if ((m = s.match(/^Standing on (.+)$/i))) {
     return `${translateTerrainNameKo(m[1])} 위에 서 있음`;
   }

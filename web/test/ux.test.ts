@@ -5213,6 +5213,22 @@ assert.ok(
     translateEngineMessageKo("Blinded — Auto-Explore paused."),
     "실명 상태가 되어 자동 탐험을 중단했습니다."
   );
+  assert.equal(
+    translateEngineMessageKo("A gush of water hits you!"),
+    "물줄기가 당신에게 쏟아졌습니다!"
+  );
+  assert.equal(
+    translateEngineMessageKo("A gush of water hits the kitten!"),
+    "물줄기가 아기 고양이에게 쏟아졌습니다!"
+  );
+  assert.equal(
+    translateEngineMessageKo("A gush of water hits you on the head!"),
+    "물줄기가 당신의 머리에 쏟아졌습니다!"
+  );
+  assert.equal(
+    translateEngineMessageKo("A gush of water hits your right arm!"),
+    "물줄기가 당신의 오른팔에 쏟아졌습니다!"
+  );
   // Regression test: Auto-Explore must abort when blind and never oscillate between two visited frontiers
   assert.equal(
     getPathAbortReason({
