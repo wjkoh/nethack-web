@@ -1965,9 +1965,8 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   if (/^No\s+Points\s+Name\s+Hp\s+\[max\]$/i.test(s)) {
     return "순위  점수  이름  체력 [최대]";
   }
-  if ((m = s.match(/^(\d+)\s+(\d+)\s+(\S+)\s+ascended to (demigod|demigoddess)-hood\.\s*(\d+)\s*\[(\d+)\]$/i))) {
-    return `${m[1]}위  ${Number(m[2]).toLocaleString("ko-KR")}점  ${m[3]}  반신으로 승천  체력 ${m[5]} [${m[6]}]`;
-  }
+  const topTenKo = translateTopTenLineKo(s);
+  if (topTenKo) return topTenKo;
 
   // Inventory pickup / drop / wield / wear
   if ((m = s.match(/^([a-zA-Z])\s+-\s+(.+)\.$/))) {
@@ -3004,6 +3003,108 @@ const END_WHEN_RE = new RegExp(
   `^You were level (\\d+) with a maximum of (\\d+) hit points? when you (${END_HOW_PAT})\\.?$`,
   "i"
 );
+
+function translateTopTenLineKo(s: string): string | null {
+  let m: RegExpMatchArray | null;
+  // Extract optional trailing HP [max] column ("- [49]" or "216 [216]")
+  let body = s;
+  let hpTail = "";
+  const hpM = body.match(/\s+(-|\d+)\s*\[(\d+)\]\s*$/);
+  if (hpM) {
+    hpTail = `  체력 ${hpM[1]} [${hpM[2]}]`;
+    body = body.slice(0, hpM.index).trim();
+  }
+
+  const translateTopTenTail = (tailRaw: string): string => {
+    let t = tailRaw.trim();
+    if (!t) return "";
+    const pieces: string[] = [];
+    let tm: RegExpMatchArray | null;
+    if ((tm = t.match(/^(?:in|on)\s+the\s+Astral\s+Plane\.?\s*/i))) {
+      pieces.push("아스트랄 차원에서");
+      t = t.slice(tm[0].length).trim();
+    } else if ((tm = t.match(/^on\s+the\s+Plane\s+of\s+(Earth|Air|Fire|Water|Void)\.?\s*/i))) {
+      const planeMap: Record<string, string> = {
+        earth: "대지의 차원",
+        air: "바람의 차원",
+        fire: "불의 차원",
+        water: "물의 차원",
+        void: "공허의 차원",
+      };
+      pieces.push(`${planeMap[tm[1].toLowerCase()] || tm[1]}에서`);
+      t = t.slice(tm[0].length).trim();
+    } else if ((tm = t.match(/^in\s+(.+?)(?=\s+on\s+level\s+\d|\s+\[max|\.\s*$|\.\s+|$)/i))) {
+      pieces.push(`${translateOverviewBranchKo(tm[1].trim())}에서`);
+      t = t.slice(tm[0].length).replace(/^\.\s*/, "").trim();
+    }
+    if ((tm = t.match(/^on\s+level\s+(-?\d+)(?:\s+\[max\s+(\d+)\])?\.?\s*/i))) {
+      pieces.push(tm[2] ? `지하 ${tm[1]}층 (최대 ${tm[2]}층)` : `지하 ${tm[1]}층`);
+      t = t.slice(tm[0].length).trim();
+    } else if ((tm = t.match(/^\[max(?:\s+level)?\s+(\d+)\]\.?\s*/i))) {
+      pieces.push(`최대 ${tm[1]}층`);
+      t = t.slice(tm[0].length).trim();
+    }
+    if (t) {
+      pieces.push(translateDeathCauseKo(t.replace(/\.$/, "")));
+    }
+    return pieces.join(" · ");
+  };
+
+  // Primary scoreboard row: "<rank> <points> <name-role-race-gen-align> <outcome...>"
+  if (
+    (m = body.match(
+      /^(\d+)\s+(\d+)\s+([A-Za-z0-9_-]+)\s+(ascended to (?:demigod|demigoddess)-hood|escaped the dungeon(?:\s*\([^)]*\))?(?:\s*\[max level \d+\])?|died|quit|starved to death|choked on (?:his|her) food|was poisoned|was crushed to death|turned to stone)\b\.?\s*(.*)$/i,
+    ))
+  ) {
+    const rank = m[1];
+    const pts = Number(m[2]).toLocaleString("ko-KR");
+    const heroTag = m[3];
+    const actRaw = m[4].trim();
+    const rest = m[5].trim();
+    let actKo: string;
+    const actLow = actRaw.toLowerCase();
+    if (actLow.startsWith("ascended")) {
+      actKo = "반신으로 승천";
+    } else if (actLow.startsWith("escaped")) {
+      const maxM = actRaw.match(/\[max level (\d+)\]/i);
+      const withAmu = /in celestial disgrace/i.test(actRaw)
+        ? " (불명예 탈출)"
+        : /with the Amulet/i.test(actRaw)
+          ? " (아뮬렛 소지)"
+          : "";
+      actKo = `던전 탈출${withAmu}${maxM ? ` (최대 ${maxM[1]}층)` : ""}`;
+    } else if (actLow === "quit") {
+      actKo = "중도 포기";
+    } else if (actLow.startsWith("starved")) {
+      actKo = "아사";
+    } else if (actLow.startsWith("choked")) {
+      actKo = "질식사";
+    } else if (actLow === "was poisoned") {
+      actKo = "중독 사망";
+    } else if (actLow.startsWith("was crushed")) {
+      actKo = "압사";
+    } else if (actLow === "turned to stone") {
+      actKo = "석화 사망";
+    } else {
+      actKo = "사망";
+    }
+    const tailKo = translateTopTenTail(rest);
+    const desc = tailKo ? `${tailKo} ${actKo}` : actKo;
+    return `${rank}위  ${pts}점  ${heroTag}  ${desc}${hpTail}`;
+  }
+
+  // Wrapped continuation line of a Top-10 row:
+  // e.g. "on level 10. Killed by a vampire bat. - [49]" or "[max 12]. Killed by ... - [49]"
+  if (
+    /^on level -?\d+/i.test(body) ||
+    /^\[max(?:\s+level)?\s+\d+\]/i.test(body) ||
+    (hpTail && /^(?:Killed|Poisoned|Petrified|Choked|Crushed|Burned|Drowned|Fell|Died|Slipped|Zapped|Blasted|Shot|Bitten|Struck|Eaten|Digest|Turned|Starved|Quit|Escaped|While)\b/i.test(body))
+  ) {
+    const tailKo = translateTopTenTail(body);
+    if (tailKo) return `${tailKo}${hpTail}`;
+  }
+  return null;
+}
 
 function translateEndSummaryLineKo(s: string): string | null {
   let m: RegExpMatchArray | null;
@@ -4216,27 +4317,54 @@ function translateOverviewClauseKo(rawClause: string): string {
     "a general store": "잡화점",
     "general store": "잡화점",
     "a scroll shop": "두루마리 상점",
+    "scroll shop": "두루마리 상점",
     "a potion shop": "물약 상점",
+    "potion shop": "물약 상점",
     "a weapon shop": "무기 상점",
+    "weapon shop": "무기 상점",
     "an armor shop": "방어구 상점",
+    "armor shop": "방어구 상점",
     "a tool shop": "도구 상점",
+    "tool shop": "도구 상점",
     "a food shop": "식료품점",
+    "food shop": "식료품점",
+    "a vegetarian food shop": "채식 식료품점",
+    "vegetarian food shop": "채식 식료품점",
+    "a health food store": "건강 식료품점",
+    "health food store": "건강 식료품점",
+    "a wand shop": "마법봉 상점",
+    "wand shop": "마법봉 상점",
+    "a ring shop": "반지 상점",
+    "ring shop": "반지 상점",
+    "a bookstore": "마법서점",
+    "bookstore": "마법서점",
     "a book shop": "마법서점",
+    "book shop": "마법서점",
     "a gem shop": "보석상",
+    "gem shop": "보석상",
     "a candle shop": "양초 상점",
+    "candle shop": "양초 상점",
     "a lighting shop": "조명 도구점",
+    "lighting shop": "조명 도구점",
     "a hardware store": "철물점",
+    "hardware store": "철물점",
+    "a used armor dealership": "중고 방어구점",
     "used armor dealership": "중고 방어구점",
+    "a second-hand bookstore": "고서점",
     "second-hand bookstore": "고서점",
+    "a liquor emporium": "주류 상점",
     "liquor emporium": "주류 상점",
+    "an antique weapons outlet": "무기 상점",
     "antique weapons outlet": "무기 상점",
+    "a delicatessen": "식료품점",
     "delicatessen": "식료품점",
     "jewelers": "보석상",
     "quality apparel and accessories": "고급 의류·도구점",
-    "hardware store": "철물점",
     "rare books": "희귀 마법서점",
+    "a lighting store": "조명 도구점",
     "lighting store": "조명 도구점",
-    "candle shop": "양초 상점",
+    "a deserted shop": "버려진 상점",
+    "an abandoned shop": "버려진 상점",
     "magic portal": "마법 포털",
     "vibrating square": "진동하는 바닥",
     "bones": "유골층",

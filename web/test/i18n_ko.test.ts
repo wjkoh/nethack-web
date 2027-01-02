@@ -1521,5 +1521,21 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
       translateEngineMessageKo("You brush against the floating eye's body."),
       "떠다니는 눈의 몸에 스쳤습니다.",
     );
+    assert.equal(translateEngineMessageKo("You finish your prayer."), "기도를 마쳤습니다.");
+    assert.equal(translateOverviewNoteKo("A wand shop"), "마법봉 상점");
+    assert.equal(translateOverviewNoteKo("A ring shop"), "반지 상점");
+    assert.equal(translateOverviewNoteKo("A vegetarian food shop"), "채식 식료품점");
+    assert.equal(
+      translateEngineMessageKo("1 1006 Astrid-Val-Dwa-Fem-Law died in The Dungeons of Doom"),
+      "1위  1,006점  Astrid-Val-Dwa-Fem-Law  운명의 던전에서 사망",
+    );
+    assert.equal(
+      translateEngineMessageKo("on level 10. Killed by a vampire bat. - [49]"),
+      "지하 10층 · 흡혈 박쥐에게 사망  체력 - [49]",
+    );
+    assert.equal(
+      translateEngineMessageKo("1 3014748 Astrid-Val-Dwa-Fem-Law ascended to demigoddess-hood. 216 [216]"),
+      "1위  3,014,748점  Astrid-Val-Dwa-Fem-Law  반신으로 승천  체력 216 [216]",
+    );
   }
 });

@@ -689,6 +689,7 @@ export const EXACT_MSG_KO: Record<string, string> = {
   "you hear loud noises coming from the drain.": "배수구에서 요란한 소리가 들려옵니다.",
   "you hear scratching noises.": "무언가 긁는 소리가 들립니다.",
   "you finish your dressing maneuver.": "방어구 착용을 마쳤습니다.",
+  "you finish your prayer.": "기도를 마쳤습니다.",
   "you hear a distant snarl.": "멀리서 으르렁거리는 소리가 들립니다.",
   "you hear a faint clicking sound.": "어디선가 딸깍거리는 소리가 들립니다.",
   "you feel a strange vibration beneath your feet.": "발밑에서 기이한 진동이 느껴집니다.",
