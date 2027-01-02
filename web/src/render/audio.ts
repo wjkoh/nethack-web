@@ -8,13 +8,43 @@ export class DungeonAudio {
   private noiseBuf: AudioBuffer | null = null;
   public muted = false;
 
+  private createContext(): AudioContext | null {
+    const AudioCtxCtor =
+      typeof AudioContext !== "undefined"
+        ? AudioContext
+        : (globalThis as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtxCtor) return null;
+    try {
+      return new AudioCtxCtor();
+    } catch {
+      return null;
+    }
+  }
+
+  /** Call from a user gesture (pointerdown/keydown/touchstart) to unlock Safari/mobile Web Audio. */
+  public unlock(): void {
+    if (this.muted) return;
+    if (!this.ctx || this.ctx.state === "closed") {
+      this.ctx = this.createContext();
+      this.noiseBuf = null;
+    }
+    if (this.ctx && this.ctx.state !== "running" && this.ctx.state !== "closed") {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
   private ensureCtx(): AudioContext | null {
     if (this.muted) return null;
-    if (!this.ctx && typeof AudioContext !== "undefined") {
-      this.ctx = new AudioContext();
+    if (!this.ctx || this.ctx.state === "closed") {
+      this.ctx = this.createContext();
+      this.noiseBuf = null;
     }
-    if (this.ctx && this.ctx.state === "suspended") {
+    if (!this.ctx) return null;
+    // Handle both standard "suspended" and iOS Safari's "interrupted" state.
+    if (this.ctx.state !== "running") {
       this.ctx.resume().catch(() => {});
+      // Never schedule oscillators/buffers onto a non-running context (causes clipped burst on resume).
+      return null;
     }
     return this.ctx;
   }
@@ -33,6 +63,14 @@ export class DungeonAudio {
 
   public setMuted(m: boolean): void {
     this.muted = m;
+    if (!this.ctx || this.ctx.state === "closed") return;
+    if (m) {
+      if (this.ctx.state === "running") {
+        this.ctx.suspend().catch(() => {});
+      }
+    } else if (this.ctx.state !== "running") {
+      this.ctx.resume().catch(() => {});
+    }
   }
 
   private playNoise(
@@ -54,6 +92,11 @@ export class DungeonAudio {
     g.gain.setValueAtTime(vol, now);
     g.gain.exponentialRampToValueAtTime(0.001, now + duration);
     src.connect(flt).connect(g).connect(ctx.destination);
+    src.onended = () => {
+      src.disconnect();
+      flt.disconnect();
+      g.disconnect();
+    };
     src.start(now);
     src.stop(now + duration + 0.01);
   }

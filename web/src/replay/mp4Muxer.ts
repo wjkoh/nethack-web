@@ -62,12 +62,13 @@ function fullBox(type: string, version: number, flags: number, ...payloads: Uint
  */
 export function splitAnnexBNalus(data: Uint8Array): Uint8Array[] | null {
   if (data.byteLength < 4) return null;
-  const startsWith3 = data[0] === 0 && data[1] === 0 && data[2] === 1;
-  const startsWith4 = data[0] === 0 && data[1] === 0 && data[2] === 0 && data[3] === 1;
-  if (!startsWith3 && !startsWith4) return null;
+  let lead = 0;
+  while (lead < data.byteLength && data[lead] === 0) lead++;
+  // Legal H.264 Annex-B start code: >= 2 zero bytes followed by 0x01
+  if (lead < 2 || lead >= data.byteLength || data[lead] !== 1) return null;
 
   const nalus: Uint8Array[] = [];
-  let i = 0;
+  let i = lead >= 3 ? lead - 3 : lead - 2;
   const n = data.byteLength;
   while (i < n) {
     let scLen = 0;
@@ -104,6 +105,7 @@ export function buildAvcC(sps: Uint8Array, pps: Uint8Array): Uint8Array {
   const profile = sps.byteLength > 1 ? sps[1] : 0x42;
   const compat = sps.byteLength > 2 ? sps[2] : 0x00;
   const level = sps.byteLength > 3 ? sps[3] : 0x28;
+  const needsHighExt = profile === 100 || profile === 110 || profile === 122 || profile === 144;
   return concatBytes(
     new Uint8Array([
       1, // configurationVersion
@@ -117,19 +119,27 @@ export function buildAvcC(sps: Uint8Array, pps: Uint8Array): Uint8Array {
     sps,
     new Uint8Array([1]), // numOfPictureParameterSets = 1
     u16(pps.byteLength),
-    pps
+    pps,
+    needsHighExt ? new Uint8Array([0xfd, 0xf8, 0xf8, 0x00]) : new Uint8Array(0)
   );
 }
 
-/** Convert an Annex-B frame into 4-byte length-prefixed AVCC sample bytes, filtering SPS/PPS if desired. */
+/** Convert an Annex-B frame into 4-byte length-prefixed AVCC sample bytes, stripping in-band SPS/PPS/AUD per ISO 14496-15 avc1. */
 function annexBToAvcc(nalus: Uint8Array[]): { avcc: Uint8Array; sps: Uint8Array | null; pps: Uint8Array | null } {
   let sps: Uint8Array | null = null;
   let pps: Uint8Array | null = null;
   const parts: Uint8Array[] = [];
   for (const nalu of nalus) {
     const naluType = nalu[0] & 0x1f;
-    if (naluType === 7 && !sps) sps = nalu;
-    if (naluType === 8 && !pps) pps = nalu;
+    if (naluType === 7) {
+      if (!sps) sps = nalu;
+      continue;
+    }
+    if (naluType === 8) {
+      if (!pps) pps = nalu;
+      continue;
+    }
+    if (naluType === 9) continue; // Access Unit Delimiter
     parts.push(u32(nalu.byteLength), nalu);
   }
   return { avcc: concatBytes(...parts), sps, pps };
@@ -141,12 +151,13 @@ export class Mp4VideoMuxer {
   private readonly timescale: number;
   private readonly samples: Mp4Sample[] = [];
   private avcC: Uint8Array | null = null;
-  private isAvccStream = false;
+  private isAvccStream: boolean;
 
-  constructor(width: number, height: number, timescale = 90000) {
+  constructor(width: number, height: number, timescale = 90000, isAvccStream = false) {
     this.width = width;
     this.height = height;
     this.timescale = timescale;
+    this.isAvccStream = isAvccStream;
   }
 
   public setAvcDecoderConfig(description: Uint8Array): void {
@@ -189,7 +200,10 @@ export class Mp4VideoMuxer {
     if (this.samples.length === 0) {
       throw new Error("Mp4VideoMuxer: cannot finalize with zero video samples");
     }
-    const avcCBody = this.avcC ?? new Uint8Array([1, 0x42, 0x00, 0x28, 0xff, 0xe0, 0x00]);
+    if (!this.avcC) {
+      throw new Error("Mp4VideoMuxer: missing H.264 decoder configuration (avcC / SPS+PPS)");
+    }
+    const avcCBody = this.avcC;
 
     let totalDuration = 0;
     const syncSampleNums: number[] = [];
@@ -217,29 +231,43 @@ export class Mp4VideoMuxer {
     const avc1Box = box("avc1", avc1Header, avcCBox);
     const stsd = fullBox("stsd", 0, 0, u32(1), avc1Box);
 
-    // stts (run-length encoded sample durations)
+    // stts (run-length encoded sample durations; single pre-allocated buffer avoids call-stack overflow on long replays)
     const sttsRuns: Array<[number, number]> = [];
     for (const s of this.samples) {
       const last = sttsRuns[sttsRuns.length - 1];
       if (last && last[1] === s.durationTicks) last[0]++;
       else sttsRuns.push([1, s.durationTicks]);
     }
-    const sttsParts: Uint8Array[] = [u32(sttsRuns.length)];
-    for (const [cnt, delta] of sttsRuns) sttsParts.push(u32(cnt), u32(delta));
-    const stts = fullBox("stts", 0, 0, ...sttsParts);
+    const sttsBuf = new Uint8Array(4 + sttsRuns.length * 8);
+    const sttsView = new DataView(sttsBuf.buffer);
+    sttsView.setUint32(0, sttsRuns.length, false);
+    for (let i = 0; i < sttsRuns.length; i++) {
+      sttsView.setUint32(4 + i * 8, sttsRuns[i][0], false);
+      sttsView.setUint32(8 + i * 8, sttsRuns[i][1], false);
+    }
+    const stts = fullBox("stts", 0, 0, sttsBuf);
 
     // stss (sync/keyframe table)
-    const stssParts: Uint8Array[] = [u32(syncSampleNums.length)];
-    for (const n of syncSampleNums) stssParts.push(u32(n));
-    const stss = fullBox("stss", 0, 0, ...stssParts);
+    const stssBuf = new Uint8Array(4 + syncSampleNums.length * 4);
+    const stssView = new DataView(stssBuf.buffer);
+    stssView.setUint32(0, syncSampleNums.length, false);
+    for (let i = 0; i < syncSampleNums.length; i++) {
+      stssView.setUint32(4 + i * 4, syncSampleNums[i], false);
+    }
+    const stss = fullBox("stss", 0, 0, stssBuf);
 
     // stsc (all samples in 1 single contiguous chunk)
     const stsc = fullBox("stsc", 0, 0, u32(1), u32(1), u32(this.samples.length), u32(1));
 
     // stsz (per-sample byte sizes)
-    const stszParts: Uint8Array[] = [u32(0), u32(this.samples.length)];
-    for (const s of this.samples) stszParts.push(u32(s.data.byteLength));
-    const stsz = fullBox("stsz", 0, 0, ...stszParts);
+    const stszBuf = new Uint8Array(8 + this.samples.length * 4);
+    const stszView = new DataView(stszBuf.buffer);
+    stszView.setUint32(0, 0, false);
+    stszView.setUint32(4, this.samples.length, false);
+    for (let i = 0; i < this.samples.length; i++) {
+      stszView.setUint32(8 + i * 4, this.samples[i].data.byteLength, false);
+    }
+    const stsz = fullBox("stsz", 0, 0, stszBuf);
 
     const buildMoov = (chunkOffset: number): Uint8Array => {
       const stco = fullBox("stco", 0, 0, u32(1), u32(chunkOffset));

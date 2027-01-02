@@ -320,19 +320,23 @@ function compileShader(gl: WebGL2RenderingContext, type: number, src: string): W
 
 function linkProgram(gl: WebGL2RenderingContext, vsSrc: string, fsSrc: string): WebGLProgram {
   const vs = compileShader(gl, gl.VERTEX_SHADER, vsSrc);
-  const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSrc);
-  const prog = gl.createProgram()!;
-  gl.attachShader(prog, vs);
-  gl.attachShader(prog, fs);
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    const log = gl.getProgramInfoLog(prog);
-    gl.deleteProgram(prog);
-    throw new Error(`Program link error: ${log}`);
+  let fs: WebGLShader | null = null;
+  try {
+    fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSrc);
+    const prog = gl.createProgram()!;
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      const log = gl.getProgramInfoLog(prog);
+      gl.deleteProgram(prog);
+      throw new Error(`Program link error: ${log}`);
+    }
+    return prog;
+  } finally {
+    gl.deleteShader(vs);
+    if (fs) gl.deleteShader(fs);
   }
-  gl.deleteShader(vs);
-  gl.deleteShader(fs);
-  return prog;
 }
 
 interface EmberParticle {
@@ -379,6 +383,7 @@ export class WebGL2DungeonRenderer {
   private postProg: WebGLProgram | null = null;
   private vao: WebGLVertexArrayObject | null = null;
   private postVao: WebGLVertexArrayObject | null = null;
+  private quadVbo: WebGLBuffer | null = null;
   private instVbo: WebGLBuffer | null = null;
   private diffTex: WebGLTexture | null = null;
   private emisTex: WebGLTexture | null = null;
@@ -419,22 +424,58 @@ export class WebGL2DungeonRenderer {
 
     glCanvas.addEventListener("webglcontextlost", (e) => {
       e.preventDefault();
+      this.resetGLHandles();
       this.gl = null;
+      this.dirty = true;
     });
     glCanvas.addEventListener("webglcontextrestored", () => {
-      this.initGL();
+      try {
+        this.initGL();
+      } catch {
+        this.gl = null;
+        this.dirty = true;
+      }
     });
+  }
+
+  private resetGLHandles(): void {
+    this.tileProg = null;
+    this.postProg = null;
+    this.vao = null;
+    this.postVao = null;
+    this.quadVbo = null;
+    this.instVbo = null;
+    this.diffTex = null;
+    this.emisTex = null;
+    this.fbo = null;
+    this.fboSceneTex = null;
+    this.fboEmisTex = null;
+    this.fboW = 0;
+    this.fboH = 0;
   }
 
   public async loadAssets(): Promise<AtlasMeta> {
     const [metaRes, diffBlob, emisBlob] = await Promise.all([
-      fetch("/assets/atlas.json").then((r) => r.json() as Promise<AtlasMeta>),
-      fetch("/assets/atlas-diffuse.png").then((r) => r.blob()),
-      fetch("/assets/atlas-emissive.png").then((r) => r.blob()),
+      fetch("/assets/atlas.json").then((r) => {
+        if (!r.ok) throw new Error(`Failed to load atlas.json (${r.status})`);
+        return r.json() as Promise<AtlasMeta>;
+      }),
+      fetch("/assets/atlas-diffuse.png").then((r) => {
+        if (!r.ok) throw new Error(`Failed to load atlas-diffuse.png (${r.status})`);
+        return r.blob();
+      }),
+      fetch("/assets/atlas-emissive.png").then((r) => {
+        if (!r.ok) throw new Error(`Failed to load atlas-emissive.png (${r.status})`);
+        return r.blob();
+      }),
     ]);
+    const nextDiff = await createImageBitmap(diffBlob);
+    const nextEmis = await createImageBitmap(emisBlob);
+    this.diffuseBitmap?.close();
+    this.emissiveBitmap?.close();
     this.atlasMeta = metaRes;
-    this.diffuseBitmap = await createImageBitmap(diffBlob);
-    this.emissiveBitmap = await createImageBitmap(emisBlob);
+    this.diffuseBitmap = nextDiff;
+    this.emissiveBitmap = nextEmis;
     this.initGL();
     return metaRes;
   }
@@ -444,6 +485,7 @@ export class WebGL2DungeonRenderer {
   }
 
   private initGL(): void {
+    this.resetGLHandles();
     const gl = this.glCanvas.getContext("webgl2", {
       alpha: false,
       antialias: false,
@@ -451,6 +493,10 @@ export class WebGL2DungeonRenderer {
     });
     if (!gl) {
       throw new Error("WebGL2 is required for nethack-web.");
+    }
+    if (gl.isContextLost()) {
+      this.gl = null;
+      return;
     }
     this.gl = gl;
 
@@ -461,8 +507,8 @@ export class WebGL2DungeonRenderer {
     this.vao = gl.createVertexArray();
     gl.bindVertexArray(this.vao);
 
-    const quadVbo = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
+    this.quadVbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quadVbo);
     gl.bufferData(
       gl.ARRAY_BUFFER,
       new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]),
@@ -498,6 +544,7 @@ export class WebGL2DungeonRenderer {
 
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    this.dirty = true;
   }
 
   private uploadTexture(gl: WebGL2RenderingContext, bmp: ImageBitmap): WebGLTexture {
@@ -588,6 +635,10 @@ export class WebGL2DungeonRenderer {
   }
 
   public setPanVelocity(vxTilesPerSec: number, vyTilesPerSec: number, nowMs = performance.now()): void {
+    if (!Number.isFinite(vxTilesPerSec) || !Number.isFinite(vyTilesPerSec)) {
+      this.stopPanMomentum();
+      return;
+    }
     const maxSpeed = 38;
     const mag = Math.hypot(vxTilesPerSec, vyTilesPerSec);
     if (mag > maxSpeed) {
@@ -616,6 +667,7 @@ export class WebGL2DungeonRenderer {
     heroX: number,
     heroY: number
   ): void {
+    if (!Number.isFinite(dxPx) || !Number.isFinite(dyPx)) return;
     const tilePx = (this.atlasMeta?.tileSize || 24) * this.zoom;
     if (tilePx <= 0) return;
     this.stopPanMomentum();
@@ -641,6 +693,9 @@ export class WebGL2DungeonRenderer {
     heroX: number,
     heroY: number
   ): boolean {
+    if (!Number.isFinite(nextZoom) || !Number.isFinite(clientX) || !Number.isFinite(clientY)) {
+      return false;
+    }
     const clampedZoom = Math.max(1, Math.min(4, Math.round(nextZoom)));
     if (clampedZoom === this.zoom) return false;
     const prevZoom = this.zoom;
@@ -688,38 +743,117 @@ export class WebGL2DungeonRenderer {
     if (this.callouts.length > 16) this.callouts.shift();
   }
 
-  public addZapEffect(fx: ZapEffectEvent): void {
+  public addZapEffect(fx: ZapEffectEvent, nowMs = performance.now()): void {
     const delayMs = Math.min(220, fx.seq * 20);
     this.zapEffects.push({
       x: fx.x,
       y: fx.y,
       color: fx.color,
       kind: fx.kind,
-      startAt: performance.now() + delayMs,
+      startAt: nowMs + delayMs,
       durationMs: fx.kind === "explosion" ? 460 : fx.kind === "projectile" ? 260 : 380,
     });
     if (this.zapEffects.length > 96) this.zapEffects.shift();
+    this.dirty = true;
   }
 
   public triggerHeroLunge(dx: number, dy: number): void {
     this.lungeDx = Math.max(-1, Math.min(1, dx));
     this.lungeDy = Math.max(-1, Math.min(1, dy));
     this.lungeStartAt = performance.now();
+    this.dirty = true;
   }
 
   public triggerHitFlash(x: number, y: number): void {
     this.hitFlashes.push({ x, y, bornAt: performance.now(), durationMs: 140 });
     if (this.hitFlashes.length > 16) this.hitFlashes.shift();
+    this.dirty = true;
   }
 
-  public triggerShake(intensityTiles = 0.16, durationMs = 170): void {
+  public triggerShake(intensityTiles = 0.16, durationMs = 170, nowMs = performance.now()): void {
     this.shakeIntensity = Math.max(this.shakeIntensity, intensityTiles);
-    this.shakeEndAt = Math.max(this.shakeEndAt, performance.now() + durationMs);
+    this.shakeEndAt = Math.max(this.shakeEndAt, nowMs + durationMs);
+    this.dirty = true;
   }
 
   public triggerSearchPulse(x: number, y: number): void {
     this.searchPulses.push({ x, y, bornAt: performance.now(), durationMs: 420 });
     if (this.searchPulses.length > 6) this.searchPulses.shift();
+    this.dirty = true;
+  }
+
+  public saveAndClearForExport(): () => void {
+    const snap = {
+      camX: this.camX,
+      camY: this.camY,
+      panX: this.panX,
+      panY: this.panY,
+      panVelX: this.panVelX,
+      panVelY: this.panVelY,
+      lastMomentumAt: this.lastMomentumAt,
+      hoverTile: this.hoverTile,
+      activePath: this.activePath,
+      hoverPath: this.hoverPath,
+      aimRay: this.aimRay,
+      callouts: this.callouts.slice(),
+      particles: this.particles.slice(),
+      zapEffects: this.zapEffects.slice(),
+      hitFlashes: this.hitFlashes.slice(),
+      searchPulses: this.searchPulses.slice(),
+      lungeDx: this.lungeDx,
+      lungeDy: this.lungeDy,
+      lungeStartAt: this.lungeStartAt,
+      shakeIntensity: this.shakeIntensity,
+      shakeEndAt: this.shakeEndAt,
+      lastRenderSig: this.lastRenderSig,
+      lastRenderAt: this.lastRenderAt,
+    };
+    this.panX = 0;
+    this.panY = 0;
+    this.stopPanMomentum();
+    this.hoverTile = null;
+    this.activePath = [];
+    this.hoverPath = [];
+    this.aimRay = null;
+    this.callouts.length = 0;
+    this.particles.length = 0;
+    this.zapEffects.length = 0;
+    this.hitFlashes.length = 0;
+    this.searchPulses.length = 0;
+    this.lungeDx = 0;
+    this.lungeDy = 0;
+    this.lungeStartAt = 0;
+    this.shakeIntensity = 0;
+    this.shakeEndAt = 0;
+    this.lastRenderSig = "";
+    this.dirty = true;
+
+    return () => {
+      this.camX = snap.camX;
+      this.camY = snap.camY;
+      this.panX = snap.panX;
+      this.panY = snap.panY;
+      this.panVelX = snap.panVelX;
+      this.panVelY = snap.panVelY;
+      this.lastMomentumAt = snap.lastMomentumAt;
+      this.hoverTile = snap.hoverTile;
+      this.activePath = snap.activePath;
+      this.hoverPath = snap.hoverPath;
+      this.aimRay = snap.aimRay;
+      this.callouts.splice(0, this.callouts.length, ...snap.callouts);
+      this.particles.splice(0, this.particles.length, ...snap.particles);
+      this.zapEffects.splice(0, this.zapEffects.length, ...snap.zapEffects);
+      this.hitFlashes.splice(0, this.hitFlashes.length, ...snap.hitFlashes);
+      this.searchPulses.splice(0, this.searchPulses.length, ...snap.searchPulses);
+      this.lungeDx = snap.lungeDx;
+      this.lungeDy = snap.lungeDy;
+      this.lungeStartAt = snap.lungeStartAt;
+      this.shakeIntensity = snap.shakeIntensity;
+      this.shakeEndAt = snap.shakeEndAt;
+      this.lastRenderSig = "";
+      this.lastRenderAt = 0;
+      this.dirty = true;
+    };
   }
 
   public spawnBurst(wx: number, wy: number, color: string, count = 8): void {
@@ -802,11 +936,18 @@ export class WebGL2DungeonRenderer {
       this.zapEffects.length > 0 ||
       this.hitFlashes.length > 0 ||
       this.searchPulses.length > 0 ||
+      this.shakeIntensity > 0 ||
       nowMs < this.shakeEndAt ||
+      (nowMs >= session.heroStepAt && nowMs - session.heroStepAt < 100) ||
       nowMs - this.lungeStartAt < 180;
 
     const hoverSig = this.hoverTile ? `${this.hoverTile.x},${this.hoverTile.y}` : "";
-    const sig = `${session.renderRev}|${session.levelEpoch}|${session.heroX},${session.heroY}|${this.mode}|${this.zoom}|${this.panX.toFixed(2)},${this.panY.toFixed(2)}|${w}x${h}|${hoverSig}|${this.hoverPath.length}|${this.activePath.length}|${this.aimRay ? this.aimRay.points.length : 0}`;
+    const hpLast = this.hoverPath.length > 0 ? this.hoverPath[this.hoverPath.length - 1] : null;
+    const apLast = this.activePath.length > 0 ? this.activePath[this.activePath.length - 1] : null;
+    const raySig = this.aimRay
+      ? `${this.aimRay.originX},${this.aimRay.originY}:${this.aimRay.points.length}:${this.aimRay.selfHitWarning ? 1 : 0}:${this.aimRay.points[this.aimRay.points.length - 1]?.x ?? ""},${this.aimRay.points[this.aimRay.points.length - 1]?.y ?? ""}`
+      : "";
+    const sig = `${session.renderRev}|${session.levelEpoch}|${session.heroX},${session.heroY}|${this.mode}|${this.zoom}|${this.panX.toFixed(2)},${this.panY.toFixed(2)}|${w}x${h}|${hoverSig}|${this.hoverPath.length}:${hpLast?.x ?? ""},${hpLast?.y ?? ""}|${this.activePath.length}:${apLast?.x ?? ""},${apLast?.y ?? ""}|${raySig}`;
     const stateChanged = force || resized || this.dirty || sig !== this.lastRenderSig;
 
     if (!stateChanged && !hasActiveAnim) {
@@ -846,7 +987,7 @@ export class WebGL2DungeonRenderer {
     this.ensureFbo(gl, w, h);
 
     // Smooth 85 ms hero movement interpolation + 125 ms directional melee lunge!
-    const stepT = Math.min(1, (nowMs - session.heroStepAt) / 85);
+    const stepT = Math.max(0, Math.min(1, (nowMs - session.heroStepAt) / 85));
     const ease = 1 - Math.pow(1 - stepT, 3);
     const lungeElapsed = nowMs - this.lungeStartAt;
     const lungeAmt = lungeElapsed >= 0 && lungeElapsed < 125 ? Math.sin((lungeElapsed / 125) * Math.PI) * 0.28 : 0;

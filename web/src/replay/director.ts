@@ -150,11 +150,6 @@ export function buildDirectorTimeline(
       }
     }
 
-    // Hold final frame cleanly so video ends smoothly
-    if (i === frames.length - 1) {
-      durMs = Math.max(durMs, 900);
-    }
-
     segments.push({
       frameIndex: i,
       videoFrames: msToFrames(durMs),
@@ -163,6 +158,12 @@ export function buildDirectorTimeline(
       collapsedCount: 1,
     });
     i++;
+  }
+
+  // Always hold the final segment cleanly (including when a replay ends on a collapsed rest burst)
+  if (segments.length > 0) {
+    const lastSeg = segments[segments.length - 1];
+    lastSeg.videoFrames = Math.max(lastSeg.videoFrames, msToFrames(900));
   }
 
   let totalVideoFrames = 0;

@@ -263,6 +263,7 @@ async function findSupportedH264Config(
           height,
           bitrate,
           framerate: fps,
+          latencyMode: "realtime",
           hardwareAcceleration,
           avc: { format },
         };
@@ -306,27 +307,21 @@ export async function exportReplayVideo(
   const srcH = glCanvas.height || 720;
   const { width: outW, height: outH } =
     options.width && options.height
-      ? { width: options.width & ~1, height: options.height & ~1 }
+      ? {
+          width: Math.max(2, Math.floor(options.width / 2) * 2),
+          height: Math.max(2, Math.floor(options.height / 2) * 2),
+        }
       : computeExportVideoSize(srcW, srcH, 1280, 720);
 
   const comp = document.createElement("canvas");
   comp.width = outW;
   comp.height = outH;
-  const ctx = comp.getContext("2d", { alpha: false })!;
+  const ctx = comp.getContext("2d", { alpha: false });
+  if (!ctx) {
+    throw new Error("Could not acquire 2D canvas context for replay export.");
+  }
 
-  const savedCamX = renderer.camX;
-  const savedCamY = renderer.camY;
-  const savedPanX = renderer.panX;
-  const savedPanY = renderer.panY;
-  const savedHover = renderer.hoverTile;
-  const savedPath = renderer.activePath;
-  const savedCallouts = renderer.callouts.slice();
-
-  renderer.panX = 0;
-  renderer.panY = 0;
-  renderer.hoverTile = null;
-  renderer.activePath = [];
-  renderer.callouts.length = 0;
+  const restoreRenderer = renderer.saveAndClearForExport();
 
   const view = createReplaySessionView();
   const recentLog: string[] = [];
@@ -336,6 +331,38 @@ export async function exportReplayVideo(
   const bitrate = Math.min(6_000_000, Math.max(2_200_000, Math.round(outW * outH * 4.5)));
 
   const h264Config = await findSupportedH264Config(outW, outH, fps, bitrate);
+
+  const applyTurnEffects = (f: ReplayFrame, si: number, simNowMs: number, calloutSeed: number) => {
+    if (si === 0) {
+      renderer.camX = f.heroX;
+      renderer.camY = f.heroY;
+    }
+    if (f.messages?.length) {
+      for (const m of f.messages) recentLog.push(m);
+      if (recentLog.length > 24) recentLog.splice(0, recentLog.length - 24);
+    }
+    if (f.callouts?.length) {
+      for (let ci = 0; ci < f.callouts.length; ci++) {
+        const c = f.callouts[ci];
+        renderer.addCallout({
+          id: calloutSeed + ci + 1,
+          x: c.x,
+          y: c.y,
+          text: c.text,
+          color: c.color,
+          bornAt: simNowMs,
+        });
+      }
+    }
+    if (f.zaps?.length) {
+      for (let zi = 0; zi < f.zaps.length; zi++) {
+        renderer.addZapEffect({ ...f.zaps[zi], seq: zi }, simNowMs);
+      }
+    }
+    if (f.beat === "clutch") {
+      renderer.triggerShake(0.14, 150, simNowMs);
+    }
+  };
 
   const renderCompositeFrame = (
     turnFrame: ReplayFrame,
@@ -353,7 +380,7 @@ export async function exportReplayVideo(
 
   try {
     if (h264Config) {
-      const muxer = new Mp4VideoMuxer(outW, outH, timescale);
+      const muxer = new Mp4VideoMuxer(outW, outH, timescale, h264Config.avc?.format === "avc");
       let encoderError: Error | null = null;
 
       const encoder = new VideoEncoder({
@@ -376,92 +403,162 @@ export async function exportReplayVideo(
           encoderError = err instanceof Error ? err : new Error(String(err));
         },
       });
-      encoder.configure(h264Config);
+      try {
+        encoder.configure(h264Config);
+
+        let emitted = 0;
+        let lastAppliedIdx = -1;
+        let simNowMs = 10_000;
+
+        for (let si = 0; si < plan.segments.length; si++) {
+          if (options.signal?.aborted) throw new Error("Export cancelled");
+          if (encoderError) throw encoderError;
+
+          const seg = plan.segments[si];
+          const f = frames[seg.frameIndex];
+
+          if (lastAppliedIdx < 0 || seg.frameIndex !== lastAppliedIdx + 1) {
+            reconstructSessionViewAt(frames, seg.frameIndex, view, simNowMs);
+          } else {
+            applyReplayFrameToView(f, view, simNowMs);
+          }
+          lastAppliedIdx = seg.frameIndex;
+          applyTurnEffects(f, si, simNowMs, emitted * 16);
+
+          for (let sub = 0; sub < seg.videoFrames; sub++) {
+            if (options.signal?.aborted) throw new Error("Export cancelled");
+            if (encoderError) throw encoderError;
+
+            const progress01 = (emitted + 1) / plan.totalVideoFrames;
+            renderCompositeFrame(f, simNowMs, seg.caption, progress01);
+
+            const vf = new VideoFrame(comp, {
+              timestamp: emitted * frameDurationUs,
+              duration: frameDurationUs,
+            });
+            try {
+              encoder.encode(vf, { keyFrame: emitted === 0 || emitted % (fps * 2) === 0 });
+            } finally {
+              vf.close();
+            }
+
+            emitted++;
+            simNowMs += Math.round(1000 / fps);
+
+            if (emitted % 12 === 0) {
+              options.onProgress?.(
+                Math.round(progress01 * 95),
+                `Encoding MP4 (${emitted}/${plan.totalVideoFrames} frames)…`
+              );
+              await new Promise((r) => setTimeout(r, 0));
+            }
+            while (encoder.encodeQueueSize > 8 && !encoderError && !options.signal?.aborted) {
+              await new Promise((r) => setTimeout(r, 10));
+            }
+          }
+        }
+
+        if (options.signal?.aborted) throw new Error("Export cancelled");
+        options.onProgress?.(97, "Finalizing MP4 container…");
+        await encoder.flush();
+        if (encoderError) throw encoderError;
+
+        const mp4Bytes = muxer.finalize();
+        options.onProgress?.(100, "MP4 ready!");
+        return {
+          blob: new Blob([mp4Bytes.buffer as ArrayBuffer], { type: "video/mp4" }),
+          ext: "mp4",
+          mime: "video/mp4",
+          codec: h264Config.codec,
+          width: outW,
+          height: outH,
+          fps,
+          durationSec: plan.durationSec,
+          videoFrames: emitted,
+          turnFrames: frames.length,
+        };
+      } finally {
+        if (encoder.state !== "closed") {
+          try {
+            encoder.close();
+          } catch {
+            /* ignore close failure */
+          }
+        }
+      }
+    }
+
+    // Fallback: MediaRecorder WebM/MP4 when WebCodecs H.264 is unavailable
+    if (typeof MediaRecorder === "undefined" || !comp.captureStream) {
+      throw new Error("Neither WebCodecs VideoEncoder nor MediaRecorder is supported in this browser.");
+    }
+    const candidates = [
+      "video/webm;codecs=vp8",
+      "video/webm;codecs=vp9",
+      "video/webm",
+      "video/mp4",
+    ];
+    const pickedMime = candidates.find((m) => MediaRecorder.isTypeSupported(m));
+    const stream = comp.captureStream(fps);
+    const recorderOpts: MediaRecorderOptions = pickedMime
+      ? { mimeType: pickedMime, videoBitsPerSecond: bitrate }
+      : { videoBitsPerSecond: bitrate };
+    const recorder = new MediaRecorder(stream, recorderOpts);
+    const finalMime = recorder.mimeType || pickedMime || "video/webm";
+    const ext: "mp4" | "webm" = finalMime.includes("mp4") ? "mp4" : "webm";
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (ev) => {
+      if (ev.data.size > 0) chunks.push(ev.data);
+    };
+    const donePromise = new Promise<Blob>((resolve, reject) => {
+      recorder.onstop = () => resolve(new Blob(chunks, { type: finalMime }));
+      recorder.onerror = (ev) => {
+        const err = (ev as { error?: Error }).error;
+        reject(err ?? new Error("MediaRecorder failed during replay export."));
+      };
+    });
+
+    try {
+      recorder.start();
 
       let emitted = 0;
       let lastAppliedIdx = -1;
       let simNowMs = 10_000;
+      const frameWaitMs = Math.max(12, Math.round(1000 / fps));
 
       for (let si = 0; si < plan.segments.length; si++) {
         if (options.signal?.aborted) throw new Error("Export cancelled");
-        if (encoderError) throw encoderError;
-
         const seg = plan.segments[si];
         const f = frames[seg.frameIndex];
-
         if (lastAppliedIdx < 0 || seg.frameIndex !== lastAppliedIdx + 1) {
           reconstructSessionViewAt(frames, seg.frameIndex, view, simNowMs);
         } else {
           applyReplayFrameToView(f, view, simNowMs);
         }
         lastAppliedIdx = seg.frameIndex;
-
-        if (si === 0) {
-          renderer.camX = f.heroX;
-          renderer.camY = f.heroY;
-        }
-        if (f.messages?.length) {
-          for (const m of f.messages) recentLog.push(m);
-          if (recentLog.length > 24) recentLog.splice(0, recentLog.length - 24);
-        }
-        if (f.callouts?.length) {
-          for (const c of f.callouts) {
-            renderer.addCallout({
-              id: emitted + 1,
-              x: c.x,
-              y: c.y,
-              text: c.text,
-              color: c.color,
-              bornAt: simNowMs,
-            });
-          }
-        }
-        if (f.zaps?.length) {
-          for (const z of f.zaps) {
-            renderer.addZapEffect({ ...z, seq: emitted + 1 });
-          }
-        }
-        if (f.beat === "clutch") {
-          renderer.triggerShake(0.14, 150);
-        }
+        applyTurnEffects(f, si, simNowMs, emitted * 16);
 
         for (let sub = 0; sub < seg.videoFrames; sub++) {
+          if (options.signal?.aborted) throw new Error("Export cancelled");
           const progress01 = (emitted + 1) / plan.totalVideoFrames;
           renderCompositeFrame(f, simNowMs, seg.caption, progress01);
-
-          const vf = new VideoFrame(comp, {
-            timestamp: emitted * frameDurationUs,
-            duration: frameDurationUs,
-          });
-          encoder.encode(vf, { keyFrame: emitted === 0 || emitted % (fps * 2) === 0 });
-          vf.close();
-
           emitted++;
           simNowMs += Math.round(1000 / fps);
-
-          // Keep encoder queue bounded and UI responsive
-          if (encoder.encodeQueueSize > 8 || emitted % 12 === 0) {
-            options.onProgress?.(
-              Math.round(progress01 * 95),
-              `Encoding MP4 (${emitted}/${plan.totalVideoFrames} frames)…`
-            );
-            await new Promise((r) => setTimeout(r, 0));
-          }
+          options.onProgress?.(
+            Math.round(progress01 * 96),
+            `Recording ${ext.toUpperCase()} (${emitted}/${plan.totalVideoFrames})…`
+          );
+          await new Promise((r) => setTimeout(r, frameWaitMs));
         }
       }
-
-      options.onProgress?.(97, "Finalizing MP4 container…");
-      await encoder.flush();
-      encoder.close();
-      if (encoderError) throw encoderError;
-
-      const mp4Bytes = muxer.finalize();
-      options.onProgress?.(100, "MP4 ready!");
+      if (recorder.state !== "inactive") recorder.stop();
+      const blob = await donePromise;
+      options.onProgress?.(100, `${ext.toUpperCase()} ready!`);
       return {
-        blob: new Blob([mp4Bytes.buffer as ArrayBuffer], { type: "video/mp4" }),
-        ext: "mp4",
-        mime: "video/mp4",
-        codec: h264Config.codec,
+        blob,
+        ext,
+        mime: finalMime,
+        codec: finalMime,
         width: outW,
         height: outH,
         fps,
@@ -469,80 +566,20 @@ export async function exportReplayVideo(
         videoFrames: emitted,
         turnFrames: frames.length,
       };
-    }
-
-    // Fallback: MediaRecorder WebM when WebCodecs H.264 is unavailable
-    if (typeof MediaRecorder === "undefined" || !comp.captureStream) {
-      throw new Error("Neither WebCodecs VideoEncoder nor MediaRecorder is supported in this browser.");
-    }
-    // Prefer fast VP8 over slow VP9 software encoding when falling back to MediaRecorder WebM
-    const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp8")
-      ? "video/webm;codecs=vp8"
-      : MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
-        ? "video/webm;codecs=vp9"
-        : "video/webm";
-    const stream = comp.captureStream(fps);
-    const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bitrate });
-    const chunks: Blob[] = [];
-    recorder.ondataavailable = (ev) => {
-      if (ev.data.size > 0) chunks.push(ev.data);
-    };
-    const donePromise = new Promise<Blob>((resolve) => {
-      recorder.onstop = () => resolve(new Blob(chunks, { type: mime }));
-    });
-    recorder.start();
-
-    let emitted = 0;
-    let lastAppliedIdx = -1;
-    let simNowMs = 10_000;
-    const frameWaitMs = Math.max(12, Math.round(1000 / fps));
-
-    for (let si = 0; si < plan.segments.length; si++) {
-      const seg = plan.segments[si];
-      const f = frames[seg.frameIndex];
-      if (lastAppliedIdx < 0 || seg.frameIndex !== lastAppliedIdx + 1) {
-        reconstructSessionViewAt(frames, seg.frameIndex, view, simNowMs);
-      } else {
-        applyReplayFrameToView(f, view, simNowMs);
+    } finally {
+      if (recorder.state !== "inactive") {
+        try {
+          recorder.stop();
+        } catch {
+          /* ignore stop failure */
+        }
       }
-      lastAppliedIdx = seg.frameIndex;
-      if (f.messages?.length) {
-        for (const m of f.messages) recentLog.push(m);
-        if (recentLog.length > 24) recentLog.splice(0, recentLog.length - 24);
-      }
-      for (let sub = 0; sub < seg.videoFrames; sub++) {
-        const progress01 = (emitted + 1) / plan.totalVideoFrames;
-        renderCompositeFrame(f, simNowMs, seg.caption, progress01);
-        emitted++;
-        simNowMs += Math.round(1000 / fps);
-        options.onProgress?.(Math.round(progress01 * 96), `Recording WebM (${emitted}/${plan.totalVideoFrames})…`);
-        await new Promise((r) => setTimeout(r, frameWaitMs));
+      for (const track of stream.getTracks()) {
+        track.stop();
       }
     }
-    recorder.stop();
-    const blob = await donePromise;
-    options.onProgress?.(100, "WebM ready!");
-    return {
-      blob,
-      ext: "webm",
-      mime,
-      codec: mime,
-      width: outW,
-      height: outH,
-      fps,
-      durationSec: plan.durationSec,
-      videoFrames: emitted,
-      turnFrames: frames.length,
-    };
   } finally {
-    renderer.camX = savedCamX;
-    renderer.camY = savedCamY;
-    renderer.panX = savedPanX;
-    renderer.panY = savedPanY;
-    renderer.hoverTile = savedHover;
-    renderer.activePath = savedPath;
-    renderer.callouts.length = 0;
-    for (const c of savedCallouts) renderer.callouts.push(c);
+    restoreRenderer();
   }
 }
 

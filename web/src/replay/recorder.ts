@@ -67,8 +67,11 @@ export class ReplayRecorder {
   private pendingZaps: ReplayZapSnap[] = [];
   private createdAt = new Date().toISOString();
   private unsavedCount = 0;
+  private persisting = false;
+  private sessionGen = 0;
 
   public reset(heroName: string): void {
+    this.sessionGen++;
     this.heroName = heroName || "Adventurer";
     this.frames = [];
     this.shadow = makeEmptyShadow();
@@ -175,10 +178,20 @@ export class ReplayRecorder {
       if (cutIdx > 0) {
         this.frames.splice(0, cutIdx);
       } else {
-        // Fallback if no later keyframe exists inside window: keep latest half and force next frame keyframe
+        // Fallback when no later keyframe exists: reconstruct full dungeon state at targetDrop before splicing
+        const tmpView = createReplaySessionView();
+        reconstructSessionViewAt(this.frames, targetDrop, tmpView);
+        const fullCells: ReplayCellTuple[] = [];
+        for (let ci = 0; ci < tmpView.cells.length; ci++) {
+          const c = tmpView.cells[ci];
+          const visBits = (c.seen ? 1 : 0) | (c.visible ? 2 : 0);
+          if (c.seen || c.visible || c.bgTile !== WEB_TILE_NONE || c.fgTile !== WEB_TILE_NONE) {
+            fullCells.push([ci, c.fgTile, c.bgTile, c.ttyChar, c.color, c.mgFlags, visBits]);
+          }
+        }
         this.frames.splice(0, targetDrop);
-        if (this.frames.length > 0 && !this.frames[0].keyframe) {
-          this.frames[0] = { ...this.frames[0], keyframe: true };
+        if (this.frames.length > 0) {
+          this.frames[0] = { ...this.frames[0], keyframe: true, cells: fullCells };
         }
       }
     }
@@ -295,13 +308,47 @@ export class ReplayRecorder {
   }
 
   public loadReplayFile(file: ReplayFile): void {
-    if (!file || file.format !== "nethack-web-replay" || !Array.isArray(file.frames)) {
+    if (!file || file.format !== "nethack-web-replay" || file.version !== 1 || !Array.isArray(file.frames)) {
       throw new Error("Invalid .nhrep replay file");
     }
-    this.reset(file.hero || "Adventurer");
-    this.createdAt = file.createdAt || this.createdAt;
-    // Strip any legacy blank Turn 0 boot frames that had no map tiles
-    this.frames = file.frames.filter((f) => !(f.turn === 0 && (!f.cells || f.cells.length === 0)));
+    this.reset(typeof file.hero === "string" && file.hero.trim() ? file.hero : "Adventurer");
+    this.createdAt = typeof file.createdAt === "string" && file.createdAt ? file.createdAt : this.createdAt;
+    // Validate frame shapes, strip legacy blank Turn 0 boot frames, and cap at maxFrames
+    const validFrames: ReplayFrame[] = [];
+    for (const raw of file.frames) {
+      if (!raw || typeof raw !== "object") continue;
+      if (!Array.isArray(raw.cells) || !Array.isArray(raw.monsters)) continue;
+      if (
+        !Number.isFinite(raw.turn) ||
+        !Number.isFinite(raw.heroX) ||
+        !Number.isFinite(raw.heroY) ||
+        !Number.isFinite(raw.hp) ||
+        !Number.isFinite(raw.hpMax)
+      ) {
+        continue;
+      }
+      if (raw.turn === 0 && raw.cells.length === 0) continue;
+      validFrames.push(raw);
+    }
+    if (validFrames.length > this.maxFrames) {
+      const drop = validFrames.length - this.maxFrames;
+      const tmpView = createReplaySessionView();
+      reconstructSessionViewAt(validFrames, drop, tmpView);
+      const fullCells: ReplayCellTuple[] = [];
+      for (let ci = 0; ci < tmpView.cells.length; ci++) {
+        const c = tmpView.cells[ci];
+        const visBits = (c.seen ? 1 : 0) | (c.visible ? 2 : 0);
+        if (c.seen || c.visible || c.bgTile !== WEB_TILE_NONE || c.fgTile !== WEB_TILE_NONE) {
+          fullCells.push([ci, c.fgTile, c.bgTile, c.ttyChar, c.color, c.mgFlags, visBits]);
+        }
+      }
+      this.frames = validFrames.slice(drop);
+      if (this.frames.length > 0 && !this.frames[0].keyframe) {
+        this.frames[0] = { ...this.frames[0], keyframe: true, cells: fullCells };
+      }
+    } else {
+      this.frames = validFrames;
+    }
     if (this.frames.length > 0) {
       const last = this.frames[this.frames.length - 1];
       this.lastTurn = last.turn;
@@ -327,38 +374,51 @@ export class ReplayRecorder {
   }
 
   public async persistToIndexedDb(): Promise<void> {
-    if (typeof indexedDB === "undefined" || this.frames.length === 0) return;
+    if (typeof indexedDB === "undefined" || this.frames.length === 0 || this.persisting) return;
+    this.persisting = true;
+    const gen = this.sessionGen;
+    const snapshot = this.toReplayFile();
+    let db: IDBDatabase | null = null;
     try {
-      const db = await openReplayDb();
+      db = await openReplayDb();
+      if (gen !== this.sessionGen) return;
       await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(IDB_STORE, "readwrite");
-        tx.objectStore(IDB_STORE).put(this.toReplayFile(), "latest");
+        const tx = db!.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).put(snapshot, "latest");
         tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
+        tx.onerror = () => reject(tx.error ?? new Error("IDB write error"));
+        tx.onabort = () => reject(tx.error ?? new Error("IDB write aborted"));
       });
-      db.close();
     } catch {
       // Ignore storage quota errors gracefully
+    } finally {
+      db?.close();
+      this.persisting = false;
     }
   }
 
   public async restoreFromIndexedDb(expectedHero?: string): Promise<boolean> {
     if (typeof indexedDB === "undefined") return false;
+    let db: IDBDatabase | null = null;
     try {
-      const db = await openReplayDb();
+      db = await openReplayDb();
       const saved = await new Promise<ReplayFile | undefined>((resolve, reject) => {
-        const tx = db.transaction(IDB_STORE, "readonly");
+        const tx = db!.transaction(IDB_STORE, "readonly");
         const req = tx.objectStore(IDB_STORE).get("latest");
         req.onsuccess = () => resolve(req.result as ReplayFile | undefined);
-        req.onerror = () => reject(req.error);
+        req.onerror = () => reject(req.error ?? new Error("IDB read error"));
+        tx.onabort = () => reject(tx.error ?? new Error("IDB read aborted"));
       });
-      db.close();
-      if (!saved || saved.format !== "nethack-web-replay" || !saved.frames?.length) return false;
+      if (!saved || saved.format !== "nethack-web-replay" || saved.version !== 1 || !saved.frames?.length) {
+        return false;
+      }
       if (expectedHero && saved.hero && saved.hero !== expectedHero) return false;
       this.loadReplayFile(saved);
       return true;
     } catch {
       return false;
+    } finally {
+      db?.close();
     }
   }
 }
@@ -378,7 +438,10 @@ export async function encodeReplayBlob(file: ReplayFile): Promise<{ blob: Blob; 
 export async function decodeReplayBytes(bytes: Uint8Array): Promise<ReplayFile> {
   const isGzip = bytes.byteLength >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
   let text: string;
-  if (isGzip && typeof DecompressionStream !== "undefined") {
+  if (isGzip) {
+    if (typeof DecompressionStream === "undefined") {
+      throw new Error("Compressed .nhrep.gz replays require browser DecompressionStream support.");
+    }
     const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
     const stream = new Blob([ab]).stream().pipeThrough(new DecompressionStream("gzip"));
     text = await new Response(stream).text();
@@ -386,7 +449,7 @@ export async function decodeReplayBytes(bytes: Uint8Array): Promise<ReplayFile> 
     text = new TextDecoder().decode(bytes);
   }
   const parsed = JSON.parse(text) as ReplayFile;
-  if (!parsed || parsed.format !== "nethack-web-replay" || !Array.isArray(parsed.frames)) {
+  if (!parsed || parsed.format !== "nethack-web-replay" || parsed.version !== 1 || !Array.isArray(parsed.frames)) {
     throw new Error("Unrecognized replay format");
   }
   return parsed;
