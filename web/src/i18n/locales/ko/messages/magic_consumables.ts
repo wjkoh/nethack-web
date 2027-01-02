@@ -1,5 +1,11 @@
 import type { KoMessagePack, KoSlotTranslators } from "../templateMatcher";
-import { translateBodyPartKo, translateColorKo, translateDirKo } from "../templateMatcher";
+import {
+  HAWAIIAN_BG_KO,
+  HAWAIIAN_MOTIF_KO,
+  translateBodyPartKo,
+  translateColorKo,
+  translateDirKo,
+} from "../templateMatcher";
 
 const ADJ_OR_WORD_KO: Readonly<Record<string, string>> = {
   // Degrees & modifiers
@@ -1470,10 +1476,14 @@ export const magicConsumablesPack: KoMessagePack = {
     [
       /^(?:The design|It) features (.+?) on an? (.+?) background\.$/i,
       (m, tr) => {
-        const bg = translateColorKo(m[2]);
+        const bgLow = m[2].trim().toLowerCase();
+        const bg = HAWAIIAN_BG_KO[bgLow] || translateColorKo(bgLow);
         const motif = m[1]
           .split(/\s+and\s+|,\s*/i)
-          .map((part) => translateEntKo(part.trim(), tr))
+          .map((part) => {
+            const clean = part.trim().toLowerCase();
+            return HAWAIIAN_MOTIF_KO[clean] || translateEntKo(part.trim(), tr);
+          })
           .join(", ");
         return `${bg} 바탕에 ${motif} 무늬가 그려져 있습니다.`;
       },

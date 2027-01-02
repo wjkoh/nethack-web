@@ -5795,7 +5795,9 @@ function initTouchDpadDefault(): void {
   }
   const isMobileViewport =
     typeof window !== "undefined" &&
-    (window.innerWidth <= 767 || window.matchMedia?.("(pointer: coarse)").matches === true);
+    (window.innerWidth <= 767 ||
+      window.innerHeight <= 500 ||
+      window.matchMedia?.("(pointer: coarse)").matches === true);
   const showByDefault = saved === "visible" || (saved !== "hidden" && isMobileViewport);
   setTouchDpadVisible(showByDefault);
 }
@@ -5958,8 +5960,8 @@ if (btnLogCopyEl) {
 msgPanelEl.addEventListener("mousedown", (e) => {
   e.stopPropagation();
 });
-// Default Event Chronicle collapsed on portrait phones (< 640px) so the top map & threat strip stay unobstructed
-if (window.innerWidth < 640) {
+// Default Event Chronicle collapsed on portrait & compact landscape phones so the top map & threat strip stay unobstructed
+if (window.innerWidth < 640 || window.innerHeight <= 500) {
   msgPanelEl.classList.add("hidden");
   btnLogToggleEl.classList.remove("hidden");
 }

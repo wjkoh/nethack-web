@@ -2927,7 +2927,7 @@ button:disabled {
     padding: 4px 12px;
   }
   #status-panel {
-    bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px));
     left: calc(8px + env(safe-area-inset-left, 0px));
     right: calc(8px + env(safe-area-inset-right, 0px));
     padding: 4px 8px;

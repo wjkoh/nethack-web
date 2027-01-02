@@ -1,4 +1,5 @@
 import {
+  HAWAIIAN_MOTIF_KO,
   collectKoPatternRules,
   compileKoPatternIndex,
   mergeKoExactMaps,
@@ -472,6 +473,26 @@ export function translateItemNameKo(raw: string): string {
     s = s.slice(0, calledM.index).trim();
   }
 
+  // Extract NetHack 5.0.1 endgame/readable item suffixes:
+  // "Hawaiian shirt with a palm tree motif", "T-shirt with text \"...\"", "candy bar labeled \"...\""
+  const motifM = s.match(/\s+with\s+(?:an?\s+)?(.+?)\s+motif$/i);
+  if (motifM) {
+    const rawMotif = motifM[1].trim().toLowerCase();
+    const motifKo = HAWAIIAN_MOTIF_KO[rawMotif] || translateMonsterNameKo(rawMotif);
+    suffixes.unshift(`${motifKo} 무늬`);
+    s = s.slice(0, motifM.index).trim();
+  }
+  const withTextM = s.match(/\s+with\s+text\s+"([^"]+)"$/i);
+  if (withTextM) {
+    suffixes.unshift(`"${withTextM[1]}" 문구`);
+    s = s.slice(0, withTextM.index).trim();
+  }
+  const labeledQuoteM = s.match(/\s+labeled\s+"([^"]+)"$/i);
+  if (labeledQuoteM) {
+    suffixes.unshift(`"${labeledQuoteM[1]}" 라벨`);
+    s = s.slice(0, labeledQuoteM.index).trim();
+  }
+
   // Handle standalone "0 of 7 Candles Attached" / "N Candles Attached"
   const standaloneCandleM = s.match(/^(\d+)\s+of\s+(\d+)\s+candles?\s+attached$/i);
   if (standaloneCandleM) {
@@ -545,7 +566,12 @@ export function translateItemNameKo(raw: string): string {
       [/^very rotted\s+/i, "심하게 낡은"],
       [/^rotted\s+/i, "낡은"],
       [/^rotten\s+/i, "썩은"],
+      [/^thoroughly tattered\s+/i, "완전히 해진"],
+      [/^very tattered\s+/i, "심하게 해진"],
       [/^tattered\s+/i, "해진"],
+      [/^thoroughly frayed\s+/i, "완전히 닳은"],
+      [/^very frayed\s+/i, "심하게 닳은"],
+      [/^frayed\s+/i, "닳은"],
     ];
     for (const [re, ko] of modChecks) {
       if (re.test(s)) {

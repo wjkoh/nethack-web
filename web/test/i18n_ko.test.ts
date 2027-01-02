@@ -1387,5 +1387,36 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
     };
     assert.equal(runKoPatternIndex("You're dead.", idxTest, dummyTr), "죽었습니다.");
     assert.equal(interpolateKoTemplate("{1:raw:와/과}", ["검", "검"] as unknown as RegExpMatchArray, dummyTr), "검과");
+
+    // 227. Hawaiian shirt motifs, design patterns, T-shirt text, candy bar labels, and tattered/frayed erosion
+    assert.equal(translateItemNameKo("Hawaiian Shirt"), "하와이안 셔츠");
+    assert.equal(
+      translateItemNameKo("a +0 Hawaiian shirt with a flamingo motif (being worn)"),
+      "+0 하와이안 셔츠 · 홍학 무늬 · 착용 중",
+    );
+    assert.equal(
+      translateItemNameKo("Hawaiian Shirt With A Palm Tree Motif"),
+      "하와이안 셔츠 · 야자수 무늬",
+    );
+    assert.equal(
+      translateItemNameKo("a very tattered +0 Hawaiian shirt"),
+      "심하게 해진 +0 하와이안 셔츠",
+    );
+    assert.equal(
+      translateItemNameKo('a +0 T-shirt with text "Kiss the cook"'),
+      '+0 티셔츠 · "Kiss the cook" 문구',
+    );
+    assert.equal(
+      translateItemNameKo('a candy bar labeled "Yummy"'),
+      '초코바 · "Yummy" 라벨',
+    );
+    assert.equal(
+      translateEngineMessageKo("The design features flamingos on a blue background."),
+      "푸른 바탕에 홍학 무늬가 그려져 있습니다.",
+    );
+    assert.equal(
+      translateEngineMessageKo("It features palm trees on an abstract background."),
+      "추상적인 바탕에 야자수 무늬가 그려져 있습니다.",
+    );
   }
 });

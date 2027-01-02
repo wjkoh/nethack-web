@@ -162,6 +162,56 @@ const COLOR_KO: Readonly<Record<string, string>> = {
   octarine: "옥타린빛",
 };
 
+export const HAWAIIAN_MOTIF_KO: Readonly<Record<string, string>> = {
+  flamingo: "홍학",
+  flamingos: "홍학",
+  flamingoes: "홍학",
+  parrot: "앵무새",
+  parrots: "앵무새",
+  toucan: "큰부리새",
+  toucans: "큰부리새",
+  "bird of paradise": "극락조",
+  "birds of paradise": "극락조",
+  "sea turtle": "바다거북",
+  "sea turtles": "바다거북",
+  "tropical fish": "열대어",
+  "tropical fishes": "열대어",
+  jellyfish: "해파리",
+  jellyfishes: "해파리",
+  "giant eel": "거대 장어",
+  "giant eels": "거대 장어",
+  "water nymph": "물의 님프",
+  "water nymphs": "물의 님프",
+  plumeria: "플루메리아",
+  plumerias: "플루메리아",
+  orchid: "난초",
+  orchids: "난초",
+  "hibiscus flower": "히비스커스 꽃",
+  "hibiscus flowers": "히비스커스 꽃",
+  "palm tree": "야자수",
+  "palm trees": "야자수",
+  "hula dancer": "훌라 댄서",
+  "hula dancers": "훌라 댄서",
+  sailboat: "범선",
+  sailboats: "범선",
+  ukulele: "우쿨렐레",
+  ukuleles: "우쿨렐레",
+};
+
+export const HAWAIIAN_BG_KO: Readonly<Record<string, string>> = {
+  purple: "보라색",
+  yellow: "노란",
+  red: "붉은",
+  blue: "푸른",
+  orange: "주황색",
+  black: "검은",
+  green: "초록색",
+  abstract: "추상적인",
+  geometric: "기하학적인",
+  patterned: "무늬가 들어간",
+  naturalistic: "자연풍",
+};
+
 export function translateBodyPartKo(raw: string): string {
   const clean = raw.trim().replace(/^(?:your|his|her|its|the|a|an)\s+/i, "").toLowerCase();
   return BODY_PART_KO[clean] || raw.trim();

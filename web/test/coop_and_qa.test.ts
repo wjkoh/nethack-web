@@ -956,8 +956,8 @@ test("IME Input, Safety Guardrails, Co-op Bridge & Ascension QA (175-206)", () =
       "Narrow phones must expose top-right Dlvl · Atlas pill",
     );
     assert.ok(
-      mainSrc.includes("if (window.innerWidth < 640)") && mainSrc.includes('msgPanelEl.classList.add("hidden")'),
-      "Event Chronicle must default collapsed on portrait phones below 640px",
+      mainSrc.includes("window.innerWidth < 640") && mainSrc.includes('msgPanelEl.classList.add("hidden")'),
+      "Event Chronicle must default collapsed on portrait & compact landscape phones",
     );
     assert.ok(
       mainSrc.includes("window.innerWidth < 768 ? 2 :"),
