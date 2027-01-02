@@ -2253,6 +2253,34 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "this water's no good!": "이 물은 마실 수 없을 정도로 상했습니다!",
     "wow! this makes you feel great!": "와! 온몸에 활력이 넘칩니다!",
     "a feeling of loss comes over you.": "알 수 없는 상실감이 밀려옵니다.",
+    "you see an image of someone stalking you.": "누군가 당신을 뒤쫓는 환영이 보입니다.",
+    "but it disappears.": "하지만 이내 사라졌습니다.",
+    "but it quiets down.": "하지만 곧 잠잠해졌습니다.",
+    "then it passes.": "곧 그 기운이 지나갔습니다.",
+    "you feel self-knowledgeable...": "자신의 상태를 속속들이 깨닫는 기분이 듭니다...",
+    "the feeling subsides.": "그 느낌이 서서히 가라앉았습니다.",
+    "you spot a gem in the sparkling waters!": "반짝이는 물속에서 보석을 발견했습니다!",
+    "you find a gem here!": "이곳에서 보석을 발견했습니다!",
+    "you sense the presence of evil.": "사악한 기운이 느껴집니다.",
+    "you feel very self-conscious.": "왠지 몹시 어색하고 부끄러운 기분이 듭니다.",
+    "you feel transparent.": "몸이 투명해진 듯한 기분이 듭니다.",
+    "an urge to take a bath overwhelms you.": "갑자기 목욕하고 싶은 충동이 밀려옵니다.",
+    "the water is contaminated!": "분수의 물이 오염되어 있습니다!",
+    "the water is foul! you gag and vomit.": "물이 역겨워 구역질이 나며 토했습니다.",
+    "gaggg... this tastes like sewage! you vomit.": "으악... 하수구 물 맛이 납니다! 토했습니다.",
+    "this tepid water is tasteless.": "미지근한 물이라 아무 맛도 나지 않습니다.",
+    "your thirst is quenched.": "갈증이 시원하게 해소되었습니다.",
+    "it seems quite tasty.": "의외로 꽤 맛있습니다.",
+    "ew, what a stench!": "으악, 지독한 악취가 풍깁니다!",
+    "you find a ring in the sink!": "세면대에서 반지를 발견했습니다!",
+    "you sense a ring lost down the drain.": "배수구로 빠진 반지의 기운이 느껴집니다.",
+    "the flow reduces to a trickle.": "물줄기가 졸졸 흐를 정도로 약해졌습니다.",
+    "the pipes break! water spurts out!": "배관이 터지며 물이 뿜어져 나옵니다!",
+    "you undergo a freakish metamorphosis!": "기괴한 변신을 겪었습니다!",
+    "you take a sip of very cold water.": "아주 차가운 물을 한 모금 마셨습니다.",
+    "you take a sip of very warm water.": "아주 따뜻한 물을 한 모금 마셨습니다.",
+    "you take a sip of scalding hot water.": "펄펄 끓는 뜨거운 물을 한 모금 마셨습니다.",
+    "you lost some of your gold in the fountain!": "분수에 금화 일부를 빠뜨리고 말았습니다!",
     // Synthetic world-bubble messages (formatBubbleText & worldBubbles.ts)
     "boulder won't budge": "바위가 꿈쩍도 하지 않습니다",
     "fainted — starving!": "극심한 허기로 기절했습니다!",
@@ -2645,6 +2673,16 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^You pet your (.+?)\.$/i))) {
     return `동료 ${withJosa(translateMonsterNameKo(m[1]), "을/를")} 쓰다듬었습니다.`;
+  }
+  if ((m = s.match(/^You (attract|unleash) (.+?)!$/i))) {
+    const verb = m[1].toLowerCase() === "unleash" ? "풀어놓고 말았습니다!" : "불러들이고 말았습니다!";
+    return `${withJosa(translateMonsterNameKo(m[2]), "을/를")} ${verb}`;
+  }
+  if ((m = s.match(/^An endless stream of (.+?) pours forth!$/i))) {
+    return `${translateMonsterNameKo(m[1])} 떼가 끝없이 쏟아져 나옵니다!`;
+  }
+  if ((m = s.match(/^Grateful for (?:his|her|its) release,\s+(?:the )?(.+?) grants you a wish!$/i))) {
+    return `풀려난 데 감사하며 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} 당신에게 소원을 들어줍니다!`;
   }
   if ((m = s.match(/^You float gently to the (.+?)\.$/i))) {
     return `${translateTerrainNameKo(m[1])} 위로 부드럽게 내려앉았습니다.`;

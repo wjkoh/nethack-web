@@ -4908,6 +4908,12 @@ assert.ok(
     translateEngineMessageKo("Your limbs are stiffening."),
     "사지가 점점 굳어지고 있습니다!"
   );
+  assert.equal(
+    translateEngineMessageKo("You see an image of someone stalking you."),
+    "누군가 당신을 뒤쫓는 환영이 보입니다."
+  );
+  assert.equal(translateEngineMessageKo("But it disappears."), "하지만 이내 사라졌습니다.");
+  assert.equal(translateEngineMessageKo("The fountain dries up!"), "분수가 말라 버렸습니다!");
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");
