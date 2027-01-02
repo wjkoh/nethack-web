@@ -2369,6 +2369,62 @@ export const itemsToolsPack: KoMessagePack = {
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} ${tr.withJosa(trNoun(m[2], tr, "item"), "을/를")} 훔쳐 갔습니다!`,
     ],
     [
+      /^(?!You\b)(.+?) stole (.+?)\.$/i,
+      (m, tr) => {
+        const rawSubj = m[1].trim();
+        const subjLow = rawSubj.toLowerCase();
+        const subj =
+          subjLow === "she"
+            ? "그녀"
+            : subjLow === "he"
+              ? "그"
+              : subjLow === "it"
+                ? "그것"
+                : subjLow === "someone"
+                  ? "누군가"
+                  : subjLow === "something"
+                    ? "무언가"
+                    : trNoun(rawSubj, tr, "mon");
+        return `${tr.withJosa(subj, "이/가")} ${tr.withJosa(trNoun(m[2], tr, "item"), "을/를")} 훔쳐 갔습니다.`;
+      },
+    ],
+    [
+      /^(.+?) charms you\.\s+You gladly (let her take|hand over|continue removing|start removing) your (.+?)\.$/i,
+      (m, tr) => {
+        const rawSubj = m[1].trim();
+        const subj = rawSubj.toLowerCase() === "she" ? "그녀" : trNoun(rawSubj, tr, "mon");
+        const actMap: Record<string, string> = {
+          "let her take": "가져가도록 내버려 둡니다",
+          "hand over": "건네줍니다",
+          "continue removing": "계속 벗습니다",
+          "start removing": "벗기 시작합니다",
+        };
+        const actKo = actMap[m[2].toLowerCase()] || "건네줍니다";
+        return `${tr.withJosa(subj, "이/가")} 당신을 매혹합니다. 기꺼이 ${tr.withJosa(trNoun(m[3], tr, "item"), "을/를")} ${actKo}.`;
+      },
+    ],
+    [
+      /^(.+?) seduces you and (helps you to take|you take|you continue taking|you start taking) off your (.+?)\.$/i,
+      (m, tr) => {
+        const rawSubj = m[1].trim();
+        let subj: string;
+        if (rawSubj.toLowerCase() === "she") {
+          subj = "그녀";
+        } else {
+          const bm = rawSubj.match(/^(?:The |A |An )?beautiful\s+(.+)$/i);
+          subj = bm ? `아름다운 ${trNoun(bm[1], tr, "mon")}` : trNoun(rawSubj, tr, "mon");
+        }
+        const actMap: Record<string, string> = {
+          "helps you to take": "벗도록 돕습니다",
+          "you take": "벗습니다",
+          "you continue taking": "계속 벗습니다",
+          "you start taking": "벗기 시작합니다",
+        };
+        const actKo = actMap[m[2].toLowerCase()] || "벗습니다";
+        return `${tr.withJosa(subj, "이/가")} 당신을 유혹해 ${tr.withJosa(trNoun(m[3], tr, "item"), "을/를")} ${actKo}.`;
+      },
+    ],
+    [
       /^(.+?) takes off your unseen chain\.$/i,
       (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 보이지 않던 사슬을 풀어 버렸습니다.`,
     ],

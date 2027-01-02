@@ -1537,5 +1537,21 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
       translateEngineMessageKo("1 3014748 Astrid-Val-Dwa-Fem-Law ascended to demigoddess-hood. 216 [216]"),
       "1위  3,014,748점  Astrid-Val-Dwa-Fem-Law  반신으로 승천  체력 216 [216]",
     );
+    assert.equal(
+      translateEngineMessageKo("The mountain nymph charms you.  You gladly hand over your shield."),
+      "산 님프가 당신을 매혹합니다. 기꺼이 방패를 건네줍니다.",
+    );
+    assert.equal(
+      translateEngineMessageKo("The beautiful mountain nymph seduces you and you take off your shield."),
+      "아름다운 산 님프가 당신을 유혹해 방패를 벗습니다.",
+    );
+    assert.equal(
+      translateEngineMessageKo("She stole an uncursed +3 small shield."),
+      "그녀가 일반 +3 소형 방패를 훔쳐 갔습니다.",
+    );
+    assert.equal(
+      translateEngineMessageKo("You finish taking off your armor."),
+      "갑옷을 벗었습니다.",
+    );
   }
 });
