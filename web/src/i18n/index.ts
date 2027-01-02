@@ -620,6 +620,32 @@ export function tContextActionLabel(enLabel: string): string {
     "Listen through stethoscope": "청진기로 듣기",
     // Tile context actions
     "Walk Here": "여기로 이동",
+    "Walk Through": "통과하기",
+    "Walk Over": "건너가기",
+    "Walk to Fountain": "분수로 이동",
+    "Walk to Altar": "제단으로 이동",
+    "Walk & Inspect": "이동 후 살펴보기",
+    "Step Carefully": "조심해서 밟기",
+    "Approach": "다가가기",
+    "Talk / Pet": "대화 / 쓰다듬기",
+    "Sacrifice": "제물 바치기",
+    "Search Area": "주변 탐색",
+    "Search Nearby": "주변 탐색",
+    "Search for Secret Doors": "비밀문 탐색",
+    "Inventory": "가방",
+    "Throw Weapon": "무기 던지기",
+    "Cast Spell": "주문 시전",
+    "Apply": "사용하기",
+    "Apply Key / Pick": "열쇠·따개 사용",
+    "Unlock with Key/Pick": "열쇠·따개로 열기",
+    "Dip Item": "아이템 담그기",
+    "Dip Item in Fountain": "분수에 담그기",
+    "Kick Fountain": "분수 발로 차기",
+    "Kick Open": "발로 차서 열기",
+    "Kick Wall": "벽 발로 차기",
+    "Check / Untrap": "함정 확인·해제",
+    "Wipe Face": "얼굴 닦기",
+    "Apply Unicorn Horn": "유니콘의 뿔 사용",
     "Attack": "공격하기",
     "Melee Attack": "근접 공격",
     "Chat": "대화하기",
@@ -667,6 +693,9 @@ export function tContextActionLabel(enLabel: string): string {
   };
   if (map[enLabel]) return map[enLabel];
   if (KO_UI[`inv.${enLabel}`]) return KO_UI[`inv.${enLabel}`];
+  // Dynamic "Attack <monster>" tile action
+  const atkM = enLabel.trim().match(/^Attack\s+(.+)$/i);
+  if (atkM) return `${translateMonsterNameKo(atkM[1])} 공격`;
   // Dynamic & raw iactions.c / pickup.c menu action fallbacks
   const low = enLabel.trim().toLowerCase();
   if (/^put on\b|^put (?:this|these)\b.*\bon\b/.test(low)) return "착용하기";

@@ -1317,6 +1317,11 @@ function singularizeSimple(s: string): string {
 export function translateMonsterNameKo(raw: string): string {
   const trimmed = (raw || "").trim();
   if (!trimmed) return trimmed;
+  // Handle context bubble titles like "Little Dog (Pet)" or "Gargoyle · Statue"
+  const petM = trimmed.match(/^(.+?)\s*\(Pet\)$/i);
+  if (petM) return `${translateMonsterNameKo(petM[1])} (동료)`;
+  const statueDotM = trimmed.match(/^(.+?)\s*·\s*Statue$/i);
+  if (statueDotM) return `${translateMonsterNameKo(statueDotM[1])} 석상`;
   let core = trimmed.replace(/^(?:the|a|an|your|peaceful|tame|hostile)\s+/i, "").trim();
   const lower = core.toLowerCase();
   const pronounMap: Record<string, string> = {
@@ -2114,6 +2119,9 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "hostile monster nearby — travel paused.": "근처에 적대 몬스터가 있어 이동을 멈췄습니다.",
     "cannot reach that tile from here.": "현재 위치에서 해당 타일로 이동할 수 없습니다.",
     "you are already standing there.": "이미 그 위치에 서 있습니다.",
+    "solid rock": "단단한 바위 벽",
+    "stand on altar to pray or offer": "제단 위에서 기도하거나 제물을 바칠 수 있습니다",
+    "item pile · walk here to pick up": "아이템 더미 · 이동하여 줍기",
     "entering the tutorial.": "인터랙티브 튜토리얼에 입장했습니다.",
     "note that your ac changed because your armor has been removed for the tutorial.": "튜토리얼 진행을 위해 갑옷이 해제되어 방어도(AC)가 변경되었습니다.",
     "be careful! new moon tonight.": "조심하세요! 오늘 밤은 삭(그믐달)입니다.",
@@ -2256,6 +2264,22 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   if (exact[low]) return exact[low];
 
   let m: RegExpMatchArray | null;
+
+  // Context-bubble subtitles ("Hostile · Distance 3", "Distance 2", etc.)
+  if ((m = s.match(/^Distance (\d+)$/i))) {
+    return `거리 ${m[1]}칸`;
+  }
+  if ((m = s.match(/^(Hostile|Friendly companion|Hazard|Container|Statue|Item)\s*·\s*Distance (\d+)$/i))) {
+    const tagMap: Record<string, string> = {
+      hostile: "적대",
+      "friendly companion": "아군 동료",
+      hazard: "위험",
+      container: "보관함",
+      statue: "석상",
+      item: "아이템",
+    };
+    return `${tagMap[m[1].toLowerCase()] || m[1]} · 거리 ${m[2]}칸`;
+  }
 
   // Welcome / restore banner
   if ((m = s.match(/^(?:Velkommen|Welcome|Aloha|Greetings|Hello)\s+([^,!]+),?\s+welcome back to NetHack!?$/i))) {

@@ -4704,6 +4704,12 @@ assert.ok(
     assert.equal(tGearSlot("Weapon"), "무기");
     assert.equal(tBranchName("Gnomish Mines"), "노움 광산");
     assert.equal(tContextActionLabel("Walk Here"), "여기로 이동");
+    assert.equal(tContextActionLabel("Walk Through"), "통과하기");
+    assert.equal(tContextActionLabel("Search for Secret Doors"), "비밀문 탐색");
+    assert.equal(tContextActionLabel("Attack Grid Bug"), "그리드 버그 공격");
+    assert.equal(translateEngineMessageKo("Hostile · Distance 3"), "적대 · 거리 3칸");
+    assert.equal(translateEngineMessageKo("Distance 2"), "거리 2칸");
+    assert.equal(translateMonsterNameKo("Little Dog (Pet)"), "강아지 (동료)");
     assert.equal(tContextActionLabel("Look Inside"), "안 들여다보기");
     assert.equal(tContextActionLabel("Put In"), "넣기");
     assert.equal(tContextActionLabel("Take Out"), "꺼내기");
