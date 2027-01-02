@@ -1943,8 +1943,11 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
 
   // Discovery / secret doors / traps / spells / two-weapon
-  if ((m = s.match(/^You find a hidden door[!.]?$/i))) {
+  if ((m = s.match(/^You find a (hidden door|secret door)[!.]?$/i))) {
     return "숨겨진 비밀 문을 발견했습니다!";
+  }
+  if ((m = s.match(/^You find a (secret corridor|hidden passage)[!.]?$/i))) {
+    return "비밀 복도를 발견했습니다!";
   }
   if ((m = s.match(/^You find a (.+ trap|pit|spiked pit|hole|bear trap|land mine|web|squeaky board|level teleporter|anti-magic field|magic portal)[!.]?$/i))) {
     return `${withJosa(translateTerrainNameKo(m[1]), "을/를")} 발견했습니다!`;

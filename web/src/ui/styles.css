@@ -2568,20 +2568,24 @@ button:disabled {
   }
 }
 
-/* Optional One-Handed 8-Way Touch D-Pad */
+/* Optional One-Handed 8-Way Touch D-Pad (borderless floating arrows, left-thumb reach) */
 #touch-dpad {
   position: fixed;
-  bottom: calc(196px + env(safe-area-inset-bottom, 0px));
-  right: calc(10px + env(safe-area-inset-right, 0px));
+  bottom: calc(152px + env(safe-area-inset-bottom, 0px));
+  left: calc(10px + env(safe-area-inset-left, 0px));
   z-index: 18;
   display: grid;
   grid-template-columns: repeat(3, 44px);
   grid-template-rows: repeat(3, 44px);
   gap: 5px;
-  padding: 6px;
-  background: rgba(10, 14, 24, 0.82);
-  border-color: var(--panel-border-hi);
-  backdrop-filter: blur(8px);
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 #touch-dpad button {
@@ -2595,19 +2599,27 @@ button:disabled {
   justify-content: center;
   font-size: 16px;
   font-weight: 700;
-  border-radius: 8px;
-  background: rgba(24, 31, 48, 0.92);
-  touch-action: manipulation;
+  border-radius: 10px;
+  background: rgba(16, 22, 36, 0.42);
+  border: 1px solid rgba(160, 184, 218, 0.28);
+  color: rgba(235, 242, 255, 0.82);
+  box-shadow: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
-#touch-dpad button:active {
-  background: rgba(255, 190, 85, 0.28);
+#touch-dpad button:active,
+#touch-dpad button.dpad-held {
+  background: rgba(255, 190, 85, 0.36);
   border-color: var(--accent-gold);
+  color: #ffffff;
 }
 
 #touch-dpad button.dpad-center {
-  color: var(--accent-gold);
-  border-color: rgba(255, 190, 85, 0.5);
+  color: rgba(255, 206, 108, 0.88);
+  border-color: rgba(255, 190, 85, 0.36);
 }
 
 .dpad-toggle-btn {
@@ -2849,6 +2861,10 @@ button:disabled {
   }
   #dock-panel button kbd, #dock-panel .dock-sep {
     display: none !important;
+  }
+  #touch-dpad {
+    bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+    left: calc(10px + env(safe-area-inset-left, 0px));
   }
 }
 

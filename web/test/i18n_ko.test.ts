@@ -78,9 +78,14 @@ import { checkMapClickHazard, getMonsterThreatProfile } from "../src/ui/threatGu
 import { deducePriceCandidates } from "../src/ui/priceId.ts";
 
 import { readAllAppSources } from "./helpers.ts";
-import { compileKoPatternIndex, runKoPatternIndex, runKoPatternRules } from "../src/i18n/locales/ko/templateMatcher.ts";
+import {
+  collectKoPatternRules,
+  compileKoPatternIndex,
+  interpolateKoTemplate,
+  runKoPatternIndex,
+  runKoPatternRules,
+} from "../src/i18n/locales/ko/templateMatcher.ts";
 import { KO_MESSAGE_PACKS } from "../src/i18n/locales/ko/messages/index.ts";
-import { collectKoPatternRules } from "../src/i18n/locales/ko/templateMatcher.ts";
 
 test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (207-223)", () => {
   const mainSrc = readAllAppSources();
@@ -1351,5 +1356,36 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
     const langBtnIdx = indexHtmlSrc.indexOf('id="btn-lang"');
     assert.ok(settingsBtnIdx > 0 && langBtnIdx > settingsBtnIdx, "#btn-lang must appear right after #btn-settings");
     assert.ok(indexHtmlSrc.includes('id="dock-lang-menu"'), "#dock-lang-menu popover must exist in index.html");
+
+    // 226. Overnight Korean localization fixes: molten lava, called class matching, rieul digits/letters, hardcoded particles, multi-prefix monsters, pet picks up, templateMatcher \b
+    assert.ok(!/molten/i.test(translateEngineMessageKo("You are hit by molten lava!")), "Molten lava hit must translate cleanly");
+    assert.ok(!translateItemNameKo("a wand called teleportation").includes("두루마리"), "Wand called teleportation must not label as scroll");
+    assert.ok(!translateItemNameKo("a ring called invisibility").includes("물약"), "Ring called invisibility must not label as potion");
+    assert.equal(withJosa("레벨 1", "으로/로"), "레벨 1로");
+    assert.equal(withJosa("7", "으로/로"), "7로");
+    assert.equal(withJosa("8", "으로/로"), "8로");
+    assert.equal(withJosa("scroll", "으로/로"), "scroll로");
+    assert.equal(translateEngineMessageKo("You blow bubbles through a leather drum."), "가죽 북으로 물방울을 불었습니다.");
+    assert.equal(translateEngineMessageKo("You reveal a secret corridor!"), "비밀 복도 1곳을 발견했습니다!");
+    assert.equal(translateEngineMessageKo("You find a secret corridor!"), "비밀 복도를 발견했습니다!");
+    assert.equal(translateEngineMessageKo("You stop locking the chest."), "상자 잠금을 중단했습니다.");
+    assert.equal(translateEngineMessageKo("Back on the floor."), "다시 바닥 위로 돌아왔습니다.");
+    assert.equal(translateEngineMessageKo("You are currently chaotic instead of lawful."), "현재 성향이 질서가 아니라 혼돈입니다.");
+    assert.equal(translateMonsterNameKo("the peaceful shopkeeper"), "상점 주인");
+    assert.equal(translateMonsterNameKo("a tame little dog"), "강아지");
+    assert.equal(translateEngineMessageKo('You know "finger of death" quite well already.'), '"죽음의 손가락" 주문은 이미 충분히 잘 알고 있습니다.');
+    assert.ok(translateEngineMessageKo("Your little dog picks up a dagger.").startsWith("동료 "), "Pet picks up must preserve 동료 prefix");
+
+    const idxTest = compileKoPatternIndex([[/^You\b.*dead\.$/i, "죽었습니다."]]);
+    const dummyTr = {
+      withJosa,
+      mon: translateMonsterNameKo,
+      item: translateItemNameKo,
+      terr: translateTerrainNameKo,
+      spell: translateSpellNameKo,
+      deity: (s: string) => s,
+    };
+    assert.equal(runKoPatternIndex("You're dead.", idxTest, dummyTr), "죽었습니다.");
+    assert.equal(interpolateKoTemplate("{1:raw:와/과}", ["검", "검"] as unknown as RegExpMatchArray, dummyTr), "검과");
   }
 });

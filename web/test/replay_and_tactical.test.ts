@@ -68,6 +68,9 @@ import {
   traceLineOfFire,
 } from "../src/ui/tacticalOverlays.ts";
 import { checkMapClickHazard, getMonsterThreatProfile } from "../src/ui/threatGuide.ts";
+import { parseTombstoneData } from "../src/ui/cinematicsDetect.ts";
+import { resolveItemTileId } from "../src/ui/tileLookup.ts";
+import { buildGetlinAssist, searchAllEntities } from "../src/ui/getlinAssist.ts";
 import { deducePriceCandidates } from "../src/ui/priceId.ts";
 import { buildHeroEquipmentSlots, inferObservedIntrinsics } from "../src/ui/heroSheet.ts";
 import {
@@ -1734,5 +1737,76 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
     assert.ok(camSrc.includes("if (!e.ctrlKey && !e.metaKey) return;"), "Wheel zoom must require Ctrl/Meta so bare scroll stays ignored");
     assert.ok(camSrc.includes("e.button === 1"), "Desktop navigation must support middle-mouse drag panning");
     assert.ok(mainSrc.includes("trapModalTabFocus") && mainSrc.includes("modalReturnFocusEl"), "Modals must trap Tab focus and restore focus on Escape/close");
+  }
+
+  // 174b. Overnight hardening regressions: MP4 muxer stack safety & High-profile avcC, director trailing rest, bounce warning, priceId, tombstone wrap, tileLookup/getlinAssist
+  {
+    // MP4 muxer: strips in-band SPS/PPS, High-profile avcC 4-byte ext, leading-zero Annex-B, and 20k samples without RangeError
+    const highSps = new Uint8Array([0x67, 0x64, 0x00, 0x28, 0xac, 0xd9]);
+    const pps = new Uint8Array([0x68, 0xeb, 0xe3, 0xcb]);
+    const avcC = buildAvcC(highSps, pps);
+    assert.deepEqual(Array.from(avcC.slice(-4)), [0xfd, 0xf8, 0xf8, 0x00], "High-profile avcC must append 4-byte extension");
+    const leadingZeroAnnexB = new Uint8Array([0, 0, 0, 0, 1, 0x67, 0x42, 0x00, 0x1f, 0, 0, 0, 1, 0x68, 0xce, 0, 0, 0, 1, 0x65, 0x88]);
+    const split = splitAnnexBNalus(leadingZeroAnnexB);
+    assert.equal(split?.length, 3, "splitAnnexBNalus must tolerate legal leading zero bytes");
+
+    const bigMux = new Mp4VideoMuxer(320, 240, 90000, true);
+    bigMux.setAvcDecoderConfig(avcC);
+    const tinyFrame = new Uint8Array([0, 0, 0, 2, 0x65, 0x88]);
+    for (let i = 0; i < 20000; i++) {
+      bigMux.addSample(tinyFrame, 3000, i % 60 === 0);
+    }
+    const mp4 = bigMux.finalize();
+    assert.ok(mp4.byteLength > 80000, "20,000-frame MP4 must finalize without call-stack overflow");
+
+    const missingCfgMux = new Mp4VideoMuxer(320, 240, 90000, true);
+    missingCfgMux.addSample(tinyFrame, 3000, true);
+    assert.throws(() => missingCfgMux.finalize(), /missing H\.264 decoder configuration/i);
+
+    // Director: trailing collapsed rest burst must still hold final segment >= 900ms
+    const restFrames: ReplayFrame[] = Array.from({ length: 8 }, (_, idx) => ({
+      seq: idx, dtMs: 100, turn: idx + 1, dlvl: "Dlvl:1", levelEpoch: 0,
+      heroTitle: "Astrid", heroX: 10, heroY: 10, prevHeroX: 10, prevHeroY: 10,
+      hp: 10 + idx, hpMax: 20, pw: 1, pwMax: 1, ac: 6, gold: 0, xpLvl: 1, condMask: 0, hunger: "",
+      keyframe: idx === 0, cells: [], monsters: [], beat: "rest",
+    }));
+    const restPlan = buildDirectorTimeline(restFrames, "smart", 30);
+    const lastRestSeg = restPlan.segments[restPlan.segments.length - 1];
+    assert.ok(lastRestSeg.videoFrames >= 27, "Final segment must hold >= 900ms even when ending on collapsed rest");
+
+    // traceLineOfFire: distance-1 wall bounce must land back on hero and trigger selfHitWarning
+    const bGrid = makeGrid();
+    for (let y = 2; y <= 8; y++) {
+      for (let x = 2; x <= 8; x++) {
+        bGrid[y * MAP_COLS + x] = { x, y, fgTile: FLOOR_ID, bgTile: FLOOR_ID, ttyChar: 46, color: 7, mgFlags: 0, seen: true, visible: true };
+      }
+    }
+    bGrid[5 * MAP_COLS + 6] = { x: 6, y: 5, fgTile: WALL_ID, bgTile: WALL_ID, ttyChar: 124, color: 7, mgFlags: 0, seen: true, visible: true };
+    const ray = traceLineOfFire(bGrid, 5, 5, 1, 0, fakeMeta, { maxRange: 6, allowBounce: true });
+    assert.ok(ray && ray.selfHitWarning, "Firing at an adjacent distance-1 wall must flag selfHitWarning");
+    assert.ok(ray!.points.some((p) => p.x === 5 && p.y === 5 && p.hitHero && p.bounced));
+
+    // Tombstone line-3 wrap must not truncate after a single word
+    const stone = parseTombstoneData([], "Astrid", 100, "petrified by tasting a fresh cockatrice corpse in the Gnomish Mines");
+    assert.ok(stone.causeLines[2] && stone.causeLines[2].includes(" "), "Line 3 of tombstone must keep multiple words that fit");
+
+    // NetHack 5.0.1 shop priceId accuracy
+    const heal20 = deducePriceCandidates("a smoky potion", 20, { charisma: 12 });
+    assert.ok(heal20?.candidates.includes("Healing"), "NetHack 5.0.1 Potion of Healing base price is 20 Au");
+    assert.equal(deducePriceCandidates("an amulet versus poison", 150, { charisma: 12 }), null, "Identified amulet versus poison must not be price-ID'd");
+
+    // tileLookup split-alias & getlinAssist canonical encyclopedia + vault guard hero name
+    const splitMeta = {
+      ...fakeMeta,
+      tiles: [
+        { id: 1088, name: "ruby / gain ability", sheet: "objects", x: 0, y: 0, light: null },
+        { id: 1010, name: "bag / bag of holding", sheet: "objects", x: 24, y: 0, light: null },
+      ],
+    };
+    assert.equal(resolveItemTileId(splitMeta, "a potion of gain ability"), 1088);
+    const encHits = searchAllEntities(splitMeta, "holding");
+    assert.equal(encHits[0]?.value, "bag of holding");
+    const guardAssist = buildGetlinAssist("Hello stranger, who are you?", "dwarf Valkyrie Astrid the Stripling", "Astrid");
+    assert.equal(guardAssist.options[0]?.value, "Astrid", "Vault guard must offer hero name Astrid, not rank Stripling");
   }
 });

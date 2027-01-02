@@ -35,6 +35,8 @@ import {
   getMonsterThreatProfile,
 } from "../src/ui/threatGuide.ts";
 import { isImeComposingCommit, resolveEffectiveKey } from "../src/ui/keyboardIme.ts";
+import { createEmptyAtlas, loadAtlasFromStorage, saveAtlasToStorage } from "../src/ui/dungeonAtlas.ts";
+import { classifyMessageToWorldBubble, describeSilentZapOutcome } from "../src/ui/worldBubbles.ts";
 
 import { NOOP_TEST_CB, makeGrid, readAllAppSources } from "./helpers.ts";
 
@@ -1123,5 +1125,52 @@ test("IME Input, Safety Guardrails, Co-op Bridge & Ascension QA (175-206)", () =
       assert.ok(body.length > 200, `${rel} must be non-empty`);
       assert.ok(!body.includes("/Users/wjkoh/.gemini"), `${rel} must not contain local scratch paths`);
     }
+  }
+
+  // 206b. IME named control keys under Process, hidden-monster bubble secrecy, Korean atlas storage keys, and mobile Settings CSS
+  {
+    assert.deepEqual(resolveEffectiveKey({ key: "Process", code: "ArrowUp" }), { key: "ArrowUp", mappedFromIme: true, isNonAscii: true });
+    assert.deepEqual(resolveEffectiveKey({ key: "Process", code: "NumpadEnter" }), { key: "Enter", mappedFromIme: true, isNonAscii: true });
+    assert.deepEqual(resolveEffectiveKey({ key: "Process", code: "Escape" }), { key: "Escape", mappedFromIme: true, isNonAscii: true });
+
+    // Hidden monster coordinate secrecy in worldBubbles
+    const hiddenSess = {
+      heroX: 10,
+      heroY: 10,
+      levelEpoch: 0,
+      monsters: new Map([[9, { m_id: 9, x: 14, y: 10, level: 5, flags: 0, hp: 20, hpmax: 20, name: "gnome" }]]),
+      getCell: () => ({ x: 14, y: 10, fgTile: 1291, bgTile: 1291, ttyChar: 46, color: 7, mgFlags: 0, seen: true, visible: false }),
+    };
+    const bubble = classifyMessageToWorldBubble("The gnome falls into a pit!", hiddenSess as never, 1000, null, null);
+    assert.ok(!bubble || bubble.wx !== 14, "Hidden monster bubble must not anchor to unrevealed telemetry coordinates");
+    const silentZap = describeSilentZapOutcome(
+      { source: "wand", dirKey: "l", hadBeam: false, beamLabel: null, heroX: 10, heroY: 10, levelEpoch: 0, monIdsBefore: new Set() },
+      hiddenSess as never,
+    );
+    assert.ok(!silentZap.text.includes("gnome"), "Silent zap outcome must not reveal unseen telemetry monster");
+
+    // Non-ASCII Korean hero names get distinct localStorage keys in dungeonAtlas
+    const store = new Map<string, string>();
+    const prevLS = (globalThis as { localStorage?: unknown }).localStorage;
+    (globalThis as { localStorage?: unknown }).localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+    };
+    try {
+      const a1 = createEmptyAtlas("홍길동");
+      const a2 = createEmptyAtlas("아스트리드");
+      saveAtlasToStorage(a1);
+      saveAtlasToStorage(a2);
+      assert.equal(loadAtlasFromStorage("홍길동").hero, "홍길동");
+      assert.equal(loadAtlasFromStorage("아스트리드").hero, "아스트리드");
+      assert.equal(store.size, 2, "Distinct Korean hero names must not collide in localStorage");
+    } finally {
+      (globalThis as { localStorage?: unknown }).localStorage = prevLS;
+    }
+
+    // Mobile CSS must not hide Settings Clean/ASCII buttons and must keep #inv-drawer above #touch-dpad
+    const css = fs.readFileSync(nodePath.resolve("web/src/ui/styles.css"), "utf8");
+    assert.ok(!css.includes("#btn-mode-clean, #btn-mode-ascii"), "Mobile CSS must not hide Settings Clean/ASCII buttons");
+    assert.ok(/#inv-drawer\s*\{[\s\S]*?z-index:\s*22/.test(css), "#inv-drawer must stack above #touch-dpad (z-index 18)");
   }
 });

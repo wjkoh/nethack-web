@@ -5781,16 +5781,58 @@ document.getElementById("btn-search")?.addEventListener("click", () => triggerSe
 document.getElementById("btn-wait")?.addEventListener("click", () => triggerWaitTurn());
 const touchDpadEl = document.getElementById("touch-dpad");
 const btnDpadEl = document.getElementById("btn-dpad");
+const TOUCH_DPAD_STORAGE_KEY = "nethack_web_touch_dpad_v1";
+
+function initTouchDpadDefault(): void {
+  if (!touchDpadEl) return;
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(TOUCH_DPAD_STORAGE_KEY);
+  } catch {
+    /* ignore storage errors */
+  }
+  const isMobileViewport =
+    typeof window !== "undefined" &&
+    (window.innerWidth <= 767 || window.matchMedia?.("(pointer: coarse)").matches === true);
+  const showByDefault = saved === "visible" || (saved !== "hidden" && isMobileViewport);
+  touchDpadEl.classList.toggle("hidden", !showByDefault);
+  btnDpadEl?.classList.toggle("active", showByDefault);
+}
+initTouchDpadDefault();
+
 btnDpadEl?.addEventListener("click", () => {
   if (!touchDpadEl) return;
   const opening = touchDpadEl.classList.contains("hidden");
   touchDpadEl.classList.toggle("hidden", !opening);
   btnDpadEl.classList.toggle("active", opening);
+  try {
+    localStorage.setItem(TOUCH_DPAD_STORAGE_KEY, opening ? "visible" : "hidden");
+  } catch {
+    /* ignore */
+  }
 });
-touchDpadEl?.addEventListener("click", (e) => {
-  const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>("button[data-dir]");
-  if (!btn || !session.currentReq) return;
-  const dir = btn.dataset.dir || ".";
+let dpadHoldDelayTimer: number | null = null;
+let dpadRepeatTimer: number | null = null;
+let dpadHeldBtn: HTMLButtonElement | null = null;
+let dpadLastPointerAt = 0;
+
+function stopDpadRepeat(): void {
+  if (dpadHoldDelayTimer !== null) {
+    window.clearTimeout(dpadHoldDelayTimer);
+    dpadHoldDelayTimer = null;
+  }
+  if (dpadRepeatTimer !== null) {
+    window.clearInterval(dpadRepeatTimer);
+    dpadRepeatTimer = null;
+  }
+  if (dpadHeldBtn) {
+    dpadHeldBtn.classList.remove("dpad-held");
+    dpadHeldBtn = null;
+  }
+}
+
+function dispatchDpadDir(dir: string): void {
+  if (!session.currentReq) return;
   if (directionPromptActive) {
     armZapDirection(dir);
     session.sendKey(dir);
@@ -5812,6 +5854,51 @@ touchDpadEl?.addEventListener("click", (e) => {
     }
   }
   session.sendKey(dir);
+}
+
+touchDpadEl?.addEventListener("pointerdown", (e) => {
+  const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>("button[data-dir]");
+  if (!btn || !session.currentReq) return;
+  e.preventDefault();
+  stopDpadRepeat();
+  dpadLastPointerAt = performance.now();
+  const dir = btn.dataset.dir || ".";
+  btn.classList.add("dpad-held");
+  dpadHeldBtn = btn;
+  const hpAtHoldStart = session.getHP()[0];
+  dispatchDpadDir(dir);
+  // Hold-to-repeat on 8 directional arrows (never center interact/wait); auto-stops on prompt or fresh damage
+  if (dir !== "." && !directionPromptActive) {
+    dpadHoldDelayTimer = window.setTimeout(() => {
+      dpadHoldDelayTimer = null;
+      dpadRepeatTimer = window.setInterval(() => {
+        if (
+          !session.running ||
+          !session.currentReq ||
+          session.currentReq.reqType !== WEB_REQ.POSKEY ||
+          directionPromptActive ||
+          tileTargetMode ||
+          !modalBackdropEl.classList.contains("hidden") ||
+          session.getHP()[0] < hpAtHoldStart
+        ) {
+          stopDpadRepeat();
+          return;
+        }
+        dispatchDpadDir(dir);
+      }, 125);
+    }, 280);
+  }
+});
+touchDpadEl?.addEventListener("pointerup", () => stopDpadRepeat());
+touchDpadEl?.addEventListener("pointercancel", () => stopDpadRepeat());
+touchDpadEl?.addEventListener("pointerleave", () => stopDpadRepeat());
+window.addEventListener("blur", () => stopDpadRepeat());
+touchDpadEl?.addEventListener("click", (e) => {
+  // Keyboard / assistive click fallback when pointerdown didn't already fire
+  if (performance.now() - dpadLastPointerAt < 450) return;
+  const btn = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>("button[data-dir]");
+  if (!btn) return;
+  dispatchDpadDir(btn.dataset.dir || ".");
 });
 document.getElementById("btn-save")!.onclick = () => {
   clearPersistentBubbles();

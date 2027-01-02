@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import nodePath from "node:path";
-import { ALTAR_FLAG, WEB_MON, WEB_OP, WEB_TILE_NONE } from "../src/engine/protocol.ts";
+import { ALTAR_FLAG, BL_FIELD, WEB_MON, WEB_OP, WEB_TILE_NONE, decodeCommandBatch } from "../src/engine/protocol.ts";
 import { registerLocalePack } from "../src/i18n/index.ts";
 import { koLocalePack } from "../src/i18n/locales/ko/index.ts";
 registerLocalePack(koLocalePack);
@@ -20,6 +20,7 @@ import {
   findPathAStar,
   findAutoExploreTarget,
   findNearestSeenFeature,
+  findReachableSeenFeature,
   getRestAbortReason,
   hasNearbyLiveHostile,
   isCellWalkable,
@@ -95,6 +96,7 @@ import {
   POTION_ID,
   FOOD_ID,
   KOBOLD_ID,
+  NOOP_TEST_CB,
   makeGrid,
   fakeMeta,
 } from "./helpers.ts";
@@ -1529,4 +1531,93 @@ test("Core UX, Pathfinding, Bubbles, Inventory & Text Parser (1-50)", () => {
     "Hostile monster nearby — rest paused.",
   );
   assert.equal(getRestAbortReason({ hp: 11, peakHp: 11, uhs: 3, hostileNearby: false }), "Too hungry to rest.");
+
+  // 50b. Engine protocol bounds, session HP callouts / zero status / CLEAR_WIN, and pathfinding altar/door/sheet fixes
+  {
+    // Truncated PUTSTR payload must throw cleanly
+    const badPutstr = new Uint8Array(8);
+    const dv = new DataView(badPutstr.buffer);
+    dv.setUint8(0, WEB_OP.PUTSTR);
+    dv.setUint16(2, 4, true); // payloadLen = 4
+    dv.setUint16(4, 1, true); // winid
+    dv.setUint16(6, 99, true); // len = 99 > remaining 0 bytes
+    assert.throws(() => decodeCommandBatch(badPutstr), /Truncated string/i);
+
+    // Session: getStatusNum preserves 0; HP callouts fire even when STATUS_FIELD precedes HERO_TELEM; CLEAR_WIN clears monsters
+    const callouts: Array<{ text: string }> = [];
+    const sess = new NetHackBrowserSession({
+      ...NOOP_TEST_CB,
+      onCallout(c) {
+        callouts.push(c);
+      },
+    });
+    sess.applyEvents([
+      { op: WEB_OP.CREATE_WIN, winid: 2, type: 3 },
+      { op: WEB_OP.STATUS_FIELD, fldIdx: BL_FIELD.AC, chg: 0, pct: 0, color: 0, value: "0" },
+      {
+        op: WEB_OP.HERO_TELEM,
+        ux: 10, uy: 10, uhs: 0, cap: 0, hp: 16, hpmax: 16, pw: 4, pwmax: 4,
+        ac: 0, ulevel: 1, uhunger: 900, terrainTyp: 0, terrainFlags: 0, gold: 0, moves: 1,
+      },
+    ]);
+    assert.equal(sess.getStatusNum(BL_FIELD.AC, 10), 0, "getStatusNum must not replace valid 0 with fallback");
+    sess.applyEvents([
+      { op: WEB_OP.STATUS_FIELD, fldIdx: BL_FIELD.HP, chg: -4, pct: 0, color: 0, value: "12" },
+      {
+        op: WEB_OP.HERO_TELEM,
+        ux: 10, uy: 10, uhs: 0, cap: 0, hp: 12, hpmax: 16, pw: 4, pwmax: 4,
+        ac: 0, ulevel: 1, uhunger: 900, terrainTyp: 0, terrainFlags: 0, gold: 0, moves: 2,
+      },
+    ]);
+    assert.ok(callouts.some((c) => c.text === "-4"), "Hero HP damage callout must fire when STATUS_FIELD precedes HERO_TELEM");
+    sess.applyEvents([
+      { op: WEB_OP.MON_LIST, monsters: [{ m_id: 7, x: 11, y: 10, level: 1, flags: 0, hp: 5, hpmax: 5, name: "newt" }] },
+    ]);
+    assert.equal(sess.monsters.size, 1);
+    sess.applyEvents([{ op: WEB_OP.CLEAR_WIN, winid: 2 }]);
+    assert.equal(sess.monsters.size, 0, "CLEAR_WIN on map window must clear stale monsters");
+
+    // Pathfinding: real atlas altar names ("lawful altar"), trap door vs real door, object "land mine", multi-feature fallback, OOB start
+    const realTiles = fakeMeta.tiles.slice();
+    realTiles[1308] = { id: 1308, name: "lawful altar", sheet: "other", x: 0, y: 0, light: null };
+    realTiles[1338] = { id: 1338, name: "trap door", sheet: "other", x: 0, y: 0, light: null };
+    realTiles[1034] = { id: 1034, name: "land mine", sheet: "objects", x: 0, y: 0, light: null };
+    realTiles[1310] = { id: 1310, name: "staircase down", sheet: "other", x: 0, y: 0, light: null };
+    const realMeta: AtlasMeta = { ...fakeMeta, tiles: realTiles };
+    const g = makeGrid();
+    for (let y = 2; y <= 9; y++) {
+      for (let x = 2; x <= 9; x++) {
+        g[y * MAP_COLS + x] = { x, y, fgTile: FLOOR_ID, bgTile: FLOOR_ID, ttyChar: 46, color: 7, mgFlags: 0, seen: true, visible: true };
+      }
+    }
+    g[4 * MAP_COLS + 4].fgTile = 1308; // lawful altar
+    g[4 * MAP_COLS + 4].bgTile = 1308;
+    assert.equal(isExploreInterestingCell(g[4 * MAP_COLS + 4], realMeta, 0), true, "Lawful altar must pause Auto-Explore");
+    assert.deepEqual(findNearestSeenFeature(g, { x: 2, y: 2 }, realMeta, "altar"), { x: 4, y: 4 });
+
+    g[5 * MAP_COLS + 5].fgTile = 1338; // trap door (not a doorway!)
+    g[5 * MAP_COLS + 5].bgTile = 1338;
+    assert.equal(isDoorCell(g, 5, 5, realMeta), false, "Trap door must not be classified as a doorway");
+
+    g[6 * MAP_COLS + 6].fgTile = 1034; // unset land mine object item on stone placeholder bgTile
+    g[6 * MAP_COLS + 6].bgTile = WEB_TILE_NONE;
+    assert.equal(isCellWalkable(g[6 * MAP_COLS + 6], realMeta, false), true, "Unset land mine object must stay walkable");
+
+    // Closest stair walled off at (3,2), reachable stair at (8,8)
+    for (const [wx, wy] of [[2, 2], [4, 2], [3, 1], [3, 3], [2, 3], [4, 3]]) {
+      g[wy * MAP_COLS + wx].fgTile = WALL_ID;
+      g[wy * MAP_COLS + wx].bgTile = WALL_ID;
+    }
+    g[2 * MAP_COLS + 3].fgTile = 1310;
+    g[2 * MAP_COLS + 3].bgTile = 1310;
+    g[8 * MAP_COLS + 8].fgTile = 1310;
+    g[8 * MAP_COLS + 8].bgTile = 1310;
+    assert.deepEqual(
+      findReachableSeenFeature(g, { x: 5, y: 5 }, realMeta, "stairs_down"),
+      { x: 8, y: 8 },
+      "findReachableSeenFeature must fall through to second reachable stair when closest is walled off",
+    );
+    assert.deepEqual(findPathAStar(g, { x: -1, y: -1 }, { x: 5, y: 5 }, realMeta), []);
+    assert.equal(findAutoExploreTarget(g, { x: -1, y: -1 }, realMeta), null);
+  }
 });

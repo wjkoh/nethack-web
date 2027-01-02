@@ -177,13 +177,27 @@ export function openSettingsModal(deps: SettingsModalDeps): void {
           text: t("settings.hidden", "Hidden"),
           id: "btn-dpad-off",
           active: !dpadVisible,
-          onClick: () => touchDpadEl?.classList.add("hidden"),
+          onClick: () => {
+            touchDpadEl?.classList.add("hidden");
+            try {
+              localStorage.setItem("nethack_web_touch_dpad_v1", "hidden");
+            } catch {
+              /* ignore */
+            }
+          },
         },
         {
           text: t("settings.visible", "Visible"),
           id: "btn-dpad-on",
           active: dpadVisible,
-          onClick: () => touchDpadEl?.classList.remove("hidden"),
+          onClick: () => {
+            touchDpadEl?.classList.remove("hidden");
+            try {
+              localStorage.setItem("nethack_web_touch_dpad_v1", "visible");
+            } catch {
+              /* ignore */
+            }
+          },
         },
       ]
     );

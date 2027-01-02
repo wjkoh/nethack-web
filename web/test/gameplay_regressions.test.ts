@@ -29,12 +29,14 @@ import {
   isCrossAlignedAltar,
   filterPickableFloorItems,
   findAdjacentDisarmableTrap,
+  findLightSourceSlot,
   findStatusCureAction,
   findUnlockToolSlot,
   updateFaceDirtyFromMessage,
 } from "../src/ui/contextBubble.ts";
 import {
   buildVerbsForItem,
+  classifyItemCategory,
   isCannibalisticCorpseName,
   isEdibleItemName,
   isHeroWearingGloves,
@@ -59,6 +61,8 @@ import {
   classifyDoWhatOption,
   formatBubbleText,
   formatLogLine,
+  classifyLogCategory,
+  extractDeathCause,
   formatTileDisplayName,
   matchCachedShopFloorPrice,
   parseItemDescription,
@@ -1533,4 +1537,49 @@ test("Gameplay Regressions, Quick-Belt, Traps, Shops & HUD (51-106)", () => {
     getRestAbortReason({ hp: 50, peakHp: 50, uhs: 0, hostileNearby: false, hazardMessage: "You wait calmly." }),
     null,
   );
+
+  // 106b. Stacked cockatrice/cannibalistic corpses, locked door/chest unlocking, parser word boundaries, and tactical step near hostiles
+  {
+    assert.equal(isPetrifyingCorpseName("2 cockatrice corpses"), true);
+    assert.equal(isPetrifyingCorpseName("2 chickatrice corpses"), true);
+    assert.equal(isCannibalisticCorpseName("2 dwarf corpses", "dwarf Valkyrie"), true);
+    assert.equal(isEdibleItemName("2 cockatrice corpses"), false);
+    const stackedVerbs = buildVerbsForItem("Food", "2 cockatrice corpses", "g");
+    assert.equal(stackedVerbs[0]?.label, "Wield", "Stacked cockatrice corpses must offer Wield, never Eat");
+    const safeStacked = selectSafeMultiMenuIds(
+      [
+        { id: 1, text: "2 cockatrice corpses" },
+        { id: 2, text: "a food ration" },
+      ],
+      false,
+    );
+    assert.deepEqual(safeStacked.safeIds, [2]);
+    assert.equal(safeStacked.skippedHazardous, 1);
+
+    // Unpaid container contents + greased/erosion before +N + word-boundary log/death classification
+    const unpaidBag = parseItemDescription("a sack (contents, 150 zorkmids)");
+    assert.equal(unpaidBag.unpaid, true);
+    assert.equal(unpaidBag.price, 150);
+    const greasedArmor = parseItemDescription("a blessed greased +2 silver dragon scale mail (being worn)");
+    assert.equal(greasedArmor.enchant, "+2");
+    assert.equal(classifyLogCategory("You see here a white potion."), "loot");
+    assert.notEqual(classifyLogCategory("Your armor is rusting."), "combat");
+    assert.equal(extractDeathCause(["The soldier misses!", "You quit."]), "You quit.");
+
+    // Unidentified lamp + altar single Pray + headerless plural/priority categories
+    assert.equal(findLightSourceSlot([{ slot: "c", text: "a lamp" }])?.slot, "c");
+    const altarCell = { x: 10, y: 10, fgTile: FLOOR_ID, bgTile: FLOOR_ID, ttyChar: 95, color: 7, mgFlags: 0, seen: true, visible: true };
+    const heroAltar = buildTileContextActions(altarCell, 10, 10, fakeMeta, 19 /* ALTAR */, 0);
+    assert.equal(heroAltar.actions.filter((a) => a.extcmd === "pray").length, 1, "Altar hero menu must not duplicate Pray");
+    assert.equal(classifyItemCategory("", "2 ruby potions"), "Potions");
+    assert.equal(classifyItemCategory("", "a scroll of mail"), "Scrolls");
+    assert.equal(classifyItemCategory("", "a pick-axe"), "Tools");
+    assert.equal(classifyItemCategory("", "a meat ring"), "Food");
+
+    // Locked door (credit card/lock pick/knock) & chest (key) clearing + tactical 1-step touch walk near hostiles
+    assert.ok(mainSrc.includes("succeed in picking the lock"), "Credit card/lock pick must clear knownLockedDoors");
+    assert.ok(mainSrc.includes("the door unlocks"), "Wand of opening/knock must clear knownLockedDoors");
+    assert.ok(mainSrc.includes("unlock it|pick its lock"), "floor_unlock_box ynAuto must match lock pick prompt");
+    assert.ok(mainSrc.includes("takeSingleTacticalStep"), "Tapping a corridor tile near hostiles must take 1 tactical step");
+  }
 });
