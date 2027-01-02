@@ -1,4 +1,4 @@
-import { ALTAR_FLAG, LADDER_FLAG, MG_FLAGS, TERRAIN_TYP, WEB_TILE_NONE } from "../engine/protocol";
+import { ALTAR_FLAG, LADDER_FLAG, MG_FLAGS, TERRAIN_TYP, WEB_REQ, WEB_TILE_NONE } from "../engine/protocol";
 import type { MapCell } from "../engine/session";
 import { deltaToDirKey, isCellHostile, isCellMonster } from "../engine/pathfinding";
 import type { AtlasMeta } from "../render/webgl2";
@@ -93,7 +93,18 @@ export interface ContextAction {
   hint?: string;
   primary?: boolean;
   /** Either a raw key sequence, an extended command name, or a special client macro */
-  kind: "keys" | "extcmd" | "walk" | "walk_then_dir" | "auto_explore" | "goto_feature" | "rest" | "search_burst" | "open_inv" | "help";
+  kind:
+    | "keys"
+    | "extcmd"
+    | "walk"
+    | "walk_then_dir"
+    | "auto_explore"
+    | "goto_feature"
+    | "rest"
+    | "search_burst"
+    | "write_elbereth"
+    | "open_inv"
+    | "help";
   keys?: string;
   extcmd?: string;
   dirKey?: string;
@@ -116,6 +127,72 @@ export interface TileContextMenuModel {
 export interface UnlockToolMatch {
   slot: string;
   name: string;
+}
+
+const NON_ENGRAVABLE_TERRAIN = new Set<number>([
+  TERRAIN_TYP.POOL,
+  TERRAIN_TYP.MOAT,
+  TERRAIN_TYP.WATER,
+  TERRAIN_TYP.LAVAPOOL,
+  TERRAIN_TYP.LAVAWALL,
+  TERRAIN_TYP.ICE,
+]);
+
+/**
+ * Return true when the hero is in danger (HP <= 35% with a hostile nearby)
+ * and standing on solid ground where quick dust Elbereth can be engraved.
+ */
+export function canOfferQuickElbereth(opts: {
+  hp: number;
+  hpMax: number;
+  levitating: boolean;
+  terrainTyp: number;
+  hasNearbyHostile: boolean;
+}): boolean {
+  if (opts.levitating || !opts.hasNearbyHostile) return false;
+  if (opts.hpMax <= 0 || opts.hp <= 0 || opts.hp / opts.hpMax > 0.35) return false;
+  if (NON_ENGRAVABLE_TERRAIN.has(opts.terrainTyp)) return false;
+  return true;
+}
+
+export interface ElberethAutoStep {
+  kind: "key" | "line" | "menu_accel";
+  value: string;
+  done: boolean;
+}
+
+/**
+ * Resolve each sequential prompt emitted by NetHack 5.0.1's `E` (engrave) flow
+ * for the one-click "Write Elbereth" shortcut. Returns null on any unexpected
+ * prompt so the macro cancels safely without answering unrelated questions.
+ */
+export function resolveElberethPromptAutoResponse(
+  reqType: number,
+  promptText: string
+): ElberethAutoStep | null {
+  const txt = (promptText || "").trim();
+  if (reqType === WEB_REQ.SELECT_MENU) {
+    if (/what do you want to write with/i.test(txt)) {
+      return { kind: "menu_accel", value: "-", done: false };
+    }
+    return null;
+  }
+  if (reqType === WEB_REQ.YN) {
+    if (/what do you want to write with/i.test(txt)) {
+      return { kind: "key", value: "-", done: false };
+    }
+    if (/add to the current engraving/i.test(txt)) {
+      return { kind: "key", value: "n", done: false };
+    }
+    return null;
+  }
+  if (reqType === WEB_REQ.GETLIN) {
+    if (/what do you want to (?:write|engrave)/i.test(txt)) {
+      return { kind: "line", value: "Elbereth", done: true };
+    }
+    return null;
+  }
+  return null;
 }
 
 /**

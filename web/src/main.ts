@@ -61,12 +61,20 @@ import {
 } from "./replay/exporter";
 import type { ReplayPacingMode } from "./replay/types";
 import {
+  buildCoopVisibleSnapshot,
+  CoopBridgeClient,
+  type CoopMode,
+  type CoopSuggestion,
+} from "./ui/coopClient";
+import {
   buildInventoryQuickUseYnAuto,
   buildTileContextActions,
+  canOfferQuickElbereth,
   classifyFloorContainers,
   computeFloorBarPosition,
   describeAltar,
   resolveAltarFloorActionMode,
+  resolveElberethPromptAutoResponse,
   filterPickableFloorItems,
   findAdjacentDisarmableTrap,
   findAdjacentKnownLockedDoor,
@@ -232,6 +240,16 @@ const floorBarEl = document.getElementById("floor-bar")!;
 const dlvlBadgeEl = document.getElementById("dlvl-badge")!;
 const mobileDlvlBadgeEl = document.getElementById("mobile-dlvl-badge");
 const btnMobileAtlasEl = document.getElementById("btn-mobile-atlas");
+const coopHudEl = document.getElementById("coop-hud");
+const coopDotEl = document.getElementById("coop-dot");
+const coopLabelEl = document.getElementById("coop-label");
+const coopSuggestionEl = document.getElementById("coop-suggestion");
+const coopSugTitleEl = document.getElementById("coop-sug-title");
+const coopSugKeysEl = document.getElementById("coop-sug-keys");
+const coopSugReasonEl = document.getElementById("coop-sug-reason");
+const btnCoopAcceptEl = document.getElementById("btn-coop-accept") as HTMLButtonElement | null;
+const btnCoopDismissEl = document.getElementById("btn-coop-dismiss") as HTMLButtonElement | null;
+const btnCoopOffEl = document.getElementById("btn-coop-off") as HTMLButtonElement | null;
 const heroTitleEl = document.getElementById("hero-title")!;
 const heroSheetEl = document.getElementById("hero-sheet")!;
 const btnHeroSheetEl = document.getElementById("btn-hero-sheet")!;
@@ -304,6 +322,7 @@ const DECK_ACTIONS: ReadonlyArray<{
   { category: "Combat", label: "Kick", action: { id: "kick", label: "Kick", icon: "K", kind: "keys", keys: "\x04" } },
   { category: "Combat", label: "Jump", action: { id: "jump", label: "Jump", icon: "J", kind: "extcmd", extcmd: "jump" } },
   { category: "Combat", label: "Teleport", action: { id: "tele", label: "Teleport", icon: "T", kind: "keys", keys: "\x14" } },
+  { category: "Combat", label: "Write Elbereth (Dust)", action: { id: "write_elbereth", label: "Write Elbereth", icon: "E", kind: "write_elbereth" } },
   { category: "Combat", label: "Turn Undead", action: { id: "turn", label: "Turn Undead", icon: "U", kind: "extcmd", extcmd: "turn" } },
   { category: "Combat", label: "Monster Ability", action: { id: "mabil", label: "Monster Ability", icon: "M", kind: "extcmd", extcmd: "monster" } },
   { category: "Combat", label: "Mount / Ride", action: { id: "ride", label: "Ride", icon: "R", kind: "extcmd", extcmd: "ride" } },
@@ -734,6 +753,7 @@ type QueuedStep =
 let actionQueue: QueuedStep[] = [];
 let pendingExtCmdName: string | null = null;
 let pendingYnAuto: { match: RegExp; key: string; repeat?: boolean } | null = null;
+let pendingElberethMacro = false;
 let queueTimer: number | null = null;
 let hpAtQueueStart = 999;
 let activeSearchBurstDiscovered = false;
@@ -762,6 +782,7 @@ function clearActionQueue(): void {
   actionQueue = [];
   pendingExtCmdName = null;
   pendingYnAuto = null;
+  pendingElberethMacro = false;
   renderer.activePath = [];
   if (queueTimer !== null) {
     window.clearTimeout(queueTimer);
@@ -1282,6 +1303,7 @@ function handlePromptState(req: InputRequest | null): void {
     if (match) {
       actionQueue.shift();
       pendingYnAuto = null;
+      pendingElberethMacro = false;
       session.sendMenuSelection([{ id: match.id, qty: -1 }]);
       return;
     }
@@ -1302,6 +1324,41 @@ function handlePromptState(req: InputRequest | null): void {
     directionPromptActive = true;
     showDirectionPad(req.str0 || "Choose a direction");
     return;
+  }
+
+  // One-click "Write Elbereth" macro auto-responder across SELECT_MENU ('-' fingertip), YN overwrite ('n'), and GETLIN ("Elbereth").
+  if (pendingElberethMacro) {
+    if (req.reqType === WEB_REQ.SELECT_MENU || req.reqType === WEB_REQ.YN || req.reqType === WEB_REQ.GETLIN) {
+      const promptText =
+        req.reqType === WEB_REQ.SELECT_MENU
+          ? session.menus.get(req.arg0)?.prompt || req.str0 || ""
+          : req.str0 || "";
+      const step = resolveElberethPromptAutoResponse(req.reqType, promptText);
+      if (step) {
+        if (step.done) pendingElberethMacro = false;
+        if (step.kind === "menu_accel") {
+          const menu = session.menus.get(req.arg0);
+          const wantedCode = step.value.charCodeAt(0);
+          const match = menu?.items.find(
+            (it) => it.id !== 0 && (it.accel === wantedCode || /fingertip|fingers/i.test(it.text))
+          );
+          if (match) {
+            session.sendMenuSelection([{ id: match.id, qty: -1 }]);
+            return;
+          }
+          pendingElberethMacro = false;
+        } else if (step.kind === "key") {
+          session.sendKey(step.value);
+          return;
+        } else {
+          session.sendLine(step.value);
+          return;
+        }
+      }
+      pendingElberethMacro = false;
+    } else if (req.reqType === WEB_REQ.POSKEY || req.reqType === WEB_REQ.GETCH) {
+      pendingElberethMacro = false;
+    }
   }
 
   // Auto-answer explicit 1-click prompts (e.g. Fountain "Drink" -> 'y', Container "Untrap" -> "Check it for traps?" = 'y',
@@ -1580,6 +1637,17 @@ function executeContextAction(act: ContextAction): void {
       }
     }
     actionQueue.push({ type: "extcmd", name: act.extcmd, thenDir: act.dirKey });
+    pumpActionQueue();
+    return;
+  }
+
+  if (act.kind === "write_elbereth") {
+    if (isHeroLevitating(session.condMask)) {
+      pushSyntheticHeroBubble("You cannot engrave while levitating.", "alert");
+      return;
+    }
+    pendingElberethMacro = true;
+    actionQueue.push({ type: "key", key: "E" });
     pumpActionQueue();
     return;
   }
@@ -2438,6 +2506,147 @@ actionsFilterEl.addEventListener("keydown", (e) => {
 // Core HUD, Minimap, and Modals
 // =========================================================================
 
+let activeCoopSuggestion: CoopSuggestion | null = null;
+let coopRelayActive = false;
+
+function clearCoopSuggestion(): void {
+  activeCoopSuggestion = null;
+  if (coopSuggestionEl) coopSuggestionEl.classList.add("hidden");
+  renderer.hoverPath = [];
+  renderer.aimRay = null;
+}
+
+function interruptCoopOnHumanInput(): void {
+  if (activeCoopSuggestion) {
+    clearCoopSuggestion();
+  }
+  if (coopRelayActive) {
+    coopRelayActive = false;
+    clearActionQueue();
+    if (coopLabelEl && coopClient.mode === "coplay") {
+      coopLabelEl.textContent = "Co-op · Human Control";
+    }
+  }
+}
+
+function renderCoopHud(): void {
+  if (!coopHudEl) return;
+  const active = coopClient.mode !== "off";
+  coopHudEl.classList.toggle("hidden", !active);
+  if (!active) {
+    clearCoopSuggestion();
+    return;
+  }
+  if (coopDotEl) {
+    coopDotEl.classList.toggle("live", coopClient.connected);
+    coopDotEl.title = `${coopClient.lastStatusText} (${coopClient.url})`;
+  }
+  if (coopLabelEl) {
+    coopLabelEl.textContent = coopClient.connected ? "Co-op Live" : "Co-op Waiting";
+    coopLabelEl.title = `${coopClient.lastStatusText} (${coopClient.url})`;
+  }
+  coopHudEl.querySelectorAll<HTMLButtonElement>("button[data-coop-mode]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.coopMode === coopClient.mode);
+  });
+}
+
+function showCoopSuggestion(s: CoopSuggestion): void {
+  activeCoopSuggestion = s;
+  if (coopSugTitleEl) coopSugTitleEl.textContent = s.label;
+  if (coopSugKeysEl) coopSugKeysEl.textContent = s.keys ? `[${s.keys}]` : "";
+  if (coopSugReasonEl) {
+    coopSugReasonEl.textContent = s.reason || "";
+    coopSugReasonEl.classList.toggle("hidden", !s.reason);
+  }
+  if (btnCoopAcceptEl) {
+    btnCoopAcceptEl.classList.toggle("hidden", !s.keys);
+  }
+  if (s.path && s.path.length > 0) {
+    renderer.hoverPath = s.path;
+  }
+  if (s.target) {
+    const dx = Math.sign(s.target.x - session.heroX);
+    const dy = Math.sign(s.target.y - session.heroY);
+    if (dx !== 0 || dy !== 0) {
+      renderer.aimRay = traceLineOfFire(
+        session.cells,
+        session.heroX,
+        session.heroY,
+        dx,
+        dy,
+        renderer.getAtlasMeta(),
+        { monsters: session.monsters.values() }
+      );
+    }
+  }
+  if (coopSuggestionEl) coopSuggestionEl.classList.remove("hidden");
+}
+
+const coopClient = new CoopBridgeClient({
+  getSnapshot: () => buildCoopVisibleSnapshot(session, activeHeroName, renderer.getAtlasMeta()),
+  onStatusChange: () => renderCoopHud(),
+  onSuggestion: (s) => showCoopSuggestion(s),
+  onExecuteKeys: (keys, reason) => {
+    clearCoopSuggestion();
+    if (!session.running || !keys) return;
+    coopRelayActive = true;
+    if (coopLabelEl) {
+      coopLabelEl.textContent = reason ? `AI: ${reason.slice(0, 26)}` : "Co-op · AI Acting";
+    }
+    for (const ch of keys) {
+      actionQueue.push({ type: "key", key: ch });
+    }
+    pumpActionQueue();
+  },
+  onRespondPrompt: (answer, cancel) => {
+    const req = session.currentReq;
+    if (!req) return;
+    if (cancel) {
+      session.sendKey("\x1b");
+      return;
+    }
+    if (req.reqType === WEB_REQ.GETLIN) {
+      session.sendLine(answer ?? "");
+    } else if (req.reqType === WEB_REQ.YN || req.reqType === WEB_REQ.GETCH) {
+      session.sendKey((answer ?? "n")[0] || "n");
+    } else if (req.reqType === WEB_REQ.WAIT_DISPLAY) {
+      session.sendKey(" ");
+    } else if (req.reqType === WEB_REQ.SELECT_MENU) {
+      const ch = (answer ?? "")[0];
+      const menu = session.menus.get(req.arg0);
+      const match = ch ? menu?.items.find((it) => it.id !== 0 && it.accel === ch.charCodeAt(0)) : undefined;
+      if (match) session.sendMenuSelection([{ id: match.id, qty: -1 }]);
+      else session.sendMenuCancel();
+    }
+  },
+});
+
+if (coopHudEl) {
+  coopHudEl.querySelectorAll<HTMLButtonElement>("button[data-coop-mode]").forEach((btn) => {
+    btn.onclick = () => {
+      const m = btn.dataset.coopMode as CoopMode | undefined;
+      if (m) coopClient.setMode(m);
+    };
+  });
+}
+if (btnCoopOffEl) {
+  btnCoopOffEl.onclick = () => coopClient.setMode("off");
+}
+if (btnCoopDismissEl) {
+  btnCoopDismissEl.onclick = () => clearCoopSuggestion();
+}
+if (btnCoopAcceptEl) {
+  btnCoopAcceptEl.onclick = () => {
+    const s = activeCoopSuggestion;
+    clearCoopSuggestion();
+    if (!s || !s.keys || !session.running) return;
+    for (const ch of s.keys) {
+      actionQueue.push({ type: "key", key: ch });
+    }
+    pumpActionQueue();
+  };
+}
+
 function isHeroEngulfed(meta: ReturnType<typeof renderer.getAtlasMeta>): boolean {
   if (!meta) return false;
   const check = (x: number, y: number): boolean => {
@@ -2920,6 +3129,25 @@ function renderFloorContextBar(): void {
     });
   }
 
+  // 8c. Low-HP Emergency "Write Elbereth" shortcut when a hostile monster is nearby
+  const [curHpForBar, maxHpForBar] = session.getHP();
+  if (
+    canOfferQuickElbereth({
+      hp: curHpForBar,
+      hpMax: maxHpForBar,
+      levitating,
+      terrainTyp: ttyp,
+      hasNearbyHostile: hasNearbyHostile(5),
+    })
+  ) {
+    if (!featureLabel) featureLabel = "Low HP";
+    featureButtons.push({
+      label: "Write Elbereth",
+      primary: featureButtons.length === 0,
+      act: { id: "quick_elbereth", label: "Write Elbereth", icon: "E", kind: "write_elbereth" },
+    });
+  }
+
   if (levitating && featureButtons.length === 0 && items.length === 0) {
     floorActionsList = [];
     lastFloorSignature = "";
@@ -3221,14 +3449,6 @@ function renderHud(): void {
   const dlvl = session.getStatusStr(BL_FIELD.LEVELDESC, "Dlvl:1");
   dlvlBadgeEl.textContent = dlvl;
   if (mobileDlvlBadgeEl) mobileDlvlBadgeEl.textContent = dlvl;
-  const lowDlvl = dlvl.toLowerCase();
-  audio.setBiome(
-    /gehennom|valley|orcus|vlad|asmodeus|baalz|juiblex|sanctum/.test(lowDlvl)
-      ? "gehennom"
-      : /mine|soko/.test(lowDlvl)
-      ? "mines"
-      : "main"
-  );
 
   const [rawHp, hpMax] = session.getHP();
   const pendingPromptTitle =
@@ -3310,6 +3530,7 @@ function renderHud(): void {
     renderHeroSheet();
   }
   syncDungeonAtlasState(dlvl);
+  coopClient.pushState();
 }
 
 function syncDungeonAtlasState(dlvl: string): void {
@@ -5880,7 +6101,7 @@ function showSettingsModal(): void {
       { text: "ASCII", id: "btn-mode-ascii", active: renderer.mode === "ascii", onClick: () => setMode("ascii") },
     ]);
 
-    makeRow("Sound & Ambient Audio", "Procedural dungeon sound effects and subtle biome ambience.", [
+    makeRow("Sound Effects", "Procedural dungeon sound effects for steps, combat, doors, and items.", [
       { text: "On", id: "btn-sfx-on", active: !audio.muted, onClick: () => audio.setMuted(false) },
       { text: "Muted", id: "btn-sfx-muted", active: audio.muted, onClick: () => audio.setMuted(true) },
     ]);
@@ -5914,6 +6135,26 @@ function showSettingsModal(): void {
         },
       ]
     );
+
+    makeRow(
+      "AI Co-op Bridge",
+      `Share this live tab with an MCP agent (task mcp:coop). Status: ${coopClient.lastStatusText}.`,
+      [
+        { text: "Off", id: "btn-coop-mode-off", active: coopClient.mode === "off", onClick: () => coopClient.setMode("off") },
+        { text: "Observe", id: "btn-coop-mode-observe", active: coopClient.mode === "observe", onClick: () => coopClient.setMode("observe") },
+        { text: "Suggest", id: "btn-coop-mode-suggest", active: coopClient.mode === "suggest", onClick: () => coopClient.setMode("suggest") },
+        { text: "Co-Play", id: "btn-coop-mode-coplay", active: coopClient.mode === "coplay", onClick: () => coopClient.setMode("coplay") },
+      ]
+    );
+    const coopUrlInput = document.createElement("input");
+    coopUrlInput.id = "coop-ws-url-input";
+    coopUrlInput.className = "settings-coop-url";
+    coopUrlInput.type = "text";
+    coopUrlInput.value = coopClient.url;
+    coopUrlInput.placeholder = "ws://127.0.0.1:4176/coop";
+    coopUrlInput.title = "Localhost WebSocket URL served by agent/coop-mcp-server.mjs";
+    coopUrlInput.onchange = () => coopClient.setUrl(coopUrlInput.value);
+    list.lastElementChild?.querySelector(".settings-meta")?.appendChild(coopUrlInput);
 
     el.appendChild(list);
 
@@ -6437,6 +6678,9 @@ let lastUnboundKeyBubbleAt = 0;
 
 window.addEventListener("keydown", (e) => {
   const inInput = (e.target as HTMLElement)?.tagName === "INPUT";
+  if (!inInput) {
+    interruptCoopOnHumanInput();
+  }
   if (inInput) {
     if (isImeComposingCommit(e)) return;
     // Allow Escape / Tab / Arrow cycling inside standalone UI modals (Start, Dungeon Atlas Stash Search, etc.)
@@ -7262,6 +7506,7 @@ glCanvas.addEventListener("mouseleave", () => {
 });
 
 glCanvas.addEventListener("click", (e) => {
+  interruptCoopOnHumanInput();
   hideTileTooltip();
   const t = renderer.screenToTile(e.clientX, e.clientY);
   handleSmartTileClick(t.x, t.y);
@@ -7272,16 +7517,6 @@ glCanvas.addEventListener("contextmenu", (e) => {
   hideTileTooltip();
   handleContextTileRequest(e.clientX, e.clientY);
 });
-
-glCanvas.addEventListener(
-  "wheel",
-  (e) => {
-    e.preventDefault();
-    if (e.deltaY < 0) stepZoom(1);
-    else stepZoom(-1);
-  },
-  { passive: false }
-);
 
 // Mobile Touch Support: Tap, 320 ms Long-Press Context Bubble, and Pinch-to-Zoom!
 let longPressTimer: number | null = null;

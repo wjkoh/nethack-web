@@ -57,8 +57,13 @@ tasks:
     cmds:
       - NETHACK_SPECTATOR_PORT=4175 node agent/mcp-server.mjs
 
+  mcp:coop:
+    desc: Run the Browser-Attached Human + AI Co-op MCP stdio server on ws://127.0.0.1:4176/coop
+    cmds:
+      - NETHACK_COOP_PORT=4176 node agent/coop-mcp-server.mjs
+
   test:
-    desc: Run catalog verification, protocol/UX unit tests, WASM integration, MCP stdio, and Live AI Spectator E2E tests
+    desc: Run catalog verification, protocol/UX unit tests, WASM integration, MCP stdio, Spectator, and Co-op Bridge E2E tests
     cmds:
       - python3 scripts/audit_upstream.py --check
       - node engine/test/protocol.test.mjs
@@ -66,6 +71,7 @@ tasks:
       - node engine/test/integration.mjs
       - node agent/test/mcp.test.mjs
       - node agent/test/spectator.test.mjs
+      - node agent/test/coop.test.mjs
 
   fmt:
     desc: Format project scripts, configuration, and TypeScript sources

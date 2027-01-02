@@ -68,6 +68,31 @@
         <button id="btn-mobile-atlas" title="Dungeon Branch Atlas & Stash Search">Atlas</button>
       </div>
 
+      <!-- Opt-in Human + AI Co-op Bridge HUD pill & suggestion card (hidden when Co-op is Off) -->
+      <div id="coop-hud" class="hidden" aria-label="AI Co-op Bridge">
+        <div id="coop-pill" class="hud-card">
+          <span id="coop-dot" class="coop-dot"></span>
+          <span id="coop-label">Co-op</span>
+          <div class="coop-modes" role="group" aria-label="Co-op Permission Mode">
+            <button data-coop-mode="observe" title="Read-only tactical advisor">Observe</button>
+            <button data-coop-mode="suggest" title="AI highlights routes/actions for you to Accept or Dismiss">Suggest</button>
+            <button data-coop-mode="coplay" title="Shared relay; any keypress or click immediately returns control to you">Co-Play</button>
+          </div>
+          <button id="btn-coop-off" class="coop-close" title="Disconnect AI Co-op Bridge">x</button>
+        </div>
+        <div id="coop-suggestion" class="hud-card hidden">
+          <div class="coop-sug-head">
+            <strong id="coop-sug-title">AI Suggestion</strong>
+            <span id="coop-sug-keys" class="coop-sug-keys"></span>
+          </div>
+          <div id="coop-sug-reason" class="coop-sug-reason"></div>
+          <div class="coop-sug-actions">
+            <button id="btn-coop-accept" class="active">Accept</button>
+            <button id="btn-coop-dismiss">Dismiss</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Hover tooltip -->
       <div id="tile-tooltip" class="hidden"></div>
 

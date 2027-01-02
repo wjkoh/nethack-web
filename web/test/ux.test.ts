@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import nodePath from "node:path";
-import { ALTAR_FLAG, BL_FIELD, LADDER_FLAG, MG_FLAGS, TERRAIN_TYP, WEB_MON, WEB_OP, WEB_TILE_NONE } from "../src/engine/protocol.ts";
+import { ALTAR_FLAG, BL_FIELD, LADDER_FLAG, MG_FLAGS, TERRAIN_TYP, WEB_MON, WEB_OP, WEB_REQ, WEB_TILE_NONE } from "../src/engine/protocol.ts";
+import { buildCoopVisibleSnapshot, canCoopExecute, canCoopSuggest } from "../src/ui/coopClient.ts";
 import { buildDirectorTimeline, classifyReplayBeat } from "../src/replay/director.ts";
 import { computeExportVideoSize } from "../src/replay/exporter.ts";
 import { Mp4VideoMuxer, buildAvcC, splitAnnexBNalus } from "../src/replay/mp4Muxer.ts";
@@ -49,11 +50,13 @@ import {
 import {
   buildInventoryQuickUseYnAuto,
   buildTileContextActions,
+  canOfferQuickElbereth,
   classifyFloorContainers,
   computeFloorBarPosition,
   describeAltar,
   isCrossAlignedAltar,
   resolveAltarFloorActionMode,
+  resolveElberethPromptAutoResponse,
   filterPickableFloorItems,
   findAdjacentDisarmableTrap,
   findAdjacentKnownLockedDoor,
@@ -4515,6 +4518,92 @@ assert.ok(
   assert.ok(mainSrc.includes("if (window.innerWidth < 640)") && mainSrc.includes('msgPanelEl.classList.add("hidden")'), "Event Chronicle must default collapsed on portrait phones below 640px");
   assert.ok(mainSrc.includes("window.innerWidth < 768 ? 2 :"), "Threat strip must cap to 2 cards on mobile portrait widths");
   assert.ok(css.includes("#threat-strip {\n    top: 46px;"), "Mobile threat strip must dock directly beneath #mobile-top-right");
+}
+
+// 203. Ambient oscillator drone removed from audio.ts and bare scroll-wheel zoom removed from glCanvas
+{
+  const audioSrc = fs.readFileSync(nodePath.resolve("web/src/render/audio.ts"), "utf8");
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(!audioSrc.includes("ensureAmbience") && !audioSrc.includes("ambOscA"), "Continuous ambient oscillator drone must be removed");
+  assert.ok(audioSrc.includes("playStep(") && audioSrc.includes("playHit("), "Procedural SFX must remain intact");
+  assert.ok(mainSrc.includes('makeRow("Sound Effects"'), "Settings modal must label audio row as Sound Effects");
+  assert.ok(!mainSrc.includes('glCanvas.addEventListener(\n  "wheel"'), "Bare scroll-wheel zoom listener must be removed from glCanvas");
+}
+
+// 204. One-click Write Elbereth shortcut (command palette + low-HP context bar + prompt macro auto-responder)
+{
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(mainSrc.includes('label: "Write Elbereth (Dust)"') && mainSrc.includes('kind: "write_elbereth"'), "Actions palette must expose Write Elbereth (Dust)");
+  assert.equal(canOfferQuickElbereth({ hp: 10, hpMax: 40, levitating: false, terrainTyp: 25, hasNearbyHostile: true }), true);
+  assert.equal(canOfferQuickElbereth({ hp: 35, hpMax: 40, levitating: false, terrainTyp: 25, hasNearbyHostile: true }), false);
+  assert.equal(canOfferQuickElbereth({ hp: 10, hpMax: 40, levitating: true, terrainTyp: 25, hasNearbyHostile: true }), false);
+  assert.equal(canOfferQuickElbereth({ hp: 10, hpMax: 40, levitating: false, terrainTyp: TERRAIN_TYP.POOL, hasNearbyHostile: true }), false);
+  assert.equal(canOfferQuickElbereth({ hp: 10, hpMax: 40, levitating: false, terrainTyp: 25, hasNearbyHostile: false }), false);
+
+  assert.deepEqual(
+    resolveElberethPromptAutoResponse(WEB_REQ.SELECT_MENU, "What do you want to write with?"),
+    { kind: "menu_accel", value: "-", done: false }
+  );
+  assert.deepEqual(
+    resolveElberethPromptAutoResponse(WEB_REQ.YN, "What do you want to write with? [- abc...?*]"),
+    { kind: "key", value: "-", done: false }
+  );
+  assert.deepEqual(
+    resolveElberethPromptAutoResponse(WEB_REQ.YN, "Do you want to add to the current engraving? [ynq] (y)"),
+    { kind: "key", value: "n", done: false }
+  );
+  assert.deepEqual(
+    resolveElberethPromptAutoResponse(WEB_REQ.GETLIN, "What do you want to write in the dust here?"),
+    { kind: "line", value: "Elbereth", done: true }
+  );
+  assert.equal(resolveElberethPromptAutoResponse(WEB_REQ.YN, "Really attack the watchman? [yn]"), null);
+}
+
+// 205. Browser-attached Human + AI Co-op MCP client permissions and fair-play visible-only snapshot
+{
+  assert.equal(canCoopSuggest("off"), false);
+  assert.equal(canCoopSuggest("observe"), false);
+  assert.equal(canCoopSuggest("suggest"), true);
+  assert.equal(canCoopSuggest("coplay"), true);
+  assert.equal(canCoopExecute("off"), false);
+  assert.equal(canCoopExecute("observe"), false);
+  assert.equal(canCoopExecute("suggest"), false);
+  assert.equal(canCoopExecute("coplay"), true);
+
+  const sess = new NetHackBrowserSession();
+  sess.heroX = 5;
+  sess.heroY = 5;
+  sess.status.set(BL_FIELD.LEVELDESC, "Dlvl:4");
+  sess.status.set(BL_FIELD.HP, "22");
+  sess.status.set(BL_FIELD.HPMAX, "30");
+  // Seen floor tile at (5,5) and (6,5), unseen secret monster at (7,5)
+  sess.cells[5 * MAP_COLS + 5] = { x: 5, y: 5, fgTile: 100, bgTile: 1291, ttyChar: 64, color: 15, mgFlags: 0, seen: true, visible: true };
+  sess.cells[5 * MAP_COLS + 6] = { x: 6, y: 5, fgTile: 1291, bgTile: 1291, ttyChar: 46, color: 7, mgFlags: 0, seen: true, visible: true };
+  sess.cells[5 * MAP_COLS + 7] = { x: 7, y: 5, fgTile: 50, bgTile: 1291, ttyChar: 68, color: 9, mgFlags: 0, seen: false, visible: false };
+  const snap = buildCoopVisibleSnapshot(sess, "Astrid", null);
+  assert.equal(snap.hero.dlvl, "Dlvl:4");
+  assert.equal(snap.hero.hp, 22);
+  assert.ok(snap.ascii_map.includes("@."), "Seen cells must appear in Co-op visible snapshot");
+  assert.ok(!snap.ascii_map.includes("D"), "Unseen cells must never leak into Co-op visible snapshot");
+
+  const html = fs.readFileSync(nodePath.resolve("web/index.html"), "utf8");
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(html.includes('id="coop-hud"') && html.includes('id="coop-suggestion"'), "Co-op HUD pill and suggestion card must exist");
+  assert.ok(mainSrc.includes('makeRow(\n      "AI Co-op Bridge"'), "Settings modal must expose AI Co-op Bridge controls");
+}
+
+// 206. Sanitized QA playthrough harness scripts committed and free of hardcoded personal paths
+{
+  for (const rel of [
+    "scripts/qa/nh_daemon.mjs",
+    "scripts/qa/nh_cli.py",
+    "scripts/qa/render_highlights.mjs",
+    "docs/PLAYTHROUGH-HARNESS.md",
+  ]) {
+    const body = fs.readFileSync(nodePath.resolve(rel), "utf8");
+    assert.ok(body.length > 200, `${rel} must be non-empty`);
+    assert.ok(!body.includes("/Users/wjkoh/.gemini"), `${rel} must not contain local scratch paths`);
+  }
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

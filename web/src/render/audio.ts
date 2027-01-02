@@ -1,19 +1,12 @@
 /**
- * Layered procedural Web Audio tactical SFX & subtle biome ambient soundscape.
+ * Layered procedural Web Audio tactical SFX.
  * Zero external audio assets required; all effects synthesize cleanly in real time.
  */
-
-export type DungeonBiome = "main" | "mines" | "gehennom";
 
 export class DungeonAudio {
   private ctx: AudioContext | null = null;
   private noiseBuf: AudioBuffer | null = null;
-  private ambGain: GainNode | null = null;
-  private ambOscA: OscillatorNode | null = null;
-  private ambOscB: OscillatorNode | null = null;
-  private currentBiome: DungeonBiome = "main";
   public muted = false;
-  public ambience = true;
 
   private ensureCtx(): AudioContext | null {
     if (this.muted) return null;
@@ -40,50 +33,6 @@ export class DungeonAudio {
 
   public setMuted(m: boolean): void {
     this.muted = m;
-    if (this.ambGain && this.ctx) {
-      this.ambGain.gain.setTargetAtTime(m || !this.ambience ? 0.0001 : 0.016, this.ctx.currentTime, 0.12);
-    }
-  }
-
-  public setBiome(biome: DungeonBiome): void {
-    this.currentBiome = biome;
-    if (!this.ambOscA || !this.ambOscB || !this.ctx) return;
-    const freqs: Record<DungeonBiome, [number, number]> = {
-      main: [65.41, 98.0],     // C2 + G2 cool stone resonance
-      mines: [73.42, 110.0],   // D2 + A2 warm cavernous rumble
-      gehennom: [61.74, 87.31], // B1 + F2 dark tritone ember hum
-    };
-    const [f1, f2] = freqs[biome];
-    this.ambOscA.frequency.setTargetAtTime(f1, this.ctx.currentTime, 0.6);
-    this.ambOscB.frequency.setTargetAtTime(f2, this.ctx.currentTime, 0.6);
-  }
-
-  public ensureAmbience(): void {
-    if (this.muted || !this.ambience || this.ambOscA) return;
-    const ctx = this.ensureCtx();
-    if (!ctx) return;
-    const filter = ctx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.value = 180;
-
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.016, ctx.currentTime + 1.2);
-
-    const oscA = ctx.createOscillator();
-    const oscB = ctx.createOscillator();
-    oscA.type = "sine";
-    oscB.type = "triangle";
-    oscA.connect(filter);
-    oscB.connect(filter);
-    filter.connect(gain).connect(ctx.destination);
-    oscA.start();
-    oscB.start();
-
-    this.ambGain = gain;
-    this.ambOscA = oscA;
-    this.ambOscB = oscB;
-    this.setBiome(this.currentBiome);
   }
 
   private playNoise(
@@ -112,7 +61,6 @@ export class DungeonAudio {
   public playStep(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
-    this.ensureAmbience();
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
