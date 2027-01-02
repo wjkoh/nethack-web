@@ -11,6 +11,7 @@ import type { DungeonAudio } from "../../render/audio";
 import type { RenderMode, WebGL2DungeonRenderer } from "../../render/webgl2";
 import type { ReplayRecorder } from "../../replay/recorder";
 import type { CoopMode } from "../coopClient";
+import { createGlobeSvgIcon } from "../domHelpers";
 
 export interface CoopClientLike {
   readonly mode: CoopMode;
@@ -75,15 +76,17 @@ export function openSettingsModal(deps: SettingsModalDeps): void {
     const makeRow = (
       label: string,
       desc: string,
-      buttons: Array<{ text: string; active: boolean; id?: string; navigates?: boolean; onClick: () => void }>
+      buttons: Array<{ text: string; active: boolean; id?: string; navigates?: boolean; onClick: () => void }>,
+      icon?: SVGSVGElement
     ) => {
       const row = document.createElement("div");
       row.className = "settings-row";
       const meta = document.createElement("div");
       meta.className = "settings-meta";
       const l = document.createElement("div");
-      l.className = "settings-label";
-      l.textContent = label;
+      l.className = icon ? "settings-label settings-label-with-icon" : "settings-label";
+      if (icon) l.appendChild(icon);
+      l.appendChild(document.createTextNode(label));
       const d = document.createElement("div");
       d.className = "settings-desc";
       d.textContent = desc;
@@ -118,7 +121,8 @@ export function openSettingsModal(deps: SettingsModalDeps): void {
         onClick: () => {
           void setLocale(loc.code).then(() => renderBody(el));
         },
-      }))
+      })),
+      createGlobeSvgIcon()
     );
 
     const controlMode = getControlMode();

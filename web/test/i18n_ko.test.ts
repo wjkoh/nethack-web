@@ -1344,5 +1344,12 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
       routerSrc.includes('import("./locales/ko/index")'),
       "i18n/index.ts must lazy-load Korean pack via dynamic import()",
     );
+
+    // Dock globe language switcher sits directly beside #btn-settings for language-agnostic recovery
+    const indexHtmlSrc = fs.readFileSync(nodePath.resolve("web/index.html"), "utf8");
+    const settingsBtnIdx = indexHtmlSrc.indexOf('id="btn-settings"');
+    const langBtnIdx = indexHtmlSrc.indexOf('id="btn-lang"');
+    assert.ok(settingsBtnIdx > 0 && langBtnIdx > settingsBtnIdx, "#btn-lang must appear right after #btn-settings");
+    assert.ok(indexHtmlSrc.includes('id="dock-lang-menu"'), "#dock-lang-menu popover must exist in index.html");
   }
 });

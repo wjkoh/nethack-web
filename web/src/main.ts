@@ -66,10 +66,12 @@ import {
   formatDisplayTerrain,
   formatDisplayThreatProfile,
   getLocale,
+  getSupportedLocales,
   initLocale,
   isLocalized,
   localizeGetlinAssist,
   onLocaleChange,
+  setLocale,
   t,
   tf,
   tActionLabel,
@@ -3902,6 +3904,7 @@ function renderMinimap(): void {
 let modalReturnFocusEl: HTMLElement | null = null;
 
 function showModal(contentFn: (el: HTMLElement) => void, frameless = false): void {
+  closeDockLangMenu();
   if (modalBackdropEl.classList.contains("hidden")) {
     const active = document.activeElement;
     modalReturnFocusEl = active instanceof HTMLElement && !modalBackdropEl.contains(active) ? active : null;
@@ -5324,6 +5327,10 @@ function applyStaticLocaleChrome(): void {
   }
   setAttr("#btn-save", "title", t("chrome.save_tip", "Save & Export (.nhsav)"));
   setAttr("#btn-settings", "title", t("chrome.settings_tip", "Display, Controls, Audio & Touch Settings"));
+  const langLabel = t("start.lang_aria", "Language");
+  setAttr("#btn-lang", "aria-label", langLabel);
+  setAttr("#btn-lang", "title", langLabel);
+  setAttr("#dock-lang-menu", "aria-label", langLabel);
   applyControlMode(controlMode);
 
   if (!session.running) {
@@ -5390,6 +5397,76 @@ function showReplayModal(returnTo?: () => void): void {
       },
       returnTo,
     );
+  });
+}
+
+const btnLangEl = document.getElementById("btn-lang") as HTMLButtonElement | null;
+const dockLangMenuEl = document.getElementById("dock-lang-menu") as HTMLDivElement | null;
+
+function closeDockLangMenu(): void {
+  if (!dockLangMenuEl || !btnLangEl) return;
+  dockLangMenuEl.classList.add("hidden");
+  btnLangEl.setAttribute("aria-expanded", "false");
+  btnLangEl.classList.remove("open");
+}
+
+function openDockLangMenu(): void {
+  if (!dockLangMenuEl || !btnLangEl) return;
+  const curCode = getLocale();
+  dockLangMenuEl.replaceChildren();
+  for (const loc of getSupportedLocales()) {
+    const isCurrent = loc.code === curCode;
+    const item = document.createElement("button");
+    item.type = "button";
+    item.id = `btn-dock-lang-${loc.code}`;
+    item.className = isCurrent ? "lang-dropdown-item active" : "lang-dropdown-item";
+    item.setAttribute("role", "menuitemradio");
+    item.setAttribute("aria-checked", String(isCurrent));
+    item.setAttribute("lang", loc.bcp47);
+    item.append(
+      makeEl("span", undefined, loc.nativeLabel),
+      makeEl("span", "lang-dropdown-check", isCurrent ? "✓" : ""),
+    );
+    item.onclick = (ev) => {
+      ev.stopPropagation();
+      closeDockLangMenu();
+      if (loc.code !== getLocale()) {
+        void setLocale(loc.code);
+      }
+    };
+    dockLangMenuEl.appendChild(item);
+  }
+  const rect = btnLangEl.getBoundingClientRect();
+  dockLangMenuEl.style.right = `${Math.max(8, Math.round(window.innerWidth - rect.right))}px`;
+  dockLangMenuEl.style.bottom = `${Math.max(8, Math.round(window.innerHeight - rect.top + 6))}px`;
+  dockLangMenuEl.classList.remove("hidden");
+  btnLangEl.setAttribute("aria-expanded", "true");
+  btnLangEl.classList.add("open");
+}
+
+if (btnLangEl && dockLangMenuEl) {
+  btnLangEl.onclick = (ev) => {
+    ev.stopPropagation();
+    if (dockLangMenuEl.classList.contains("hidden")) {
+      openDockLangMenu();
+    } else {
+      closeDockLangMenu();
+    }
+  };
+  document.addEventListener("click", (ev) => {
+    if (dockLangMenuEl.classList.contains("hidden")) return;
+    const target = ev.target as Node | null;
+    if (target && (dockLangMenuEl.contains(target) || btnLangEl.contains(target))) return;
+    closeDockLangMenu();
+  });
+  window.addEventListener("resize", () => closeDockLangMenu());
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !dockLangMenuEl.classList.contains("hidden")) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeDockLangMenu();
+      btnLangEl.focus();
+    }
   });
 }
 

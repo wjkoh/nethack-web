@@ -12,7 +12,7 @@ import {
 } from "../../i18n/index";
 import type { AtlasMeta, WebGL2DungeonRenderer } from "../../render/webgl2";
 import type { ReplayRecorder } from "../../replay/recorder";
-import { makeEl, type HallOfFameEntry } from "../domHelpers";
+import { createChevronSvgIcon, createGlobeSvgIcon, makeEl, type HallOfFameEntry } from "../domHelpers";
 import { findTileIdByName } from "../tileLookup";
 
 const STARTER_ROLES: ReadonlyArray<{
@@ -64,54 +64,6 @@ export interface StartModalDeps {
   hideModal: () => void;
   showReplayModal: (returnTo?: () => void) => void;
   showHallOfFameModal: (onBack: () => void) => void;
-}
-
-function createGlobeSvgIcon(): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("class", "lang-globe-icon");
-  svg.setAttribute("viewBox", "0 0 16 16");
-  svg.setAttribute("width", "14");
-  svg.setAttribute("height", "14");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "1.4");
-  svg.setAttribute("aria-hidden", "true");
-  const circle = document.createElementNS(ns, "circle");
-  circle.setAttribute("cx", "8");
-  circle.setAttribute("cy", "8");
-  circle.setAttribute("r", "6.2");
-  const ellipse = document.createElementNS(ns, "ellipse");
-  ellipse.setAttribute("cx", "8");
-  ellipse.setAttribute("cy", "8");
-  ellipse.setAttribute("rx", "2.8");
-  ellipse.setAttribute("ry", "6.2");
-  const line = document.createElementNS(ns, "line");
-  line.setAttribute("x1", "1.8");
-  line.setAttribute("y1", "8");
-  line.setAttribute("x2", "14.2");
-  line.setAttribute("y2", "8");
-  svg.append(circle, ellipse, line);
-  return svg;
-}
-
-function createChevronSvgIcon(): SVGSVGElement {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("class", "lang-chevron-icon");
-  svg.setAttribute("viewBox", "0 0 12 12");
-  svg.setAttribute("width", "11");
-  svg.setAttribute("height", "11");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "1.6");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
-  svg.setAttribute("aria-hidden", "true");
-  const poly = document.createElementNS(ns, "polyline");
-  poly.setAttribute("points", "2.5 4.2 6 7.8 9.5 4.2");
-  svg.appendChild(poly);
-  return svg;
 }
 
 export function openStartModal(deps: StartModalDeps, notice?: string): void {

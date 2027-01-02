@@ -1024,6 +1024,21 @@ textarea:focus-visible,
   font-size: 11.5px;
 }
 
+#dock-panel .dock-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 7px;
+  color: #b7c4d8;
+}
+
+#dock-panel .dock-icon-btn:hover,
+#dock-panel .dock-icon-btn.open {
+  color: #f0f4fb;
+  border-color: var(--panel-border-hi);
+  background: #30364a;
+}
+
 button {
   background: #232736;
   color: var(--text-main);
@@ -2717,16 +2732,19 @@ button:disabled {
     right: calc(8px + env(safe-area-inset-right, 0px));
     flex-wrap: nowrap;
     justify-content: space-between;
-    padding: 5px 6px;
-    gap: 4px;
+    padding: 5px 5px;
+    gap: 3px;
     overflow-x: auto;
   }
   #dock-panel button {
-    padding: 9px 10px;
+    padding: 9px 7px;
     min-width: 44px;
     min-height: 44px;
-    font-size: 12px;
+    font-size: 11.5px;
     flex-shrink: 0;
+  }
+  #dock-panel .dock-icon-btn {
+    padding: 0;
   }
   #dock-panel button kbd, #dock-panel .dock-sep, #btn-mode-clean, #btn-mode-ascii, #btn-keys-mode, .keycap, .tab-cycle-btn, .palette-kbd-footer, .dir-hint-chip {
     display: none !important;
@@ -3101,6 +3119,12 @@ body.lang-ko {
   color: #f0f4fb;
 }
 
+.settings-label-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .lang-globe-icon {
   opacity: 0.78;
   flex-shrink: 0;
@@ -3132,6 +3156,12 @@ body.lang-ko {
   gap: 2px;
 }
 
+.lang-dropdown-menu.dock-lang-menu {
+  position: fixed;
+  top: auto;
+  z-index: 45;
+}
+
 .lang-dropdown-item {
   display: flex;
   align-items: center;
@@ -3142,6 +3172,7 @@ body.lang-ko {
   border: none;
   border-radius: 5px;
   background: transparent;
+  box-shadow: none;
   color: #c9d5e8;
   font-size: 12.5px;
   font-weight: 500;
@@ -3155,6 +3186,7 @@ body.lang-ko {
 }
 
 .lang-dropdown-item.active {
+  background: rgba(255, 255, 255, 0.06);
   color: #ffe39e;
   font-weight: 700;
 }

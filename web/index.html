@@ -188,7 +188,15 @@
         <button id="btn-save" type="button" title="Save & Export (.nhsav)">Save</button>
         <span class="dock-sep"></span>
         <button id="btn-settings" type="button" title="Display, Controls, Audio & Touch Settings">Settings</button>
+        <button id="btn-lang" type="button" class="dock-icon-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Language" title="Language">
+          <svg class="lang-globe-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.2"></circle>
+            <ellipse cx="8" cy="8" rx="2.8" ry="6.2"></ellipse>
+            <line x1="1.8" y1="8" x2="14.2" y2="8"></line>
+          </svg>
+        </button>
       </section>
+      <div id="dock-lang-menu" class="lang-dropdown-menu dock-lang-menu hidden" role="menu" aria-label="Language"></div>
 
       <!-- Modal container for role selection, menus, YN, getlin, text -->
       <div id="modal-backdrop" class="hidden" role="dialog" aria-modal="true" aria-label="Game Dialog">
