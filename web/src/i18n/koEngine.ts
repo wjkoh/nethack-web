@@ -1317,7 +1317,7 @@ export function translateEnginePromptKo(raw: string): string {
  * Translate high-frequency NetHack 5.0.1 turn-by-turn engine messages into
  * natural Korean while preserving exact fallback for rare Oracle/lore lines.
  */
-export function translateEngineMessageKo(raw: string): string {
+export function translateEngineMessageKo(raw: string, _depth = 0): string {
   const s = (raw || "").trim().replace(/\s+/g, " ");
   if (!s) return s;
 
@@ -1398,6 +1398,9 @@ export function translateEngineMessageKo(raw: string): string {
     "you're not carrying anything else to be identified.": "더 이상 감정할 물건이 없습니다.",
     "that was a good meal.": "든든하고 맛있는 식사였습니다.",
     "you get zapped!": "전격에 감전되었습니다!",
+    "the zap doesn't shock you!": "전격 저항 덕분에 감전되지 않았습니다!",
+    "the air around you crackles with electricity.": "주변 공기에 전격이 파직거리며 흐릅니다.",
+    "you seem unhurt.": "다행히 다치지 않았습니다.",
     "you get burned!": "화염에 데었습니다!",
     "you are burned!": "화상을 입었습니다!",
     "you get frozen!": "냉기에 얼어붙었습니다!",
@@ -2059,8 +2062,28 @@ export function translateEngineMessageKo(raw: string): string {
   if ((m = s.match(/^Your armor has been removed for the tutorial\.$/i))) {
     return "튜토리얼 진행을 위해 갑옷이 잠시 가방으로 해제되었습니다.";
   }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+zaps you with (?:a |an )?(.+?)!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 당신에게 ${withJosa(translateItemNameKo(m[2]), "을/를")} 발사했습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+(?:is|gets) zapped!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 전격에 감전되었습니다!`;
+  }
+  if ((m = s.match(/^The zap doesn't shock (?:the |a |an )?(.+?)!$/i))) {
+    return `전격이 ${translateMonsterNameKo(m[1])}에게 통하지 않았습니다!`;
+  }
   if ((m = s.match(/^Key "([^"]+)" is not bound in Modern mode\. Press \/ for Actions or \? for Controls\.$/i))) {
     return `모던 모드에서는 "${m[1]}" 키가 지정되지 않았습니다. / 로 행동 메뉴를, ? 로 조작 안내를 여세요.`;
+  }
+
+  // Multi-sentence fallback: translate each sentence independently when NetHack combines two clauses on one line
+  if (_depth === 0) {
+    const parts = s.split(/(?<=[.!?])\s+(?=[A-Z"])/);
+    if (parts.length > 1) {
+      const translated = parts.map((p) => translateEngineMessageKo(p, 1));
+      if (translated.some((t, i) => t !== parts[i])) {
+        return translated.join(" ");
+      }
+    }
   }
 
   return s;

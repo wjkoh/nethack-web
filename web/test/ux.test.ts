@@ -4793,6 +4793,12 @@ assert.ok(
   assert.equal(translateEngineMessageKo("This is an identify scroll."), "감정의 두루마리입니다.");
   assert.equal(translateEngineMessageKo("A map coalesces in your mind!"), "머릿속에 이 층의 지도가 선명하게 떠올랐습니다!");
   assert.equal(translateEngineMessageKo("You get zapped!"), "전격에 감전되었습니다!");
+  assert.equal(
+    translateEngineMessageKo("The grid bug bites! You get zapped!"),
+    "그리드 버그가 당신을 물었습니다! 전격에 감전되었습니다!"
+  );
+  assert.equal(translateEngineMessageKo("The zap doesn't shock you!"), "전격 저항 덕분에 감전되지 않았습니다!");
+  assert.equal(translateEngineMessageKo("The newt is zapped!"), "도롱뇽이 전격에 감전되었습니다!");
   assert.equal(translateEngineMessageKo("You can move again."), "마비가 풀려 다시 움직일 수 있습니다.");
   assert.equal(translateEngineMessageKo("Picked up 3 Gold Pieces"), "금화 3개를 주웠습니다.");
   assert.equal(translateEngineMessageKo("The little dog misses the lichen."), "강아지가 이끼 괴물 공격에 빗나갔습니다.");
