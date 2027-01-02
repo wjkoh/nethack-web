@@ -6317,6 +6317,7 @@ function applyStaticLocaleChrome(): void {
   };
   setText("#btn-log-toggle > span:first-child", t("hud.log", "Log"));
   setText("#msg-panel .drawer-hdr > span", t("hud.chronicle", "Event Chronicle"));
+  setText("#btn-log-copy", isKorean() ? "복사" : "Copy");
   setText("#btn-atlas", t("hud.atlas", "Atlas"));
   setText("#btn-mobile-atlas", t("hud.atlas", "Atlas"));
   setText("#inv-drawer .drawer-hdr > span", t("hud.inventory", "Inventory"));
@@ -6978,6 +6979,25 @@ document.getElementById("btn-log-close")!.onclick = () => {
   msgPanelEl.classList.add("hidden");
   btnLogToggleEl.classList.remove("hidden");
 };
+const btnLogCopyEl = document.getElementById("btn-log-copy");
+if (btnLogCopyEl) {
+  btnLogCopyEl.onclick = () => {
+    const lines = Array.from(msgLogEl.querySelectorAll<HTMLElement>(".msg-line"))
+      .map((el) => el.textContent?.trim() || "")
+      .filter(Boolean);
+    const text = lines.join("\n");
+    if (!text) return;
+    navigator.clipboard?.writeText(text).catch(() => {});
+    const prev = btnLogCopyEl.textContent;
+    btnLogCopyEl.textContent = isKorean() ? "복사됨!" : "Copied!";
+    window.setTimeout(() => {
+      btnLogCopyEl.textContent = isKorean() ? "복사" : prev || "Copy";
+    }, 1200);
+  };
+}
+msgPanelEl.addEventListener("mousedown", (e) => {
+  e.stopPropagation();
+});
 // Default Event Chronicle collapsed on portrait phones (< 640px) so the top map & threat strip stay unobstructed
 if (window.innerWidth < 640) {
   msgPanelEl.classList.add("hidden");

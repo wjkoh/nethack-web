@@ -404,6 +404,18 @@ html, body, #app {
   font-size: 12px;
 }
 
+.drawer-hdr-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.log-copy-btn {
+  padding: 2px 7px;
+  font-size: 11px;
+  color: #a9bddb;
+}
+
 #msg-log {
   display: flex;
   flex-direction: column;
@@ -412,6 +424,9 @@ html, body, #app {
   line-height: 1.42;
   padding: 8px 11px;
   overflow-y: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
 }
 
 /* Hero-Anchored Context Floor & Feature Pill (directly below Hero tile) */
@@ -645,6 +660,8 @@ html, body, #app {
   font-size: 12px;
   padding-left: 7px;
   border-left: 2px solid rgba(255, 255, 255, 0.12);
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .msg-line.cat-combat { border-left-color: var(--accent-red); color: #f5b8c0; }

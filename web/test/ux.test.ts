@@ -4710,4 +4710,20 @@ assert.ok(
   }
 }
 
+// 211. Event Chronicle is text-selectable & copyable (#btn-log-copy), and Modern tutorial + prinv lines translate cleanly to Korean
+{
+  const html = fs.readFileSync(nodePath.resolve("web/index.html"), "utf8");
+  const css = fs.readFileSync(nodePath.resolve("web/src/ui/styles.css"), "utf8");
+  assert.ok(html.includes('id="btn-log-copy"'), "Event Chronicle header must expose Copy button");
+  assert.ok(css.includes("#msg-log {") && css.includes("user-select: text;"), "Event Chronicle log must allow drag-selection");
+  assert.equal(translateEngineMessageKo("Picked up Food Ration"), "식량을 주웠습니다.");
+  assert.equal(translateEngineMessageKo("Wielded +1 Dwarvish Spear"), "+1 드워프 창을 무기로 장착했습니다.");
+  assert.ok(
+    translateEngineMessageKo('You read: "Move around with WASD, Arrow keys, or click any tile"').includes("WASD, 방향키")
+  );
+  assert.ok(
+    translateEngineMessageKo('You read: "Pick up items with Space (or click Pick Up below your hero)"').includes("아이템을 주우세요")
+  );
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

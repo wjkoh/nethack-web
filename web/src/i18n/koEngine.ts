@@ -1270,7 +1270,70 @@ export function translateEngineMessageKo(raw: string): string {
   const exact: Record<string, string> = {
     "restoring save file...": "저장 파일을 불러오는 중...",
     "some text has been burned into the floor here.": "바닥에 글씨가 불로 새겨져 있습니다.",
+    "some text has been engraved into the floor here.": "바닥에 글씨가 새겨져 있습니다.",
+    "some text has been melted into the floor here.": "바닥에 글씨가 녹아 새겨져 있습니다.",
+    "something is written here in the dust.": "바닥 먼지에 무언가 적혀 있습니다.",
+    "something is engraved here on the floor.": "바닥에 무언가 새겨져 있습니다.",
     "you write in the dust with your fingertip.": "손가락으로 바닥 먼지에 글씨를 새겼습니다.",
+    "the door is already open.": "문은 이미 열려 있습니다.",
+    "the door is already closed.": "문은 이미 닫혀 있습니다.",
+    "this doorway has no door.": "이 문틀에는 문이 없습니다.",
+    "you see no door there.": "그곳에는 문이 없습니다.",
+    "you hear a door open.": "어디선가 문 열리는 소리가 들립니다.",
+    "you hear a door close.": "어디선가 문 닫히는 소리가 들립니다.",
+    "your movements are slowed slightly because of your load.": "짐이 무거워 움직임이 약간 느려졌습니다.",
+    "you are no longer burdened.": "이제 짐의 부담에서 벗어났습니다.",
+    "you stumble over something.": "무언가에 발이 걸려 비틀거렸습니다.",
+    "you fall into a pit!": "구덩이에 빠졌습니다!",
+    "you climb out of the pit.": "구덩이에서 기어 나왔습니다.",
+    "you are caught in a bear trap!": "곰 덫에 발이 잡혔습니다!",
+    "you free yourself from the bear trap.": "곰 덫에서 빠져나왔습니다.",
+    "you are stuck in a web!": "거미줄에 걸렸습니다!",
+    "you break free of the web.": "거미줄을 뚫고 빠져나왔습니다.",
+    "as you read the scroll, it disappears.": "두루마리를 읽자 그대로 사라졌습니다.",
+    "that was a good meal.": "든든하고 맛있는 식사였습니다.",
+    "you feel a sudden chill.": "갑작스러운 한기가 느껴집니다.",
+    "you feel feverish.": "열이 오르기 시작합니다.",
+    "you feel much weaker.": "기력이 크게 떨어졌습니다.",
+    "you feel stronger!": "힘이 강해졌습니다!",
+    "you feel smarter!": "지혜가 깊어졌습니다!",
+    "you feel healthier!": "체력이 더 튼튼해졌습니다!",
+    "you feel agile!": "몸놀림이 한층 민첩해졌습니다!",
+    "you feel charming!": "매력이 넘쳐흐릅니다!",
+    "it is locked.": "잠겨 있습니다.",
+    "you succeed in picking the lock.": "자물쇠를 따는 데 성공했습니다.",
+    "you fail to pick the lock.": "자물쇠를 따지 못했습니다.",
+    "you hear a faint click.": "작은 딸깍 소리가 들렸습니다.",
+    "you don't see anything here.": "여기에는 아무것도 보이지 않습니다.",
+    "you see nothing there.": "그곳에는 아무것도 보이지 않습니다.",
+    "there is nothing in it.": "안이 비어 있습니다.",
+    "you can't wear that while wearing": "이미 착용 중인 장비 때문에 입을 수 없습니다.",
+    "you cannot remove it; it is cursed!": "저주에 걸려 벗을 수 없습니다!",
+    "it is welded to your hand!": "저주에 걸려 손에 들러붙었습니다!",
+    "you feel a strange sense of loss.": "알 수 없는 상실감이 밀려옵니다.",
+    "you hear a distant rumble.": "멀리서 묵직한 울림이 들려옵니다.",
+    "you hear the roaring of a great fire.": "거대한 화염이 타오르는 굉음이 들립니다.",
+    "you hear the splashing of water.": "물 첨벙거리는 소리가 들립니다.",
+    "you feel somewhat dizzy.": "약간 어지럽습니다.",
+    "you feel steady again.": "정신이 다시 맑아졌습니다.",
+    "you feel very jumpy.": "몸이 근질거리며 민감해집니다.",
+    "you are no longer hallucinating.": "환각에서 벗어났습니다.",
+    "you are no longer confused.": "혼란에서 벗어났습니다.",
+    "you are no longer stunned.": "기절 상태에서 회복했습니다.",
+    "you are no longer poisoned.": "독 기운이 사라졌습니다.",
+    "you are no longer sick.": "질병이 나았습니다.",
+    "you have been healed.": "상처가 치유되었습니다.",
+    "you are already full.": "이미 배가 가득 찼습니다.",
+    "you stop eating to catch your breath.": "숨을 고르려 식사를 잠시 멈췄습니다.",
+    "you are carrying too much to get through.": "짐이 너무 무거워 지나갈 수 없습니다.",
+    "you squeeze yourself into a small opening.": "좁은 틈 사이로 몸을 비집고 지나갔습니다.",
+    "you can't squeeze through while carrying so much.": "짐이 너무 많아 대각선 틈을 통과할 수 없습니다.",
+    "you feel lucky.": "행운이 따르는 기분이 듭니다.",
+    "you feel unlucky.": "불길한 예감이 듭니다.",
+    "you feel more confident in your weapon skills.": "무기 숙련도가 한 단계 성장할 준비가 되었습니다.",
+    "you feel more confident in your spellcasting skills.": "주문 숙련도가 한 단계 성장할 준비가 되었습니다.",
+    "you feel more confident in your fighting skills.": "전투 숙련도가 한 단계 성장할 준비가 되었습니다.",
+    "something is written here": "이곳에 무언가 적혀 있습니다.",
     "you open the door.": "문을 열었습니다.",
     "you close the door.": "문을 닫았습니다.",
     "the door opens.": "문이 열렸습니다.",
@@ -1414,18 +1477,86 @@ export function translateEngineMessageKo(raw: string): string {
     return `경험치 레벨 ${m[1]}에 도달했습니다!`;
   }
 
-  // Floor items & engraving
+  // Floor items & engraving (including all 52 NetHack 5.0.1 interactive tutorial floor instructions!)
   if ((m = s.match(/^You see here (.+)\.$/i))) {
     return `바닥에 ${withJosa(translateItemNameKo(m[1]), "이/가")} 있습니다.`;
   }
   if ((m = s.match(/^You read:\s*"([^"]+)"\.?$/i))) {
-    return `바닥 글씨: "${m[1]}"`;
+    const inner = translateTutorialEngravingKo(m[1]);
+    return `바닥 글씨: "${inner}"`;
+  }
+  if ((m = s.match(/^You feel the words:\s*"([^"]+)"\.?$/i))) {
+    const inner = translateTutorialEngravingKo(m[1]);
+    return `손끝으로 읽은 글씨: "${inner}"`;
+  }
+  if ((m = s.match(/^You put (.+) into (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} ${translateItemNameKo(m[2])}에 넣었습니다.`;
+  }
+  if ((m = s.match(/^You take (.+) out of (.+)\.$/i))) {
+    return `${translateItemNameKo(m[2])}에서 ${withJosa(translateItemNameKo(m[1]), "을/를")} 꺼냈습니다.`;
+  }
+  if ((m = s.match(/^You barely hit (?:the |a |an )?(.+?)([!.])$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "을/를")} 아슬아슬하게 스쳤습니다${m[2]}`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+wakes up\.?$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 잠에서 깨어났습니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+casts a spell!?$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 주문을 시전했습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+zaps (?:a |an )?(.+?)!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${withJosa(translateItemNameKo(m[2]), "을/를")} 발사했습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+picks up (.+)\.$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${withJosa(translateItemNameKo(m[2]), "을/를")} 주웠습니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+appears(?:\s+out of nowhere)?!?$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 나타났습니다!`;
+  }
+  if ((m = s.match(/^You (?:can )?hear (?:the |a |an )?(.+?)\s+(?:growl|bark|hiss|snarl|howl|mew|squeak|buzz|roar)s?\.$/i))) {
+    return `${translateMonsterNameKo(m[1])}의 울음소리가 들립니다.`;
   }
   if ((m = s.match(/^Something is engraved here on the floor\.$/i))) {
     return "바닥에 무언가 새겨져 있습니다.";
   }
   if ((m = s.match(/^Things that are here:$/i))) {
     return "현재 바닥에 있는 물건:";
+  }
+
+  // formatPrinvAction / formatLogLine rewritten inventory actions ("Picked up X", "Wielded X", etc.)
+  if ((m = s.match(/^Picked up (.+)$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 주웠습니다.`;
+  }
+  if ((m = s.match(/^Wielded (.+)$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 무기로 장착했습니다.`;
+  }
+  if ((m = s.match(/^Swapped offhand (.+)$/i))) {
+    return `보조 무기를 ${withJosa(translateItemNameKo(m[1]), "으로/로")} 교체했습니다.`;
+  }
+  if ((m = s.match(/^Wearing (.+)$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 착용했습니다.`;
+  }
+  if ((m = s.match(/^Equipped (.+)$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 장착했습니다.`;
+  }
+  if ((m = s.match(/^Identified (.+)$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 감정했습니다.`;
+  }
+  if ((m = s.match(/^Readied (.+)$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 화살통에 준비했습니다.`;
+  }
+  if ((m = s.match(/^Quivered (.+)$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 화살통에 준비했습니다.`;
+  }
+  if ((m = s.match(/^You have (a little trouble|trouble|much trouble|extreme difficulty) (lifting|removing) (.+)\.$/i))) {
+    const verb = m[2].toLowerCase() === "removing" ? "꺼내는 데" : "들어 올리는 데";
+    return `짐이 무거워 ${withJosa(translateItemNameKo(m[3]), "을/를")} ${verb} 애를 먹었습니다.`;
+  }
+  if (/^Monster already detected nearby — deal with it first to keep searching\.$/i.test(s)) {
+    return "근처에 이미 발견된 몬스터가 있습니다. 먼저 처리한 뒤 탐색을 계속하세요.";
+  }
+  if (/^Enemy nearby — deal with it or step to safety before resting\.$/i.test(s)) {
+    return "근처에 적이 있습니다. 적을 처리하거나 안전한 곳으로 이동한 뒤 휴식하세요.";
   }
 
   // Inventory pickup / drop / wield / wear
@@ -1780,6 +1911,109 @@ export function translateThreatProfileKo(
   return { headline: koH, tip: koT };
 }
 
+
+export function translateTutorialEngravingKo(raw: string): string {
+  const s = (raw || "").trim();
+  if (!s) return s;
+  if (/^Elbereth$/i.test(s)) return s;
+  let m: RegExpMatchArray | null;
+  if (/^Move around with WASD, Arrow keys, or click any tile$/i.test(s)) return "WASD, 방향키, 또는 타일 클릭으로 이동하세요.";
+  if (/^Move diagonally by clicking any corner tile/i.test(s)) return "대각선 타일을 클릭하거나 Home/PgUp/End/PgDn 키로 대각선 이동하세요.";
+  if (/^Knights can jump via Actions/i.test(s)) return "기사는 행동 메뉴(Q 또는 /) → 도약으로 뛰어넘을 수 있습니다.";
+  if (/^Close doors by right-clicking the door/i.test(s)) return "문을 우클릭하고 '문 닫기'를 선택해 문을 닫으세요.";
+  if (/^This door is locked\. Try opening it/i.test(s)) return "이 문은 잠겨 있습니다. 문을 연 뒤 Space(문 발로 차기)를 누르거나 우클릭하세요.";
+  if (/^Tip: Press Space to run the highlighted floor action/i.test(s)) return "팁: Space로 강조된 바닥 행동을 실행하고, Tab으로 행동을 전환하세요.";
+  if (/^Hover over any tile or monster to inspect it/i.test(s)) return "타일이나 몬스터 위에 커서를 올려 살펴보거나, 행동(/) → 타일 살펴보기를 쓰세요.";
+  if (/^Press R \(or click Search\) a few times/i.test(s)) return "R 키를 몇 번 누르거나 탐색을 실행해 숨겨진 비밀 문을 찾으세요.";
+  if (/^Right-click a trap → Untrap/i.test(s)) return "함정을 우클릭해 '함정 해제'를 선택하거나 행동(/) → 함정 해제를 쓰세요.";
+  if (/^Pick up items with Space/i.test(s)) return "Space를 누르거나 영웅 아래 '줍기' 버튼을 클릭해 아이템을 주우세요.";
+  if (/^Pick up the spellbook with Space/i.test(s)) return "Space를 누르거나 '줍기'를 클릭해 마법서를 주우세요.";
+  if (/^Open Bag \(E\), pick the armor, and choose Wear Armor$/i.test(s)) return "가방(E)을 열어 방어구를 선택하고 '착용'을 누르세요.";
+  if (/^Open Bag \(E\), pick a weapon, and choose Wield Weapon$/i.test(s)) return "가방(E)을 열어 무기를 선택하고 '장착'을 누르세요.";
+  if (/^Open Bag \(E\), pick worn armor, and choose Take Off Armor$/i.test(s)) return "가방(E)을 열어 착용 중인 방어구를 선택하고 '벗기'를 누르세요.";
+  if (/^Pick up this scroll with Space, read it/i.test(s)) return "Space로 이 두루마리를 주워 가방(E)에서 읽은 뒤, 다시 갑옷을 벗어 보세요.";
+  if (/^Open Bag \(E\), pick an item, and choose Drop$/i.test(s)) return "가방(E)을 열어 아이템을 선택하고 '버리기'를 누르세요.";
+  if (/^Open Actions \(Q\) → Drop Items/i.test(s)) return "행동(Q 또는 /) → 아이템 버리기로 여러 물건을 한꺼번에 버리세요.";
+  if (/^Use Actions \(Q\) → Drop Items/i.test(s)) return "행동(Q 또는 /) → 아이템 버리기로 여러 수량을 관리할 수 있습니다.";
+  if (/^Open Bag \(E\) → Throw/i.test(s)) return "가방(E) → 던지기를 선택한 뒤 방향키나 클릭으로 조준하세요.";
+  if (/^Open Actions \(Q\) → Fire Quiver/i.test(s)) return "행동(Q 또는 /) → 화살 발사로 장착한 원거리 무기를 쏘세요.";
+  if (/^Open Actions \(Q\) → Quiver Ammo/i.test(s)) return "행동(Q 또는 /) → 화살통 준비로 사격할 탄약을 장전하세요.";
+  if (/^Press \. or Space on empty floor/i.test(s)) return "빈 바닥에서 . 키나 Space를 눌러 1턴 대기할 수 있습니다.";
+  if (/^Stand on a box or chest and press Space/i.test(s)) return "상자나 궤짝 위에 서서 Space(열기 / 루팅)를 눌러 내용물을 확인하세요.";
+  if (/^Open Bag \(E\) → Empty Container/i.test(s)) return "행동(Q 또는 /) → 가방 비우기로 상자나 자루를 바닥에 쏟을 수 있습니다.";
+  if (/^Open Bag \(E\), pick a wand, and choose Zap Wand$/i.test(s)) return "가방(E)을 열어 마법봉을 선택하고 '발사'를 누르세요.";
+  if (/^Click any distant tile or press F to Auto-Explore/i.test(s)) return "먼 타일을 클릭하거나 F 키로 빠르게 자동 탐험할 수 있습니다.";
+  if (/^Click any room on the map or minimap/i.test(s)) return "지도나 미니맵의 방을 클릭해 자동으로 이동하세요.";
+  if (/^Press 2 on Quick-Belt or open Bag \(E\) → Eat$/i.test(s)) return "가방(E)을 열어 식량을 선택하고 '먹기'를 누르세요.";
+  if (/^Open Actions \(Q\) → Two-Weapon Mode/i.test(s)) return "행동(Q 또는 /) → 쌍수 모드로 양손에 무기를 들어 전투하세요.";
+  if (/^Open Actions \(Q\) → Swap Weapons/i.test(s)) return "행동(Q 또는 /) → 무기 교체로 주 무기와 보조 무기를 바꾸세요.";
+  if (/^Open Bag \(E\), pick a ring or amulet/i.test(s)) return "가방(E)에서 반지나 아뮬렛을 선택하고 '착용'을 누르세요.";
+  if (/^Open Bag \(E\), pick a worn accessory/i.test(s)) return "가방(E)에서 착용 중인 장신구를 선택하고 '해제'를 누르세요.";
+  if (/^Stand on Stairs Down and press Space/i.test(s)) return "내려가는 계단 위에 서서 Space(내려가기)를 누르세요.";
+  if (/^Stand on Stairs Up and press Space/i.test(s)) return "올라가는 계단 위에 서서 Space(올라가기)를 누르세요.";
+  if (/^Open Actions \(Q\) → Cast Spell to view/i.test(s)) return "행동(Q 또는 /) → 주문 시전에서 배운 주문을 확인하고 시전하세요.";
+  if (/^Open Bag \(E\), pick the spellbook/i.test(s)) return "가방(E)에서 마법서를 선택하고 '읽기'를 눌러 주문을 익히세요.";
+  if (/^Open Actions \(Q\) → Cast Spell to cast/i.test(s)) return "행동(Q 또는 /) → 주문 시전으로 배운 주문을 사용하세요.";
+  if (/^Click Drink on Quick-Belt or open Bag \(E\) → Drink Potion$/i.test(s)) return "가방(E)에서 물약을 선택하고 '마시기'를 누르세요.";
+  if ((m = s.match(/^Move around with (.+)$/i))) return `${m[1]} 키 또는 타일 클릭으로 이동하세요.`;
+  if ((m = s.match(/^Move diagonally with (.+)$/i))) return `${m[1]} 키 또는 대각선 타일 클릭으로 대각선 이동하세요.`;
+  if ((m = s.match(/^Knights can jump with '([^']+)'$/i))) return `기사는 '${m[1]}' 키로 도약할 수 있습니다.`;
+  if (/^Some actions may require multiple tries before succeeding$/i.test(s)) return "일부 행동은 성공할 때까지 여러 번 시도해야 합니다.";
+  if (/^Open the door by moving into it$/i.test(s)) return "문 쪽으로 이동하거나 클릭해서 문을 여세요.";
+  if ((m = s.match(/^Close the door with '([^']+)'$/i))) return `'${m[1]}' 키나 타일 우클릭으로 문을 닫을 수 있습니다.`;
+  if (/^You can leave the tutorial via the magic portal\.?$/i.test(s)) return "마법 포털을 통해 언제든 튜토리얼을 나갈 수 있습니다.";
+  if ((m = s.match(/^This door is locked\. Kick it with '([^']+)'$/i))) return `이 문은 잠겨 있습니다. '${m[1]}' 키나 하단 '문 발로 차기' 버튼으로 부수세요.`;
+  if ((m = s.match(/^Note: Outside the tutorial, Ctrl-key combinations are shown prefixed with a caret, like '([^']+)'$/i))) return `참고: 튜토리얼 밖에서는 Ctrl 조합키가 '${m[1]}'처럼 ^ 기호로 표시됩니다.`;
+  if ((m = s.match(/^Look around the map with '([^']+)', press ESC when you're done$/i))) return `'${m[1]}' 키로 주변 지도를 살펴보고, 끝나면 ESC를 누르세요.`;
+  if ((m = s.match(/^Use '([^']+)' to search for secret doors$/i))) return `'${m[1]}' 키로 주변 벽의 비밀 문을 탐색하세요.`;
+  if (/^Wrong secret$/i.test(s)) return "잘못된 비밀 통로입니다.";
+  if (/^Behind this door is a dark corridor$/i.test(s)) return "이 문 너머는 어두운 복도입니다.";
+  if (/^There are four traps next to you! Search for them\.?$/i.test(s)) return "주변에 함정 4개가 숨어 있습니다! 탐색으로 찾아내세요.";
+  if ((m = s.match(/^Some traps can be disabled with '([^']+)'$/i))) return `일부 함정은 '${m[1]}' 명령으로 해제할 수 있습니다.`;
+  if ((m = s.match(/^Pick up items with '([^']+)'$/i))) return `'${m[1]}' 키나 하단 '줍기' 버튼으로 아이템을 주우세요.`;
+  if ((m = s.match(/^Wear armor with '([^']+)'$/i))) return `'${m[1]}' 키나 가방에서 방어구를 착용하세요.`;
+  if ((m = s.match(/^Wield weapons with '([^']+)'$/i))) return `'${m[1]}' 키나 가방에서 무기를 장착하세요.`;
+  if (/^Hit monsters by walking into them\.?$/i.test(s)) return "몬스터 쪽으로 이동하거나 클릭해 근접 공격하세요.";
+  if (/^Now you know the very basics\. You can leave the tutorial via the magic portal\.?$/i.test(s)) return "이제 기본 조작을 익혔습니다. 마법 포털로 튜토리얼을 마칠 수 있습니다.";
+  if (/^Step into this portal to leave the tutorial$/i.test(s)) return "이 포털을 밟으면 튜토리얼을 종료합니다.";
+  if (/^Push boulders by moving into them$/i.test(s)) return "바위 쪽으로 걸어가 바위를 밀어 움직이세요.";
+  if ((m = s.match(/^Take off armor with '([^']+)'$/i))) return `'${m[1]}' 키나 가방에서 방어구를 벗으세요.`;
+  if (/^Some items have shuffled descriptions, different each game$/i.test(s)) return "일부 아이템은 매 게임마다 외형과 설명이 무작위로 바뀝니다.";
+  if ((m = s.match(/^Pick up this scroll, read it with '([^']+)', and try to remove the armor again$/i))) return `이 두루마리를 주워 '${m[1]}' 키로 읽은 뒤 다시 갑옷을 벗어 보세요.`;
+  if (/^Another magic portal, a way to leave this tutorial$/i.test(s)) return "또 다른 마법 포털입니다. 여기서 튜토리얼을 나갈 수 있습니다.";
+  if (/^Avoid being burdened, it slows you down$/i.test(s)) return "짐이 무거워지면 이동이 느려지니 과적을 피하세요.";
+  if ((m = s.match(/^Drop items with '([^']+)'$/i))) return `'${m[1]}' 키나 가방에서 아이템을 버릴 수 있습니다.`;
+  if (/^You can drop partial stacks by prefixing the item slot letter with a number$/i.test(s)) return "아이템 슬롯 앞에 숫자를 입력하면 일부 수량만 버릴 수 있습니다.";
+  if ((m = s.match(/^Throw items with '([^']+)'$/i))) return `'${m[1]}' 키로 아이템을 던질 수 있습니다.`;
+  if (/^Missiles, such as rocks, work better when fired from appropriate launcher$/i.test(s)) return "돌멩이 같은 투사체는 새총 등 알맞은 발사 도구와 함께 쓰면 훨씬 강력합니다.";
+  if (/^Wield the sling$/i.test(s)) return "새총을 무기로 장착하세요.";
+  if ((m = s.match(/^Use '([^']+)' to fire missiles with the wielded launcher$/i))) return `'${m[1]}' 키로 장착한 발사 도구에서 투사체를 쏘세요.`;
+  if ((m = s.match(/^Firing launches items from your quiver; Use '([^']+)' to put items in it$/i))) return `사격은 화살통의 탄약을 사용합니다. '${m[1]}' 키로 화살통에 준비하세요.`;
+  if ((m = s.match(/^You can wait a turn with '([^']+)'$/i))) return `'${m[1]}' 키로 제자리에서 1턴 대기할 수 있습니다.`;
+  if ((m = s.match(/^You loot containers with '([^']+)'$/i))) return `'${m[1]}' 명령이나 하단 '열기 / 루팅'으로 상자와 가방을 열어보세요.`;
+  if ((m = s.match(/^Containers can also be emptied with '([^']+)'$/i))) return `'${m[1]}' 명령으로 가방이나 상자 내용물을 바닥에 쏟아낼 수 있습니다.`;
+  if ((m = s.match(/^Magic wands are used with '([^']+)'$/i))) return `마법봉은 '${m[1]}' 키로 발사할 수 있습니다.`;
+  if ((m = s.match(/^You can run by prefixing a movement key with '([^']+)'$/i))) return `이동 키 앞에 '${m[1]}' 키를 누르면 빠르게 달릴 수 있습니다.`;
+  if ((m = s.match(/^Travel across the level with '([^']+)'$/i))) return `'${m[1]}' 키나 타일 클릭으로 먼 곳까지 자동 이동할 수 있습니다.`;
+  if ((m = s.match(/^Use '([^']+)' to eat edible things$/i))) return `'${m[1]}' 키로 식량이나 시체를 먹을 수 있습니다.`;
+  if ((m = s.match(/^Use '([^']+)' to use two weapons at once$/i))) return `'${m[1]}' 키로 양손에 무기를 하나씩 드는 쌍수 전투를 켤 수 있습니다.`;
+  if ((m = s.match(/^Swap weapons quickly with '([^']+)'$/i))) return `'${m[1]}' 키로 주 무기와 보조 무기를 빠르게 교체하세요.`;
+  if ((m = s.match(/^Put on accessories with '([^']+)'$/i))) return `'${m[1]}' 키로 반지나 아뮬렛을 착용하세요.`;
+  if ((m = s.match(/^Remove accessories with '([^']+)'$/i))) return `'${m[1]}' 키로 착용한 장신구를 해제하세요.`;
+  if ((m = s.match(/^Use '([^']+)' to go down the stairs$/i))) return `'${m[1]}' 키나 하단 '내려가기'로 계단을 내려가세요.`;
+  if ((m = s.match(/^Use '([^']+)' to go up the stairs$/i))) return `'${m[1]}' 키나 하단 '올라가기'로 계단을 올라가세요.`;
+  if (/^UNDER CONSTRUCTION$/i.test(s)) return "공사 중";
+  if (/^Can't get through\?\s+You're carrying too much\.?$/i.test(s)) return "지나갈 수 없나요? 짐을 너무 많이 들고 있습니다.";
+  if ((m = s.match(/^Drop multiple items with '([^']+)'$/i))) return `'${m[1]}' 키로 여러 아이템을 한꺼번에 버릴 수 있습니다.`;
+  if (/^Spellcasting$/i.test(s)) return "마법 시전 구역";
+  if (/^Unfortunately you don't have enough energy to cast spells\.?$/i.test(s)) return "아쉽지만 현재 주문을 시전할 마력이 부족합니다.";
+  if ((m = s.match(/^Use '([^']+)' to see what spells you know\.?$/i))) return `'${m[1]}' 키로 알고 있는 주문 목록을 확인하세요.`;
+  if ((m = s.match(/^Pick up the spellbook with '([^']+)'$/i))) return `'${m[1]}' 키로 마법서를 주우세요.`;
+  if ((m = s.match(/^Read the spellbook with '([^']+)'$/i))) return `'${m[1]}' 키로 마법서를 읽어 주문을 익히세요.`;
+  if ((m = s.match(/^Use '([^']+)' to cast a spell$/i))) return `'${m[1]}' 키로 익힌 주문을 시전하세요.`;
+  if ((m = s.match(/^You "quaff" potions with '([^']+)'$/i))) return `'${m[1]}' 키로 물약을 마실 수 있습니다.`;
+  return s;
+}
 
 export function translateDeathCauseKo(raw: string): string {
   const s = (raw || "").trim();
