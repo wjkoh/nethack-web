@@ -5022,6 +5022,16 @@ assert.ok(
     translateEngineMessageKo("You kill the poor kitten!"),
     "불쌍한 아기 고양이를 처치했습니다!"
   );
+  assert.equal(
+    translateEngineMessageKo("You are suddenly very masculine!"),
+    "갑자기 매우 남성적인 모습이 되었습니다!"
+  );
+  assert.equal(translateEngineMessageKo("The amulet disintegrates!"), "아뮬렛이 바스라져 사라졌습니다!");
+  assert.equal(translateItemNameKo("empty broken large box"), "빈 부서진 큰 상자");
+  assert.equal(
+    translateEngineMessageKo("You see here an empty broken large box."),
+    "바닥에 빈 부서진 큰 상자가 있습니다."
+  );
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");

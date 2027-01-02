@@ -2022,6 +2022,11 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "you are stuck in a web!": "거미줄에 걸렸습니다!",
     "you break free of the web.": "거미줄을 뚫고 빠져나왔습니다.",
     "as you read the scroll, it disappears.": "두루마리를 읽자 그대로 사라졌습니다.",
+    "you are suddenly very masculine!": "갑자기 매우 남성적인 모습이 되었습니다!",
+    "you are suddenly very feminine!": "갑자기 매우 여성적인 모습이 되었습니다!",
+    "you don't feel like yourself.": "갑자기 자신이 낯설게 느껴집니다.",
+    "you feel like a new man!": "완전히 새로운 남성이 된 기분입니다!",
+    "you feel like a new woman!": "완전히 새로운 여성이 된 기분입니다!",
     "the scroll disintegrates.": "두루마리가 바스라져 사라졌습니다.",
     "this is an identify scroll.": "감정의 두루마리입니다.",
     "you identify this as an identify scroll.": "이 두루마리는 감정의 두루마리입니다.",
@@ -2813,6 +2818,10 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^You pull free from (?:the |a |an )?(.+?)\.$/i))) {
     return `${translateMonsterNameKo(m[1])}에게서 빠져나왔습니다.`;
+  }
+  if ((m = s.match(/^(?:Your |The |A |An )?(.+?)\s+disintegrates([.!])?$/i))) {
+    const punct = m[2] === "." ? "." : "!";
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 바스라져 사라졌습니다${punct}`;
   }
   if ((m = s.match(/^(?:The |A |An )?(.+?)\s+turns to dust\.$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "이/가")} 가루가 되어 사라졌습니다.`;
