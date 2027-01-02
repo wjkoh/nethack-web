@@ -4714,6 +4714,18 @@ assert.ok(
     assert.equal(tActionLabel("Apply Tool"), "도구 사용");
     assert.equal(translateEnginePromptKo("Do what with the chest?"), "상자에 무엇을 하시겠습니까?");
     assert.equal(
+      translateEnginePromptKo("Beware, there will be no return!  Still climb?"),
+      "주의하세요, 던전을 떠나면 다시 돌아올 수 없습니다! 그래도 올라가시겠습니까?"
+    );
+    assert.equal(
+      translateEnginePromptKo("Switch from the tutorial back to regular play?"),
+      "튜토리얼을 마치고 일반 모험으로 전환하시겠습니까?"
+    );
+    assert.equal(
+      translateEnginePromptKo("Check this door for a trap?"),
+      "이 문에 함정이 있는지 확인하시겠습니까?"
+    );
+    assert.equal(
       translateEnginePromptKo("The chest is empty.  Do what with it?"),
       "상자가 비어 있습니다. 무엇을 하시겠습니까?"
     );

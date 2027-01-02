@@ -1164,7 +1164,10 @@ export function translateLevelDescKo(raw: string): string {
 export function translateEnginePromptKo(raw: string): string {
   const s = (raw || "").trim();
   if (!s) return s;
-  const clean = s.replace(/\s*\[[^\]]+\]\s*(?:\([^)]+\))?\s*$/, "").trim();
+  const clean = s
+    .replace(/\s*\[[^\]]+\]\s*(?:\([^)]+\))?\s*$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
 
   const exact: Record<string, string> = {
     "what do you want to eat?": "무엇을 드시겠습니까?",
@@ -1216,6 +1219,30 @@ export function translateEnginePromptKo(raw: string): string {
     "what do you want to look for?": "무엇을 탐색하시겠습니까?",
     "are you sure you want to pray?": "정말 기도하시겠습니까?",
     "you feel hungry. continue?": "배가 고픕니다. 계속하시겠습니까?",
+    "beware, there will be no return! still climb?": "주의하세요, 던전을 떠나면 다시 돌아올 수 없습니다! 그래도 올라가시겠습니까?",
+    "switch from the tutorial back to regular play?": "튜토리얼을 마치고 일반 모험으로 전환하시겠습니까?",
+    "are you sure you want to enter?": "정말 입장하시겠습니까?",
+    "check this door for a trap?": "이 문에 함정이 있는지 확인하시겠습니까?",
+    "disarm it?": "함정을 해제하시겠습니까?",
+    "do you want to try to disarm it?": "함정 해제를 시도하시겠습니까?",
+    "continue eating?": "계속 드시겠습니까?",
+    "eat it?": "드시겠습니까?",
+    "drink from the sink?": "세면대의 물을 마시시겠습니까?",
+    "drink the water around you?": "주변의 물을 마시시겠습니까?",
+    "improvise?": "즉흥 연주를 하시겠습니까?",
+    "play the passtune?": "암호 선율을 연주하시겠습니까?",
+    "jump in?": "뛰어드시겠습니까?",
+    "kick it?": "발로 차시겠습니까?",
+    "kick your steed?": "탈것을 발로 차시겠습니까?",
+    "refresh your memory anyway?": "그래도 주문 기억을 되살리시겠습니까?",
+    "there is a level teleporter here. trigger it?": "이곳에 층 이동 함정이 있습니다. 작동시키시겠습니까?",
+    "itemized billing?": "상세 영수증을 확인하시겠습니까?",
+    "do you want an account of creatures vanquished?": "처치한 몬스터 목록을 확인하시겠습니까?",
+    "split off how many?": "몇 개를 나누시겠습니까?",
+    "what command?": "어떤 명령을 실행하시겠습니까?",
+    "what do you look for?": "무엇을 찾으시겠습니까?",
+    "hide [h] or spin a web [s]?": "숨기 또는 거미줄 치기를 선택하세요.",
+    "go to nowhere. are you sure?": "아무것도 없는 곳으로 이동합니다. 계속하시겠습니까?",
   };
 
   const low = clean.toLowerCase();
@@ -1224,6 +1251,15 @@ export function translateEnginePromptKo(raw: string): string {
   let m: RegExpMatchArray | null;
   if ((m = clean.match(/^Really attack (?:the |a |an )?(.+)\?$/i))) {
     return `정말로 ${withJosa(translateMonsterNameKo(m[1]), "을/를")} 공격하시겠습니까?`;
+  }
+  if ((m = clean.match(/^Really wield (?:the |a |an )?(.+)\?$/i))) {
+    return `정말로 ${withJosa(translateItemNameKo(m[1]), "을/를")} 무기로 장착하시겠습니까?`;
+  }
+  if ((m = clean.match(/^Unlock it with (?:the |a |an )?(.+)\?$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "으로/로")} 잠금을 해제하시겠습니까?`;
+  }
+  if ((m = clean.match(/^Check (?:the |a |an )?(.+) for a trap\?$/i))) {
+    return `${translateItemNameKo(m[1])}에 함정이 있는지 확인하시겠습니까?`;
   }
   if ((m = clean.match(/^For (\d+) zorkmids?, buy (.+)\?$/i))) {
     return `${m[1]} 조크미드로 ${withJosa(translateItemNameKo(m[2]), "을/를")} 구매하시겠습니까?`;
@@ -1282,7 +1318,7 @@ export function translateEnginePromptKo(raw: string): string {
  * natural Korean while preserving exact fallback for rare Oracle/lore lines.
  */
 export function translateEngineMessageKo(raw: string): string {
-  const s = (raw || "").trim();
+  const s = (raw || "").trim().replace(/\s+/g, " ");
   if (!s) return s;
 
   const exact: Record<string, string> = {
@@ -1450,6 +1486,9 @@ export function translateEngineMessageKo(raw: string): string {
     "you climb up the ladder.": "사다리를 올라갔습니다.",
     "you can't go down here.": "여기서는 내려갈 수 없습니다.",
     "you can't go up here.": "여기서는 올라갈 수 없습니다.",
+    "your load is too heavy to climb the stairs.": "짐이 너무 무거워 계단을 올라갈 수 없습니다.",
+    "your load is too heavy to climb the ladder.": "짐이 너무 무거워 사다리를 올라갈 수 없습니다.",
+    "you are held back by your pet!": "동료가 붙잡아 올라갈 수 없습니다!",
     "you are beginning to feel hungry.": "배가 고파지기 시작합니다.",
     "you are beginning to feel weak.": "허기로 기운이 빠지기 시작합니다.",
     "you faint from lack of food.": "극심한 허기로 쓰러졌습니다.",
