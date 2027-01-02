@@ -1258,6 +1258,12 @@ export function translateEnginePromptKo(raw: string): string {
   if ((m = clean.match(/^Do what with (?:the |a |an )?(.+)\?$/i))) {
     return `${translateItemNameKo(m[1])}에 무엇을 하시겠습니까?`;
   }
+  if ((m = clean.match(/^(?:The |A |An )?(.+?)\s+is empty\.\s+Do what with it\?$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 비어 있습니다. 무엇을 하시겠습니까?`;
+  }
+  if ((m = clean.match(/^Contents of (?:the |a |an )?(.+?):?$/i))) {
+    return `${translateItemNameKo(m[1])} 내용물`;
+  }
   if ((m = clean.match(/^What do you want to do with (?:the |a |an )?(.+)\?$/i))) {
     return `${translateItemNameKo(m[1])}에 무엇을 하시겠습니까?`;
   }

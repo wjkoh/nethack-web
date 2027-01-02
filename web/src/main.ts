@@ -4271,7 +4271,7 @@ function renderPromptModal(req: InputRequest): void {
           : allItems;
         const candidates = shown.length > 0 ? shown : allItems;
 
-        const promptTitle = h.textContent || "";
+        const promptTitle = metaYn.title;
       const isBoHPrompt = /\bbag of holding\b/i.test(promptTitle);
       const isCursedBoHPrompt = /\bcursed\b/i.test(promptTitle) && isBoHPrompt;
       const isPutInPrompt = /\bput\b.*\bin\b/i.test(promptTitle);
@@ -4279,14 +4279,16 @@ function renderPromptModal(req: InputRequest): void {
       if (isCursedBoHPrompt || (isTakeOutPrompt && /\bcursed\b.*\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
         const banner = document.createElement("div");
         banner.className = "modal-safety-banner";
-        banner.textContent =
-          "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first.";
+        banner.textContent = isKorean()
+          ? "저주받은 차원의 가방 주의: 물건을 꺼낼 때 영구히 사라질 수 있습니다. 먼저 성수나 저주 해제로 저주를 푸세요."
+          : "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first.";
         el.appendChild(banner);
       } else if (isPutInPrompt && (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
         const banner = document.createElement("div");
         banner.className = "modal-safety-banner warn";
-        banner.textContent =
-          "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside.";
+        banner.textContent = isKorean()
+          ? "차원의 가방 안전 주의: 무효화의 마법봉, 속임수 가방, 다른 차원의 가방은 절대 넣지 마세요."
+          : "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside.";
         el.appendChild(banner);
       }
 
@@ -4295,7 +4297,7 @@ function renderPromptModal(req: InputRequest): void {
         if (candidates.length === 0) {
           const empty = document.createElement("div");
           empty.className = "modal-subtitle";
-          empty.textContent = "No matching items in your pack.";
+          empty.textContent = isKorean() ? "가방에 해당하는 물건이 없습니다." : "No matching items in your pack.";
           list.appendChild(empty);
         } else {
           const candDupSlots = findDuplicateItemSlots(
@@ -4779,14 +4781,16 @@ function renderPromptModal(req: InputRequest): void {
       if (isCursedBoHPrompt || (isTakeOutPrompt && /\bcursed\b.*\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
         const banner = document.createElement("div");
         banner.className = "modal-safety-banner";
-        banner.textContent =
-          "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first.";
+        banner.textContent = isKorean()
+          ? "저주받은 차원의 가방 주의: 물건을 꺼낼 때 영구히 사라질 수 있습니다. 먼저 성수나 저주 해제로 저주를 푸세요."
+          : "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first.";
         el.appendChild(banner);
       } else if (isPutInPrompt && (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
         const banner = document.createElement("div");
         banner.className = "modal-safety-banner warn";
-        banner.textContent =
-          "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside.";
+        banner.textContent = isKorean()
+          ? "차원의 가방 안전 주의: 무효화의 마법봉, 속임수 가방, 다른 차원의 가방은 절대 넣지 마세요."
+          : "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside.";
         el.appendChild(banner);
       }
 
@@ -4817,7 +4821,7 @@ function renderPromptModal(req: InputRequest): void {
           actions.className = "modal-actions";
           const closeBtn = document.createElement("button");
           closeBtn.className = "active";
-          closeBtn.textContent = "Continue";
+          closeBtn.textContent = t("modal.continue", "Continue");
           closeBtn.onclick = () => session.sendMenuSelection([]);
           actions.appendChild(closeBtn);
           el.appendChild(actions);
@@ -4826,7 +4830,7 @@ function renderPromptModal(req: InputRequest): void {
       }
 
       // Rich Visual Spell Cards for Cast Spell / Known Spells menus (name, school, fail %, Pw cost, memory bar)
-      if (isSpellMenuPrompt(h.textContent || "")) {
+      if (isSpellMenuPrompt(promptTitle)) {
         const [curPw] = session.getPw();
         const schoolTileMap: Record<string, number> = {
           attack: 1167,
@@ -4904,7 +4908,7 @@ function renderPromptModal(req: InputRequest): void {
             btn.appendChild(body);
           }
           btn.onclick = () => {
-            if (sp && /choose which spell to cast/i.test(h.textContent || "")) {
+            if (sp && /choose which spell to cast/i.test(promptTitle)) {
               markZapAttempt(null, "spell");
             }
             session.sendMenuSelection([{ id: it.id, qty: -1 }]);
@@ -4915,7 +4919,7 @@ function renderPromptModal(req: InputRequest): void {
         const actions = document.createElement("div");
         actions.className = "modal-actions";
         const closeBtn = document.createElement("button");
-        closeBtn.textContent = "Cancel";
+        closeBtn.textContent = t("modal.cancel", "Cancel");
         closeBtn.onclick = () => session.sendMenuCancel();
         actions.appendChild(closeBtn);
         el.appendChild(actions);
@@ -4923,12 +4927,12 @@ function renderPromptModal(req: InputRequest): void {
       }
 
       // Clean, prioritized rendering for verbose NetHack "Do what with ...?" item & container action menus
-      if (how === 1 && isDoWhatMenuPrompt(h.textContent || "")) {
+      if (how === 1 && isDoWhatMenuPrompt(promptTitle)) {
         const ranked = (menu?.items || [])
           .filter((it) => it.id !== 0)
           .map((it) => {
             const acc = it.accel ? String.fromCharCode(it.accel) : "";
-            const cls = classifyDoWhatOption(it.text, acc, h.textContent || "");
+            const cls = classifyDoWhatOption(it.text, acc, promptTitle);
             return { it, ...cls };
           })
           .filter((x) => x.tier !== "hide")
@@ -4959,9 +4963,9 @@ function renderPromptModal(req: InputRequest): void {
               if (/^zap\b/i.test(entry.label)) markZapAttempt();
               session.sendMenuSelection([{ id: entry.it.id, qty: -1 }]);
             };
-            const safetyWarn = checkItemActionSafety(entry.label, h.textContent || "", {
+            const safetyWarn = checkItemActionSafety(entry.label, promptTitle, {
               isContainerTakeOut: /\btake\b.*\bout\b/i.test(entry.label),
-              containerText: h.textContent || "",
+              containerText: promptTitle,
             });
             if (safetyWarn) {
               showMisclickConfirmModal(safetyWarn, doSelect);
@@ -5153,7 +5157,14 @@ function renderPromptModal(req: InputRequest): void {
         const wearingGloves = isHeroWearingGloves(parseInventoryItems(session.inventory));
         const { safeIds, skippedHazardous } = selectSafeMultiMenuIds(selectableEntries, wearingGloves);
         if (safeIds.length > 0) {
-          const allLabel = skippedHazardous > 0 ? "Select Safe" : "Select All";
+          const allLabel = isKorean()
+            ? skippedHazardous > 0
+              ? "안전 항목 선택"
+              : "전체 선택"
+            : skippedHazardous > 0
+            ? "Select Safe"
+            : "Select All";
+          const clearLabel = isKorean() ? "선택 해제" : "Clear All";
           const allBtn = document.createElement("button");
           allBtn.textContent = allLabel;
           allBtn.onclick = () => {
@@ -5168,7 +5179,7 @@ function renderPromptModal(req: InputRequest): void {
                 rowButtons.get(id)?.classList.add("selected");
               }
             }
-            allBtn.textContent = allSafeSelected ? allLabel : "Clear All";
+            allBtn.textContent = allSafeSelected ? allLabel : clearLabel;
             syncConfirm();
           };
           actions.appendChild(allBtn);
@@ -5311,7 +5322,8 @@ function renderPromptModal(req: InputRequest): void {
     showModal((el) => {
       const h = document.createElement("h3");
       h.className = "modal-title";
-      h.textContent = parsed.title;
+      h.textContent = isKorean() ? formatDisplayPrompt(parsed.title) : parsed.title;
+      if (isKorean() && h.textContent !== parsed.title) h.title = `English: ${parsed.title}`;
       el.appendChild(h);
 
       // Render container contents ("Contents of the large box:") & item lists with real 24x24 sprites & badges!
@@ -5324,43 +5336,26 @@ function renderPromptModal(req: InputRequest): void {
         // rendered natively
       } else if (isDiscoveriesWindow(parsed.title, rawLines)) {
         const entries = parseDiscoveriesLines(rawLines);
-        h.textContent = "Discoveries Codex";
+        h.textContent = isKorean() ? "발견 도감" : "Discoveries Codex";
         const discovered = entries.filter((e) => !e.roleKnown);
         const sub = document.createElement("p");
         sub.className = "modal-subtitle";
-        sub.textContent = `${discovered.length} identified this run · ${entries.length} total known item types.`;
+        sub.textContent = isKorean()
+          ? `이번 모험에서 ${discovered.length}종 감정됨 · 전체 ${entries.length}종 알려짐`
+          : `${discovered.length} identified this run · ${entries.length} total known item types.`;
         el.appendChild(sub);
 
         let onlyRunDiscovered = discovered.length > 0;
         const tabs = document.createElement("div");
         tabs.className = "preset-chips";
         const btnRun = document.createElement("button");
-        btnRun.textContent = `This Run (${discovered.length})`;
+        btnRun.textContent = isKorean() ? `이번 모험 (${discovered.length})` : `This Run (${discovered.length})`;
         const btnAll = document.createElement("button");
-        btnAll.textContent = `All Known (${entries.length})`;
+        btnAll.textContent = isKorean() ? `전체 (${entries.length})` : `All Known (${entries.length})`;
         tabs.append(btnRun, btnAll);
         el.appendChild(tabs);
 
-        const promptTitle = h.textContent || "";
-      const isBoHPrompt = /\bbag of holding\b/i.test(promptTitle);
-      const isCursedBoHPrompt = /\bcursed\b/i.test(promptTitle) && isBoHPrompt;
-      const isPutInPrompt = /\bput\b.*\bin\b/i.test(promptTitle);
-      const isTakeOutPrompt = /\btake\b.*\bout\b/i.test(promptTitle);
-      if (isCursedBoHPrompt || (isTakeOutPrompt && /\bcursed\b.*\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
-        const banner = document.createElement("div");
-        banner.className = "modal-safety-banner";
-        banner.textContent =
-          "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first.";
-        el.appendChild(banner);
-      } else if (isPutInPrompt && (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
-        const banner = document.createElement("div");
-        banner.className = "modal-safety-banner warn";
-        banner.textContent =
-          "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside.";
-        el.appendChild(banner);
-      }
-
-      const list = document.createElement("div");
+        const list = document.createElement("div");
         list.className = "menu-list";
         el.appendChild(list);
 
@@ -5375,7 +5370,7 @@ function renderPromptModal(req: InputRequest): void {
               lastCat = entry.category;
               const hdr = document.createElement("div");
               hdr.className = "menu-item-hdr";
-              hdr.textContent = entry.category;
+              hdr.textContent = isKorean() ? t(`inv.${entry.category}`, entry.category) : entry.category;
               list.appendChild(hdr);
             }
             const row = document.createElement("div");
@@ -5385,22 +5380,32 @@ function renderPromptModal(req: InputRequest): void {
 
             const body = document.createElement("div");
             body.className = "inv-item-text";
+            const dispName = formatDisplayItem(entry.name);
             const titleRow = document.createElement("div");
             titleRow.className = "item-title-row";
-            titleRow.textContent = entry.name;
+            titleRow.textContent = dispName.text;
+            if (dispName.hoverEn) titleRow.title = `English: ${dispName.hoverEn}`;
             body.appendChild(titleRow);
 
             const badges = document.createElement("div");
             badges.className = "item-badges";
             if (entry.appearance) {
+              const dispAp = formatDisplayItem(entry.appearance);
               const ap = document.createElement("span");
               ap.className = "pill pill-enchant";
-              ap.textContent = entry.appearance;
+              ap.textContent = dispAp.text;
+              if (dispAp.hoverEn) ap.title = `English: ${dispAp.hoverEn}`;
               badges.appendChild(ap);
             }
             const src = document.createElement("span");
             src.className = entry.roleKnown ? "pill pill-uncursed" : "pill pill-blessed";
-            src.textContent = entry.roleKnown ? "Role Known" : "Discovered";
+            src.textContent = isKorean()
+              ? entry.roleKnown
+                ? "기본 지식"
+                : "이번 발견"
+              : entry.roleKnown
+              ? "Role Known"
+              : "Discovered";
             badges.appendChild(src);
             body.appendChild(badges);
             row.appendChild(body);
@@ -5418,7 +5423,7 @@ function renderPromptModal(req: InputRequest): void {
         };
         renderCodex();
       } else if (isItemListWindowTitle(parsed.title) && nonEmptyBody.length > 0) {
-        const promptTitle = h.textContent || "";
+        const promptTitle = parsed.title;
       const isBoHPrompt = /\bbag of holding\b/i.test(promptTitle);
       const isCursedBoHPrompt = /\bcursed\b/i.test(promptTitle) && isBoHPrompt;
       const isPutInPrompt = /\bput\b.*\bin\b/i.test(promptTitle);

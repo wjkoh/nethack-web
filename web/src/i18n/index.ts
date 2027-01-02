@@ -262,6 +262,7 @@ const KO_UI: Record<string, string> = {
   "act.Eat Food": "음식 먹기",
   "act.Drink / Quaff": "물약 마시기",
   "act.Read Scroll / Book": "두루마리·마법서 읽기",
+  "act.Apply Tool": "도구 사용",
   "act.Use / Apply Tool": "도구 사용",
   "act.Dip Item": "아이템 담그기",
   "act.Wield Weapon": "무기 장착",
@@ -590,6 +591,24 @@ export function tContextActionLabel(enLabel: string): string {
     "Invoke Power": "유물 힘 발동",
     "Dip Item in Potion": "물약에 담그기",
     "Fire / Shoot": "사격 / 발사",
+    "Fire Quivered": "화살통 사격",
+    "Hold in Hands": "손에 들기",
+    "Encyclopedia Info": "백과사전 정보",
+    "Split Stack": "묶음 나누기",
+    "Break Wand": "마법봉 부러뜨리기",
+    "Rename": "이름·별칭 붙이기",
+    "Light": "불 켜기",
+    "Extinguish": "불 끄기",
+    "Play": "연주하기",
+    "Dig": "파기",
+    "Ring the bell": "종 울리기",
+    "Take a photograph": "사진 찍기",
+    "Clean yourself": "얼굴·몸 닦기",
+    "Write on something": "글씨 쓰기",
+    "Flip a coin": "동전 던지기",
+    "Arm this trap": "함정 설치",
+    "Show something its reflection": "거울 비추기",
+    "Listen through stethoscope": "청진기로 듣기",
     // Tile context actions
     "Walk Here": "여기로 이동",
     "Attack": "공격하기",
@@ -639,6 +658,46 @@ export function tContextActionLabel(enLabel: string): string {
   };
   if (map[enLabel]) return map[enLabel];
   if (KO_UI[`inv.${enLabel}`]) return KO_UI[`inv.${enLabel}`];
+  // Dynamic & raw iactions.c / pickup.c menu action fallbacks
+  const low = enLabel.trim().toLowerCase();
+  if (/^put on\b|^put (?:this|these)\b.*\bon\b/.test(low)) return "착용하기";
+  if (/^remove (?:this|these)\b/.test(low)) return "해제하기";
+  if (/^read (?:this|these)\b/.test(low)) return low.includes("spellbook") ? "마법서 학습" : "두루마리 읽기";
+  if (/^quaff\b|^drink\b/.test(low)) return "물약 마시기";
+  if (/^eat\b/.test(low)) return "먹기";
+  if (/^zap (?:this|these)\b/.test(low)) return "마법봉 발사";
+  if (/^wear (?:this|these)\b/.test(low)) return "방어구 착용";
+  if (/^take off\b/.test(low)) return "방어구 벗기";
+  if (/^wield (?:this|these)\b/.test(low)) return low.includes("in your") ? "손에 들기" : "무기 장착";
+  if (/^un-?wield\b/.test(low)) return "무기 해제";
+  if (/^drop (?:this|these)\b/.test(low)) return "버리기";
+  if (/^throw (?:this|these)\b/.test(low)) return "던지기";
+  if (/^rub\b/.test(low)) return "문지르기";
+  if (/^light\b/.test(low)) return "불 켜기";
+  if (/^extinguish\b/.test(low)) return "불 끄기";
+  if (/^use\b|^apply\b/.test(low)) return "사용하기";
+  if (/^dig\b/.test(low)) return "파기";
+  if (/^blow\b/.test(low)) return "불기";
+  if (/^play\b/.test(low)) return "연주하기";
+  if (/^peer into\b/.test(low)) return "들여다보기";
+  if (/^attach (?:this )?leash\b/.test(low)) return "목줄 채우기";
+  if (/^detach (?:this )?leash\b/.test(low)) return "목줄 풀기";
+  if (/^place (?:this )?saddle\b/.test(low)) return "안장 얹기";
+  if (/^listen through\b/.test(low)) return "소리 듣기";
+  if (/^lash out\b/.test(low)) return "채찍 휘두르기";
+  if (/^grapple\b/.test(low)) return "갈고리 걸기";
+  if (/^make this figurine\b/.test(low)) return "조각상 소환";
+  if (/^dip\b/.test(low)) return "담그기";
+  if (/^engrave\b|^write\b/.test(low)) return "글씨 새기기";
+  if (/^quiver\b|^ready\b/.test(low)) return "화살통에 준비";
+  if (/^swap\b/.test(low)) return "보조 무기로 교체";
+  if (/^(?:re)?name\b|^call\b/.test(low)) return "이름·별칭 붙이기";
+  if (/^take something out\b/.test(low)) return "꺼내기";
+  if (/^put something in\b/.test(low)) return "넣기";
+  if (/^look inside\b/.test(low)) return "안 들여다보기";
+  if (/^do nothing\b/.test(low)) return "아무것도 안 하기";
+  if (/^already wearing\b/.test(low)) return "이미 착용 중";
+  if (/^already wielding\b/.test(low)) return "이미 장착 중";
   return tFloorLabel(enLabel);
 }
 
@@ -741,6 +800,24 @@ export function tMenuOptionLabel(enLabel: string, enSub?: string): { label: stri
     return {
       label: "운명의 던전 바로 입장",
       sublabel: "표준 지하 1층 모험을 즉시 시작합니다.",
+    };
+  }
+  if (enLabel === "Show All Items in Pack") {
+    return {
+      label: "가방 전체 물건 보기",
+      sublabel: "현재 소지 중인 모든 아이템을 표시합니다.",
+    };
+  }
+  if (enLabel === "Show Recommended Items") {
+    return {
+      label: "추천 물건만 보기",
+      sublabel: "이 행동에 알맞은 아이템만 추려 봅니다.",
+    };
+  }
+  if (enLabel === "Bare Hands") {
+    return {
+      label: "맨손",
+      sublabel: "무기나 도구 없이 맨손을 사용합니다.",
     };
   }
   return { label: tContextActionLabel(enLabel), sublabel: enSub ? translateEngineMessageKo(enSub) : enSub };

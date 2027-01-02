@@ -1200,7 +1200,12 @@ export interface OrganizedActionEntry<T> {
 
 export function isDoWhatMenuPrompt(prompt: string): boolean {
   const low = (prompt || "").trim().toLowerCase();
-  return low.startsWith("do what with ") || low.includes("is empty.  do what with it?");
+  return (
+    low.startsWith("do what with ") ||
+    low.startsWith("what do you want to do with ") ||
+    /is empty\.\s+do what with it\?/i.test(low) ||
+    /\bdo what\?$/i.test(low)
+  );
 }
 
 /**

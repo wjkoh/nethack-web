@@ -4706,9 +4706,28 @@ assert.ok(
     assert.equal(tContextActionLabel("Look Inside"), "안 들여다보기");
     assert.equal(tContextActionLabel("Put In"), "넣기");
     assert.equal(tContextActionLabel("Take Out"), "꺼내기");
+    assert.equal(tContextActionLabel("Read Scroll"), "두루마리 읽기");
+    assert.equal(tContextActionLabel("Hold in Hands"), "손에 들기");
+    assert.equal(tContextActionLabel("Encyclopedia Info"), "백과사전 정보");
+    assert.equal(tContextActionLabel("Rename"), "이름·별칭 붙이기");
+    assert.equal(tContextActionLabel("read this scroll"), "두루마리 읽기");
+    assert.equal(tActionLabel("Apply Tool"), "도구 사용");
     assert.equal(translateEnginePromptKo("Do what with the chest?"), "상자에 무엇을 하시겠습니까?");
+    assert.equal(
+      translateEnginePromptKo("The chest is empty.  Do what with it?"),
+      "상자가 비어 있습니다. 무엇을 하시겠습니까?"
+    );
+    assert.equal(translateEnginePromptKo("Contents of the large box:"), "큰 상자 내용물");
     assert.equal(translateItemNameKo("Scroll · Scare Monster"), "몬스터 공포의 두루마리");
     assert.equal(translateItemNameKo("empty unlocked chest"), "빈 열린 상자");
+    // Guardrail: SELECT_MENU must test canonical promptTitle, never translated h.textContent!
+    const mainSrcCheck = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    assert.ok(
+      mainSrcCheck.includes("isDoWhatMenuPrompt(promptTitle)") &&
+        mainSrcCheck.includes("isSpellMenuPrompt(promptTitle)") &&
+        !mainSrcCheck.includes("isDoWhatMenuPrompt(h.textContent"),
+      "SELECT_MENU must pass canonical English promptTitle to isDoWhatMenuPrompt/isSpellMenuPrompt so Korean menus still classify actions"
+    );
   } finally {
     setLocale("en", { syncUrl: false });
   }
