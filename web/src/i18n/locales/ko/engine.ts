@@ -2419,6 +2419,18 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "you cannot disable this trap.": "이 함정은 해제할 수 없습니다.",
     "you set it off!": "함정을 작동시키고 말았습니다!",
     "you trigger a trap!": "함정이 작동했습니다!",
+    "but luckily the gas cloud blows away!": "하지만 다행히 가스 구름이 바람에 흩어졌습니다!",
+    "but luckily the poisoned needle misses!": "하지만 다행히 독침이 빗나갔습니다!",
+    "but luckily the flame fizzles out!": "하지만 다행히 불꽃이 꺼져 버렸습니다!",
+    "but luckily the electric charge is grounded!": "하지만 다행히 전류가 땅으로 흘러 사라졌습니다!",
+    "but luckily the explosive charge is a dud!": "하지만 다행히 폭약이 불발로 끝났습니다!",
+    "you are jolted by a surge of electricity!": "강력한 전류에 감전되었습니다!",
+    "you don't seem to be affected.": "아무 영향도 받지 않은 듯합니다.",
+    "you momentarily stiffen.": "순간 몸이 뻣뻣하게 굳었다가 풀렸습니다.",
+    "what a groovy feeling!": "정말 끝내주는 기분이네요!",
+    "you stagger and your vision blurs...": "비틀거리며 시야가 흐려집니다...",
+    "you stagger and get dizzy...": "비틀거리며 어지러워집니다...",
+    "you stagger...": "비틀거립니다...",
     "you disarm the bear trap.": "곰 덫을 해제했습니다.",
     "you disarm your bear trap.": "직접 설치한 곰 덫을 해제했습니다.",
     "you disarm the land mine.": "지뢰를 해제했습니다.",
@@ -3637,7 +3649,9 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     };
     const again = m[3] ? "다시 " : "";
     const verb = verbMap[m[2].toLowerCase()] || "당신을 공격했습니다";
-    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${again}${verb}${m[4]}`;
+    const monKo = translateMonsterNameKo(m[1]);
+    const subjKo = monKo !== m[1] ? monKo : translateItemNameKo(m[1]);
+    return `${withJosa(subjKo, "이/가")} ${again}${verb}${m[4]}`;
   }
   if ((m = s.match(/^(?:The |A |An )?(.+?)\s+(?:just|barely)\s+misses(?:\s+you)?([!.])$/i))) {
     return `${translateMonsterNameKo(m[1])}의 공격이 아슬아슬하게 빗나갔습니다${m[2]}`;
@@ -4264,6 +4278,25 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^You find a trap on (?:the |a |an )?(.+?)!$/i))) {
     return `${translateItemNameKo(m[1])}에서 함정을 발견했습니다!`;
+  }
+  if ((m = s.match(/^A cloud of (noxious|.+?) gas billows from (?:the |a |an |your )?(.+?)\.$/i))) {
+    const kind = m[1].toLowerCase() === "noxious" ? "유독한" : "수상한";
+    return `${translateItemNameKo(m[2])}에서 ${kind} 가스 구름이 뿜어져 나옵니다.`;
+  }
+  if ((m = s.match(/^You feel a needle prick your (.+?)\.$/i))) {
+    const partMap: Record<string, string> = {
+      finger: "손가락",
+      fingers: "손가락",
+      hand: "손",
+      hands: "손",
+      foot: "발",
+      feet: "발",
+      toe: "발가락",
+      claw: "발톱",
+      paw: "발",
+    };
+    const part = partMap[m[1].toLowerCase()] || m[1];
+    return `독침이 당신의 ${withJosa(part, "을/를")} 따끔하게 찔렀습니다.`;
   }
   if ((m = s.match(/^There's a trap on (?:the |a |an )?(.+?)\.$/i))) {
     return `${translateItemNameKo(m[1])}에 함정이 설치되어 있습니다.`;

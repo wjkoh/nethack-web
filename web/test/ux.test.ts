@@ -5479,6 +5479,11 @@ assert.ok(
   assert.equal(translateEngineMessageKo("That bear trap is difficult to disarm."), "그 곰 덫은 해제하기 어렵습니다.");
   assert.equal(translateEngineMessageKo("You disarm it!"), "함정을 해제했습니다!");
   assert.equal(translateEngineMessageKo("You set it off!"), "함정을 작동시키고 말았습니다!");
+  assert.equal(translateEngineMessageKo("But luckily the gas cloud blows away!"), "하지만 다행히 가스 구름이 바람에 흩어졌습니다!");
+  assert.equal(translateEngineMessageKo("But luckily the poisoned needle misses!"), "하지만 다행히 독침이 빗나갔습니다!");
+  assert.equal(translateEngineMessageKo("A cloud of noxious gas billows from the chest."), "상자에서 유독한 가스 구름이 뿜어져 나옵니다.");
+  assert.equal(translateEngineMessageKo("You feel a needle prick your finger."), "독침이 당신의 손가락을 따끔하게 찔렀습니다.");
+  assert.equal(translateEngineMessageKo("The chest explodes!"), "상자가 폭발했습니다!");
   assert.equal(translateEngineMessageKo("You cannot pass through the bars."), "철창을 통과할 수 없습니다.");
   assert.equal(translateEngineMessageKo("That drawbridge is up!"), "도개교가 올라가 있습니다!");
   assert.equal(translateEngineMessageKo("It's solid stone."), "단단한 암벽입니다.");
