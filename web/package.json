@@ -7,9 +7,16 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "lint": "biome lint ..",
+    "fmt": "biome format --write ..",
+    "fmt:check": "biome format ..",
+    "validate:html": "html-validate index.html"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^26.6.12",
+    "html-validate": "^11.30.0",
     "typescript": "^5.7.3",
     "vite": "^6.0.11"
   }

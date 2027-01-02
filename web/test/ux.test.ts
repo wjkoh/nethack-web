@@ -254,7 +254,7 @@ function makeGrid(): MapCell[] {
         y,
         fgTile: WEB_TILE_NONE,
         bgTile: WEB_TILE_NONE,
-        ttyChar: 32,
+        ttyChar: 0,
         color: 7,
         mgFlags: MG_FLAGS.UNEXPL,
         seen: false,
@@ -1246,7 +1246,8 @@ const dCells: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) => 
   bgTile: WEB_TILE_NONE,
   mgFlags: 0,
   ttyChar: 32,
-  ttyColor: 7,
+  color: 7,
+  visible: true,
 }));
 const setD = (x: number, y: number, tile: number) => {
   const c = dCells[y * MAP_COLS + x];
@@ -1275,7 +1276,8 @@ const itemCorridorCell: MapCell = {
   bgTile: STONE_ID,
   mgFlags: 0,
   ttyChar: 41,
-  ttyColor: 7,
+  color: 7,
+  visible: true,
 };
 assert.equal(
   isCellWalkable(itemCorridorCell, fakeMeta, false),
@@ -1292,7 +1294,8 @@ const doorGrid: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) =
   bgTile: WEB_TILE_NONE,
   mgFlags: 0,
   ttyChar: 32,
-  ttyColor: 7,
+  color: 7,
+  visible: true,
 }));
 const setDG = (x: number, y: number, fg: number, bg = fg) => {
   const c = doorGrid[y * MAP_COLS + x];
@@ -1360,7 +1363,8 @@ const cloudCell: MapCell = {
   bgTile: CLOUD_ID,
   mgFlags: 0,
   ttyChar: 35,
-  ttyColor: 7,
+  color: 7,
+  visible: true,
 };
 assert.equal(isCellWalkable(cloudCell, fakeMeta, false), false, "Auto-travel must avoid gas/vapor clouds");
 assert.equal(isCellWalkable(cloudCell, fakeMeta, true), true, "Explicit click on cloud may still target it");
@@ -1373,7 +1377,8 @@ const lockGrid: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) =
   bgTile: WEB_TILE_NONE,
   mgFlags: 0,
   ttyChar: 32,
-  ttyColor: 7,
+  color: 7,
+  visible: true,
 }));
 const setLG = (x: number, y: number, tile: number) => {
   const c = lockGrid[y * MAP_COLS + x];
@@ -1420,7 +1425,8 @@ const cornerGrid: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i)
   bgTile: WEB_TILE_NONE,
   mgFlags: 0,
   ttyChar: 32,
-  ttyColor: 7,
+  color: 7,
+  visible: true,
 }));
 const setCG = (x: number, y: number, tile: number) => {
   const c = cornerGrid[y * MAP_COLS + x];
@@ -1467,7 +1473,8 @@ const pitGrid: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) =>
   bgTile: WEB_TILE_NONE,
   mgFlags: 0,
   ttyChar: 32,
-  ttyColor: 7,
+  color: 7,
+  visible: true,
 }));
 const setPG = (x: number, y: number, tile: number) => {
   const c = pitGrid[y * MAP_COLS + x];
@@ -1532,16 +1539,16 @@ assert.equal(unlockedChest2.hasUnlockedRigidContainer, true);
 
 // 52. Quick-Belt skips blank/unlabeled scrolls, promotes throwables/quivered ammo, and formats "just misses" cleanly
 const beltItems = parseInventoryItems([
-  { id: 0, accel: 0, groupAccel: 0, tileId: WEB_TILE_NONE, text: "Weapons", selected: false },
-  { id: 1, accel: "d".charCodeAt(0), groupAccel: 0, tileId: 100, text: "2 shuriken", selected: false },
-  { id: 0, accel: 0, groupAccel: 0, tileId: WEB_TILE_NONE, text: "Comestibles", selected: false },
-  { id: 2, accel: "m".charCodeAt(0), groupAccel: 0, tileId: 101, text: "2 food rations", selected: false },
-  { id: 0, accel: 0, groupAccel: 0, tileId: WEB_TILE_NONE, text: "Scrolls", selected: false },
-  { id: 3, accel: "p".charCodeAt(0), groupAccel: 0, tileId: 102, text: "an unlabeled scroll", selected: false },
-  { id: 0, accel: 0, groupAccel: 0, tileId: WEB_TILE_NONE, text: "Potions", selected: false },
-  { id: 4, accel: "f".charCodeAt(0), groupAccel: 0, tileId: 103, text: "a yellow potion", selected: false },
-  { id: 0, accel: 0, groupAccel: 0, tileId: WEB_TILE_NONE, text: "Wands", selected: false },
-  { id: 5, accel: "g".charCodeAt(0), groupAccel: 0, tileId: 104, text: "a wand of cold", selected: false },
+  { op: WEB_OP.MENU_ITEM, winid: 1, id: 0, accel: 0, groupAcc: 0, attr: 0, color: 7, itemFlags: 0, tileId: WEB_TILE_NONE, text: "Weapons" },
+  { op: WEB_OP.MENU_ITEM, winid: 1, id: 1, accel: "d".charCodeAt(0), groupAcc: 0, attr: 0, color: 7, itemFlags: 0, tileId: 100, text: "2 shuriken" },
+  { op: WEB_OP.MENU_ITEM, winid: 1, id: 0, accel: 0, groupAcc: 0, attr: 0, color: 7, itemFlags: 0, tileId: WEB_TILE_NONE, text: "Comestibles" },
+  { op: WEB_OP.MENU_ITEM, winid: 1, id: 2, accel: "m".charCodeAt(0), groupAcc: 0, attr: 0, color: 7, itemFlags: 0, tileId: 101, text: "2 food rations" },
+  { op: WEB_OP.MENU_ITEM, winid: 1, id: 0, accel: 0, groupAcc: 0, attr: 0, color: 7, itemFlags: 0, tileId: WEB_TILE_NONE, text: "Scrolls" },
+  { op: WEB_OP.MENU_ITEM, winid: 1, id: 3, accel: "p".charCodeAt(0), groupAcc: 0, attr: 0, color: 7, itemFlags: 0, tileId: 102, text: "an unlabeled scroll" },
+  { op: WEB_OP.MENU_ITEM, winid: 1, id: 0, accel: 0, groupAcc: 0, attr: 0, color: 7, itemFlags: 0, tileId: WEB_TILE_NONE, text: "Potions" },
+  { op: WEB_OP.MENU_ITEM, winid: 1, id: 4, accel: "f".charCodeAt(0), groupAcc: 0, attr: 0, color: 7, itemFlags: 0, tileId: 103, text: "a yellow potion" },
+  { op: WEB_OP.MENU_ITEM, winid: 1, id: 0, accel: 0, groupAcc: 0, attr: 0, color: 7, itemFlags: 0, tileId: WEB_TILE_NONE, text: "Wands" },
+  { op: WEB_OP.MENU_ITEM, winid: 1, id: 5, accel: "g".charCodeAt(0), groupAcc: 0, attr: 0, color: 7, itemFlags: 0, tileId: 104, text: "a wand of cold" },
 ]);
 const beltPicks = selectQuickBeltItems(beltItems);
 assert.equal(beltPicks.length, 4);
@@ -1558,7 +1565,8 @@ const sokoGrid: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) =
   bgTile: WEB_TILE_NONE,
   mgFlags: 0,
   ttyChar: 32,
-  ttyColor: 7,
+  color: 7,
+  visible: true,
 }));
 const setSG = (x: number, y: number, tile: number) => {
   const c = sokoGrid[y * MAP_COLS + x];
@@ -1679,7 +1687,15 @@ assert.equal(rewriteIdentifyPrinv("O - an uncursed ring of levitation."), "Ident
 assert.equal(rewriteIdentifyPrinv("K - an uncursed +0 pair of low boots."), "Identified Pair of Low Boots");
 assert.equal(rewriteIdentifyPrinv("g - 2 scrolls of identify."), "Identified 2× Scrolls of Identify");
 assert.equal(rewriteIdentifyPrinv("Not an inventory echo."), null);
-const idSession = new NetHackBrowserSession({});
+const NOOP_TEST_CB = {
+  onUpdate() {},
+  onPrompt() {},
+  onCallout() {},
+  onHeroStep() {},
+  onExit() {},
+  onError() {},
+};
+const idSession = new NetHackBrowserSession(NOOP_TEST_CB);
 const idBubble = classifyMessageToWorldBubble("Identified Ring of Levitation", idSession, 100);
 assert.ok(idBubble && idBubble.tone === "lore" && idBubble.text === "Identified Ring of Levitation", "Identify bubble must use lore tone");
 
@@ -1695,12 +1711,12 @@ const cockatriceVerbs = buildVerbsForItem("Food", "a cockatrice corpse", "c");
 assert.ok(!cockatriceVerbs.some((v) => v.label === "Eat"), "Bag drawer must not offer Eat on a cockatrice corpse");
 assert.ok(cockatriceVerbs.some((v) => v.label === "Wield"), "Bag drawer should offer Wield on a carried cockatrice corpse");
 const bareInv = parseInventoryItems([
-  { id: 1, accel: "a".charCodeAt(0), tileId: 0, text: "a +1 dwarvish spear (weapon in hand)", groupAccel: 0, attr: 0 },
-  { id: 2, accel: "b".charCodeAt(0), tileId: 0, text: "a pair of leather gloves", groupAccel: 0, attr: 0 },
+  { id: 1, accel: "a".charCodeAt(0), tileId: 0, text: "a +1 dwarvish spear (weapon in hand)", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
+  { id: 2, accel: "b".charCodeAt(0), tileId: 0, text: "a pair of leather gloves", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
 ]);
 assert.equal(isHeroWearingGloves(bareInv), false, "Unworn gloves in bag do not protect bare hands");
 const glovedInv = parseInventoryItems([
-  { id: 1, accel: "b".charCodeAt(0), tileId: 0, text: "a +0 pair of leather gloves (being worn)", groupAccel: 0, attr: 0 },
+  { id: 1, accel: "b".charCodeAt(0), tileId: 0, text: "a +0 pair of leather gloves (being worn)", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
 ]);
 assert.equal(isHeroWearingGloves(glovedInv), true, "Worn leather gloves protect hands");
 
@@ -1715,7 +1731,7 @@ const webTrapSession = {
   getCell: () => cells[5 * MAP_COLS + 10],
 };
 assert.ok(
-  describeMovementRestriction(webTrapSession, fakeMeta, false)?.includes("Stuck in a spider web"),
+  describeMovementRestriction(webTrapSession as unknown as NetHackBrowserSession, fakeMeta, false)?.includes("Stuck in a spider web"),
   "Caught by a spider web after failed untrap must surface Stuck in a spider web"
 );
 
@@ -1756,11 +1772,11 @@ assert.equal(glovedSafe.skippedHazardous, 0);
 
 // 65. Quivered throwables "(at the ready)" appear on Quick-Belt as Fire, and "Do what?" distinguishes f (Fire Quivered) from t (Throw)
 const readyInv = parseInventoryItems([
-  { id: 1, accel: "q".charCodeAt(0), tileId: 0, text: "an apple", groupAccel: 0, attr: 0 },
-  { id: 2, accel: "y".charCodeAt(0), tileId: 0, text: "4 elven daggers (at the ready)", groupAccel: 0, attr: 0 },
-  { id: 3, accel: "f".charCodeAt(0), tileId: 0, text: "a yellow potion", groupAccel: 0, attr: 0 },
-  { id: 4, accel: "g".charCodeAt(0), tileId: 0, text: "a wand of cold", groupAccel: 0, attr: 0 },
-  { id: 5, accel: "m".charCodeAt(0), tileId: 0, text: "a scroll labeled LOREM IPSUM", groupAccel: 0, attr: 0 },
+  { id: 1, accel: "q".charCodeAt(0), tileId: 0, text: "an apple", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
+  { id: 2, accel: "y".charCodeAt(0), tileId: 0, text: "4 elven daggers (at the ready)", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
+  { id: 3, accel: "f".charCodeAt(0), tileId: 0, text: "a yellow potion", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
+  { id: 4, accel: "g".charCodeAt(0), tileId: 0, text: "a wand of cold", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
+  { id: 5, accel: "m".charCodeAt(0), tileId: 0, text: "a scroll labeled LOREM IPSUM", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
 ]);
 const readyBelt = selectQuickBeltItems(readyInv);
 assert.ok(
@@ -1795,16 +1811,16 @@ assert.equal(classifyTravelBlockMessage("You see here a gold piece."), null);
 
 // 67. Quick-Belt Food slot prefers safe ready-to-eat food over tripe rations and emergency corpses
 const tripeInv = parseInventoryItems([
-  { id: 1, accel: "u".charCodeAt(0), tileId: 0, text: "5 tripe rations", groupAccel: 0, attr: 0 },
-  { id: 2, accel: "z".charCodeAt(0), tileId: 0, text: "a lizard corpse", groupAccel: 0, attr: 0 },
-  { id: 3, accel: "C".charCodeAt(0), tileId: 0, text: "a slime mold", groupAccel: 0, attr: 0 },
+  { id: 1, accel: "u".charCodeAt(0), tileId: 0, text: "5 tripe rations", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
+  { id: 2, accel: "z".charCodeAt(0), tileId: 0, text: "a lizard corpse", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
+  { id: 3, accel: "C".charCodeAt(0), tileId: 0, text: "a slime mold", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
 ]);
 const tripeBelt = selectQuickBeltItems(tripeInv);
 assert.equal(tripeBelt[0]?.item.slot, "C", "Quick-Belt Food slot must pick Slime Mold over Tripe Rations and Lizard Corpse");
 
 const tinOnlyInv = parseInventoryItems([
-  { id: 1, accel: "u".charCodeAt(0), tileId: 0, text: "a tripe ration", groupAccel: 0, attr: 0 },
-  { id: 2, accel: "v".charCodeAt(0), tileId: 0, text: "a tin of spinach", groupAccel: 0, attr: 0 },
+  { id: 1, accel: "u".charCodeAt(0), tileId: 0, text: "a tripe ration", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
+  { id: 2, accel: "v".charCodeAt(0), tileId: 0, text: "a tin of spinach", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
 ]);
 const tinBelt = selectQuickBeltItems(tinOnlyInv);
 assert.equal(tinBelt[0]?.item.slot, "v", "Quick-Belt Food slot must prefer a tin over a tripe ration");
@@ -1841,7 +1857,7 @@ const gnomeWebSession = {
   getCell: () => cells[5 * MAP_COLS + 10],
 };
 assert.equal(
-  describeMovementRestriction(gnomeWebSession, fakeMeta, false),
+  describeMovementRestriction(gnomeWebSession as unknown as NetHackBrowserSession, fakeMeta, false),
   null,
   "Monster trap messages must never show Stuck/Struggle Free on the hero"
 );
@@ -1916,10 +1932,10 @@ assert.equal(isCannibalisticCorpseName("an orc corpse", "orc Barbarian"), false,
 assert.equal(isEdibleItemName("a dwarf corpse", "dwarf Valkyrie"), false);
 assert.equal(isEdibleItemName("a giant ant corpse", "dwarf Valkyrie"), true);
 const dwarfPack = parseInventoryItems([
-  { id: 0, accel: 0, tileId: 0, text: "Comestibles", groupAccel: 0, attr: 0 },
-  { id: 1, accel: "m".charCodeAt(0), tileId: 0, text: "a dwarf corpse", groupAccel: 0, attr: 0 },
-  { id: 2, accel: "u".charCodeAt(0), tileId: 0, text: "2 tripe rations", groupAccel: 0, attr: 0 },
-  { id: 3, accel: "z".charCodeAt(0), tileId: 0, text: "a lizard corpse", groupAccel: 0, attr: 0 },
+  { id: 0, accel: 0, tileId: 0, text: "Comestibles", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
+  { id: 1, accel: "m".charCodeAt(0), tileId: 0, text: "a dwarf corpse", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
+  { id: 2, accel: "u".charCodeAt(0), tileId: 0, text: "2 tripe rations", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
+  { id: 3, accel: "z".charCodeAt(0), tileId: 0, text: "a lizard corpse", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
 ]);
 const dwarfBelt = selectQuickBeltItems(dwarfPack, "dwarf Valkyrie");
 assert.equal(dwarfBelt[0]?.item.slot, "u", "Quick-Belt must skip cannibalistic dwarf corpse and prefer non-corpse food");
@@ -2095,7 +2111,8 @@ const trapCellAt = (tileId: number): MapCell => ({
   bgTile: FLOOR_ID,
   mgFlags: 0,
   ttyChar: 94,
-  ttyColor: 7,
+  color: 7,
+  visible: true,
 });
 assert.equal(
   findAdjacentDisarmableTrap(10, 10, (x, y) => (x === 11 && y === 10 ? trapCellAt(RUST_TRAP_ID) : null), fakeMeta),
@@ -2170,7 +2187,8 @@ const statueCtx = buildTileContextActions(
     bgTile: FLOOR_ID,
     mgFlags: MG_FLAGS.STATUE,
     ttyChar: 96,
-    ttyColor: 7,
+    color: 7,
+  visible: true,
   },
   10,
   10,
@@ -2239,9 +2257,9 @@ assert.ok(
 
 // 93. Quick-Belt must deprioritize emergency lizard corpse behind other safe food including other corpses (Bug #62)
 const lizardVsOtherCorpse = parseInventoryItems([
-  { id: 0, accel: 0, tileId: 0, text: "Comestibles", groupAccel: 0, attr: 0 },
-  { id: 1, accel: "a".charCodeAt(0), tileId: 0, text: "a lizard corpse", groupAccel: 0, attr: 0 },
-  { id: 2, accel: "b".charCodeAt(0), tileId: 0, text: "a kobold corpse", groupAccel: 0, attr: 0 },
+  { id: 0, accel: 0, tileId: 0, text: "Comestibles", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
+  { id: 1, accel: "a".charCodeAt(0), tileId: 0, text: "a lizard corpse", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
+  { id: 2, accel: "b".charCodeAt(0), tileId: 0, text: "a kobold corpse", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
 ]);
 assert.equal(
   selectQuickBeltItems(lizardVsOtherCorpse, "dwarf Valkyrie")[0]?.item.slot,
@@ -2249,8 +2267,8 @@ assert.equal(
   "Quick-Belt must prefer ordinary safe corpses over anti-stoning lizard corpse"
 );
 const lizardOnlyPack = parseInventoryItems([
-  { id: 0, accel: 0, tileId: 0, text: "Comestibles", groupAccel: 0, attr: 0 },
-  { id: 1, accel: "a".charCodeAt(0), tileId: 0, text: "a lizard corpse", groupAccel: 0, attr: 0 },
+  { id: 0, accel: 0, tileId: 0, text: "Comestibles", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
+  { id: 1, accel: "a".charCodeAt(0), tileId: 0, text: "a lizard corpse", groupAcc: 0, attr: 0, op: WEB_OP.MENU_ITEM, winid: 1, color: 7, itemFlags: 0 },
 ]);
 assert.equal(
   selectQuickBeltItems(lizardOnlyPack, "dwarf Valkyrie")[0]?.item.slot,
@@ -2293,7 +2311,8 @@ const squeezeCells = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) => ({
   bgTile: STONE_ID,
   mgFlags: 0,
   ttyChar: 32,
-  ttyColor: 7,
+  color: 7,
+  visible: true,
 }));
 const setFloor = (x: number, y: number, seen = true) => {
   const c = squeezeCells[y * MAP_COLS + x];
@@ -2336,12 +2355,15 @@ assert.ok(
 );
 
 // 100. Named empty wands must not waste a Quick-Belt slot (Bug #69)
-const wandBelt = selectQuickBeltItems([
-  { slot: "a", id: 1, tileId: 100, text: "a wand of cold (empty)", category: "Wands", equipped: false },
-  { slot: "b", id: 2, tileId: 101, text: "a wand of light (0)", category: "Wands", equipped: false },
-  { slot: "c", id: 3, tileId: 102, text: "a wand of digging (0:0)", category: "Wands", equipped: false },
-  { slot: "d", id: 4, tileId: 103, text: "a wand of magic missile (0:4)", category: "Wands", equipped: false },
-]);
+const wandBelt = selectQuickBeltItems(
+  parseInventoryItems([
+    { op: WEB_OP.MENU_ITEM, winid: 1, id: 0, accel: 0, groupAcc: 0, attr: 0, color: 7, itemFlags: 0, tileId: WEB_TILE_NONE, text: "Wands" },
+    { op: WEB_OP.MENU_ITEM, winid: 1, id: 1, accel: "a".charCodeAt(0), groupAcc: 0, attr: 0, color: 7, itemFlags: 0, tileId: 100, text: "a wand of cold (empty)" },
+    { op: WEB_OP.MENU_ITEM, winid: 1, id: 2, accel: "b".charCodeAt(0), groupAcc: 0, attr: 0, color: 7, itemFlags: 0, tileId: 101, text: "a wand of light (0)" },
+    { op: WEB_OP.MENU_ITEM, winid: 1, id: 3, accel: "c".charCodeAt(0), groupAcc: 0, attr: 0, color: 7, itemFlags: 0, tileId: 102, text: "a wand of digging (0:0)" },
+    { op: WEB_OP.MENU_ITEM, winid: 1, id: 4, accel: "d".charCodeAt(0), groupAcc: 0, attr: 0, color: 7, itemFlags: 0, tileId: 103, text: "a wand of magic missile (0:4)" },
+  ])
+);
 assert.equal(wandBelt.length, 1, "Quick-Belt should pick only the charged wand");
 assert.equal(wandBelt[0].item.slot, "d", "Empty named wands ((empty), (0), :0)) must be skipped");
 
@@ -2761,11 +2783,12 @@ assert.deepEqual(
     x: idx % MAP_COLS,
     y: Math.floor(idx / MAP_COLS),
     seen: false,
+    visible: false,
     bgTile: WEB_TILE_NONE,
     fgTile: WEB_TILE_NONE,
+    ttyChar: 32,
+    color: 7,
     mgFlags: 0,
-    lit: false,
-    memTile: WEB_TILE_NONE,
   }));
   const set80 = (x: number, y: number, bgTile: number) => {
     cells80[y * MAP_COLS + x] = { ...cells80[y * MAP_COLS + x], seen: true, bgTile };
@@ -3439,15 +3462,15 @@ assert.ok(
     },
   } as unknown as Parameters<typeof isMaskedTrapCell>[1];
   assert.equal(
-    isMaskedTrapCell({ x: 5, y: 5, seen: true, fgTile: 100, bgTile: 200, glyph: 0, ch: ")", color: 7, mgFlags: 0 }, meta),
+    isMaskedTrapCell({ x: 5, y: 5, seen: true, visible: true, fgTile: 100, bgTile: 200, ttyChar: 41, color: 7, mgFlags: 0 }, meta),
     true
   );
   assert.equal(
-    isMaskedTrapCell({ x: 5, y: 5, seen: true, fgTile: 200, bgTile: 200, glyph: 0, ch: "^", color: 7, mgFlags: 0 }, meta),
+    isMaskedTrapCell({ x: 5, y: 5, seen: true, visible: true, fgTile: 200, bgTile: 200, ttyChar: 94, color: 7, mgFlags: 0 }, meta),
     false
   );
   assert.equal(
-    isMaskedTrapCell({ x: 5, y: 5, seen: true, fgTile: 100, bgTile: 201, glyph: 0, ch: ")", color: 7, mgFlags: 0 }, meta),
+    isMaskedTrapCell({ x: 5, y: 5, seen: true, visible: true, fgTile: 100, bgTile: 201, ttyChar: 41, color: 7, mgFlags: 0 }, meta),
     false
   );
 }
@@ -4120,16 +4143,16 @@ assert.ok(
     const x = 45 + i;
     const y = 5;
     grid[y * MAP_COLS + x].seen = true;
-    grid[y * MAP_COLS + x].mgFlags = MG_FLAGS.MON | MG_FLAGS.DETECT;
+    grid[y * MAP_COLS + x].mgFlags = MG_FLAGS.DETECT;
     grid[y * MAP_COLS + x].fgTile = 562;
     distantMons.push({ m_id: i + 1, x, y, hp: 70, hpmax: 70, flags: 0, name: "priest" });
   }
   // Adjacent Famine at (11, 10) and Angel at (9, 10) missing from capped telemetry but present on map grid via Blind+ESP (visible=false, MG_FLAGS.MON only)
   grid[10 * MAP_COLS + 11].seen = true;
-  grid[10 * MAP_COLS + 11].mgFlags = MG_FLAGS.MON;
+  grid[10 * MAP_COLS + 11].mgFlags = 0;
   grid[10 * MAP_COLS + 11].fgTile = 640;
   grid[10 * MAP_COLS + 9].seen = true;
-  grid[10 * MAP_COLS + 9].mgFlags = MG_FLAGS.MON;
+  grid[10 * MAP_COLS + 9].mgFlags = 0;
   grid[10 * MAP_COLS + 9].fgTile = 250;
 
   const chips = buildVisibleHostileChips(distantMons, grid, 10, 10, 4, tileNames);
@@ -4395,27 +4418,27 @@ assert.ok(
   for (let i = 0; i < 31; i++) {
     const x = 45 + i;
     grid[5 * MAP_COLS + x].seen = true;
-    grid[5 * MAP_COLS + x].mgFlags = MG_FLAGS.MON;
+    grid[5 * MAP_COLS + x].mgFlags = 0;
     grid[5 * MAP_COLS + x].fgTile = 562;
     mons.push({ m_id: i + 1, x, y: 5, hp: 70, hpmax: 70, flags: 0, name: "priest" });
   }
   // Peaceful Angel at (10, 9) already tracked in telemetry must NOT be re-added by synthetic ESP fallback
   grid[9 * MAP_COLS + 10].seen = true;
-  grid[9 * MAP_COLS + 10].mgFlags = MG_FLAGS.MON;
+  grid[9 * MAP_COLS + 10].mgFlags = 0;
   grid[9 * MAP_COLS + 10].fgTile = 250;
   mons.push({ m_id: 32, x: 10, y: 9, hp: 90, hpmax: 90, flags: WEB_MON.PEACEFUL, name: "Angel" });
 
   // Tame pet Angel at (10, 11) with MG_FLAGS.PET must NEVER be added
   grid[11 * MAP_COLS + 10].seen = true;
-  grid[11 * MAP_COLS + 10].mgFlags = MG_FLAGS.MON | MG_FLAGS.PET;
+  grid[11 * MAP_COLS + 10].mgFlags = MG_FLAGS.PET;
   grid[11 * MAP_COLS + 10].fgTile = 250;
 
   // Adjacent hostile Pestilence (11, 10) and Death (9, 10) truncated from 32-slot telemetry
   grid[10 * MAP_COLS + 11].seen = true;
-  grid[10 * MAP_COLS + 11].mgFlags = MG_FLAGS.MON;
+  grid[10 * MAP_COLS + 11].mgFlags = 0;
   grid[10 * MAP_COLS + 11].fgTile = 638;
   grid[10 * MAP_COLS + 9].seen = true;
-  grid[10 * MAP_COLS + 9].mgFlags = MG_FLAGS.MON;
+  grid[10 * MAP_COLS + 9].mgFlags = 0;
   grid[10 * MAP_COLS + 9].fgTile = 636;
 
   const chips = buildVisibleHostileChips(mons, grid, 10, 10, 4, tileNames);
@@ -4490,13 +4513,7 @@ assert.ok(
 {
   const rec = new ReplayRecorder();
   rec.maxFrames = 18;
-  const mockSession = new NetHackBrowserSession({
-    onMapDirty() {},
-    onStatusDirty() {},
-    onMessage() {},
-    onInputRequest() {},
-    onExit() {},
-  });
+  const mockSession = new NetHackBrowserSession(NOOP_TEST_CB);
   mockSession.running = true;
   mockSession.cells[10 * MAP_COLS + 10].seen = true;
   mockSession.cells[10 * MAP_COLS + 10].visible = true;
@@ -4545,8 +4562,8 @@ assert.ok(
     assert.equal(res.key, expected, `IME key ${key} (${code}) must resolve to ${expected}`);
     assert.equal(res.mappedFromIme, true, `IME key ${key} (${code}) must flag mappedFromIme`);
   }
-  assert.equal(isImeComposingCommit({ isComposing: true, keyCode: 229 }), true);
-  assert.equal(isImeComposingCommit({ isComposing: false, keyCode: 13 }), false);
+  assert.equal(isImeComposingCommit({ key: "Process", isComposing: true, keyCode: 229 }), true);
+  assert.equal(isImeComposingCommit({ key: "Enter", isComposing: false, keyCode: 13 }), false);
 
   for (const dangerous of ["Dlvl:26", "Dlvl:47", "Valley of the Dead", "Vlad's Tower", "Moloch's Sanctum", "Orcus-town", "Asmodeus' Lair"]) {
     assert.ok(checkPrayerSafety(dangerous), `Must warn before praying in ${dangerous}`);
@@ -4645,7 +4662,7 @@ assert.ok(
   assert.equal(canCoopExecute("suggest"), false);
   assert.equal(canCoopExecute("coplay"), true);
 
-  const sess = new NetHackBrowserSession();
+  const sess = new NetHackBrowserSession(NOOP_TEST_CB);
   sess.heroX = 5;
   sess.heroY = 5;
   sess.status.set(BL_FIELD.LEVELDESC, "Dlvl:4");
@@ -5413,9 +5430,11 @@ assert.ok(
       y: Math.floor(i / MAP_COLS),
       fgTile: WEB_TILE_NONE,
       bgTile: WEB_TILE_NONE,
-      glyph: 0,
+      ttyChar: 0,
+      color: 7,
       mgFlags: 0,
       seen: false,
+      visible: false,
     }));
     const floorIdxA = 5 * MAP_COLS + 10;
     const floorIdxB = 5 * MAP_COLS + 11;
@@ -5545,7 +5564,7 @@ assert.ok(
   assert.equal(translateEngineMessageKo("You return to dwarven form!"), "드워프의 본래 모습으로 되돌아왔습니다!");
   assert.equal(translateEngineMessageKo("The blast of poison gas whizzes by you!"), "독가스 광선이 당신 옆을 휙 스쳐 지나갔습니다!");
   assert.equal(translateTerrainNameKo("Engraving in a Room"), "바닥 글씨 (방 안)");
-  assert.equal(koLocalePack.translateAttributeLine("It is nighttime."), "현재 시각: 밤입니다.");
+  assert.equal(koLocalePack.translateAttributeLine?.("It is nighttime."), "현재 시각: 밤입니다.");
   assert.equal(translateEngineMessageKo("You feel smart!"), "머리가 한층 똑똑해진 기분이 듭니다!");
   assert.equal(translateEngineMessageKo("You feel very strong!"), "힘이 넘쳐흐르는 기분이 듭니다!");
   assert.equal(translateEngineMessageKo("You feel clumsy!"), "몸놀림이 둔하고 서툴러진 기분이 듭니다!");

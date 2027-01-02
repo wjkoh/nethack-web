@@ -1,0 +1,20 @@
+{
+  "extends": ["html-validate:recommended"],
+  "rules": {
+    "no-inline-style": "error",
+    "require-sri": "off",
+    "void-style": "off",
+    "no-trailing-whitespace": "error",
+    "prefer-native-element": "error",
+    "no-implicit-button-type": "error",
+    "no-dup-id": "error",
+    "no-dup-attr": "error",
+    "valid-id": "error",
+    "element-required-attributes": "error",
+    "wcag/h30": "error",
+    "wcag/h32": "error",
+    "wcag/h37": "error",
+    "wcag/h63": "error",
+    "wcag/h71": "error"
+  }
+}

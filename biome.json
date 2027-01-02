@@ -1,0 +1,53 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "files": {
+    "includes": [
+      "web/src/**/*.ts",
+      "web/src/**/*.css",
+      "web/test/**/*.ts",
+      "engine/**/*.mjs",
+      "agent/**/*.mjs",
+      "scripts/**/*.mjs",
+      "!**/node_modules",
+      "!web/dist",
+      "!web/public",
+      "!upstream"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        "noNonNullAssertion": "off",
+        "noDescendingSpecificity": "off",
+        "useConst": "warn",
+        "useTemplate": "off",
+        "useSingleVarDeclarator": "off"
+      },
+      "suspicious": {
+        "noAssignInExpressions": "off",
+        "noExplicitAny": "warn",
+        "noControlCharactersInRegex": "off"
+      },
+      "complexity": {
+        "noForEach": "off",
+        "useOptionalChain": "off",
+        "noExcessiveCognitiveComplexity": "off"
+      },
+      "correctness": {
+        "noUnusedVariables": "warn",
+        "noUnusedImports": "error"
+      },
+      "a11y": {
+        "useButtonType": "warn"
+      }
+    }
+  }
+}

@@ -1,8 +1,8 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>NetHack 5.0.1 · WebGL2 Edition</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d111a'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-family='monospace' font-size='22' font-weight='bold' fill='%23f5c84c'%3E%40%3C/text%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/src/ui/styles.css" />
@@ -19,7 +19,7 @@
       <div id="esp-vignette" class="hidden" aria-hidden="true"></div>
 
       <!-- Compact visible-hostiles threat strip (auto-shown only when visible hostiles are in sight) -->
-      <div id="threat-strip" class="hidden" aria-label="Visible Threats"></div>
+      <section id="threat-strip" class="hidden" aria-label="Visible Threats"></section>
 
       <!-- World-anchored floating message bubbles over game objects -->
       <div id="world-bubbles"></div>
@@ -32,34 +32,34 @@
 
       <!-- Top-left collapsible Chronicle Log toggle (shown only when Event Chronicle is collapsed) -->
       <div id="top-left-bar">
-        <button id="btn-log-toggle" class="hud-card top-pill log-pill hidden" title="Open Event Chronicle">
+        <button id="btn-log-toggle" class="hud-card top-pill log-pill hidden" type="button" title="Open Event Chronicle">
           <span>Log</span>
           <span id="log-unread" class="unread-badge hidden">0</span>
         </button>
       </div>
 
       <!-- Collapsible Chronicle Log drawer (open by default; user can collapse with Log or x) -->
-      <section id="msg-panel" class="hud-card">
+      <section id="msg-panel" class="hud-card" aria-label="Event Chronicle">
         <div class="drawer-hdr compact">
           <span>Event Chronicle</span>
           <div class="drawer-hdr-actions">
-            <button id="btn-log-copy" class="log-copy-btn" title="Copy Event Chronicle">Copy</button>
-            <button id="btn-log-close">x</button>
+            <button id="btn-log-copy" type="button" class="log-copy-btn" title="Copy Event Chronicle">Copy</button>
+            <button id="btn-log-close" type="button">x</button>
           </div>
         </div>
-        <div id="msg-log"></div>
+        <div id="msg-log" role="log" aria-live="polite" aria-relevant="additions"></div>
       </section>
 
       <!-- Top-right minimap -->
-      <aside id="minimap-panel" class="hud-card">
+      <aside id="minimap-panel" class="hud-card" aria-label="Dungeon Minimap">
         <canvas id="minimap-canvas" width="240" height="63" title="Click to open Dungeon Atlas & Stash Ledger"></canvas>
         <div class="minimap-bar">
           <span id="dlvl-badge">Dlvl:1</span>
           <div class="mini-btns">
-            <button id="btn-atlas" title="Dungeon Branch Atlas & Stash Search">Atlas</button>
+            <button id="btn-atlas" type="button" title="Dungeon Branch Atlas & Stash Search">Atlas</button>
             <div class="zoom-pill" role="group" aria-label="Map Zoom">
-              <button id="btn-zoom-out" title="Zoom Out Map (-)">-</button>
-              <button id="btn-zoom-in" title="Zoom In Map (+)">+</button>
+              <button id="btn-zoom-out" type="button" title="Zoom Out Map (-)">-</button>
+              <button id="btn-zoom-in" type="button" title="Zoom In Map (+)">+</button>
             </div>
           </div>
         </div>
@@ -68,23 +68,26 @@
       <!-- Compact mobile top-right depth & Atlas pill (shown when #minimap-panel hides on narrow phones) -->
       <div id="mobile-top-right" class="hud-card">
         <span id="mobile-dlvl-badge">Dlvl:1</span>
-        <button id="btn-mobile-atlas" title="Dungeon Branch Atlas & Stash Search">Atlas</button>
+        <button id="btn-mobile-atlas" type="button" title="Dungeon Branch Atlas & Stash Search">Atlas</button>
       </div>
 
       <!-- Floating camera recenter pill shown only while panned away from the hero -->
-      <button id="btn-recenter-cam" class="hud-card hidden" title="Center Camera on Hero">◎ Center</button>
+      <button id="btn-recenter-cam" type="button" class="hud-card hidden" title="Center Camera on Hero">◎ Center</button>
+
+      <!-- Transient zoom-level badge for pinch/wheel magnification feedback -->
+      <div id="zoom-toast" class="hud-card hidden" role="status" aria-live="polite">2×</div>
 
       <!-- Opt-in Human + AI Co-op Bridge HUD pill & suggestion card (hidden when Co-op is Off) -->
-      <div id="coop-hud" class="hidden" aria-label="AI Co-op Bridge">
+      <section id="coop-hud" class="hidden" aria-label="AI Co-op Bridge">
         <div id="coop-pill" class="hud-card">
           <span id="coop-dot" class="coop-dot"></span>
           <span id="coop-label">Co-op</span>
           <div class="coop-modes" role="group" aria-label="Co-op Permission Mode">
-            <button data-coop-mode="observe" title="Read-only tactical advisor">Observe</button>
-            <button data-coop-mode="suggest" title="AI highlights routes/actions for you to Accept or Dismiss">Suggest</button>
-            <button data-coop-mode="coplay" title="Shared relay; any keypress or click immediately returns control to you">Co-Play</button>
+            <button type="button" data-coop-mode="observe" title="Read-only tactical advisor">Observe</button>
+            <button type="button" data-coop-mode="suggest" title="AI highlights routes/actions for you to Accept or Dismiss">Suggest</button>
+            <button type="button" data-coop-mode="coplay" title="Shared relay; any keypress or click immediately returns control to you">Co-Play</button>
           </div>
-          <button id="btn-coop-off" class="coop-close" title="Disconnect AI Co-op Bridge">x</button>
+          <button id="btn-coop-off" type="button" class="coop-close" title="Disconnect AI Co-op Bridge">x</button>
         </div>
         <div id="coop-suggestion" class="hud-card hidden">
           <div class="coop-sug-head">
@@ -93,30 +96,30 @@
           </div>
           <div id="coop-sug-reason" class="coop-sug-reason"></div>
           <div class="coop-sug-actions">
-            <button id="btn-coop-accept" class="active">Accept</button>
-            <button id="btn-coop-dismiss">Dismiss</button>
+            <button id="btn-coop-accept" type="button" class="active">Accept</button>
+            <button id="btn-coop-dismiss" type="button">Dismiss</button>
           </div>
         </div>
-      </div>
+      </section>
 
       <!-- Hover tooltip -->
       <div id="tile-tooltip" class="hidden"></div>
 
       <!-- Visual categorized inventory drawer with 1-click item verb bubbles -->
-      <aside id="inv-drawer" class="hud-card hidden">
+      <aside id="inv-drawer" class="hud-card hidden" aria-label="Inventory Drawer">
         <div class="drawer-hdr">
           <span>Inventory</span>
-          <button id="btn-inv-close">x</button>
+          <button id="btn-inv-close" type="button">x</button>
         </div>
         <div id="inv-tabs" class="inv-tabs"></div>
         <div id="inv-list"></div>
       </aside>
 
       <!-- Centered Spotlight-style Dungeon Actions Command Palette -->
-      <aside id="actions-deck" class="hud-card hidden">
+      <aside id="actions-deck" class="hud-card hidden" aria-label="Dungeon Actions Palette">
         <div class="drawer-hdr">
           <span>Dungeon Actions</span>
-          <button id="btn-actions-close">x</button>
+          <button id="btn-actions-close" type="button">x</button>
         </div>
         <div class="actions-filter-wrap">
           <input id="actions-filter" class="actions-filter" type="text" placeholder="Type an action and press Enter..." autocomplete="off" />
@@ -126,17 +129,17 @@
       </aside>
 
       <!-- Bottom-center native Context Floor & Feature Bar (loot, stairs, fountains, altars) -->
-      <section id="floor-bar" class="hud-card hidden"></section>
+      <section id="floor-bar" class="hud-card hidden" aria-label="Floor Loot and Features"></section>
 
       <!-- Expandable Hero Gear Paperdoll & Observed Intrinsics Sheet (anchored above #status-panel) -->
-      <aside id="hero-sheet" class="hud-card hidden"></aside>
+      <aside id="hero-sheet" class="hud-card hidden" aria-label="Equipped Gear and Intrinsics"></aside>
 
       <!-- Bottom-left status HUD -->
-      <section id="status-panel" class="hud-card">
+      <section id="status-panel" class="hud-card" aria-label="Hero Status">
         <div id="cond-pills"></div>
         <div class="status-top">
           <strong id="hero-title" title="Toggle Equipped Gear & Intrinsics">Valkyrie</strong>
-          <button id="btn-hero-sheet" class="mini-hud-btn" title="Equipped Gear & Intrinsics">Gear</button>
+          <button id="btn-hero-sheet" type="button" class="mini-hud-btn" title="Equipped Gear & Intrinsics">Gear</button>
         </div>
         <div class="status-bars">
           <div class="bar-group">
@@ -153,7 +156,7 @@
             <span class="bar-label food">Food</span>
             <div class="bar-track"><div id="hunger-fill" class="bar-fill food"></div></div>
             <span id="hunger-label" class="bar-val">Fed</span>
-            <button id="btn-quick-eat" class="quick-chip hidden">Eat</button>
+            <button id="btn-quick-eat" type="button" class="quick-chip hidden">Eat</button>
           </div>
         </div>
         <div class="status-meta-row">
@@ -165,30 +168,30 @@
       </section>
 
       <!-- Optional One-Handed 8-Way Touch D-Pad for Mobile / Tablet -->
-      <div id="touch-dpad" class="hud-card hidden" aria-label="Touch Movement Pad">
-        <button data-dir="y" title="Move NW">↖</button>
-        <button data-dir="k" title="Move N">↑</button>
-        <button data-dir="u" title="Move NE">↗</button>
-        <button data-dir="h" title="Move W">←</button>
-        <button data-dir="." class="dpad-center" title="Interact / Wait">•</button>
-        <button data-dir="l" title="Move E">→</button>
-        <button data-dir="b" title="Move SW">↙</button>
-        <button data-dir="j" title="Move S">↓</button>
-        <button data-dir="n" title="Move SE">↘</button>
+      <div id="touch-dpad" class="hud-card hidden" role="group" aria-label="Touch Movement Pad">
+        <button type="button" data-dir="y" title="Move NW">↖</button>
+        <button type="button" data-dir="k" title="Move N">↑</button>
+        <button type="button" data-dir="u" title="Move NE">↗</button>
+        <button type="button" data-dir="h" title="Move W">←</button>
+        <button type="button" data-dir="." class="dpad-center" title="Interact / Wait">•</button>
+        <button type="button" data-dir="l" title="Move E">→</button>
+        <button type="button" data-dir="b" title="Move SW">↙</button>
+        <button type="button" data-dir="j" title="Move S">↓</button>
+        <button type="button" data-dir="n" title="Move SE">↘</button>
       </div>
 
       <!-- Bottom-right zero-keyboard action dock + standalone Settings modal trigger -->
-      <section id="dock-panel" class="hud-card">
-        <button id="btn-actions" title="All Dungeon Actions (Q / / / #)">Actions</button>
-        <button id="btn-explore" title="Auto-Explore nearest unseen room (F)">Explore</button>
-        <button id="btn-inv" title="Visual Inventory (E / i)">Bag</button>
-        <button id="btn-save" title="Save & Export (.nhsav)">Save</button>
+      <section id="dock-panel" class="hud-card" aria-label="Primary Action Dock">
+        <button id="btn-actions" type="button" title="All Dungeon Actions (Q / / / #)">Actions</button>
+        <button id="btn-explore" type="button" title="Auto-Explore nearest unseen room (F)">Explore</button>
+        <button id="btn-inv" type="button" title="Visual Inventory (E / i)">Bag</button>
+        <button id="btn-save" type="button" title="Save & Export (.nhsav)">Save</button>
         <span class="dock-sep"></span>
-        <button id="btn-settings" title="Display, Controls, Audio & Touch Settings">Settings</button>
+        <button id="btn-settings" type="button" title="Display, Controls, Audio & Touch Settings">Settings</button>
       </section>
 
       <!-- Modal container for role selection, menus, YN, getlin, text -->
-      <div id="modal-backdrop" class="hidden">
+      <div id="modal-backdrop" class="hidden" role="dialog" aria-modal="true" aria-label="Game Dialog">
         <div id="modal-card" class="hud-card"></div>
       </div>
     </div>

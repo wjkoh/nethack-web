@@ -511,7 +511,9 @@ function setContainerFocusedButton(
   targetBtn: HTMLButtonElement | null,
   autoScroll = true
 ): void {
-  container.querySelectorAll("button.kbd-focus").forEach((el) => el.classList.remove("kbd-focus"));
+  container.querySelectorAll("button.kbd-focus").forEach((el) => {
+    el.classList.remove("kbd-focus");
+  });
   if (!targetBtn) return;
   targetBtn.classList.add("kbd-focus");
   if (autoScroll) {

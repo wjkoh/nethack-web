@@ -74,6 +74,20 @@ tasks:
       - node agent/test/coop.test.mjs
 
   fmt:
-    desc: Format project scripts, configuration, and TypeScript sources
+    desc: Format TypeScript, JavaScript, JSON, and CSS sources with Biome
     cmds:
-      - echo "Formatter ready; add prettier/clang-format once engine and web sources land."
+      - pnpm --dir web fmt
+
+  lint:
+    desc: Run Biome linter, strict TypeScript typecheck (src + tests), HTML5 validator, and CSS audit
+    cmds:
+      - pnpm --dir web exec biome lint --diagnostic-level=error ..
+      - pnpm --dir web typecheck
+      - pnpm --dir web validate:html
+      - node scripts/validate_css.mjs
+
+  validate:
+    desc: Run all static validators plus Korean C-corpus coverage threshold gate
+    cmds:
+      - task lint
+      - node scripts/audit_ko_coverage.mjs --min-core=96 --min-prompts=100

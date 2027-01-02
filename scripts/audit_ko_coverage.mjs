@@ -278,3 +278,25 @@ if (DUMP_DIR) {
   fs.writeFileSync(path.join(DUMP_DIR, `prompts.json`), JSON.stringify(missingPrompts, null, 2));
   console.log(`\nWrote missing template dumps to ${DUMP_DIR}`);
 }
+
+const minCoreArg = process.argv.find((a) => a.startsWith("--min-core="));
+const minPromptsArg = process.argv.find((a) => a.startsWith("--min-prompts="));
+const corePct = (coreTrans / Math.max(1, coreTotal)) * 100;
+const promptPct = (transPrompts / Math.max(1, totalPrompts)) * 100;
+
+let failedGate = false;
+if (minCoreArg) {
+  const minCore = Number(minCoreArg.split("=")[1]);
+  if (corePct < minCore) {
+    console.error(`FAIL: Core gameplay Korean coverage ${corePct.toFixed(2)}% is below --min-core=${minCore}%`);
+    failedGate = true;
+  }
+}
+if (minPromptsArg) {
+  const minPrompts = Number(minPromptsArg.split("=")[1]);
+  if (promptPct < minPrompts) {
+    console.error(`FAIL: Core prompt Korean coverage ${promptPct.toFixed(2)}% is below --min-prompts=${minPrompts}%`);
+    failedGate = true;
+  }
+}
+if (failedGate) process.exit(1);
