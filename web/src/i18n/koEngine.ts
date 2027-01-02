@@ -2942,6 +2942,12 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   if (/^The hole in the .+ above you closes up\.$/i.test(s)) {
     return "머리 위 천장의 구멍이 닫혔습니다.";
   }
+  if ((m = s.match(/^Unknown command '(.+?)'\.$/i))) {
+    return `알 수 없는 명령 '${m[1]}'입니다.`;
+  }
+  if ((m = s.match(/^'(.+?)' prefix has no effect for the (.+?) command\.$/i))) {
+    return `'${m[1]}' 접두사는 ${m[2]} 명령에 효과가 없습니다.`;
+  }
   if ((m = s.match(/^(?:The |A |An )?(.+?)\s+(?:swings|thrusts|slashes|stabs|strikes|bashes|clubs|whips|hacks) (?:his|her|its) (.+?)(?:\s+at (?:the |a |an |your )?(.+?))?[!.]$/i))) {
     const subj = translateMonsterNameKo(m[1]);
     const wep = translateItemNameKo(m[2]);

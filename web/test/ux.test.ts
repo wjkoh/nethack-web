@@ -5060,6 +5060,10 @@ assert.ok(
     translateEngineMessageKo("You find a hidden passage."),
     "숨겨진 비밀 통로를 발견했습니다."
   );
+  assert.equal(
+    translateEngineMessageKo("Unknown command '^M'."),
+    "알 수 없는 명령 '^M'입니다."
+  );
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");
