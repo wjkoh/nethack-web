@@ -2114,6 +2114,12 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "hostile monster nearby — travel paused.": "근처에 적대 몬스터가 있어 이동을 멈췄습니다.",
     "cannot reach that tile from here.": "현재 위치에서 해당 타일로 이동할 수 없습니다.",
     "you are already standing there.": "이미 그 위치에 서 있습니다.",
+    "entering the tutorial.": "인터랙티브 튜토리얼에 입장했습니다.",
+    "note that your ac changed because your armor has been removed for the tutorial.": "튜토리얼 진행을 위해 갑옷이 해제되어 방어도(AC)가 변경되었습니다.",
+    "be careful! new moon tonight.": "조심하세요! 오늘 밤은 삭(그믐달)입니다.",
+    "you're lucky! full moon tonight.": "행운이 따릅니다! 오늘 밤은 보름달입니다.",
+    "watch out! bad things can happen on friday the 13th.": "주의하세요! 13일의 금요일에는 불길한 일이 생길 수 있습니다.",
+    "the amulet is bestowing a wish upon you!": "아뮬렛이 당신에게 소원을 내려줍니다!",
     // Boulder & Sokoban messages (hack.c dopush / moverock_core)
     "with great effort you move the boulder.": "온 힘을 다해 바위를 밀어 움직였습니다.",
     "with great effort you move the next boulder.": "온 힘을 다해 다음 바위를 밀어 움직였습니다.",

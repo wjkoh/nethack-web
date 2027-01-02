@@ -4885,6 +4885,11 @@ assert.ok(
   );
   assert.equal(translateEngineMessageKo("Whammm!!"), "쾅!!");
   assert.equal(translateEngineMessageKo("Thwack!!"), "퍽!!");
+  assert.equal(translateEngineMessageKo("Entering the tutorial."), "인터랙티브 튜토리얼에 입장했습니다.");
+  assert.equal(
+    translateEngineMessageKo("Note that your AC changed because your armor has been removed for the tutorial."),
+    "튜토리얼 진행을 위해 갑옷이 해제되어 방어도(AC)가 변경되었습니다."
+  );
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");
