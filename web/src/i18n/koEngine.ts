@@ -2541,6 +2541,9 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "an arrow shoots out at you!": "화살이 당신을 향해 날아옵니다!",
     "a cloud of gas puts you to sleep!": "가스 구름을 마시고 잠들어 버렸습니다!",
     "a trap door opens up under you!": "발밑에서 함정 문이 열렸습니다!",
+    "how pitiful. isn't that the pits?": "참 딱하군요. 그야말로 구덩이 신세네요.",
+    "suddenly the rolling boulder disappears!": "갑자기 굴러오던 바위가 사라졌습니다!",
+    "suddenly you wake up!": "갑자기 잠에서 깨어났습니다!",
     "there's a gaping hole under you!": "발밑에 커다란 구멍이 뚫려 있습니다!",
     "pheew! that was close.": "휴! 아슬아슬했습니다.",
     "this door is broken.": "이 문은 이미 부서져 있습니다.",
@@ -2765,6 +2768,13 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
           : "당신 곁을 아슬아슬하게 스쳐 지나갔습니다!";
     return `${withJosa(rKo, "이/가")} ${act}`;
   }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+(is caught in|evades) (?:a |your )?bear trap!$/i))) {
+    const verb = m[2].toLowerCase() === "evades" ? "곰 덫을 피했습니다!" : "곰 덫에 걸렸습니다!";
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${verb}`;
+  }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+is caught in (?:a |your |the )?spider web!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 거미줄에 걸렸습니다!`;
+  }
   if ((m = s.match(/^(You are|(?:The |A |An )?.+? is) caught in (?:the |a |an )?(.+?)!$/i))) {
     const blastMap: Record<string, string> = {
       "tower of flame": "화염 기둥",
@@ -2854,6 +2864,58 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     const adv = /suddenly/i.test(s) ? "갑자기 " : "";
     const where = m[2].toLowerCase() === "next to you" ? "바로 옆에" : "가까이에";
     return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${adv}${where} 나타났습니다!`;
+  }
+  if ((m = s.match(/^Suddenly, (?:the |a |an |your )?(.+?)\s+(falls through a trap door|falls into a hole|disappears out of sight)\.$/i))) {
+    const mon = withJosa(translateMonsterNameKo(m[1]), "이/가");
+    const ev = m[2].toLowerCase();
+    if (ev === "falls through a trap door") return `갑자기 ${mon} 함정 문 아래로 떨어졌습니다.`;
+    if (ev === "falls into a hole") return `갑자기 ${mon} 구멍 속으로 떨어졌습니다.`;
+    return `갑자기 ${mon} 시야에서 사라졌습니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+suddenly disappears!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 갑자기 사라졌습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+seems (very )?disoriented(?: for a moment)?\.$/i))) {
+    const very = m[2] ? "크게 " : "";
+    const moment = /for a moment/i.test(s) ? "잠시 " : "";
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${moment}방향 감각을 ${very}잃은 듯합니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+seems to shimmer for a moment\.$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 잠시 아른거리며 흔들립니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+shudders for a moment\.$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 잠시 몸을 떨었습니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+seems to be yanked down!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 아래로 잡아당겨지는 듯합니다!`;
+  }
+  if ((m = s.match(/^A trap door opens, but (?:the |a |an |your )?(.+?)\s+doesn't fall through\.$/i))) {
+    return `함정 문이 열렸지만 ${withJosa(translateMonsterNameKo(m[1]), "은/는")} 떨어지지 않았습니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+doesn't fall (?:through the hole|into the pit)\.$/i))) {
+    const dest = /pit/i.test(s) ? "구덩이에 빠지지" : "구멍으로 떨어지지";
+    return `${withJosa(translateMonsterNameKo(m[1]), "은/는")} ${dest} 않았습니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+(falls|is dragged) into (?:a |your )?pit!$/i))) {
+    const verb = m[2].toLowerCase() === "falls" ? "구덩이에 빠졌습니다!" : "구덩이로 끌려 들어갔습니다!";
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${verb}`;
+  }
+  if (/^(?:A|Your) bear trap closes harmlessly (?:through|over) you\.$/i.test(s)) {
+    return "곰 덫이 당신을 해치지 못하고 헛물었습니다.";
+  }
+  if ((m = s.match(/^(?:A|Your) bear trap closes on your (.+?)!$/i))) {
+    const partMap: Record<string, string> = {
+      foot: "발",
+      paw: "앞발",
+      hoof: "발굽",
+      claw: "발톱",
+      leg: "다리",
+    };
+    const part = partMap[m[1].toLowerCase()] ?? m[1];
+    return `곰 덫이 당신의 ${withJosa(part, "을/를")} 물었습니다!`;
+  }
+  if (/^(?:A|Your) pit (?:\S+ )?opens up under you!$/i.test(s)) {
+    return "발밑에서 구덩이가 열렸습니다!";
   }
   if ((m = s.match(/^(?:The |A |An )?(.+?)\s+(?:swings|thrusts|slashes|stabs|strikes|bashes|clubs|whips|hacks) (?:his|her|its) (.+?)(?:\s+at (?:the |a |an |your )?(.+?))?[!.]$/i))) {
     const subj = translateMonsterNameKo(m[1]);

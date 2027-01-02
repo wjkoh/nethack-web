@@ -5032,6 +5032,22 @@ assert.ok(
     translateEngineMessageKo("You see here an empty broken large box."),
     "바닥에 빈 부서진 큰 상자가 있습니다."
   );
+  assert.equal(
+    translateEngineMessageKo("Suddenly, the kitten falls through a trap door."),
+    "갑자기 아기 고양이가 함정 문 아래로 떨어졌습니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("Suddenly, the grid bug disappears out of sight."),
+    "갑자기 그리드 버그가 시야에서 사라졌습니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("The goblin falls into a pit!"),
+    "고블린이 구덩이에 빠졌습니다!"
+  );
+  assert.equal(
+    translateEngineMessageKo("The goblin is caught in your bear trap!"),
+    "고블린이 곰 덫에 걸렸습니다!"
+  );
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");
