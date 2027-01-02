@@ -161,6 +161,7 @@ function formatPrinvAction(rawDesc: string, actionOverride?: "Identified"): stri
     case "Equipped":
       return `Equipped ${label}`;
     case "In Quiver":
+    case "In Quiver Pouch":
       return `Quivered ${label}`;
     default:
       return `Picked up ${label}`;
@@ -267,7 +268,7 @@ export function parseItemDescription(rawText: string): ParsedItem {
     s = s.slice(0, m.index).trim();
 
     const priceMatch = low.match(/(\d+)\s*zorkmid/i);
-    if (low.includes("unpaid")) {
+    if (low.includes("unpaid") || (low.includes("contents") && priceMatch)) {
       unpaid = true;
       if (priceMatch) price = parseInt(priceMatch[1], 10);
     } else if (low.includes("for sale") || (priceMatch && (low.includes("cost") || low.includes("each")))) {
@@ -319,11 +320,13 @@ export function parseItemDescription(rawText: string): ParsedItem {
     s = bucMatch[2].trim();
   }
 
-  // Enchantment ("+1 ", "-2 ", "+0 ")
-  const enchMatch = s.match(/^([+-]\d+)\s+(.*)$/);
+  // Enchantment ("+1 ", "-2 ", "+0 "), including after NetHack erosion/greased/proof prefixes
+  const enchMatch = s.match(
+    /^((?:(?:greased|rustproof|fireproof|fixed|corrodeproof|tempered|rotproof|very|thoroughly|partially|rusty|burnt|rotted|corroded|poisoned|diluted)\s+)*)([+-]\d+)\s+(.*)$/i
+  );
   if (enchMatch) {
-    enchant = enchMatch[1];
-    s = enchMatch[2].trim();
+    enchant = enchMatch[2];
+    s = `${enchMatch[1]}${enchMatch[3]}`.trim();
   }
 
   // Preserve "called ..." (item-type label) inside display name and extract "named ..." (individual
@@ -818,7 +821,7 @@ export function extractDeathCause(messages: ReadonlyArray<string>, exitBanner = 
   const fatal = [...recent]
     .reverse()
     .find((m) =>
-      /ascend to the status|demigod|gift of immortality|permits you to live|gains dominion|escaped the dungeon|went to your reward|die|dead|killed|slain|starv|drown|petrif|turn(?:ed)? to stone|genocid|quit|poison|lava|choked|disintegrat/i.test(
+      /ascend to the status|demigod|gift of immortality|permits you to live|gains dominion|escaped the dungeon|went to your reward|\bdie(?:s|d)?\b|\bdead\b|\bkilled\b|\bslain\b|starv|drown|petrif|turn(?:ed)? to stone|genocid|\bquit\b|poison|\blava\b|choked|disintegrat/i.test(
         m
       )
     );
@@ -1784,7 +1787,7 @@ export function formatTileTargetBannerText(latestMessage: string): string {
  */
 export function classifyLogCategory(rawMsg: string): "combat" | "loot" | "warn" | "system" {
   const low = rawMsg.toLowerCase();
-  if (/(hit|kill|miss|bite|claw|sting|slain|damage|die)/.test(low)) return "combat";
+  if (/\b(hit|hits|kill|killed|kills|miss|misses|missed|bite|bites|claw|claws|sting|stings|slain|damage|die|dies|died)\b/.test(low)) return "combat";
   if (/(see here|pick up|gold|potion|scroll|wand|ring|amulet|chest|weapon|armor)/.test(low)) return "loot";
   if (/(hungry|weak|faint|starv|poison|trap|locked|vain|cursed|blind|stun|confus|petrif)/.test(low)) return "warn";
   return "system";

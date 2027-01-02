@@ -26,9 +26,9 @@ const NON_EDIBLE_NOUN_RE =
   /\b(gem|gems|stone|stones|rock|rocks|potion|potions|scroll|scrolls|spellbook|spellbooks|wand|wands|ring|rings|amulet|amulets|whistle|opener|kit|lamp|lantern|armor|armour|helm|helmet|cloak|boots|shield|gloves|gauntlets|mail|plate|sword|dagger|spear|axe|bow|arrow|dart|box|chest|bag|sack|key|statue|figurine|mirror|crystal)\b/i;
 
 const EDIBLE_ITEM_RE =
-  /\b(corpse|ration|rations|apple|apples|orange|oranges|pear|pears|melon|melons|banana|bananas|carrot|carrots|clove|garlic|kelp frond|lembas|pancake|pancakes|cream pie|pie|tin|tins|lichen|slime mold|candy|cookie|tripe|meat|meatball|meatballs|egg|eggs|royal jelly|wolfsbane|eucalyptus|glob)\b/i;
+  /\b(corpses?|ration|rations|apple|apples|orange|oranges|pear|pears|melon|melons|banana|bananas|carrot|carrots|clove|garlic|kelp frond|lembas|pancake|pancakes|cream pie|pie|tin|tins|lichen|slime mold|candy|cookie|tripe|meat|meatball|meatballs|egg|eggs|royal jelly|wolfsbane|eucalyptus|glob)\b/i;
 
-const PETRIFYING_CORPSE_RE = /\b(cockatrice|chickatrice|medusa)\s+corpse\b/i;
+const PETRIFYING_CORPSE_RE = /\b(cockatrice|chickatrice|medusa)\s+corpses?\b/i;
 
 /**
  * Identify corpses that cause instant petrification if eaten or touched bare-handed.
@@ -42,20 +42,20 @@ export function isPetrifyingCorpseName(itemText: string): boolean {
  * for the hero's race. (Orcs do not suffer cannibalism penalties in NetHack.)
  */
 export function isCannibalisticCorpseName(itemText: string, heroRaceRole?: string): boolean {
-  if (!heroRaceRole || !/\bcorpse\b/i.test(itemText)) return false;
+  if (!heroRaceRole || !/\bcorpses?\b/i.test(itemText)) return false;
   const race = heroRaceRole.toLowerCase();
   const text = itemText.toLowerCase();
   if (/\bdwarf|dwarven|dwarvish\b/.test(race)) {
-    return /\b(?:dwarf|dwarven|dwarvish)\b.*\bcorpse\b/.test(text);
+    return /\b(?:dwarf|dwarven|dwarvish)\b.*\bcorpses?\b/.test(text);
   }
   if (/\belf|elven|elvish\b/.test(race)) {
-    return /\b(?:elf|elven|elvish|woodland-elf|green-elf|grey-elf|gray-elf|elf-lord|elvenking)\b.*\bcorpse\b/.test(text);
+    return /\b(?:elf|elven|elvish|woodland-elf|green-elf|grey-elf|gray-elf|elf-lord|elvenking)\b.*\bcorpses?\b/.test(text);
   }
   if (/\bgnome|gnomish\b/.test(race)) {
-    return /\b(?:gnome|gnomish)\b.*\bcorpse\b/.test(text);
+    return /\b(?:gnome|gnomish)\b.*\bcorpses?\b/.test(text);
   }
   if (/\bhuman\b/.test(race)) {
-    return /\b(?:human|shopkeeper|guard|soldier|sergeant|lieutenant|captain|watchman|watch captain|priest|priestess|oracle|nurse|archeologist|barbarian|caveman|cavewoman|healer|knight|monk|ranger|rogue|samurai|tourist|valkyrie|wizard)\b.*\bcorpse\b/.test(text);
+    return /\b(?:human|shopkeeper|guard|soldier|sergeant|lieutenant|captain|watchman|watch captain|priest|priestess|oracle|nurse|archeologist|barbarian|caveman|cavewoman|healer|knight|monk|ranger|rogue|samurai|tourist|valkyrie|wizard)\b.*\bcorpses?\b/.test(text);
   }
   return false;
 }
@@ -100,7 +100,7 @@ export function isEdibleItemName(itemText: string, heroRaceRole?: string): boole
   if (isPetrifyingCorpseName(t)) return false;
   if (isCannibalisticCorpseName(t, heroRaceRole)) return false;
   if (/\bmeat rings?\b/.test(t)) return true;
-  if (NON_EDIBLE_NOUN_RE.test(t) && !/\bcorpse\b/.test(t)) return false;
+  if (NON_EDIBLE_NOUN_RE.test(t) && !/\bcorpses?\b/.test(t)) return false;
   return EDIBLE_ITEM_RE.test(t);
 }
 
@@ -119,16 +119,16 @@ export function classifyItemCategory(headerText: string, itemText: string): stri
   if (h.includes("tool")) return "Tools";
   if (h.includes("gem") || h.includes("stone") || h.includes("coin")) return "Other";
 
-  // Fallback keyword classification for headerless items (e.g. floor / container rows)
-  if (/\b(sword|dagger|spear|bow|arrow|axe|mace|katana|sabre|lance|hammer|flail|whip|dart)\b/.test(t)) return "Weapons";
-  if (/\b(mail|shield|helm|helmet|boots|cloak|gloves|gauntlets|plate|shirt|hat|robe)\b/.test(t)) return "Armor";
-  if (/\b(wand)\b/.test(t)) return "Wands";
-  if (/\b(potion)\b/.test(t)) return "Potions";
-  if (/\b(scroll)\b/.test(t)) return "Scrolls";
-  if (/\b(spellbook)\b/.test(t)) return "Spellbooks";
-  if (/\b(ring|amulet)\b/.test(t)) return "Jewelry";
-  if (isEdibleItemName(t)) return "Food";
-  if (/\b(lamp|lantern|key|lock pick|pick-axe|bag|sack|whistle|box|chest|flute|horn|harp|bugle|drum|marker|towel|mirror)\b/.test(t)) return "Tools";
+  // Fallback keyword classification for headerless items (ordered to avoid scroll of mail -> Armor, pick-axe -> Weapons, meat ring -> Jewelry)
+  if (/\bscrolls?\b/.test(t)) return "Scrolls";
+  if (/\bpotions?\b/.test(t)) return "Potions";
+  if (/\bwands?\b/.test(t)) return "Wands";
+  if (/\bspellbooks?\b/.test(t)) return "Spellbooks";
+  if (isEdibleItemName(t) || isPetrifyingCorpseName(t)) return "Food";
+  if (/\b(pick-axe|lamp|lantern|key|lock pick|credit card|bag|sack|whistle|box|chest|flute|horn|harp|bugle|drum|marker|towel|mirror)\b/.test(t)) return "Tools";
+  if (/\b(swords?|daggers?|spears?|bows?|arrows?|axes?|maces?|katanas?|sabres?|lances?|hammers?|flails?|whips?|darts?)\b/.test(t)) return "Weapons";
+  if (/\b(mail|shields?|helms?|helmets?|boots|cloaks?|gloves|gauntlets|plate|shirts?|hats?|robes?)\b/.test(t)) return "Armor";
+  if (/\b(rings?|amulets?)\b/.test(t)) return "Jewelry";
   return "Other";
 }
 
@@ -316,7 +316,7 @@ export function selectQuickBeltItems(
     picks.push({ item: food, tag: "Eat", id: "belt_eat", icon: "e", keys: `e${food.slot}` });
   }
 
-  const quivered = items.find((it) => /\((?:in quiver|at the ready)\)/i.test(it.text));
+  const quivered = items.find((it) => /\((?:in quiver(?: pouch)?|at the ready)\)/i.test(it.text));
   if (quivered && picks.length < 4 && !hasSlot(quivered.slot)) {
     picks.push({ item: quivered, tag: "Fire", id: "belt_fire", icon: "f", keys: "f" });
   }

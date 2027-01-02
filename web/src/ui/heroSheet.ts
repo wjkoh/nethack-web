@@ -168,9 +168,9 @@ export function inferObservedIntrinsics(
     if (low.includes("displacement")) add("Displacement", it.parsed.name, "core");
   }
 
-  // Condition bits: BL_MASK_LEV = 0x2000, BL_MASK_FLY = 0x0100, BL_MASK_INVIS = 0x4000
-  if ((condMask & 0x2000) !== 0) add("Levitation", "Active status", "core");
-  if ((condMask & 0x0100) !== 0) add("Flying", "Active status", "core");
+  // Condition bits from NetHack 5.0.1 include/botl.h: BL_MASK_LEV = 0x00004000, BL_MASK_FLY = 0x00000040
+  if ((condMask & 0x00004000) !== 0) add("Levitation", "Active status", "core");
+  if ((condMask & 0x00000040) !== 0) add("Flying", "Active status", "core");
 
   for (const raw of messages) {
     const m = raw.toLowerCase();

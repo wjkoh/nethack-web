@@ -84,7 +84,7 @@ export function openSaveExportModal(deps: SaveExportModalDeps): void {
       a.href = url;
       a.download = `${activeHeroName}.nhsav`;
       a.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
     };
 
     const resume = makeEl("button", undefined, t("save.resume", "Resume Saved Run"));

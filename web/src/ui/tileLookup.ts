@@ -4,15 +4,15 @@ import { parseItemDescription } from "./textParser";
 const CATEGORY_FALLBACK_TILE: ReadonlyArray<[RegExp, string]> = [
   [/\b(weapons?|swords?|blades?|katana|sabre|scimitar|daggers?|knives?|knife|spears?|lance|axes?|mace|hammer|flail|whip|bows?|arrows?|darts?|bolts?|club|staff|polearm|halberd|glaive|trident|shuriken|javelin|ya)\b/i, "long sword"],
   [/\b(armors?|armours?|mail|plate|shields?|helms?|helmets?|hat|cap|cloaks?|robe|gloves|gauntlets|boots|shoes|shirt|apron|t-shirt|jacket)\b/i, "small shield"],
-  [/\b(potions?|booze|water|sickness|healing|fruit juice|acid|oil)\b/i, "ruby potion"],
+  [/\b(potions?|booze|water|sickness|healing|fruit juice|acid|oil)\b/i, "potion"],
   [/\b(scrolls?|mail|paper)\b/i, "scroll"],
   [/\b(spellbooks?|books?|novel)\b/i, "spellbook"],
-  [/\b(wands?)\b/i, "glass wand"],
-  [/\b(rings?)\b/i, "gold ring"],
+  [/\b(wands?)\b/i, "wand"],
+  [/\b(rings?)\b/i, "ring"],
   [/\b(amulets?)\b/i, "amulet"],
   [/\b(comestibles?|food|rations?|apple|orange|pear|melon|banana|carrot|clove|lembas|pancake|pie|candy|cookie|egg|tins?|meat|lichen|slime mold|tripe|k-ration|c-ration|lump)\b/i, "food ration"],
   [/\b(gold|coins?|zorkmid|unpaid)\b/i, "gold piece"],
-  [/\b(gems?|stones?|diamond|ruby|emerald|sapphire|opal|garnet|agate|jasper|amethyst|citrine|turquoise|jade|amber|topaz|rock|flint|luckstone|loadstone|touchstone)\b/i, "diamond"],
+  [/\b(gems?|stones?|diamond|ruby|emerald|sapphire|opal|garnet|agate|jasper|amethyst|citrine|turquoise|jade|amber|topaz|rock|flint|luckstone|loadstone|touchstone)\b/i, "gem"],
   [/\b(chests?|box|boxes|sacks?|bags?|pack)\b/i, "large box"],
   [/\b(tools?|lamps?|lanterns?|candles?|keys?|lock pick|credit card|whistles?|horns?|flutes?|harps?|bugles?|drums?|bells?|camera|mirror|towel|stethoscope|blindfold|lenses|leash|saddle|pick-axe|mattock|figurine|marker|tinning|can of grease|crystal ball|orb)\b/i, "brass lantern"],
 ];
@@ -66,18 +66,33 @@ export function resolveItemTileId(meta: AtlasMeta | null, rawText: string): numb
     .join(" ");
 
   const objTiles = meta.tiles.filter((t) => t.sheet === "objects");
+  const tileAliases = (rawName: string): string[] => {
+    const tn = rawName.toLowerCase();
+    if (!tn.includes(" / ")) return [tn];
+    return [
+      tn,
+      ...tn
+        .split(" / ")
+        .map((p) => p.trim())
+        .filter((p) => p.length > 0 && !p.startsWith("generic ")),
+    ];
+  };
+  const cleanNoOf = clean.replace(/^(?:potion|scroll|wand|ring|amulet|spellbook)s?\s+of\s+/i, "");
+  const singularNoOf = singular.replace(/^(?:potion|scroll|wand|ring|amulet|spellbook)s?\s+of\s+/i, "");
+
   const exact = objTiles.find((t) => {
-    const tn = t.name.toLowerCase();
-    return tn === clean || tn === singular;
+    const aliases = tileAliases(t.name);
+    return aliases.some((a) => a === clean || a === singular || a === cleanNoOf || a === singularNoOf);
   });
   if (exact) return exact.id;
 
   let best: { id: number; score: number } | null = null;
   for (const t of objTiles) {
-    const tn = t.name.toLowerCase();
-    if (tn.length < 3) continue;
-    if (clean.includes(tn) || singular.includes(tn)) {
-      if (!best || tn.length > best.score) best = { id: t.id, score: tn.length };
+    for (const tn of tileAliases(t.name)) {
+      if (tn.length < 3) continue;
+      if (clean.includes(tn) || singular.includes(tn)) {
+        if (!best || tn.length > best.score) best = { id: t.id, score: tn.length };
+      }
     }
   }
   if (best) return best.id;

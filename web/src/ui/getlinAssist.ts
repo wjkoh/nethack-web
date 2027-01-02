@@ -228,15 +228,21 @@ export function searchAllEntities(meta: AtlasMeta | null, query: string, limit =
   const out: AssistOption[] = [];
   for (const t of meta.tiles) {
     if (t.sheet !== "monsters" && t.sheet !== "objects") continue;
-    const clean = t.name.replace(/,(male|female|nogender)$/i, "").trim();
-    const low = clean.toLowerCase();
+    const rawClean = t.name.replace(/,(male|female|nogender)$/i, "").trim();
+    let canonical = rawClean;
+    if (t.sheet === "objects" && rawClean.includes(" / ")) {
+      const [left, right] = rawClean.split(" / ").map((p) => p.trim());
+      canonical = right && !/^generic\b/i.test(right) ? right : left;
+    }
+    const low = canonical.toLowerCase();
+    const rawLow = rawClean.toLowerCase();
     if (seen.has(low)) continue;
-    if (low.includes(q)) {
+    if (low.includes(q) || rawLow.includes(q)) {
       seen.add(low);
       out.push({
-        label: clean.replace(/\b\w/g, (c) => c.toUpperCase()),
+        label: canonical.replace(/\b\w/g, (c) => c.toUpperCase()),
         value: low,
-        spriteLookup: clean,
+        spriteLookup: rawClean,
         subtitle: t.sheet === "monsters" ? "Monster entry" : "Item entry",
       });
       if (out.length >= limit) break;
@@ -272,7 +278,8 @@ export function searchAllMonsters(meta: AtlasMeta | null, query: string, limit =
 
 export function buildGetlinAssist(
   rawQuery: string,
-  heroRaceOrRole = ""
+  heroRaceOrRole = "",
+  heroName = ""
 ): GetlinAssistModel {
   const trimmed = (rawQuery || "Enter value").trim();
   const low = trimmed.toLowerCase();
@@ -383,7 +390,10 @@ export function buildGetlinAssist(
   }
 
   if (low.includes("hello stranger, who are you") || low.includes("supply your name")) {
-    const cleanHero = heroRaceOrRole.split(" ").pop() || "Astrid";
+    const cleanHero =
+      heroName.trim() ||
+      heroRaceOrRole.replace(/\s+the\s+.*$/i, "").trim().split(/\s+/).pop() ||
+      "Astrid";
     return {
       kind: "vault_guard",
       title: "Vault Guard Challenge",

@@ -353,7 +353,7 @@ export function findLightSourceSlot(
   for (const it of items) {
     if (!it.slot) continue;
     const raw = it.text || it.name || "";
-    if (!/\b(brass lantern|oil lamp|magic lamp)\b/i.test(raw)) continue;
+    if (!/\b(brass lantern|oil lamp|magic lamp|lamp)\b/i.test(raw)) continue;
     if (/\bcursed\b/i.test(raw)) continue;
     candidates.push({
       slot: it.slot,
@@ -650,7 +650,8 @@ export function buildTileContextActions(
       });
       actions.push({ id: "dip", label: "Dip Item", icon: "!", hint: "#dip", kind: "extcmd", extcmd: "dip" });
     }
-    if (bgLow.includes("altar") || heroTerrainTyp === TERRAIN_TYP.ALTAR) {
+    const onAltar = bgLow.includes("altar") || heroTerrainTyp === TERRAIN_TYP.ALTAR;
+    if (onAltar) {
       actions.push({ id: "pray", label: "Pray", icon: "+", hint: "#pray", primary: true, kind: "extcmd", extcmd: "pray" });
       actions.push({ id: "offer", label: "Sacrifice", icon: "*", hint: "#offer", kind: "extcmd", extcmd: "offer" });
     }
@@ -672,9 +673,11 @@ export function buildTileContextActions(
       { id: "search", label: "Search Area", icon: "?", hint: "s", kind: "keys", keys: "s" },
       { id: "inv", label: "Inventory", icon: "i", hint: "i", kind: "open_inv" },
       { id: "rest", label: "Rest 15 Turns", icon: "z", hint: "15.", kind: "rest" },
-      { id: "engrave", label: "Engrave", icon: "E", hint: "E", kind: "keys", keys: "E" },
-      { id: "pray_any", label: "Pray", icon: "+", hint: "#pray", kind: "extcmd", extcmd: "pray" }
+      { id: "engrave", label: "Engrave", icon: "E", hint: "E", kind: "keys", keys: "E" }
     );
+    if (!onAltar) {
+      actions.push({ id: "pray_any", label: "Pray", icon: "+", hint: "#pray", kind: "extcmd", extcmd: "pray" });
+    }
     return { title, subtitle, x: cell.x, y: cell.y, actions };
   }
 

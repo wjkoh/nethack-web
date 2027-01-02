@@ -1,6 +1,6 @@
 import { MG_FLAGS, WEB_TILE_NONE } from "../engine/protocol";
 import type { NetHackBrowserSession } from "../engine/session";
-import { isCellHostile, isCellMonster } from "../engine/pathfinding";
+import { isCellHostile, isCellMonster, isTelemetryMonsterRevealed } from "../engine/pathfinding";
 import type { AtlasMeta } from "../render/webgl2";
 import { formatBubbleText, isEngineNoiseMessage } from "./textParser";
 
@@ -499,6 +499,7 @@ export function classifyMessageToWorldBubble(
     if (!session.monsters || session.monsters.size === 0) return null;
     let best: { x: number; y: number; d: number } | null = null;
     for (const m of session.monsters.values()) {
+      if (typeof session.getCell === "function" && !isTelemetryMonsterRevealed(session.getCell(m.x, m.y))) continue;
       const mName = (m.name || "").toLowerCase();
       if (!mName || !low.includes(mName)) continue;
       const d = Math.max(Math.abs(m.x - session.heroX), Math.abs(m.y - session.heroY));
@@ -751,11 +752,14 @@ export interface ZapOutcomeContext {
  */
 export function describeSilentZapOutcome(
   ctx: ZapOutcomeContext,
-  session: Pick<NetHackBrowserSession, "heroX" | "heroY" | "levelEpoch" | "monsters">
+  session: Pick<NetHackBrowserSession, "heroX" | "heroY" | "levelEpoch" | "monsters"> & {
+    getCell?: NetHackBrowserSession["getCell"];
+  }
 ): { text: string; tone: "alert" | "lore" } {
   const newNearby: string[] = [];
   for (const m of session.monsters.values()) {
     if (ctx.monIdsBefore.has(m.m_id)) continue;
+    if (typeof session.getCell === "function" && !isTelemetryMonsterRevealed(session.getCell(m.x, m.y))) continue;
     const dist = Math.max(Math.abs(m.x - session.heroX), Math.abs(m.y - session.heroY));
     if (dist <= 3) {
       newNearby.push(m.name || "monster");

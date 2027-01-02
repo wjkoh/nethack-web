@@ -128,14 +128,15 @@ export function buildHoverPathPreview(
   start: GridPoint,
   goal: GridPoint,
   meta: AtlasMeta | null,
-  maxSteps = 28
+  maxSteps = 28,
+  forbidDiagonalSqueeze = false
 ): HoverPathPoint[] {
   if (start.x === goal.x && start.y === goal.y) return [];
   if (goal.x < 1 || goal.x >= MAP_COLS || goal.y < 0 || goal.y >= MAP_ROWS) return [];
   const goalCell = cells[goal.y * MAP_COLS + goal.x];
   if (!goalCell || !goalCell.seen) return [];
 
-  const path = findPathAStar(cells, start, goal, meta, false, false);
+  const path = findPathAStar(cells, start, goal, meta, false, forbidDiagonalSqueeze);
   if (path.length === 0 || path.length > maxSteps) return [];
 
   return path.map((pt) => {
@@ -342,9 +343,11 @@ export function traceLineOfFire(
     if (isRayWallCell(cells, nx, ny, meta)) {
       if (!allowBounce || bounced) break;
       bounced = true;
+      let straightBack = false;
       if (dx === 0 || dy === 0) {
         dx = -dx;
         dy = -dy;
+        straightBack = true;
       } else {
         const horizWall = isRayWallCell(cells, cx, cy + dy, meta);
         const vertWall = isRayWallCell(cells, cx + dx, cy, meta);
@@ -355,13 +358,17 @@ export function traceLineOfFire(
         } else {
           dx = -dx;
           dy = -dy;
+          straightBack = true;
         }
       }
-      const rx = cx + dx;
-      const ry = cy + dy;
-      if (isRayWallCell(cells, rx, ry, meta)) break;
-      cx = rx;
-      cy = ry;
+      // On straight-back reflection (zap.c:5069), the ray bounces off (nx, ny) right back onto (cx, cy).
+      if (!straightBack) {
+        const rx = cx + dx;
+        const ry = cy + dy;
+        if (isRayWallCell(cells, rx, ry, meta)) break;
+        cx = rx;
+        cy = ry;
+      }
     } else {
       cx = nx;
       cy = ny;

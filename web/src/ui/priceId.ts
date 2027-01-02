@@ -34,8 +34,9 @@ const BASE_PRICE_TABLES: Record<PriceIdClass, Record<number, ReadonlyArray<strin
     300: ["Charging", "Genocide", "Punishment", "Stinking Cloud"],
   },
   potion: {
+    20: ["Healing"],
     50: ["Booze", "Fruit Juice", "See Invisible", "Sickness"],
-    100: ["Confusion", "Extra Healing", "Hallucination", "Healing", "Restore Ability", "Sleeping"],
+    100: ["Confusion", "Extra Healing", "Hallucination", "Restore Ability", "Sleeping"],
     150: ["Blindness", "Gain Energy", "Invisibility", "Monster Detection", "Object Detection"],
     200: ["Enlightenment", "Full Healing", "Levitation", "Polymorph", "Speed"],
     250: ["Acid", "Oil"],
@@ -43,7 +44,7 @@ const BASE_PRICE_TABLES: Record<PriceIdClass, Record<number, ReadonlyArray<strin
   },
   wand: {
     100: ["Light", "Nothing"],
-    150: ["Digging", "Enlightenment", "Locking", "Magic Missile", "Make Invisible", "Opening", "Probing", "Secret Door Detection", "Slow Monster", "Speed Monster", "Striking", "Undead Turning"],
+    150: ["Digging", "Enlightenment", "Locking", "Magic Missile", "Make Invisible", "Opening", "Probing", "Secret Door Detection", "Slow Monster", "Speed Monster", "Stasis", "Striking", "Undead Turning"],
     175: ["Cold", "Fire", "Lightning", "Sleep"],
     200: ["Cancellation", "Create Monster", "Polymorph", "Teleportation"],
     500: ["Death", "Wishing"],
@@ -55,24 +56,24 @@ const BASE_PRICE_TABLES: Record<PriceIdClass, Record<number, ReadonlyArray<strin
     300: ["Conflict", "Polymorph", "Polymorph Control", "Teleport Control"],
   },
   amulet: {
-    150: ["Change", "ESP", "Life Saving", "Magical Breathing", "Reflection", "Restful Sleep", "Strangulation", "Unchanging", "Versus Poison"],
+    150: ["Change", "ESP", "Flying", "Guarding", "Life Saving", "Magical Breathing", "Reflection", "Restful Sleep", "Strangulation", "Unchanging", "Versus Poison"],
   },
   spellbook: {
-    100: ["Force Bolt", "Healing", "Detect Monsters", "Light", "Knock", "Jumping", "Protection"],
-    200: ["Drain Life", "Create Monster", "Detect Food", "Confuse Monster", "Slow Monster", "Cure Blindness", "Wizard Lock"],
-    300: ["Magic Missile", "Sleep", "Remove Curse", "Clairvoyance", "Detect Unseen", "Identify", "Cause Fear", "Charm Monster", "Haste Self", "Cure Sickness", "Extra Healing", "Stone to Flesh"],
-    400: ["Cone of Cold", "Fireball", "Detect Treasure", "Invisibility", "Levitation", "Restore Ability", "Dig", "Magic Mapping"],
-    500: ["Magic Lock", "Polymorph", "Cancellation"],
-    600: ["Turn Undead", "Teleport Away", "Create Familiar"],
-    700: ["Finger of Death"],
+    100: ["Force Bolt", "Healing", "Detect Monsters", "Light", "Knock", "Jumping", "Protection", "Confuse Monster"],
+    200: ["Drain Life", "Create Monster", "Detect Food", "Magic Missile", "Slow Monster", "Cure Blindness", "Wizard Lock", "Chain Lightning"],
+    300: ["Sleep", "Remove Curse", "Clairvoyance", "Detect Unseen", "Identify", "Cause Fear", "Haste Self", "Cure Sickness", "Extra Healing", "Stone to Flesh"],
+    400: ["Cone of Cold", "Fireball", "Detect Treasure", "Invisibility", "Levitation", "Restore Ability"],
+    500: ["Dig", "Charm Monster", "Magic Mapping"],
+    600: ["Polymorph", "Turn Undead", "Teleport Away", "Create Familiar"],
+    700: ["Cancellation", "Finger of Death"],
   },
 };
 
 function detectUnidentifiedClass(itemName: string): PriceIdClass | null {
   const low = itemName.trim().toLowerCase();
   if (!low) return null;
-  // Skip items that are already formally identified ("Scroll of Identify", "Potion of Speed", etc.)
-  if (/\b(?:of|blank paper|water)\b/i.test(low) && !/\bscroll labeled\b/i.test(low)) {
+  // Skip items that are already formally identified ("Scroll of Identify", "Potion of Speed", "Amulet versus Poison", etc.)
+  if (/\b(?:of|versus|blank paper|water)\b/i.test(low) && !/\bscrolls?\s+labeled\b/i.test(low)) {
     return null;
   }
   if (/\bscrolls?\s+labeled\b/i.test(low)) return "scroll";

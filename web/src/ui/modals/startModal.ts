@@ -56,6 +56,7 @@ export interface StartModalDeps {
   setActiveHeroRaceRole: (rr: string) => void;
   consumePendingImportFiles: () => Record<string, Uint8Array> | undefined;
   resetEndgameFlags: () => void;
+  resetDungeonAtlas?: (heroName: string) => void;
   clearAllWorldBubbles: () => void;
   resetContextHints: () => void;
   loadHallOfFame: () => HallOfFameEntry[];
@@ -174,9 +175,13 @@ export function openStartModal(deps: StartModalDeps, notice?: string): void {
       lb.onclick = (ev) => {
         ev.stopPropagation();
         setOpen(false);
-        document.removeEventListener("click", onDocClick);
         if (loc.code !== getLocale()) {
-          void setLocale(loc.code).then(() => openStartModal(deps, notice));
+          document.removeEventListener("click", onDocClick);
+          void setLocale(loc.code).then(() => {
+            if (langBar.isConnected && !session.running) {
+              openStartModal(deps, notice);
+            }
+          });
         }
       };
       menu.appendChild(lb);
@@ -226,6 +231,7 @@ export function openStartModal(deps: StartModalDeps, notice?: string): void {
         setActiveHeroName(heroName);
         setActiveHeroRaceRole(`${r.race} ${r.role}`);
         resetEndgameFlags();
+        deps.resetDungeonAtlas?.(heroName);
         hideModal();
         replayRecorder.reset(heroName);
         const argv = isWizardQA
@@ -246,24 +252,36 @@ export function openStartModal(deps: StartModalDeps, notice?: string): void {
     importInput.onchange = async () => {
       const file = importInput.files?.[0];
       if (!file) return;
-      const parsed = JSON.parse(await file.text()) as {
-        hero?: string;
-        files: Record<string, string>;
-      };
-      const files: Record<string, Uint8Array> = {};
-      for (const [k, b64] of Object.entries(parsed.files)) {
-        const bin = atob(b64);
-        const u8 = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-        files[k] = u8;
+      try {
+        const parsed = JSON.parse(await file.text()) as {
+          hero?: unknown;
+          files?: unknown;
+        };
+        if (!parsed || typeof parsed !== "object" || !parsed.files || typeof parsed.files !== "object") {
+          throw new Error("Missing save files payload");
+        }
+        const files: Record<string, Uint8Array> = {};
+        for (const [k, b64] of Object.entries(parsed.files as Record<string, unknown>)) {
+          if (typeof b64 !== "string") throw new Error(`Invalid entry for ${k}`);
+          const bin = atob(b64);
+          const u8 = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+          files[k] = u8;
+        }
+        if (Object.keys(files).length === 0) {
+          throw new Error("No save entries found in .nhsav file");
+        }
+        const heroName = typeof parsed.hero === "string" && parsed.hero.trim() ? parsed.hero.trim() : getActiveHeroName();
+        setActiveHeroName(heroName);
+        resetEndgameFlags();
+        hideModal();
+        replayRecorder.heroName = heroName;
+        void replayRecorder.restoreFromIndexedDb(heroName);
+        session.start(["-u", heroName], files);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        openStartModal(deps, t("start.import_err", `Could not import .nhsav save: ${msg}`));
       }
-      const heroName = parsed.hero || getActiveHeroName();
-      setActiveHeroName(heroName);
-      resetEndgameFlags();
-      hideModal();
-      replayRecorder.heroName = heroName;
-      void replayRecorder.restoreFromIndexedDb(heroName);
-      session.start(["-u", heroName], files);
     };
 
     const importBtn = makeEl("button", undefined, t("start.import", "Import .nhsav"));

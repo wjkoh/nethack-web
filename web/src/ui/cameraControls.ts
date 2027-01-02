@@ -71,6 +71,7 @@ export function attachCameraControls(deps: CameraControlsDeps): CameraControlsHa
   let pinchStartZoom = 2;
   let pinchLastMidX = 0;
   let pinchLastMidY = 0;
+  let gestureHadPinch = false;
 
   canvas.addEventListener(
     "touchstart",
@@ -87,6 +88,7 @@ export function attachCameraControls(deps: CameraControlsDeps): CameraControlsHa
         pinchStartZoom = renderer.zoom;
         pinchLastMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
         pinchLastMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        gestureHadPinch = true;
         touchVelX = 0;
         touchVelY = 0;
         onClearHover();
@@ -95,6 +97,7 @@ export function attachCameraControls(deps: CameraControlsDeps): CameraControlsHa
       if (e.touches.length === 1) {
         longPressFired = false;
         touchPanning = false;
+        gestureHadPinch = false;
         touchVelX = 0;
         touchVelY = 0;
         const touch = e.touches[0];
@@ -192,10 +195,11 @@ export function attachCameraControls(deps: CameraControlsDeps): CameraControlsHa
       touchPanning = true;
       return;
     }
-    const wasPinch = pinchStartDist > 0;
+    const wasPinch = pinchStartDist > 0 || gestureHadPinch;
     pinchStartDist = 0;
-    if (longPressFired || touchPanning) {
-      e.preventDefault();
+    gestureHadPinch = false;
+    if (longPressFired || touchPanning || wasPinch) {
+      if (e.cancelable) e.preventDefault();
       const now = performance.now();
       onSuppressClickUntil(now + 350);
       if (touchPanning && !wasPinch && !longPressFired && session.running) {

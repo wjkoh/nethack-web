@@ -119,7 +119,11 @@ export function openSettingsModal(deps: SettingsModalDeps): void {
         active: getLocale() === loc.code,
         navigates: true,
         onClick: () => {
-          void setLocale(loc.code).then(() => renderBody(el));
+          void setLocale(loc.code).then(() => {
+            if (list.isConnected && !modalBackdropEl.classList.contains("hidden")) {
+              renderBody(el);
+            }
+          });
         },
       })),
       createGlobeSvgIcon()

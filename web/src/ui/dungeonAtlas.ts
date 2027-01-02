@@ -252,10 +252,14 @@ export function searchStashLedger(
 
 const ATLAS_STORAGE_PREFIX = "nethack_web_atlas_v1_";
 
+function atlasStorageKey(hero: string): string {
+  const norm = hero.trim().toLowerCase() || "adventurer";
+  return `${ATLAS_STORAGE_PREFIX}${encodeURIComponent(norm)}`;
+}
+
 export function saveAtlasToStorage(state: DungeonAtlasState): void {
   try {
-    const key = `${ATLAS_STORAGE_PREFIX}${state.hero.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
-    localStorage.setItem(key, JSON.stringify(state));
+    localStorage.setItem(atlasStorageKey(state.hero), JSON.stringify(state));
   } catch {
     // ignore quota errors
   }
@@ -263,8 +267,9 @@ export function saveAtlasToStorage(state: DungeonAtlasState): void {
 
 export function loadAtlasFromStorage(hero: string): DungeonAtlasState {
   try {
-    const key = `${ATLAS_STORAGE_PREFIX}${hero.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
-    const raw = localStorage.getItem(key);
+    const raw =
+      localStorage.getItem(atlasStorageKey(hero)) ??
+      localStorage.getItem(`${ATLAS_STORAGE_PREFIX}${hero.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`);
     if (raw) {
       const parsed = JSON.parse(raw) as DungeonAtlasState;
       if (parsed && parsed.version === 1 && parsed.levels) {

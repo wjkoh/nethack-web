@@ -243,6 +243,7 @@ export function openReplayStudioModal(deps: ReplayModalDeps, returnTo?: () => vo
     };
 
     slider.oninput = () => {
+      if (exporting) return;
       stopPreview();
       playBtn.textContent = lblPlay();
       drawPreviewAt(Number(slider.value));
@@ -250,7 +251,10 @@ export function openReplayStudioModal(deps: ReplayModalDeps, returnTo?: () => vo
     };
 
     const stepPlayback = () => {
-      if (!playing || frames.length === 0) return;
+      if (!playing || frames.length === 0 || !previewCanvas.isConnected) {
+        if (!previewCanvas.isConnected) stopPreview();
+        return;
+      }
       drawPreviewAt(curIdx);
       updateBadge();
       if (curIdx >= frames.length - 1) {
@@ -274,6 +278,7 @@ export function openReplayStudioModal(deps: ReplayModalDeps, returnTo?: () => vo
     };
 
     playBtn.onclick = () => {
+      if (exporting) return;
       if (playing) {
         stopPreview();
         playBtn.textContent = lblPlay();
@@ -305,6 +310,7 @@ export function openReplayStudioModal(deps: ReplayModalDeps, returnTo?: () => vo
 
     const pSeg = document.createElement("div");
     pSeg.className = "settings-seg";
+    const pacingBtns: HTMLButtonElement[] = [];
     const modes: Array<{ id: ReplayPacingMode; label: string }> = [
       { id: "smart", label: t("replay.pacing.smart", "Smart Pacing") },
       { id: "realtime", label: t("replay.pacing.realtime", "Real-Time") },
@@ -316,9 +322,11 @@ export function openReplayStudioModal(deps: ReplayModalDeps, returnTo?: () => vo
       b.textContent = m.label;
       if (pacingMode === m.id) b.classList.add("active");
       b.onclick = () => {
+        if (exporting) return;
         setReplayPacingMode(m.id);
         renderBody(el);
       };
+      pacingBtns.push(b);
       pSeg.appendChild(b);
     }
     pacingRow.append(pMeta, pSeg);
@@ -359,10 +367,19 @@ export function openReplayStudioModal(deps: ReplayModalDeps, returnTo?: () => vo
     const actions = document.createElement("div");
     actions.className = "modal-actions";
 
+    const sanitizeSlug = (raw: string, fallback: string) =>
+      raw
+        .trim()
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, "-")
+        .replace(/^-+|-+$/g, "") || fallback;
+
     const loadBtn = document.createElement("button");
     loadBtn.type = "button";
     loadBtn.textContent = t("replay.load_btn", "Load .nhrep");
-    loadBtn.onclick = () => loadInput.click();
+    loadBtn.onclick = () => {
+      if (!exporting) loadInput.click();
+    };
 
     const saveLogBtn = document.createElement("button");
     saveLogBtn.id = "btn-save-nhrep";
@@ -371,8 +388,17 @@ export function openReplayStudioModal(deps: ReplayModalDeps, returnTo?: () => vo
     saveLogBtn.disabled = frames.length === 0;
     saveLogBtn.onclick = async () => {
       const { blob, ext } = await encodeReplayBlob(replayRecorder.toReplayFile());
-      const slug = (replayRecorder.heroName || "nethack").toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      const slug = sanitizeSlug(replayRecorder.heroName || "nethack", "nethack");
       triggerBlobDownload(blob, `${slug}-replay.${ext}`);
+    };
+
+    const setExportControlsDisabled = (disabled: boolean) => {
+      exportBtn.disabled = disabled || frames.length === 0;
+      playBtn.disabled = disabled || frames.length === 0;
+      speedBtn.disabled = disabled || frames.length === 0;
+      slider.disabled = disabled || frames.length === 0;
+      loadBtn.disabled = disabled;
+      for (const b of pacingBtns) b.disabled = disabled;
     };
 
     const exportBtn = document.createElement("button");
@@ -387,7 +413,7 @@ export function openReplayStudioModal(deps: ReplayModalDeps, returnTo?: () => vo
       exporting = true;
       setReplayPlaybackActive(true);
       abortCtrl = new AbortController();
-      exportBtn.disabled = true;
+      setExportControlsDisabled(true);
       statusBox.classList.remove("hidden");
       statusText.textContent = t("replay.init_encoder", "Initializing client-side H.264 encoder…");
       progFill.style.width = "2%";
@@ -401,8 +427,8 @@ export function openReplayStudioModal(deps: ReplayModalDeps, returnTo?: () => vo
             statusText.textContent = formatDisplayReplayProgress(detail);
           },
         });
-        const slug = (replayRecorder.heroName || "nethack").toLowerCase().replace(/[^a-z0-9]+/g, "-");
-        const lastDlvl = (frames[frames.length - 1]?.dlvl || "run").toLowerCase().replace(/[^a-z0-9]+/g, "");
+        const slug = sanitizeSlug(replayRecorder.heroName || "nethack", "nethack");
+        const lastDlvl = sanitizeSlug(frames[frames.length - 1]?.dlvl || "run", "run");
         const fname = `${slug}-${lastDlvl}-replay.${res.ext}`;
         triggerBlobDownload(res.blob, fname);
         const mb = (res.blob.size / (1024 * 1024)).toFixed(2);
@@ -417,8 +443,10 @@ export function openReplayStudioModal(deps: ReplayModalDeps, returnTo?: () => vo
       } finally {
         exporting = false;
         setReplayPlaybackActive(false);
-        exportBtn.disabled = frames.length === 0;
-        drawPreviewAt(curIdx);
+        setExportControlsDisabled(false);
+        if (previewCanvas.isConnected) {
+          drawPreviewAt(curIdx);
+        }
       }
     };
 

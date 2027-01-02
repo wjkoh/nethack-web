@@ -984,13 +984,17 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
       },
     ]);
     const slots = buildHeroEquipmentSlots(inv);
-    assert.equal(slots.find((s) => s.id === "weapon")?.item?.parsed.name, "Rustproof +2 Excalibur");
+    assert.equal(slots.find((s) => s.id === "weapon")?.item?.parsed.name, "Rustproof Excalibur");
+    assert.equal(slots.find((s) => s.id === "weapon")?.item?.parsed.enchant, "+2");
     assert.equal(slots.find((s) => s.id === "shield")?.item?.parsed.name, "Shield of Reflection");
     assert.equal(slots.find((s) => s.id === "armor")?.item?.parsed.name, "Gray Dragon Scale Mail");
     assert.equal(slots.find((s) => s.id === "boots")?.item?.parsed.name, "Pair of Speed Boots");
     assert.equal(slots.find((s) => s.id === "gloves")?.item, null);
 
-    const intr = inferObservedIntrinsics(inv, 0x2000, ["You feel warm."]);
+    // BL_MASK_LEV = 0x4000 (not 0x2000 which is BL_MASK_INLAVA)
+    const inLavaIntr = inferObservedIntrinsics(inv, 0x2000, []);
+    assert.ok(!inLavaIntr.some((i) => i.label === "Levitation"), "BL_MASK_INLAVA must not report Levitation");
+    const intr = inferObservedIntrinsics(inv, 0x4000, ["You feel warm."]);
     const labels = intr.map((i) => i.label);
     assert.ok(
       labels.includes("Reflection") &&

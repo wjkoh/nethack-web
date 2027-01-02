@@ -198,6 +198,9 @@ export class CoopBridgeClient {
   public lastStatusText = "Disconnected";
   private ws: WebSocket | null = null;
   private reconnectTimer: number | null = null;
+  private reconnectDelayMs = 2500;
+  private hadErrorBeforeOpen = false;
+  private pendingRpcTimers = new Set<number>();
   private cb: CoopClientCallbacks;
 
   constructor(cb: CoopClientCallbacks) {
@@ -248,11 +251,16 @@ export class CoopBridgeClient {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
+    for (const tid of this.pendingRpcTimers) {
+      clearTimeout(tid);
+    }
+    this.pendingRpcTimers.clear();
     if (this.ws) {
       try { this.ws.close(); } catch {}
       this.ws = null;
     }
     this.connected = false;
+    this.hadErrorBeforeOpen = false;
   }
 
   private connectSocket(): void {
@@ -270,10 +278,13 @@ export class CoopBridgeClient {
       return;
     }
     this.ws = ws;
+    this.hadErrorBeforeOpen = false;
 
     ws.onopen = () => {
       if (this.ws !== ws) return;
       this.connected = true;
+      this.hadErrorBeforeOpen = false;
+      this.reconnectDelayMs = 2500;
       this.lastStatusText = "Connected";
       this.sendJson({ type: "hello", mode: this.mode, state: this.cb.getSnapshot() });
       this.cb.onStatusChange();
@@ -292,41 +303,49 @@ export class CoopBridgeClient {
         return;
       }
       if (msg.type === "rpc") {
-        this.handleRpc(msg);
+        this.handleRpc(msg, ws);
       }
     };
 
     ws.onclose = () => {
       if (this.ws !== ws) return;
+      const wasConnected = this.connected;
       this.connected = false;
       this.ws = null;
       if (this.mode !== "off") {
-        this.lastStatusText = "Waiting for MCP server...";
+        if (wasConnected || !this.hadErrorBeforeOpen) {
+          this.lastStatusText = "Waiting for MCP server...";
+        }
         this.cb.onStatusChange();
+        const delay = this.reconnectDelayMs;
+        this.reconnectDelayMs = Math.min(30000, Math.round(this.reconnectDelayMs * 1.6));
         this.reconnectTimer = window.setTimeout(() => {
           this.reconnectTimer = null;
           if (this.mode !== "off") this.connectSocket();
-        }, 2500);
+        }, delay);
       }
     };
 
     ws.onerror = () => {
       if (this.ws !== ws) return;
+      if (!this.connected) this.hadErrorBeforeOpen = true;
       this.lastStatusText = "Bridge offline (run task mcp:coop)";
       this.cb.onStatusChange();
     };
   }
 
-  private handleRpc(msg: Record<string, unknown>): void {
+  private handleRpc(msg: Record<string, unknown>, originWs: WebSocket): void {
     const id = msg.id;
     const method = String(msg.method || "");
     const params = (msg.params && typeof msg.params === "object" ? msg.params : {}) as Record<string, unknown>;
 
     const replyOk = (result: unknown) => {
+      if (this.ws !== originWs || this.mode === "off") return;
       const snap = this.cb.getSnapshot();
       this.sendJson({ type: "rpc_result", id, mode: this.mode, state: snap, result });
     };
     const replyErr = (error: string) => {
+      if (this.ws !== originWs || this.mode === "off") return;
       this.sendJson({ type: "rpc_result", id, mode: this.mode, error });
     };
 
@@ -364,9 +383,12 @@ export class CoopBridgeClient {
       const reason = String(params.reason || "");
       this.cb.onExecuteKeys(keys, reason);
       // Give the WASM turn a brief tick to reflect updated state
-      window.setTimeout(() => {
+      const tid = window.setTimeout(() => {
+        this.pendingRpcTimers.delete(tid);
+        if (this.ws !== originWs || this.mode === "off") return;
         replyOk({ executed: keys, state: this.cb.getSnapshot() });
       }, 120);
+      this.pendingRpcTimers.add(tid);
       return;
     }
 
@@ -378,9 +400,12 @@ export class CoopBridgeClient {
       const answer = params.answer !== undefined ? String(params.answer) : undefined;
       const cancel = Boolean(params.cancel);
       this.cb.onRespondPrompt(answer, cancel);
-      window.setTimeout(() => {
+      const tid = window.setTimeout(() => {
+        this.pendingRpcTimers.delete(tid);
+        if (this.ws !== originWs || this.mode === "off") return;
         replyOk({ answered: cancel ? "cancel" : answer ?? "", state: this.cb.getSnapshot() });
       }, 100);
+      this.pendingRpcTimers.add(tid);
       return;
     }
 

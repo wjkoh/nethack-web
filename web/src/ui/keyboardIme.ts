@@ -126,6 +126,24 @@ export function resolveEffectiveKey(ev: KeyboardEventLike): ResolvedKeyResult {
     return { key: raw, mappedFromIme: false, isNonAscii: true };
   }
   if (raw === "Process" || raw === "Unidentified" || ev.isComposing || ev.keyCode === 229) {
+    if (ev.code) {
+      if (NAMED_CONTROL_KEYS.has(ev.code)) {
+        return { key: ev.code, mappedFromIme: true, isNonAscii: true };
+      }
+      if (ev.code === "NumpadEnter") {
+        return { key: "Enter", mappedFromIme: true, isNonAscii: true };
+      }
+      const numpadOp: Record<string, string> = {
+        NumpadDecimal: ".",
+        NumpadAdd: "+",
+        NumpadSubtract: "-",
+        NumpadDivide: "/",
+        NumpadMultiply: "*",
+      };
+      if (numpadOp[ev.code]) {
+        return { key: numpadOp[ev.code], mappedFromIme: true, isNonAscii: true };
+      }
+    }
     const mapped = mapPhysicalCodeToAscii(ev.code, Boolean(ev.shiftKey));
     if (mapped) {
       return { key: mapped, mappedFromIme: true, isNonAscii: true };

@@ -32,8 +32,11 @@ function wrapStoneLines(text: string, maxChars = 22, maxLines = 3): string[] {
       cur += " " + w;
     } else {
       lines.push(cur);
+      if (lines.length >= maxLines) {
+        cur = "";
+        break;
+      }
       cur = w;
-      if (lines.length >= maxLines - 1) break;
     }
   }
   if (cur && lines.length < maxLines) lines.push(cur);

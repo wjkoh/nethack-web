@@ -873,12 +873,19 @@ test("Gameplay Regressions, Quick-Belt, Traps, Shops & HUD (51-106)", () => {
     assert.ok(!formatted.includes("/"), `Tile ${tile.id} (${tile.name}) leaked slash spoiler: ${formatted}`);
   }
 
-  // 75. Third-person monster trap/sleep/spell messages must anchor to the monster (or non-following tile) and never follow the hero
+  // 75. Third-person monster trap/sleep/spell messages must anchor to revealed monsters only (never leak hidden coordinates)
   const fakeMonSession = {
     ...fakeSession,
+    getCell(x: number, y: number) {
+      if ((x === 14 && y === 11) || (x === 16 && y === 9)) {
+        return { x, y, fgTile: 44, bgTile: FLOOR_ID, ttyChar: 71, color: 7, mgFlags: 0, seen: true, visible: true };
+      }
+      return fakeSession.getCell(x, y);
+    },
     monsters: new Map([
       [1, { m_id: 1, x: 14, y: 11, name: "gnome", level: 1, hp: 6, hpmax: 6, flags: 0 }],
       [2, { m_id: 2, x: 16, y: 9, name: "gnomish wizard", level: 3, hp: 14, hpmax: 14, flags: 0 }],
+      [3, { m_id: 3, x: 18, y: 9, name: "minotaur", level: 15, hp: 80, hpmax: 80, flags: 0 }],
     ]),
   } as unknown as Parameters<typeof classifyMessageToWorldBubble>[1];
   const gnomePit = classifyMessageToWorldBubble("The gnome falls into a pit!", fakeMonSession, 1000, fakeMeta, null);
