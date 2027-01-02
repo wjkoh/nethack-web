@@ -5295,6 +5295,11 @@ assert.ok(
       mainSrc.includes("visitedExploreFrontiers"),
     "main.ts must block Auto-Explore while blind and track visitedExploreFrontiers to prevent oscillation"
   );
+  assert.ok(
+    mainSrc.includes("const isDiag = Math.abs(dx) === 1 && Math.abs(dy) === 1;") &&
+      mainSrc.includes("isDoorCell(session.cells, tx, ty, meta)"),
+    "Clicking an adjacent diagonal tile across a doorway must auto-detour via A* instead of sending a rejected diagonal step"
+  );
   } finally {
     setLocale("en");
   }

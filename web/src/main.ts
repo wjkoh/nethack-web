@@ -33,6 +33,7 @@ import {
   hasAtomicPendingStep,
   hasNearbyLiveHostile,
   isCellHostile,
+  isDoorCell,
   isExploreInterestingCell,
   isRestHazardMessage,
   isSokobanLikeLevel,
@@ -7854,6 +7855,30 @@ function handleSmartTileClick(tx: number, ty: number): void {
 
   const proceedWalkOrStep = () => {
     if (dist === 1) {
+      const isDiag = Math.abs(dx) === 1 && Math.abs(dy) === 1;
+      if (
+        isDiag &&
+        !isCellHostile(cell) &&
+        (isDoorCell(session.cells, session.heroX, session.heroY, meta) ||
+          isDoorCell(session.cells, tx, ty, meta))
+      ) {
+        const detour = findPathAStar(
+          session.cells,
+          { x: session.heroX, y: session.heroY },
+          { x: tx, y: ty },
+          meta,
+          false,
+          shouldForbidDiagonalSqueeze(meta)
+        );
+        if (detour.length > 0) {
+          clearActionQueue();
+          clearPersistentBubbles();
+          renderer.activePath = detour;
+          actionQueue.push({ type: "path", points: detour, stopOnHostile: true });
+          pumpActionQueue();
+          return;
+        }
+      }
       const dir = deltaToDirKey(dx, dy);
       if (dir) {
         clearActionQueue();
