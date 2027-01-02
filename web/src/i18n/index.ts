@@ -8,6 +8,9 @@
  */
 
 import {
+  translateAppearanceKo,
+  translateAttrSectionTitleKo,
+  translateAttributeLineKo,
   translateDeathCauseKo,
   translateEngineMessageKo,
   translateEnginePromptKo,
@@ -321,8 +324,14 @@ const KO_UI: Record<string, string> = {
   "inv.Tools": "도구",
   "inv.Food": "식량",
   "inv.Comestibles": "식량",
+  "inv.Gems": "보석",
   "inv.Gems/Stones": "보석·돌",
   "inv.Coins": "금화",
+  "inv.Artifacts": "유물",
+  "inv.Venoms": "독액",
+  "inv.Items": "아이템",
+  "inv.Special": "특수 아이템",
+  "inv.Unique Items Or Relics": "고유 유물 및 성물",
   "inv.Other": "기타",
   "inv.empty": "가방이 비어 있습니다.",
   "verb.Equip": "장착",
@@ -480,7 +489,7 @@ export function tVerbLabel(enVerb: string): string {
 
 export function tDangerTag(enTag: string): string {
   if (currentLocale !== "ko") return enTag;
-  return KO_UI[`danger.${enTag}`] || enTag;
+  return KO_UI[`danger.${enTag}`] || translateThreatProfileKo(enTag, "").headline;
 }
 
 export function tRoleName(role: string): string {
@@ -823,7 +832,21 @@ export function tMenuOptionLabel(enLabel: string, enSub?: string): { label: stri
   return { label: tContextActionLabel(enLabel), sublabel: enSub ? translateEngineMessageKo(enSub) : enSub };
 }
 
+export function formatDisplayChargeBadge(label: string, title: string): { label: string; title: string } {
+  if (currentLocale !== "ko") return { label, title };
+  const m = label.match(/^(\d+)\s+charges?$/i);
+  const koLabel = m ? `충전 ${m[1]}회` : label === "0 charges" ? "충전 0회" : label;
+  const koTitle =
+    title === "No charges remaining"
+      ? "남은 충전 횟수가 없습니다"
+      : title.replace(/charges? remaining/i, "회 충전 남음").replace(/zapped (\d+) times?/i, "$1회 사용됨");
+  return { label: koLabel, title: koTitle };
+}
+
 export {
+  translateAppearanceKo,
+  translateAttrSectionTitleKo,
+  translateAttributeLineKo,
   translateItemNameKo,
   translateMonsterNameKo,
   translateTerrainNameKo,

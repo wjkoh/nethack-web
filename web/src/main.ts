@@ -61,6 +61,7 @@ import {
 } from "./replay/exporter";
 import type { ReplayPacingMode } from "./replay/types";
 import {
+  formatDisplayChargeBadge,
   formatDisplayDeathCause,
   formatDisplayHeroTitle,
   formatDisplayItem,
@@ -87,6 +88,9 @@ import {
   tRoleName,
   tRoleTag,
   tVerbLabel,
+  translateAppearanceKo,
+  translateAttrSectionTitleKo,
+  translateAttributeLineKo,
   translateThreatProfileKo,
 } from "./i18n/index";
 import {
@@ -2143,18 +2147,29 @@ function renderParsedItemBlock(item: ParsedItem, duplicateSlot?: string | null):
     );
   }
   if (item.customLabel) {
-    addPill(item.customLabel, "pill-named", isKorean() ? `별칭: "${item.customLabel}"` : `Named "${item.customLabel}"`);
+    const dispLabel = isKorean() ? formatDisplayItem(item.customLabel).text : item.customLabel;
+    addPill(
+      dispLabel,
+      "pill-named",
+      isKorean() ? `명칭: "${item.customLabel}"` : `Named "${item.customLabel}"`
+    );
   }
   if (item.statusTag) {
-    const stKo = isKorean()
-      ? item.statusTag
+    let stKo = item.statusTag;
+    if (isKorean()) {
+      const candleM = stKo.match(/^(\d+)\s+of\s+(\d+)\s+candles?\s+attached$/i);
+      if (candleM) {
+        stKo = `양초 ${candleM[1]}/${candleM[2]}개 장착`;
+      } else {
+        stKo = stKo
           .replace(/^Weapon in hand$/i, "장착 중")
           .replace(/^Wielded$/i, "장착 중")
           .replace(/^Equipped$/i, "장착 중")
           .replace(/^Worn$/i, "착용 중")
           .replace(/^Quiver$/i, "화살통")
-          .replace(/^Lit$/i, "점화됨")
-      : item.statusTag;
+          .replace(/^Lit$/i, "점화됨");
+      }
+    }
     addPill(stKo, item.isEquipped ? "pill-equipped" : "pill-uncursed");
   }
   if (item.unpaid) {
@@ -2172,7 +2187,8 @@ function renderParsedItemBlock(item: ParsedItem, duplicateSlot?: string | null):
   if (item.enchant) addPill(item.enchant, "pill-enchant");
   if (item.charges) {
     const cb = formatChargeBadge(item.charges);
-    addPill(cb.label, cb.empty ? "pill-empty" : "pill-qty", cb.title);
+    const dispCb = formatDisplayChargeBadge(cb.label, cb.title);
+    addPill(dispCb.label, cb.empty ? "pill-empty" : "pill-qty", dispCb.title);
   }
   if (item.buc === "blessed") addPill(isKorean() ? "축복" : "Blessed", "pill-blessed");
   else if (item.buc === "cursed") addPill(isKorean() ? "저주" : "Cursed", "pill-cursed");
@@ -4162,14 +4178,15 @@ function renderNativeInfoSheet(
       card.className = "stat-sheet-card";
       const st = document.createElement("div");
       st.className = "stat-sheet-hdr";
-      st.textContent = sec.title;
+      st.textContent = isKorean() ? translateAttrSectionTitleKo(sec.title) : sec.title;
       card.appendChild(st);
       const grid = document.createElement("div");
       grid.className = "stat-trait-list";
       for (const item of sec.items) {
         const row = document.createElement("div");
         row.className = "stat-trait-row";
-        row.textContent = item;
+        row.textContent = isKorean() ? translateAttributeLineKo(item) : item;
+        if (isKorean()) row.title = `English: ${item}`;
         grid.appendChild(row);
       }
       card.appendChild(grid);
@@ -4451,7 +4468,7 @@ function renderPromptModal(req: InputRequest): void {
         banner.className = ascended ? "morgue-banner ascended" : "morgue-banner";
         const dispCause = formatDisplayDeathCause(cause);
         banner.innerHTML =
-          `<div><strong>${heroTitle}</strong> · ${formatDisplayLevel(dlvl)} · ${isKorean() ? `턴 ${turns}` : `Turn ${turns}`} · ${totalGold} Au</div>` +
+          `<div><strong>${formatDisplayHeroTitle(heroTitle)}</strong> · ${formatDisplayLevel(dlvl)} · ${isKorean() ? `턴 ${turns}` : `Turn ${turns}`} · ${totalGold} Au</div>` +
           `<div class="morgue-cause" title="${isKorean() ? `English: ${cause}` : ""}">${dispCause}</div>`;
         el.appendChild(banner);
 
@@ -5055,7 +5072,8 @@ function renderPromptModal(req: InputRequest): void {
           } else {
             row.className = how === 0 && !isHeading ? "menu-info-line" : "menu-item-hdr";
             const rawHdr = stripKeyPrefix(it.text).trim();
-            const koHdr = isKorean() ? t(`inv.${rawHdr}`, formatDisplayMessage(rawHdr)) : rawHdr;
+            const hdrKey = rawHdr.replace(/:$/, "").trim();
+            const koHdr = isKorean() ? t(`inv.${hdrKey}`, formatDisplayMessage(rawHdr)) : rawHdr;
             row.textContent = koHdr;
             if (isKorean() && koHdr !== rawHdr) row.title = `English: ${rawHdr}`;
           }
@@ -5390,11 +5408,11 @@ function renderPromptModal(req: InputRequest): void {
             const badges = document.createElement("div");
             badges.className = "item-badges";
             if (entry.appearance) {
-              const dispAp = formatDisplayItem(entry.appearance);
               const ap = document.createElement("span");
               ap.className = "pill pill-enchant";
-              ap.textContent = dispAp.text;
-              if (dispAp.hoverEn) ap.title = `English: ${dispAp.hoverEn}`;
+              const koAp = isKorean() ? translateAppearanceKo(entry.appearance) : entry.appearance;
+              ap.textContent = koAp;
+              if (isKorean() && koAp !== entry.appearance) ap.title = `English: ${entry.appearance}`;
               badges.appendChild(ap);
             }
             const src = document.createElement("span");
@@ -5431,14 +5449,16 @@ function renderPromptModal(req: InputRequest): void {
       if (isCursedBoHPrompt || (isTakeOutPrompt && /\bcursed\b.*\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
         const banner = document.createElement("div");
         banner.className = "modal-safety-banner";
-        banner.textContent =
-          "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first.";
+        banner.textContent = isKorean()
+          ? "저주받은 차원의 가방 주의: 물건을 꺼낼 때 영구히 사라질 수 있습니다. 먼저 성수나 저주 해제로 저주를 푸세요."
+          : "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first.";
         el.appendChild(banner);
       } else if (isPutInPrompt && (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
         const banner = document.createElement("div");
         banner.className = "modal-safety-banner warn";
-        banner.textContent =
-          "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside.";
+        banner.textContent = isKorean()
+          ? "차원의 가방 안전 주의: 무효화의 마법봉, 속임수 가방, 다른 차원의 가방은 절대 넣지 마세요."
+          : "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside.";
         el.appendChild(banner);
       }
 
@@ -5450,7 +5470,8 @@ function renderPromptModal(req: InputRequest): void {
           if (isSubHdr) {
             const hdr = document.createElement("div");
             hdr.className = "menu-item-hdr";
-            hdr.textContent = line;
+            const hdrKey = line.replace(/:$/, "").trim();
+            hdr.textContent = isKorean() ? t(`inv.${hdrKey}`, formatDisplayMessage(line)) : line;
             list.appendChild(hdr);
             continue;
           }
@@ -5484,7 +5505,7 @@ function renderPromptModal(req: InputRequest): void {
       actions.className = "modal-actions";
       const ok = document.createElement("button");
       ok.className = "active";
-      ok.textContent = "Continue";
+      ok.textContent = t("modal.continue", "Continue");
       ok.onclick = () => session.sendKey(" ");
       actions.appendChild(ok);
       el.appendChild(actions);

@@ -1127,13 +1127,18 @@ export function isDiscoveriesWindow(title: string, rawLines: ReadonlyArray<strin
 export function parseDiscoveriesLines(rawLines: ReadonlyArray<string>): DiscoveryEntry[] {
   const out: DiscoveryEntry[] = [];
   let category = "Items";
-  const sectionRe = /^(Weapons|Armor|Comestibles|Scrolls|Spellbooks|Potions|Rings|Wands|Tools|Gems|Amulets|Venoms)$/i;
+  const sectionRe =
+    /^(Weapons|Armor|Comestibles|Scrolls|Spellbooks|Potions|Rings|Wands|Tools|Gems(?:\/Stones)?|Amulets|Venoms|Artifacts|Unique items or relics)$/i;
 
   for (const raw of rawLines) {
     const t = raw.trim();
     if (!t || /^discoveries/i.test(t) || /^\(\*\s*=/i.test(t)) continue;
     if (sectionRe.test(t)) {
-      category = t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+      category = /^gems\/stones$/i.test(t)
+        ? "Gems/Stones"
+        : /^unique items or relics$/i.test(t)
+          ? "Unique Items Or Relics"
+          : t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
       continue;
     }
     const roleKnown = t.startsWith("*");

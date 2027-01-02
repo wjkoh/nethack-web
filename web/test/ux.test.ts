@@ -24,6 +24,7 @@ import {
   translateLevelDescKo,
   translateMonsterNameKo,
   translateTerrainNameKo,
+  translateThreatProfileKo,
   withJosa,
 } from "../src/i18n/koEngine.ts";
 import { buildCoopVisibleSnapshot, canCoopExecute, canCoopSuggest } from "../src/ui/coopClient.ts";
@@ -4826,6 +4827,32 @@ assert.ok(
     translateEngineMessageKo("You hear someone praising Tyr."),
     "어디선가 티르를 찬양하는 소리가 들립니다."
   );
+  assert.equal(
+    translateEngineMessageKo('The voice of Tyr booms: "Mortal, thou hast done well!"'),
+    '티르의 장엄한 음성이 울려 퍼집니다: "필멸자여, 참으로 훌륭히 해냈노라!"'
+  );
+  assert.equal(
+    translateEngineMessageKo('The voice of Tyr thunders: "Mortal, thou hast done well!"'),
+    '티르의 장엄한 음성이 울려 퍼집니다: "필멸자여, 참으로 훌륭히 해냈노라!"'
+  );
+  assert.equal(translateThreatProfileKo("Astral Rider", "").headline, "종말의 기수");
+  assert.equal(translateThreatProfileKo("Fast & Poisonous", "").headline, "고속 이동 · 맹독");
+  assert.equal(
+    translateEngineMessageKo('"In return for thy service, I grant thee the gift of Immortality!"'),
+    '"그대의 충성에 보답하여 불멸의 축복을 내리노라!"'
+  );
+  assert.equal(
+    translateEngineMessageKo("You ascend to the status of Demigoddess..."),
+    "당신은 반신의 경지에 올랐습니다..."
+  );
+  assert.equal(
+    translateEngineMessageKo("You offer the Amulet of Yendor to Tyr..."),
+    "티르에게 옌도르의 아뮬렛을 제물로 바쳤습니다..."
+  );
+  assert.equal(translateItemNameKo("Bag of Holding Containing 11 Items"), "차원의 가방 · 11개 보관 중");
+  assert.equal(translateItemNameKo("Excalibur [Lawful Long Sword]"), "엑스칼리버 · 질서 롱소드");
+  assert.equal(translateItemNameKo("Potion of Healing (Emerald) {buy 27}"), "치유의 물약 · 에메랄드빛 · 구매 27");
+  assert.equal(translateItemNameKo("0 of 7 Candles Attached"), "양초 0/7개 장착");
   assert.equal(translateEngineMessageKo("Reflected off your shield!"), "방패에서 튕겨 나갔습니다!");
   assert.equal(
     translateEngineMessageKo("Overloaded — drop items before you can move!"),
