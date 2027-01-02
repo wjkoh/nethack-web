@@ -2174,6 +2174,10 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     // High-frequency eating, potion, shop, prayer, trap & fountain messages
     "delicious! must be a macintosh!": "정말 맛있습니다! 매킨토시 사과인가 봅니다!",
     "this tastes just like chicken!": "닭고기 맛이 납니다!",
+    "this tastes remarkable!": "놀라운 맛입니다!",
+    "this tastes funny.": "묘한 맛입니다.",
+    "you seem unaffected by the poison.": "독에 영향을 받지 않은 것 같습니다.",
+    "you only feel hungry now.": "이제 배가 고픈 정도입니다.",
     "this tripe ration is surprisingly good!": "내장 육포가 의외로 맛있습니다!",
     "yak - dog food!": "으악, 개밥 맛입니다!",
     "needs salt...": "소금이 좀 필요하겠네요...",
@@ -2579,8 +2583,38 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   if ((m = s.match(/^You start eating (.+)\.$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "을/를")} 먹기 시작합니다.`;
   }
+  if ((m = s.match(/^You continue eating (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 계속 먹습니다.`;
+  }
   if ((m = s.match(/^You finish eating (.+)\.$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "을/를")} 다 먹었습니다.`;
+  }
+  if ((m = s.match(/^(?:This |The )?(.+?)\s+(tastes|is)\s+(delicious|terrible|okay|stringy|gamey|fatty|tough|gnarly|copacetic|grody|gr-r-reat)([!.])$/i))) {
+    const item = translateItemNameKo(m[1]);
+    const adjMap: Record<string, string> = {
+      delicious: "정말 맛있습니다",
+      terrible: "맛이 끔찍합니다",
+      okay: "그럭저럭 먹을 만합니다",
+      stringy: "질깁니다",
+      gamey: "누린내가 납니다",
+      fatty: "기름집니다",
+      tough: "꽤 질깁니다",
+      gnarly: "환상적인 맛입니다",
+      "gr-r-reat": "끝내주는 맛입니다",
+      copacetic: "나쁘지 않은 맛입니다",
+      grody: "역겨운 맛입니다",
+    };
+    const adj = adjMap[m[3].toLowerCase()] || m[3];
+    return `${withJosa(item, "은/는")} ${adj}${m[4]}`;
+  }
+  if ((m = s.match(/^Ulch - that (.+?) was tainted(.*)!$/i))) {
+    return `으악! 그 ${withJosa(translateItemNameKo(m[1]), "은/는")} 상해 있었습니다!`;
+  }
+  if ((m = s.match(/^You feel that eating (?:the )?(.+?) was a bad idea\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 먹은 것은 좋지 않은 생각이었다는 느낌이 듭니다.`;
+  }
+  if ((m = s.match(/^The (.+?) rots away completely\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 완전히 썩어 사라졌습니다.`;
   }
 
   // Shops & gold
