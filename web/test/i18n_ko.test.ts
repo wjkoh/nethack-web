@@ -1224,122 +1224,135 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
     }
 
     // Prefix-indexed pattern matcher must produce identical results to linear scan and index >50% of rules
-  {
-    const allRules = collectKoPatternRules(KO_MESSAGE_PACKS, "patterns");
-    const idx = compileKoPatternIndex(allRules);
-    assert.ok(idx.wildcard.length < idx.totalRules * 0.65, `Expected prefix index to bucket >35% of rules (wild=${idx.wildcard.length}/${idx.totalRules})`);
-    const slotTr = {
-      withJosa,
-      mon: translateMonsterNameKo,
-      item: translateItemNameKo,
-      terr: translateTerrainNameKo,
-      spell: translateSpellNameKo,
-      deity: (raw: string) => raw,
-    };
-    const samples = [
-      "The goblin drops a dagger.",
-      "You feel rather warm.",
-      "The scroll catches fire and you burn your hands.",
-      "The guardian Angel of Tyr knocks the fire ant backward with a powerful blow!",
-      "Your magic marker can't create braille text.",
-      '"Come back when you have more gold!"',
-      "You bought a dagger for 10 gold pieces.",
-      "Your potion of healing freezes and shatters!",
-      "The bottle crashes on your head and breaks into shards.",
-      "The blast of poison gas hits the horned devil.",
-    ];
-    for (const sample of samples) {
-      assert.equal(runKoPatternIndex(sample, idx, slotTr), runKoPatternRules(sample, allRules, slotTr), `Index mismatch on: ${sample}`);
+    {
+      const allRules = collectKoPatternRules(KO_MESSAGE_PACKS, "patterns");
+      const idx = compileKoPatternIndex(allRules);
+      assert.ok(
+        idx.wildcard.length < idx.totalRules * 0.65,
+        `Expected prefix index to bucket >35% of rules (wild=${idx.wildcard.length}/${idx.totalRules})`,
+      );
+      const slotTr = {
+        withJosa,
+        mon: translateMonsterNameKo,
+        item: translateItemNameKo,
+        terr: translateTerrainNameKo,
+        spell: translateSpellNameKo,
+        deity: (raw: string) => raw,
+      };
+      const samples = [
+        "The goblin drops a dagger.",
+        "You feel rather warm.",
+        "The scroll catches fire and you burn your hands.",
+        "The guardian Angel of Tyr knocks the fire ant backward with a powerful blow!",
+        "Your magic marker can't create braille text.",
+        '"Come back when you have more gold!"',
+        "You bought a dagger for 10 gold pieces.",
+        "Your potion of healing freezes and shatters!",
+        "The bottle crashes on your head and breaks into shards.",
+        "The blast of poison gas hits the horned devil.",
+      ];
+      for (const sample of samples) {
+        assert.equal(
+          runKoPatternIndex(sample, idx, slotTr),
+          runKoPatternRules(sample, allRules, slotTr),
+          `Index mismatch on: ${sample}`,
+        );
+      }
+
+      // 224. Dynamic C string-table families (insight.c, end.c, timeout.c, sounds.c, shk.c, pray.c, zap.c, eat.c, potion.c, attrib.c) & 10,000-turn fuzz regressions
+      const assertKo = (en: string, fn: (s: string) => string = translateEngineMessageKo) => {
+        const ko = fn(en);
+        assert.ok(/[\uAC00-\uD7A3]/.test(ko), `Expected Korean output for "${en}", got "${ko}"`);
+        assert.ok(
+          !/안으로 쏟아져 들어갔습니다/.test(ko) || en.includes("tumble"),
+          `Misfired container-pour regex on "${en}" -> "${ko}"`,
+        );
+        assert.ok(
+          !/금화가 사라졌습니다/.test(ko) || en.includes("vanish"),
+          `Misfired gold-loss regex on "${en}" -> "${ko}"`,
+        );
+        return ko;
+      };
+      // insight.c enlightenment (present + past + conducts + achievements)
+      assertKo("You are the Hand of Elbereth.", translateAttributeLineKo);
+      assertKo("You were piously aligned.", translateAttributeLineKo);
+      assertKo("You are fire resistant.", translateAttributeLineKo);
+      assertKo("You are burdened; movement is slightly slowed.", translateAttributeLineKo);
+      assertKo("You have never had a pet.", translateConductLineKo);
+      assertKo("You have entered the Gnomish Mines.", translateConductLineKo);
+      assertKo("You ascended!", translateConductLineKo);
+      // end.c deaths[] & ends[] summary
+      assertKo("turned into slime", translateDeathCauseKo);
+      assertKo("ascended", translateDeathCauseKo);
+      assertKo("You died in The Dungeons of Doom on dungeon level 12 with 4500 points,");
+      assertKo("and 300 pieces of gold, after 2100 moves.");
+      // timeout.c, attrib.c, do.c, hack.c, mthrowu.c
+      assertKo("You are feeling mildly nauseated.");
+      assertKo("You find it hard to breathe.");
+      assertKo("You start to feel bloated.");
+      assertKo("You feel innately weaker!");
+      assertKo("The ice seems very soft and slushy.");
+      assertKo("You have a sense of deja vu.");
+      // sounds.c, shk.c, pray.c
+      assertKo("The goblin meows.");
+      assertKo("You bought a dagger for 10 gold pieces.");
+      assertKo('The voice of Tyr booms out: "Thou hast angered me."');
+      assert.ok(
+        !translateEngineMessageKo('The voice of Tyr booms out: "Thou hast angered me."').includes("Tyr booms"),
+        "godvoices[4] must not corrupt deity name with 'booms'",
+      );
+      // zap.c, eat.c, potion.c
+      assertKo("Your potion of healing freezes and shatters!");
+      assertKo("The bottle crashes on your head and breaks into shards.");
+      assertKo("You consume homemade newt.");
+      assertKo("You choke over your metal.");
+      // 10,000-turn WASM fuzz regressions
+      assert.equal(translateEngineMessageKo("(southeast): a blessed +1 mace."), "(남동): 축복받은 +1 메이스");
+      assert.equal(
+        translateEngineMessageKo("You add the \"healing\" spell to your repertoire, as 'b'."),
+        "\"치유\" 주문을 'b' 슬롯에 등록했습니다.",
+      );
+      assertKo("The blast of poison gas hits the horned devil.");
+      assertKo("The design features jellyfish on a yellow background.");
+      assertKo("The Wizard of Yendor points all around, then curses.");
+      assertKo("You are now wearing a wet towel around your head.");
+      assertKo("This burns like acid!");
+      assertKo("You succeed in opening the tin.");
+      assertKo("To what level do you want to teleport?", translateEnginePromptKo);
+      assertKo("In what direction do you want to chop?", translateEnginePromptKo);
+
+      // 225. Death dialogs, 3-line NetHack 5.0.1 tombstone detection, and Morgue death-cause translations
+      assertKo("Farvel Astrid the Valkyrie...", translateEnginePromptKo);
+      assertKo("Goodbye Sam the Samurai...", translateEngineMessageKo);
+      assertKo("Do you want to see what you had when you died?", translateEnginePromptKo);
+      assertKo("Do you want to see what you had when you quit?", translateEnginePromptKo);
+      assertKo("shot herself with a death ray", translateDeathCauseKo);
+      assertKo("petrified by tasting cockatrice meat", translateDeathCauseKo);
+      assertKo("killed by a falling rock", translateDeathCauseKo);
+      assertKo("killed by a poisoned dart", translateDeathCauseKo);
+      assertKo("killed by kicking a wall", translateDeathCauseKo);
+      assertKo("killed by the wrath of Tyr", translateDeathCauseKo);
+      assertKo("The goblin hits! You die...", translateDeathCauseKo);
+      assertKo("You irradiate yourself with pure energy! You die.", translateDeathCauseKo);
+      assertKo("You turn to stone.", translateDeathCauseKo);
+      assert.ok(
+        !/[A-Za-z]{4,}/.test(translateDeathCauseKo("killed by a falling rock")),
+        "Death cause must have no leftover English words",
+      );
+      assert.ok(
+        !/[A-Za-z]{4,}/.test(translateDeathCauseKo("shot herself with a death ray")),
+        "Self-kill death cause must have no leftover English words",
+      );
+      assert.ok(
+        !/[A-Za-z]{4,}/.test(translateDeathCauseKo("petrified by tasting cockatrice meat")),
+        "Cockatrice petrification death cause must have no leftover English words",
+      );
+      assertKo("<- You were here.", translateOverviewNoteKo);
+      assertKo("Final resting place for", translateOverviewNoteKo);
+      assertKo("you, shot yourself with a death ray.", translateOverviewNoteKo);
     }
 
-    // 224. Dynamic C string-table families (insight.c, end.c, timeout.c, sounds.c, shk.c, pray.c, zap.c, eat.c, potion.c, attrib.c) & 10,000-turn fuzz regressions
-    const assertKo = (en: string, fn: (s: string) => string = translateEngineMessageKo) => {
-      const ko = fn(en);
-      assert.ok(/[\uAC00-\uD7A3]/.test(ko), `Expected Korean output for "${en}", got "${ko}"`);
-      assert.ok(!/안으로 쏟아져 들어갔습니다/.test(ko) || en.includes("tumble"), `Misfired container-pour regex on "${en}" -> "${ko}"`);
-      assert.ok(!/금화가 사라졌습니다/.test(ko) || en.includes("vanish"), `Misfired gold-loss regex on "${en}" -> "${ko}"`);
-      return ko;
-    };
-    // insight.c enlightenment (present + past + conducts + achievements)
-    assertKo("You are the Hand of Elbereth.", translateAttributeLineKo);
-    assertKo("You were piously aligned.", translateAttributeLineKo);
-    assertKo("You are fire resistant.", translateAttributeLineKo);
-    assertKo("You are burdened; movement is slightly slowed.", translateAttributeLineKo);
-    assertKo("You have never had a pet.", translateConductLineKo);
-    assertKo("You have entered the Gnomish Mines.", translateConductLineKo);
-    assertKo("You ascended!", translateConductLineKo);
-    // end.c deaths[] & ends[] summary
-    assertKo("turned into slime", translateDeathCauseKo);
-    assertKo("ascended", translateDeathCauseKo);
-    assertKo("You died in The Dungeons of Doom on dungeon level 12 with 4500 points,");
-    assertKo("and 300 pieces of gold, after 2100 moves.");
-    // timeout.c, attrib.c, do.c, hack.c, mthrowu.c
-    assertKo("You are feeling mildly nauseated.");
-    assertKo("You find it hard to breathe.");
-    assertKo("You start to feel bloated.");
-    assertKo("You feel innately weaker!");
-    assertKo("The ice seems very soft and slushy.");
-    assertKo("You have a sense of deja vu.");
-    // sounds.c, shk.c, pray.c
-    assertKo("The goblin meows.");
-    assertKo("You bought a dagger for 10 gold pieces.");
-    assertKo("The voice of Tyr booms out: \"Thou hast angered me.\"");
-    assert.ok(
-      !translateEngineMessageKo('The voice of Tyr booms out: "Thou hast angered me."').includes("Tyr booms"),
-      "godvoices[4] must not corrupt deity name with 'booms'",
-    );
-    // zap.c, eat.c, potion.c
-    assertKo("Your potion of healing freezes and shatters!");
-    assertKo("The bottle crashes on your head and breaks into shards.");
-    assertKo("You consume homemade newt.");
-    assertKo("You choke over your metal.");
-    // 10,000-turn WASM fuzz regressions
-    assert.equal(translateEngineMessageKo("(southeast): a blessed +1 mace."), "(남동): 축복받은 +1 메이스");
-    assert.equal(
-      translateEngineMessageKo('You add the "healing" spell to your repertoire, as \'b\'.'),
-      '"치유" 주문을 \'b\' 슬롯에 등록했습니다.',
-    );
-    assertKo("The blast of poison gas hits the horned devil.");
-    assertKo("The design features jellyfish on a yellow background.");
-    assertKo("The Wizard of Yendor points all around, then curses.");
-    assertKo("You are now wearing a wet towel around your head.");
-    assertKo("This burns like acid!");
-    assertKo("You succeed in opening the tin.");
-    assertKo("To what level do you want to teleport?", translateEnginePromptKo);
-    assertKo("In what direction do you want to chop?", translateEnginePromptKo);
-
-    // 225. Death dialogs, 3-line NetHack 5.0.1 tombstone detection, and Morgue death-cause translations
-    assertKo("Farvel Astrid the Valkyrie...", translateEnginePromptKo);
-    assertKo("Goodbye Sam the Samurai...", translateEngineMessageKo);
-    assertKo("Do you want to see what you had when you died?", translateEnginePromptKo);
-    assertKo("Do you want to see what you had when you quit?", translateEnginePromptKo);
-    assertKo("shot herself with a death ray", translateDeathCauseKo);
-    assertKo("petrified by tasting cockatrice meat", translateDeathCauseKo);
-    assertKo("killed by a falling rock", translateDeathCauseKo);
-    assertKo("killed by a poisoned dart", translateDeathCauseKo);
-    assertKo("killed by kicking a wall", translateDeathCauseKo);
-    assertKo("killed by the wrath of Tyr", translateDeathCauseKo);
-    assertKo("The goblin hits! You die...", translateDeathCauseKo);
-    assertKo("You irradiate yourself with pure energy! You die.", translateDeathCauseKo);
-    assertKo("You turn to stone.", translateDeathCauseKo);
-    assert.ok(
-      !/[A-Za-z]{4,}/.test(translateDeathCauseKo("killed by a falling rock")),
-      "Death cause must have no leftover English words",
-    );
-    assert.ok(
-      !/[A-Za-z]{4,}/.test(translateDeathCauseKo("shot herself with a death ray")),
-      "Self-kill death cause must have no leftover English words",
-    );
-    assert.ok(
-      !/[A-Za-z]{4,}/.test(translateDeathCauseKo("petrified by tasting cockatrice meat")),
-      "Cockatrice petrification death cause must have no leftover English words",
-    );
-    assertKo("<- You were here.", translateOverviewNoteKo);
-    assertKo("Final resting place for", translateOverviewNoteKo);
-    assertKo("you, shot yourself with a death ray.", translateOverviewNoteKo);
-  }
-
-  // Lazy-loading guardrail: i18n/index.ts must only dynamically import locales/ko, never statically
+    // Lazy-loading guardrail: i18n/index.ts must only dynamically import locales/ko, never statically
     const routerSrc = fs.readFileSync(nodePath.resolve("web/src/i18n/index.ts"), "utf8");
     assert.ok(
       !/from\s+["']\.\/(?:koEngine|locales\/ko)/.test(routerSrc),
@@ -1358,23 +1371,44 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
     assert.ok(indexHtmlSrc.includes('id="dock-lang-menu"'), "#dock-lang-menu popover must exist in index.html");
 
     // 226. Overnight Korean localization fixes: molten lava, called class matching, rieul digits/letters, hardcoded particles, multi-prefix monsters, pet picks up, templateMatcher \b
-    assert.ok(!/molten/i.test(translateEngineMessageKo("You are hit by molten lava!")), "Molten lava hit must translate cleanly");
-    assert.ok(!translateItemNameKo("a wand called teleportation").includes("두루마리"), "Wand called teleportation must not label as scroll");
-    assert.ok(!translateItemNameKo("a ring called invisibility").includes("물약"), "Ring called invisibility must not label as potion");
+    assert.ok(
+      !/molten/i.test(translateEngineMessageKo("You are hit by molten lava!")),
+      "Molten lava hit must translate cleanly",
+    );
+    assert.ok(
+      !translateItemNameKo("a wand called teleportation").includes("두루마리"),
+      "Wand called teleportation must not label as scroll",
+    );
+    assert.ok(
+      !translateItemNameKo("a ring called invisibility").includes("물약"),
+      "Ring called invisibility must not label as potion",
+    );
     assert.equal(withJosa("레벨 1", "으로/로"), "레벨 1로");
     assert.equal(withJosa("7", "으로/로"), "7로");
     assert.equal(withJosa("8", "으로/로"), "8로");
     assert.equal(withJosa("scroll", "으로/로"), "scroll로");
-    assert.equal(translateEngineMessageKo("You blow bubbles through a leather drum."), "가죽 북으로 물방울을 불었습니다.");
+    assert.equal(
+      translateEngineMessageKo("You blow bubbles through a leather drum."),
+      "가죽 북으로 물방울을 불었습니다.",
+    );
     assert.equal(translateEngineMessageKo("You reveal a secret corridor!"), "비밀 복도 1곳을 발견했습니다!");
     assert.equal(translateEngineMessageKo("You find a secret corridor!"), "비밀 복도를 발견했습니다!");
     assert.equal(translateEngineMessageKo("You stop locking the chest."), "상자 잠금을 중단했습니다.");
     assert.equal(translateEngineMessageKo("Back on the floor."), "다시 바닥 위로 돌아왔습니다.");
-    assert.equal(translateEngineMessageKo("You are currently chaotic instead of lawful."), "현재 성향이 질서가 아니라 혼돈입니다.");
+    assert.equal(
+      translateEngineMessageKo("You are currently chaotic instead of lawful."),
+      "현재 성향이 질서가 아니라 혼돈입니다.",
+    );
     assert.equal(translateMonsterNameKo("the peaceful shopkeeper"), "상점 주인");
     assert.equal(translateMonsterNameKo("a tame little dog"), "강아지");
-    assert.equal(translateEngineMessageKo('You know "finger of death" quite well already.'), '"죽음의 손가락" 주문은 이미 충분히 잘 알고 있습니다.');
-    assert.ok(translateEngineMessageKo("Your little dog picks up a dagger.").startsWith("동료 "), "Pet picks up must preserve 동료 prefix");
+    assert.equal(
+      translateEngineMessageKo('You know "finger of death" quite well already.'),
+      '"죽음의 손가락" 주문은 이미 충분히 잘 알고 있습니다.',
+    );
+    assert.ok(
+      translateEngineMessageKo("Your little dog picks up a dagger.").startsWith("동료 "),
+      "Pet picks up must preserve 동료 prefix",
+    );
 
     const idxTest = compileKoPatternIndex([[/^You\b.*dead\.$/i, "죽었습니다."]]);
     const dummyTr = {
@@ -1394,22 +1428,10 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
       translateItemNameKo("a +0 Hawaiian shirt with a flamingo motif (being worn)"),
       "+0 하와이안 셔츠 · 홍학 무늬 · 착용 중",
     );
-    assert.equal(
-      translateItemNameKo("Hawaiian Shirt With A Palm Tree Motif"),
-      "하와이안 셔츠 · 야자수 무늬",
-    );
-    assert.equal(
-      translateItemNameKo("a very tattered +0 Hawaiian shirt"),
-      "심하게 해진 +0 하와이안 셔츠",
-    );
-    assert.equal(
-      translateItemNameKo('a +0 T-shirt with text "Kiss the cook"'),
-      '+0 티셔츠 · "Kiss the cook" 문구',
-    );
-    assert.equal(
-      translateItemNameKo('a candy bar labeled "Yummy"'),
-      '초코바 · "Yummy" 라벨',
-    );
+    assert.equal(translateItemNameKo("Hawaiian Shirt With A Palm Tree Motif"), "하와이안 셔츠 · 야자수 무늬");
+    assert.equal(translateItemNameKo("a very tattered +0 Hawaiian shirt"), "심하게 해진 +0 하와이안 셔츠");
+    assert.equal(translateItemNameKo('a +0 T-shirt with text "Kiss the cook"'), '+0 티셔츠 · "Kiss the cook" 문구');
+    assert.equal(translateItemNameKo('a candy bar labeled "Yummy"'), '초코바 · "Yummy" 라벨');
     assert.equal(
       translateEngineMessageKo("The design features flamingos on a blue background."),
       "푸른 바탕에 홍학 무늬가 그려져 있습니다.",
@@ -1438,7 +1460,10 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
     assert.equal(translateMonsterNameKo("Yetis"), "예티");
     assert.equal(translateMonsterNameKo("erinyes (extinct)"), "에리니에스 (절멸)");
     assert.equal(translateMonsterNameKo("arch-liches"), "아크 리치");
-    assert.equal(translateAttributeLineKo("You had a small defense bonus (+4)."), "신성 보호 방어 보너스 (+4)를 받았습니다.");
+    assert.equal(
+      translateAttributeLineKo("You had a small defense bonus (+4)."),
+      "신성 보호 방어 보너스 (+4)를 받았습니다.",
+    );
     assert.equal(translateAttributeLineKo("You didn't encounter any bones levels."), "유골 층을 마주친 적이 없습니다.");
     assert.equal(translateConductLineKo("Achievements"), "업적");
     assert.equal(translateEngineMessageKo("5 species genocided. 1 species extinct."), "5종 멸종 · 1종 절멸.");
@@ -1446,8 +1471,14 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
     assert.equal(translateOverviewLevelKo("Plane of Water:"), "물의 차원");
     assert.equal(translateOverviewLevelKo("A temple and an altar to Tyr."), "티르의 신전 및 제단");
     assert.equal(translateOverviewNoteKo("A temple and an altar to Tyr."), "티르의 신전 및 제단");
-    assert.equal(translateOverviewNoteKo("One way stairs up to The Elemental Planes"), "원소의 차원 방면 일방통행 올라가는 계단");
-    assert.equal(translateOverviewNoteKo('The castle (play notes "AFEGG" to open or close drawbridge)'), '성채 (도개교 선율: "AFEGG")');
+    assert.equal(
+      translateOverviewNoteKo("One way stairs up to The Elemental Planes"),
+      "원소의 차원 방면 일방통행 올라가는 계단",
+    );
+    assert.equal(
+      translateOverviewNoteKo('The castle (play notes "AFEGG" to open or close drawbridge)'),
+      '성채 (도개교 선율: "AFEGG")',
+    );
     assert.equal(translateOverviewNoteKo("Given quest by the Norn"), "노른에게 퀘스트를 부여받음");
     assert.equal(translateEngineMessageKo("No Points Name Hp [max]"), "순위  점수  이름  체력 [최대]");
     assert.ok(
@@ -1457,6 +1488,38 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
         translateEngineMessageKo(
           "You went to your reward with 3014748 points, Excalibur (worth 4000 zorkmids and 10000 points) and 7 pieces of gold, after 68546 moves. You were level 20 with a maximum of 216 hit points when you ascended.",
         ).includes("엑스칼리버"),
+    );
+
+    // 230. Live mobile Korean playthrough fixes: possessive combat phrases & nomovemsg awakenings
+    assert.equal(
+      translateEngineMessageKo("The combat suddenly awakens you."),
+      "전투 소란에 갑자기 잠에서 깨어났습니다.",
+    );
+    assert.equal(translateEngineMessageKo("The explosion awakens you!"), "폭발 소리에 잠에서 깨어났습니다!");
+    assert.equal(
+      translateEngineMessageKo("Aggravated, you are jolted into full consciousness."),
+      "분노로 정신이 번쩍 들어 완전히 깨어났습니다.",
+    );
+    assert.equal(
+      translateEngineMessageKo("You are splashed by the green mold's acid!"),
+      "녹색 곰팡이의 산성액 세례를 받았습니다!",
+    );
+    assert.equal(
+      translateEngineMessageKo("The orc is splashed by the green mold's acid!"),
+      "오크가 녹색 곰팡이의 산성액 세례를 받았습니다!",
+    );
+    assert.equal(
+      translateEngineMessageKo("The orc is splashed by your acid!"),
+      "오크가 당신의 산성액 세례를 받았습니다!",
+    );
+    assert.equal(
+      translateEngineMessageKo("Your blow glances off the goblin's iron helm."),
+      "일격이 고블린의 철제 투구에 빗겨 나갔습니다.",
+    );
+    assert.equal(translateEngineMessageKo("The dart was poisoned!"), "다트에 독이 묻어 있었습니다!");
+    assert.equal(
+      translateEngineMessageKo("You brush against the floating eye's body."),
+      "떠다니는 눈의 몸에 스쳤습니다.",
     );
   }
 });
