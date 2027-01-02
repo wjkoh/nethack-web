@@ -15,32 +15,47 @@
  */
 
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
-const REPO = process.cwd();
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.resolve(__dirname, "..");
 const SRC_DIR = path.join(REPO, "upstream/nethack/src");
 
 const dumpIdx = process.argv.indexOf("--dump-dir");
 const DUMP_DIR = dumpIdx !== -1 ? process.argv[dumpIdx + 1] : null;
 
-const esbuild = execSync(
-  'echo web/node_modules/.pnpm/esbuild@*/node_modules/esbuild/bin/esbuild | awk "{print $1}"',
-  { cwd: REPO, encoding: "utf8" }
-).trim();
+function findEsbuildBin() {
+  const pnpmDir = path.join(REPO, "web/node_modules/.pnpm");
+  for (const ent of fs.readdirSync(pnpmDir)) {
+    if (!ent.startsWith("esbuild@")) continue;
+    const candidate = path.join(pnpmDir, ent, "node_modules/esbuild/bin/esbuild");
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  throw new Error("Could not locate esbuild binary under web/node_modules/.pnpm");
+}
 
-const tmpEntry = "/tmp/audit_ko_cov_entry.ts";
-const tmpBundle = "/tmp/audit_ko_cov_bundle.mjs";
-fs.writeFileSync(
-  tmpEntry,
-  `export { translateEngineMessageKo, translateEnginePromptKo } from "${REPO}/web/src/i18n/locales/ko/engine.ts";\n`
-);
-execSync(`"${esbuild}" ${tmpEntry} --bundle --platform=node --format=esm --outfile=${tmpBundle}`, {
-  cwd: REPO,
-  stdio: "ignore",
-});
-
-const { translateEngineMessageKo, translateEnginePromptKo } = await import(`${tmpBundle}?t=${Date.now()}`);
+const esbuild = findEsbuildBin();
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "audit-ko-cov-"));
+const tmpEntry = path.join(tmpDir, "entry.ts");
+const tmpBundle = path.join(tmpDir, "bundle.mjs");
+let translateEngineMessageKo;
+let translateEnginePromptKo;
+try {
+  fs.writeFileSync(
+    tmpEntry,
+    `export { translateEngineMessageKo, translateEnginePromptKo } from ${JSON.stringify(path.join(REPO, "web/src/i18n/locales/ko/engine.ts"))};\n`
+  );
+  execFileSync(esbuild, [tmpEntry, "--bundle", "--platform=node", "--format=esm", `--outfile=${tmpBundle}`], {
+    cwd: REPO,
+    stdio: "ignore",
+  });
+  ({ translateEngineMessageKo, translateEnginePromptKo } = await import(`${tmpBundle}?t=${Date.now()}`));
+} finally {
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+}
 
 // Topic buckets matching our 6 modular packs under web/src/i18n/locales/ko/messages/
 const TOPIC_BUCKETS = {
@@ -135,7 +150,7 @@ function synthesizeSample(rawFmt, fn) {
     if (/\b(?:read|wield|wear|drop|throw|quaff|eat|drink|zap|dip|rub|put on|remove|take off|unlock|lock|open|close|break)\s+(?:the |a |an |your )?$/.test(before)) {
       return "long sword";
     }
-    if (/\b(?:is|are)\s+$/.test(before) && /^!|\./.test(after)) return "cursed";
+    if (/\b(?:is|are)\s+$/.test(before) && /^[!.]/.test(after)) return "cursed";
     if (offset === 0 && /^\s+(?:hits|bites|misses|dies|flees|stares|glances|laughs|grins|shouts|says|picks|drops|eats|drinks|teleports|vanishes|is|are|was|looks|seems)/.test(after)) {
       return "The goblin";
     }

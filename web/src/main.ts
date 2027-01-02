@@ -1745,6 +1745,23 @@ function openCenteredInventory(): void {
   session.sendKey("i");
 }
 
+function takeSingleTacticalStep(pt: GridPoint): boolean {
+  const dir = deltaToDirKey(pt.x - session.heroX, pt.y - session.heroY);
+  if (!dir) return false;
+  clearActionQueue();
+  clearPersistentBubbles();
+  renderer.hoverPath = [];
+  lastHoverPathKey = "";
+  markMoveAttempt();
+  lastInteractedTile = { x: pt.x, y: pt.y };
+  const tgt = session.getCell(pt.x, pt.y);
+  if (tgt && isCellHostile(tgt)) {
+    renderer.triggerHeroLunge(Math.sign(pt.x - session.heroX), Math.sign(pt.y - session.heroY));
+  }
+  session.sendKey(dir);
+  return true;
+}
+
 function executeContextAction(act: ContextAction): void {
   hideContextBubble();
   closeActionsDeck();
@@ -1960,6 +1977,12 @@ function executeContextAction(act: ContextAction): void {
       shouldForbidDiagonalSqueeze(walkMeta),
     );
     if (path.length > 0) {
+      // When a hostile is already visible nearby, take 1 tactical step toward the tapped tile
+      // instead of aborting at step 0 with zero movement (critical for touch/click play in combat).
+      if (hasNearbyHostile(7)) {
+        takeSingleTacticalStep(path[0]);
+        return;
+      }
       renderer.activePath = path;
       actionQueue.push({
         type: "path",
@@ -2021,6 +2044,10 @@ function executeContextAction(act: ContextAction): void {
         shouldForbidDiagonalSqueeze(dirMeta),
       );
       if (path.length > 0) {
+        if (hasNearbyHostile(7)) {
+          takeSingleTacticalStep(path[0]);
+          return;
+        }
         renderer.activePath = path;
         actionQueue.push({
           type: "path",
@@ -6586,6 +6613,10 @@ function handleSmartTileClick(tx: number, ty: number): void {
           shouldForbidDiagonalSqueeze(meta),
         );
         if (detour.length > 0) {
+          if (hasNearbyHostile(7)) {
+            takeSingleTacticalStep(detour[0]);
+            return;
+          }
           clearActionQueue();
           clearPersistentBubbles();
           renderer.activePath = detour;

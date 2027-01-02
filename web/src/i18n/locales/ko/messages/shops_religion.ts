@@ -1339,7 +1339,7 @@ export const shopsReligionPack: KoMessagePack = {
     ],
     [
       /^You are currently (.+?) instead of (.+)\.$/i,
-      (m) => `현재 성향이 ${trAlign(m[2])}이 아니라 ${trAlign(m[1])}입니다.`,
+      (m, tr) => `현재 성향이 ${tr.withJosa(trAlign(m[2]), "이/가")} 아니라 ${trAlign(m[1])}입니다.`,
     ],
     [
       /^"Ah, I see you've found (.+)\."$/i,

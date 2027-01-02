@@ -176,15 +176,42 @@ export function buildLocalizedUrl(currentHref: string, locale: Locale): string {
   }
 }
 
+let localeSeq = 0;
+
 export async function initLocale(): Promise<Locale> {
+  const seq = ++localeSeq;
   const loc = currentLocale;
-  await ensureLocaleLoaded(loc);
-  applyDocumentLocaleClasses(loc);
-  return loc;
+  try {
+    await ensureLocaleLoaded(loc);
+  } catch {
+    if (seq === localeSeq && currentLocale === loc) {
+      currentLocale = "en";
+      applyDocumentLocaleClasses("en");
+    }
+    return currentLocale;
+  }
+  if (seq === localeSeq && currentLocale === loc) {
+    applyDocumentLocaleClasses(loc);
+  }
+  return currentLocale;
 }
 
-export function setLocale(locale: Locale, opts?: { syncUrl?: boolean }): Promise<Locale> {
-  const changed = currentLocale !== locale;
+export async function setLocale(locale: Locale, opts?: { syncUrl?: boolean }): Promise<Locale> {
+  const seq = ++localeSeq;
+  const prevLocale = currentLocale;
+  const changed = prevLocale !== locale;
+
+  if (locale !== "en" && !registeredPacks.has(locale)) {
+    try {
+      await ensureLocaleLoaded(locale);
+    } catch {
+      return currentLocale;
+    }
+    if (seq !== localeSeq) {
+      return currentLocale;
+    }
+  }
+
   currentLocale = locale;
   try {
     if (typeof localStorage !== "undefined") {
@@ -202,16 +229,8 @@ export function setLocale(locale: Locale, opts?: { syncUrl?: boolean }): Promise
       // ignore history errors in sandboxed frames
     }
   }
-  if (locale === "en" || registeredPacks.has(locale)) {
-    if (changed) notifyLocaleListeners(locale);
-    return Promise.resolve(locale);
-  }
-  return ensureLocaleLoaded(locale).then(() => {
-    if (currentLocale === locale) {
-      notifyLocaleListeners(locale);
-    }
-    return currentLocale;
-  });
+  if (changed) notifyLocaleListeners(locale);
+  return currentLocale;
 }
 
 export function onLocaleChange(cb: (loc: Locale) => void): () => void {

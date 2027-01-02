@@ -37,6 +37,7 @@ if (testFiles.length === 0) {
 }
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nethack-web-tests-"));
+let exitCode = 1;
 try {
   const outFiles = [];
   for (const tf of testFiles) {
@@ -53,7 +54,8 @@ try {
     cwd: ROOT,
     stdio: "inherit",
   });
-  process.exit(res.status ?? 1);
+  exitCode = res.status ?? 1;
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }
+process.exit(exitCode);

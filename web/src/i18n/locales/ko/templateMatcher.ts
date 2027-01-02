@@ -16,7 +16,7 @@
  */
 
 export interface KoSlotTranslators {
-  withJosa: (noun: string, pair: "이/가" | "은/는" | "을/를" | "으로/로" | "과/와" | "아/야") => string;
+  withJosa: (noun: string, pair: "이/가" | "은/는" | "을/를" | "으로/로" | "과/와" | "와/과" | "아/야") => string;
   mon: (raw: string) => string;
   item: (raw: string) => string;
   terr: (raw: string) => string;
@@ -215,11 +215,11 @@ export function interpolateKoTemplate(
   match: RegExpMatchArray,
   tr: KoSlotTranslators
 ): string {
-  return template.replace(/\{(\d+)(?::([a-z]+))?(?::(이\/가|은\/는|을\/를|으로\/로|과\/와|아\/야))?\}/g, (
+  return template.replace(/\{(\d+)(?::([a-z]+))?(?::(이\/가|은\/는|을\/를|으로\/로|과\/와|와\/과|아\/야))?\}/g, (
     _full,
     idxStr: string,
     kind: string | undefined,
-    josa: "이/가" | "은/는" | "을/를" | "으로/로" | "과/와" | "아/야" | undefined
+    josa: "이/가" | "은/는" | "을/를" | "으로/로" | "과/와" | "와/과" | "아/야" | undefined
   ) => {
     const rawVal = match[Number(idxStr)] ?? "";
     const resolved = resolveSlot(rawVal, kind || "raw", tr);
@@ -268,21 +268,23 @@ function hasTopLevelAlternation(src: string): boolean {
 
 function extractStaticPrefix(re: RegExp): { kind: "two" | "one" | "quote" | "wild"; key: string } {
   const src = re.source;
-  if (!src.startsWith("^") || hasTopLevelAlternation(src)) return { kind: "wild", key: "" };
+  if (re.multiline || !src.startsWith("^") || hasTopLevelAlternation(src)) return { kind: "wild", key: "" };
   const body = src.slice(1);
-  if (body.startsWith('"') || body.startsWith('\\"')) {
+  if (/^(?:\\?"|")(?![?*{])/.test(body)) {
     return { kind: "quote", key: '"' };
   }
   // Match two static leading words like `You feel `, `You don't `, `The scroll `
-  // Require strict literal boundary (never unescaped `?`, `*`, `.`, `{`, etc. which quantify the last char)
+  // Require strict literal non-quantified boundary (never `\b`, `?`, `*`, `.`, `{`)
   const twoM = body.match(
-    /^([A-Za-z][A-Za-z'-]*)(?:\\s\+| )([A-Za-z][A-Za-z'-]*)(?=\\s\+| |,|!|:|;|\\\.|\\\?|\\b|$)/
+    /^([A-Za-z][A-Za-z'-]*)(?:\\s\+| (?![?*{]))([A-Za-z][A-Za-z'-]*)(?=\\s\+|(?: |,|!|:|;|\\\.|\\\?)(?![?*{])|$)/
   );
   if (twoM) {
     return { kind: "two", key: `${twoM[1].toLowerCase()} ${twoM[2].toLowerCase()}` };
   }
   // Match a single static leading word like `You `, `Your `, `The `, `Somehow,`
-  const oneM = body.match(/^([A-Za-z][A-Za-z'-]*)(?=\\s\+| |,|!|:|;|\\\.|\\\?|\\b|$)/);
+  const oneM = body.match(
+    /^([A-Za-z][A-Za-z'-]*)(?=\\s\+|(?: |,|!|:|;|\\\.|\\\?)(?![?*{])|$)/
+  );
   if (oneM) {
     return { kind: "one", key: oneM[1].toLowerCase() };
   }

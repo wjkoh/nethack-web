@@ -19,14 +19,54 @@ const SRC_DIR = path.join(ROOT, "web/src");
 
 const rawCss = fs.readFileSync(CSS_PATH, "utf8");
 
-// 1. Check balanced /* */ comments and { } braces
-const unclosedComment = (rawCss.match(/\/\*/g) || []).length !== (rawCss.match(/\*\//g) || []).length;
-if (unclosedComment) {
-  console.error("CSS ERROR: Unbalanced /* ... */ comment in styles.css");
+// 1. Strip /* ... */ comments with a string-aware state machine and verify balanced comments
+let clean = "";
+let inStr = null;
+let inComment = false;
+let commentLine = 1;
+let scanLine = 1;
+for (let i = 0; i < rawCss.length; i++) {
+  const ch = rawCss[i];
+  const next = rawCss[i + 1];
+  if (ch === "\n") scanLine++;
+  if (inComment) {
+    if (ch === "*" && next === "/") {
+      inComment = false;
+      clean += "  ";
+      i++;
+    } else {
+      clean += ch === "\n" ? "\n" : " ";
+    }
+    continue;
+  }
+  if (inStr) {
+    clean += ch;
+    if (ch === "\\" && i + 1 < rawCss.length) {
+      clean += rawCss[++i];
+    } else if (ch === inStr) {
+      inStr = null;
+    }
+    continue;
+  }
+  if (ch === '"' || ch === "'") {
+    inStr = ch;
+    clean += ch;
+  } else if (ch === "/" && next === "*") {
+    inComment = true;
+    commentLine = scanLine;
+    clean += "  ";
+    i++;
+  } else if (ch === "*" && next === "/") {
+    console.error(`CSS ERROR: Line ${scanLine}: Unexpected closing comment '*/'`);
+    process.exit(1);
+  } else {
+    clean += ch;
+  }
+}
+if (inComment) {
+  console.error(`CSS ERROR: Line ${commentLine}: Unclosed '/*' comment in styles.css`);
   process.exit(1);
 }
-
-const clean = rawCss.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
 let depth = 0;
 let lineNo = 1;
 const errors = [];

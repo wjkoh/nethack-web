@@ -2903,7 +2903,7 @@ export const trapsDungeonPack: KoMessagePack = {
       /^(?:You are back|Back) (on|in) (.+?)\.$/i,
       (m, tr) => {
         if (m[2].toLowerCase() === "solid ground") return "다시 단단한 땅 위에 섰습니다.";
-        return `다시 ${trEnt(m[2], tr)} ${m[1].toLowerCase() === "in" ? "안" : "위"}으로 돌아왔습니다.`;
+        return `다시 ${trEnt(m[2], tr)} ${m[1].toLowerCase() === "in" ? "안으로" : "위로"} 돌아왔습니다.`;
       },
     ],
     [
