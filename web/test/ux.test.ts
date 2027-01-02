@@ -4871,6 +4871,14 @@ assert.ok(
   assert.equal(translateEngineMessageKo("The little dog misses the lichen."), "강아지가 이끼 괴물 공격에 빗나갔습니다.");
   assert.equal(translateEngineMessageKo("The kitten misses it."), "아기 고양이가 상대 공격에 빗나갔습니다.");
   assert.equal(translateEngineMessageKo("The kitten bites it."), "아기 고양이가 상대를 물었습니다.");
+  assert.equal(
+    translateEngineMessageKo("There's some graffiti on the floor here."),
+    "바닥에 누군가 남긴 낙서가 있습니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("You see a message scrawled in blood here."),
+    "이곳에 피로 휘갈겨 쓴 글씨가 보입니다."
+  );
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");
