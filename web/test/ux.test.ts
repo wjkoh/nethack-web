@@ -5483,6 +5483,11 @@ assert.ok(
   assert.equal(translateEngineMessageKo("That drawbridge is up!"), "도개교가 올라가 있습니다!");
   assert.equal(translateEngineMessageKo("It's solid stone."), "단단한 암벽입니다.");
   assert.equal(translateEngineMessageKo("The iron bars are dissolved!"), "철창이 녹아내렸습니다!");
+  assert.equal(translateEngineMessageKo("You can't. It is cursed."), "해제할 수 없습니다. 저주에 걸려 있습니다.");
+  assert.equal(translateEngineMessageKo("You can't.  They are cursed."), "해제할 수 없습니다. 저주에 걸려 있습니다.");
+  assert.equal(translateEngineMessageKo("Your long sword is welded to your hand!"), "롱소드가 저주에 걸려 손에 들러붙었습니다!");
+  assert.equal(translateEngineMessageKo("You cannot drop something welded to your hand."), "손에 들러붙은 장비는 버릴 수 없습니다.");
+  assert.equal(translateEngineMessageKo("For some reason, you cannot drop the loadstone!"), "무슨 이유에서인지 무거운 돌을 버릴 수 없습니다!");
 
   // Misclick hazard tile resolution must skip placeholder bgTile="unexplored" and use fgTile hazard
   {

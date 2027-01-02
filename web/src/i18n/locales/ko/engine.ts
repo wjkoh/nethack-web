@@ -2446,6 +2446,10 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "there is nothing in it.": "안이 비어 있습니다.",
     "you can't wear that while wearing": "이미 착용 중인 장비 때문에 입을 수 없습니다.",
     "you cannot remove it; it is cursed!": "저주에 걸려 벗을 수 없습니다!",
+    "you can't. it is cursed.": "해제할 수 없습니다. 저주에 걸려 있습니다.",
+    "you can't. they are cursed.": "해제할 수 없습니다. 저주에 걸려 있습니다.",
+    "you can't. the saddle is cursed.": "할 수 없습니다. 안장이 저주에 걸려 있습니다.",
+    "you can't. the saddle seems to be cursed.": "할 수 없습니다. 안장이 저주에 걸린 듯합니다.",
     "it is welded to your hand!": "저주에 걸려 손에 들러붙었습니다!",
     "there are no more ring-fingers to fill.": "이미 양손에 반지를 모두 착용하고 있습니다.",
     "you cannot remove your gloves to put on the ring.": "저주받은 장갑을 벗을 수 없어 반지를 낄 수 없습니다.",
@@ -3811,6 +3815,32 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+eats through the iron bars\.$/i))) {
     return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 철창을 갉아먹어 뚫었습니다.`;
+  }
+  if (/^Despite your slippery .+, you can't\.$/i.test(s)) {
+    return "손이 미끄럽지만 저주 때문에 벗을 수 없습니다.";
+  }
+  if ((m = s.match(/^(?:Your |The )?(.+?)\s+(?:is|are) welded to your (?:hand|hands|claw|claws|paw|paws|talon|talons)!$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 저주로 손에 들러붙었습니다!`;
+  }
+  if ((m = s.match(/^You cannot (drop|throw|put away|sheathe|wield|use|stash|remove)\s+(.+?)\s+welded to your .+\.$/i))) {
+    const verbMap: Record<string, string> = {
+      drop: "버릴",
+      throw: "던질",
+      "put away": "집어넣을",
+      sheathe: "집어넣을",
+      wield: "바꿀",
+      use: "사용할",
+      stash: "넣을",
+      remove: "해제할",
+    };
+    const vKo = verbMap[m[1].toLowerCase()] || "해제할";
+    return `손에 들러붙은 장비는 ${vKo} 수 없습니다.`;
+  }
+  if ((m = s.match(/^Since your weapon is welded to your .+, you cannot (.+)\.$/i))) {
+    return "무기가 저주로 손에 들러붙어 그 행동을 할 수 없습니다.";
+  }
+  if ((m = s.match(/^For some reason, you cannot drop (?:the |a |an |your )?(.+?)!?$/i))) {
+    return `무슨 이유에서인지 ${withJosa(translateItemNameKo(m[1]), "을/를")} 버릴 수 없습니다!`;
   }
   if ((m = s.match(/^There is (?:a |an )?(staircase up|staircase down|ladder up|ladder down|fountain|sink|throne|grave|magic portal|opulent throne) here\.$/i))) {
     const map: Record<string, string> = {
