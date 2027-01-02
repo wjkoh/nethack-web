@@ -5241,6 +5241,14 @@ assert.ok(
     translateEngineMessageKo("You crawl to the edge of the pit."),
     "구덩이 가장자리로 기어 올라왔습니다."
   );
+  assert.equal(
+    translateEngineMessageKo("You produce a strange whistling sound."),
+    "기묘한 휘파람 소리를 냈습니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("Your kitten shifts location."),
+    "아기 고양이가 위치를 옮겼습니다."
+  );
   // Regression test: Auto-Explore must abort when blind and never oscillate between two visited frontiers
   assert.equal(
     getPathAbortReason({

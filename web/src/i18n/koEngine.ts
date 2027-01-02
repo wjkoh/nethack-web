@@ -2084,6 +2084,19 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "you climb from the pit.": "구덩이에서 올라왔습니다.",
     "you pull yourself to the edge of the lava.": "용암 가장자리로 기어 나왔습니다.",
     "you move within the chain's reach.": "쇠사슬이 닿는 범위 안에서 움직였습니다.",
+    "you produce a high whistling sound.": "높은 휘파람 소리를 냈습니다.",
+    "you produce a shrill whistling sound.": "날카로운 휘파람 소리를 냈습니다.",
+    "you produce a strange whistling sound.": "기묘한 휘파람 소리를 냈습니다.",
+    "you produce a normal whistling sound.": "평범한 휘파람 소리를 냈습니다.",
+    "you produce a strange, high-pitched whistling sound.": "기묘하고 높은 휘파람 소리를 냈습니다.",
+    "you produce a strange, sharp vibration.": "기묘하고 날카로운 진동이 느껴졌습니다.",
+    "you produce a normal, sharp vibration.": "평범하고 날카로운 진동이 느껴졌습니다.",
+    "you produce a high-pitched humming noise.": "높은 윙윙거리는 소리를 냈습니다.",
+    "you produce a very high-pitched humming noise.": "아주 높은 윙윙거리는 소리를 냈습니다.",
+    "you produce a high-frequency vibration.": "고주파 진동이 느껴졌습니다.",
+    "you produce a very high-frequency vibration.": "아주 높은 고주파 진동이 느껴졌습니다.",
+    "you are incapable of using the whistle.": "호루라기를 불 수 없습니다.",
+    "you hear nothing special.": "별다른 소리는 들리지 않습니다.",
     "you free yourself from the bear trap.": "곰 덫에서 빠져나왔습니다.",
     "you are stuck in a web!": "거미줄에 걸렸습니다!",
     "you break free of the web.": "거미줄을 뚫고 빠져나왔습니다.",
@@ -3059,6 +3072,18 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if (/^You (?:crawl|ride|climb|fly|float|struggle against the air currents and float) (?:to the edge of|from) the (?:spiked )?pit\.$/i.test(s)) {
     return "구덩이에서 빠져나왔습니다.";
+  }
+  if ((m = s.match(/^You blow bubbles through (.+?)\.$/i))) {
+    return `${translateItemNameKo(m[1])}로 물방울을 불었습니다.`;
+  }
+  if ((m = s.match(/^(?:Your |The |A |An )?(.+?)\s+shifts location\.$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 위치를 옮겼습니다.`;
+  }
+  if ((m = s.match(/^(?:Your |The |A |An )?(.+?)\s+appears\.$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 나타났습니다.`;
+  }
+  if ((m = s.match(/^(?:Your |The |A |An )?(.+?)\s+disappears\.$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 사라졌습니다.`;
   }
   if ((m = s.match(/^Standing on (.+)$/i))) {
     return `${translateTerrainNameKo(m[1])} 위에 서 있음`;
