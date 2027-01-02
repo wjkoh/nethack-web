@@ -2097,6 +2097,11 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "you produce a very high-frequency vibration.": "아주 높은 고주파 진동이 느껴졌습니다.",
     "you are incapable of using the whistle.": "호루라기를 불 수 없습니다.",
     "you hear nothing special.": "별다른 소리는 들리지 않습니다.",
+    "you notice a loose board below you.": "발밑에 헐거운 널빤지가 보입니다.",
+    "you notice a crease in the linoleum.": "발밑 장판에 주름이 잡힌 것이 보입니다.",
+    "a board beneath you vibrates.": "발밑의 널빤지가 진동했습니다.",
+    "you repair the squeaky board.": "삐걱이는 널빤지를 수리했습니다.",
+    "the squeaky board is muffled.": "삐걱이는 널빤지 소리가 잠잠해졌습니다.",
     "you free yourself from the bear trap.": "곰 덫에서 빠져나왔습니다.",
     "you are stuck in a web!": "거미줄에 걸렸습니다!",
     "you break free of the web.": "거미줄을 뚫고 빠져나왔습니다.",
@@ -3084,6 +3089,27 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^(?:Your |The |A |An )?(.+?)\s+disappears\.$/i))) {
     return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 사라졌습니다.`;
+  }
+  if ((m = s.match(/^You hear (?:a |an )?([A-G](?:[#b])?\s+note|note)?\s*squeak (nearby|in the distance)\.$/i))) {
+    const where = m[2].toLowerCase() === "nearby" ? "가까이에서" : "멀리서";
+    const noteM = m[1]?.match(/^([A-G](?:[#b])?)/i);
+    return noteM
+      ? `${where} ${noteM[1].toUpperCase()}음으로 삐걱거리는 소리가 들립니다.`
+      : `${where} 삐걱거리는 소리가 들립니다.`;
+  }
+  if ((m = s.match(/^A board beneath you squeaks\s+(?:(?:a |an )?([A-G](?:[#b])?)\s+note\s+)?loudly\.$/i))) {
+    return m[1]
+      ? `발밑의 널빤지가 ${m[1].toUpperCase()}음으로 크게 삐걱거렸습니다.`
+      : "발밑의 널빤지가 크게 삐걱거렸습니다.";
+  }
+  if ((m = s.match(/^A board beneath (?:the |a |an |your )?(.+?) squeaks\s+(?:(?:a |an )?([A-G](?:[#b])?)\s+note\s+)?loudly\.$/i))) {
+    const mon = translateMonsterNameKo(m[1]);
+    return m[2]
+      ? `${mon} 발밑의 널빤지가 ${m[2].toUpperCase()}음으로 크게 삐걱거렸습니다.`
+      : `${mon} 발밑의 널빤지가 크게 삐걱거렸습니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+stops momentarily and appears to cringe\.$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 잠시 멈춰 서서 움찔합니다.`;
   }
   if ((m = s.match(/^Standing on (.+)$/i))) {
     return `${translateTerrainNameKo(m[1])} 위에 서 있음`;

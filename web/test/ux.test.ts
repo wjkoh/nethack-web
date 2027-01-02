@@ -5249,6 +5249,18 @@ assert.ok(
     translateEngineMessageKo("Your kitten shifts location."),
     "아기 고양이가 위치를 옮겼습니다."
   );
+  assert.equal(
+    translateEngineMessageKo("You hear an A note squeak in the distance."),
+    "멀리서 A음으로 삐걱거리는 소리가 들립니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("A board beneath you squeaks a C note loudly."),
+    "발밑의 널빤지가 C음으로 크게 삐걱거렸습니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("A board beneath the kitten squeaks an E note loudly."),
+    "아기 고양이 발밑의 널빤지가 E음으로 크게 삐걱거렸습니다."
+  );
   // Regression test: Auto-Explore must abort when blind and never oscillate between two visited frontiers
   assert.equal(
     getPathAbortReason({
