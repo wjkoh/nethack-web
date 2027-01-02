@@ -2170,6 +2170,20 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "hungry — eat before auto-exploring.": "배가 고픕니다. 식사 후 자동 탐험을 시작하세요.",
     "hostile monster nearby — auto-explore paused.": "근처에 적대 몬스터가 있어 자동 탐험을 멈췄습니다.",
     "hostile monster nearby — travel paused.": "근처에 적대 몬스터가 있어 이동을 멈췄습니다.",
+    "no unexplored floor visible — search walls or take stairs!": "더 이상 탐험할 곳이 보이지 않습니다. 벽을 탐색하거나 계단을 이용하세요!",
+    "switch to english keyboard or press / for actions.": "영문 키보드로 전환하거나 / 키로 행동 메뉴를 여세요.",
+    "took damage — rest paused.": "피해를 입어 휴식을 중단했습니다.",
+    "hazard detected — rest paused.": "위험이 감지되어 휴식을 중단했습니다.",
+    "hostile monster nearby — rest paused.": "근처에 적이 있어 휴식을 중단했습니다.",
+    "too hungry to rest.": "너무 배가 고파 휴식할 수 없습니다.",
+    "took damage — auto-explore paused.": "피해를 입어 자동 탐험을 중단했습니다.",
+    "took damage — travel paused.": "피해를 입어 이동을 중단했습니다.",
+    "low hp — auto-explore paused.": "체력이 낮아 자동 탐험을 중단했습니다.",
+    "low hp — travel paused.": "체력이 낮아 이동을 중단했습니다.",
+    "weak from hunger — auto-explore paused.": "허기로 기력이 떨어져 자동 탐험을 중단했습니다.",
+    "weak from hunger — travel paused.": "허기로 기력이 떨어져 이동을 중단했습니다.",
+    "carrying too much to squeeze diagonally.": "짐이 너무 무거워 대각선 틈을 통과할 수 없습니다.",
+    "path blocked by boulders — push one to pass.": "바위가 길을 막고 있습니다. 바위를 밀어 길을 여세요.",
     "cannot reach that tile from here.": "현재 위치에서 해당 타일로 이동할 수 없습니다.",
     "you are already standing there.": "이미 그 위치에 서 있습니다.",
     "solid rock": "단단한 바위 벽",
@@ -3054,6 +3068,9 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^The zap doesn't shock (?:the |a |an )?(.+?)!$/i))) {
     return `전격이 ${translateMonsterNameKo(m[1])}에게 통하지 않았습니다!`;
+  }
+  if ((m = s.match(/^No (.+?) discovered on this floor yet\.$/i))) {
+    return `이 층에서 아직 ${withJosa(translateTerrainNameKo(m[1]), "을/를")} 발견하지 못했습니다.`;
   }
   if ((m = s.match(/^Key "([^"]+)" is not bound in Modern mode\. Press \/ for Actions or \? for Controls\.$/i))) {
     return `모던 모드에서는 "${m[1]}" 키가 지정되지 않았습니다. / 로 행동 메뉴를, ? 로 조작 안내를 여세요.`;

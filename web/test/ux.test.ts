@@ -4948,6 +4948,18 @@ assert.ok(
     translateEngineMessageKo("You dream that you hear the splashing of a naiad."),
     "꿈속에서 물보라 치는 소리가 들립니다."
   );
+  assert.equal(
+    translateEngineMessageKo("No unexplored floor visible — search walls or take stairs!"),
+    "더 이상 탐험할 곳이 보이지 않습니다. 벽을 탐색하거나 계단을 이용하세요!"
+  );
+  assert.equal(
+    translateEngineMessageKo("Took damage — Auto-Explore paused."),
+    "피해를 입어 자동 탐험을 중단했습니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("No stairs down discovered on this floor yet."),
+    "이 층에서 아직 내려가는 계단을 발견하지 못했습니다."
+  );
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");
