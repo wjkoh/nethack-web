@@ -1251,6 +1251,7 @@ export const TERRAIN_KO: Record<string, string> = {
   "lava": "용암",
   "deep water": "깊은 물",
   "water": "물",
+  "pool of water": "물웅덩이",
   "moat": "해자",
   "pool": "웅덩이",
   "ice": "얼음",
@@ -2800,6 +2801,15 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^Grateful for (?:his|her|its) release,\s+(?:the )?(.+?) grants you a wish!$/i))) {
     return `풀려난 데 감사하며 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} 당신에게 소원을 들어줍니다!`;
+  }
+  if ((m = s.match(/^You avoid (?:stepping|walking|moving|running|slithering|crawling) into (?:the |a |an )?(.+?)\.$/i))) {
+    return `${translateTerrainNameKo(m[1])}에 빠지지 않도록 발걸음을 피했습니다.`;
+  }
+  if ((m = s.match(/^You stop at the edge of (?:the |a |an )?(.+?)\.$/i))) {
+    return `${translateTerrainNameKo(m[1])} 가장자리에서 발걸음을 멈췄습니다.`;
+  }
+  if ((m = s.match(/^You (?:fall|sink) into (?:the |a |an )?(.+?)!$/i))) {
+    return `${translateTerrainNameKo(m[1])}에 빠졌습니다!`;
   }
   if ((m = s.match(/^You float gently to the (.+?)\.$/i))) {
     return `${translateTerrainNameKo(m[1])} 위로 부드럽게 내려앉았습니다.`;

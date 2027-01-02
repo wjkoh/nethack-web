@@ -4960,6 +4960,14 @@ assert.ok(
     translateEngineMessageKo("No stairs down discovered on this floor yet."),
     "이 층에서 아직 내려가는 계단을 발견하지 못했습니다."
   );
+  assert.equal(
+    translateEngineMessageKo("You avoid stepping into the pool of water."),
+    "물웅덩이에 빠지지 않도록 발걸음을 피했습니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("You stop at the edge of the lava."),
+    "용암 가장자리에서 발걸음을 멈췄습니다."
+  );
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");
