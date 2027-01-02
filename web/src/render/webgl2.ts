@@ -1,6 +1,10 @@
 import { isTelemetryMonsterRevealed } from "../engine/pathfinding";
 import { computeMonsterHudAnchor } from "../ui/worldBubbles";
-import { isMaskedTrapCell } from "../ui/tacticalOverlays";
+import {
+  clampCameraPanOffset,
+  isHoverPathAlignedWithHero,
+  isMaskedTrapCell,
+} from "../ui/tacticalOverlays";
 import { resolveDisplayTileId } from "../ui/textParser";
 import {
   tCanvasBounceWarning,
@@ -18,6 +22,7 @@ import {
   MAP_COLS,
   MAP_ROWS,
   type FloatingCallout,
+  type MapCell,
   type NetHackBrowserSession,
   type ZapEffectEvent,
 } from "../engine/session";
@@ -343,6 +348,8 @@ export class WebGL2DungeonRenderer {
   public zoom = 2; // crisp exact integer pixel scale (1..4) for native 24x24 pixel art
   public camX = 40;
   public camY = 10;
+  public panX = 0;
+  public panY = 0;
   public hoverTile: { x: number; y: number } | null = null;
   public activePath: ReadonlyArray<{ x: number; y: number }> = [];
   public hoverPath: ReadonlyArray<{ x: number; y: number; hazard?: "trap" | "door" | null }> = [];
@@ -553,6 +560,37 @@ export class WebGL2DungeonRenderer {
     };
   }
 
+  public isCameraPanned(): boolean {
+    return Math.hypot(this.panX, this.panY) > 0.35;
+  }
+
+  public recenterCamera(): void {
+    this.panX = 0;
+    this.panY = 0;
+  }
+
+  public panByPixels(
+    dxPx: number,
+    dyPx: number,
+    cells: ReadonlyArray<MapCell>,
+    heroX: number,
+    heroY: number
+  ): void {
+    const tilePx = (this.atlasMeta?.tileSize || 24) * this.zoom;
+    if (tilePx <= 0) return;
+    const clamped = clampCameraPanOffset(
+      cells,
+      heroX,
+      heroY,
+      this.panX - dxPx / tilePx,
+      this.panY - dyPx / tilePx
+    );
+    this.panX = clamped.panX;
+    this.panY = clamped.panY;
+    this.camX = heroX + this.panX;
+    this.camY = heroY + this.panY;
+  }
+
   public addCallout(c: FloatingCallout): void {
     if (c.text === "MISS!") {
       const rx = Math.round(c.x);
@@ -635,13 +673,15 @@ export class WebGL2DungeonRenderer {
       this.hudCanvas.height = h;
     }
 
-    // Smooth camera follow toward hero, snapping immediately on level transitions or teleports!
-    if (Math.hypot(session.heroX - this.camX, session.heroY - this.camY) > 6) {
-      this.camX = session.heroX;
-      this.camY = session.heroY;
+    // Smooth camera follow toward hero + free-look pan offset, snapping on level transitions or teleports
+    const targetCamX = session.heroX + this.panX;
+    const targetCamY = session.heroY + this.panY;
+    if (Math.hypot(targetCamX - this.camX, targetCamY - this.camY) > 6) {
+      this.camX = targetCamX;
+      this.camY = targetCamY;
     } else {
-      this.camX += (session.heroX - this.camX) * 0.18;
-      this.camY += (session.heroY - this.camY) * 0.18;
+      this.camX += (targetCamX - this.camX) * 0.18;
+      this.camY += (targetCamY - this.camY) * 0.18;
     }
 
     const tileSize = this.atlasMeta?.tileSize || 24;
@@ -1271,7 +1311,11 @@ export class WebGL2DungeonRenderer {
         ctx.arc(px, py, Math.max(3, tilePx * 0.1), 0, Math.PI * 2);
         ctx.fill();
       }
-    } else if (this.hoverPath.length > 0 && !this.aimRay) {
+    } else if (
+      this.hoverPath.length > 0 &&
+      !this.aimRay &&
+      isHoverPathAlignedWithHero(this.hoverPath, session.heroX, session.heroY)
+    ) {
       // Quiet web-native A* hover route preview (soft stepping-stone dots + hazard rings)
       ctx.save();
       ctx.strokeStyle = "rgba(255, 214, 102, 0.24)";

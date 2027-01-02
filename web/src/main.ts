@@ -299,6 +299,7 @@ const floorBarEl = document.getElementById("floor-bar")!;
 const dlvlBadgeEl = document.getElementById("dlvl-badge")!;
 const mobileDlvlBadgeEl = document.getElementById("mobile-dlvl-badge");
 const btnMobileAtlasEl = document.getElementById("btn-mobile-atlas");
+const btnRecenterCamEl = document.getElementById("btn-recenter-cam");
 const coopHudEl = document.getElementById("coop-hud");
 const coopDotEl = document.getElementById("coop-dot");
 const coopLabelEl = document.getElementById("coop-label");
@@ -880,8 +881,54 @@ function hasNearbyHostile(radius = 8): boolean {
   );
 }
 
+let lastObservedHeroPose = "";
+
+function syncRecenterPill(): void {
+  if (!btnRecenterCamEl) return;
+  btnRecenterCamEl.classList.toggle("hidden", !renderer.isCameraPanned());
+}
+
+function refreshHoverPathForCurrentHero(): void {
+  const tile = renderer.hoverTile;
+  if (!tile || directionPromptActive || !session.running) {
+    renderer.hoverPath = [];
+    lastHoverPathKey = "";
+    return;
+  }
+  const overlayOpen =
+    !modalBackdropEl.classList.contains("hidden") ||
+    !actionsDeckEl.classList.contains("hidden") ||
+    !invDrawerEl.classList.contains("hidden") ||
+    tileTargetMode;
+  if (overlayOpen || (tile.x === session.heroX && tile.y === session.heroY)) {
+    renderer.hoverPath = [];
+    lastHoverPathKey = "";
+    return;
+  }
+  const pKey = `${session.levelEpoch}:${session.heroX},${session.heroY}->${tile.x},${tile.y}`;
+  if (pKey !== lastHoverPathKey) {
+    lastHoverPathKey = pKey;
+    renderer.hoverPath = buildHoverPathPreview(
+      session.cells,
+      { x: session.heroX, y: session.heroY },
+      { x: tile.x, y: tile.y },
+      renderer.getAtlasMeta(),
+      28
+    );
+  }
+}
+
 const session = new NetHackBrowserSession({
   onUpdate() {
+    const heroPose = `${session.levelEpoch}:${session.heroX},${session.heroY}`;
+    if (heroPose !== lastObservedHeroPose) {
+      lastObservedHeroPose = heroPose;
+      if (renderer.isCameraPanned()) {
+        renderer.recenterCamera();
+        syncRecenterPill();
+      }
+      refreshHoverPathForCurrentHero();
+    }
     renderHud();
     renderMinimap();
     if (!replayPlaybackActive) {
@@ -6447,6 +6494,7 @@ function applyStaticLocaleChrome(): void {
   setText("#btn-log-copy", t("hud.copy", "Copy"));
   setText("#btn-atlas", t("hud.atlas", "Atlas"));
   setText("#btn-mobile-atlas", t("hud.atlas", "Atlas"));
+  setText("#btn-recenter-cam", `◎ ${t("hud.recenter", "Center")}`);
   setText("#inv-drawer .drawer-hdr > span", t("hud.inventory", "Inventory"));
   setText("#actions-deck .drawer-hdr > span", t("hud.actions_title", "Dungeon Actions"));
   actionsFilterEl.placeholder = t("hud.actions_placeholder", "Type an action and press Enter...");
@@ -6477,6 +6525,7 @@ function applyStaticLocaleChrome(): void {
   setAttr("#minimap-canvas", "title", t("chrome.minimap_tip", "Click to open Dungeon Atlas & Stash Ledger"));
   setAttr("#btn-atlas", "title", t("chrome.atlas_tip", "Dungeon Branch Atlas & Stash Search"));
   setAttr("#btn-mobile-atlas", "title", t("chrome.atlas_tip", "Dungeon Branch Atlas & Stash Search"));
+  setAttr("#btn-recenter-cam", "title", t("chrome.recenter_tip", "Center Camera on Hero"));
   setAttr(".zoom-pill", "aria-label", t("chrome.zoom_aria", "Map Zoom"));
   setAttr("#btn-zoom-out", "title", t("chrome.zoom_out", "Zoom Out Map (-)"));
   setAttr("#btn-zoom-in", "title", t("chrome.zoom_in", "Zoom In Map (+)"));
@@ -6791,6 +6840,8 @@ function showReplayModal(returnTo?: () => void): void {
       curIdx = clamped;
       const savedCamX = renderer.camX;
       const savedCamY = renderer.camY;
+      const savedPanX = renderer.panX;
+      const savedPanY = renderer.panY;
       const savedHover = renderer.hoverTile;
       const savedPath = renderer.activePath;
       replayPlaybackActive = true;
@@ -6799,6 +6850,8 @@ function showReplayModal(returnTo?: () => void): void {
         const f = frames[clamped];
         renderer.camX = f.heroX;
         renderer.camY = f.heroY;
+        renderer.panX = 0;
+        renderer.panY = 0;
         renderer.hoverTile = null;
         renderer.activePath = [];
         renderer.render(view as unknown as NetHackBrowserSession, performance.now());
@@ -6822,6 +6875,8 @@ function showReplayModal(returnTo?: () => void): void {
       } finally {
         renderer.camX = savedCamX;
         renderer.camY = savedCamY;
+        renderer.panX = savedPanX;
+        renderer.panY = savedPanY;
         renderer.hoverTile = savedHover;
         renderer.activePath = savedPath;
         if (!playing && !exporting) replayPlaybackActive = false;
@@ -7071,6 +7126,13 @@ btnHeroSheetEl.onclick = () => toggleHeroSheet();
 heroTitleEl.onclick = () => toggleHeroSheet();
 btnAtlasEl.onclick = () => showDungeonAtlasModal();
 if (btnMobileAtlasEl) btnMobileAtlasEl.onclick = () => showDungeonAtlasModal();
+if (btnRecenterCamEl) {
+  btnRecenterCamEl.onclick = () => {
+    renderer.recenterCamera();
+    syncRecenterPill();
+    btnRecenterCamEl.blur();
+  };
+}
 minimapCanvas.onclick = () => showDungeonAtlasModal();
 document.getElementById("btn-actions")!.onclick = () => toggleActionsDeck();
 document.getElementById("btn-actions-close")!.onclick = () => closeActionsDeck();
@@ -8128,6 +8190,9 @@ glCanvas.addEventListener("mouseleave", () => {
 });
 
 glCanvas.addEventListener("click", (e) => {
+  if (performance.now() < suppressClickUntil) {
+    return;
+  }
   interruptCoopOnHumanInput();
   hideTileTooltip();
   const t = renderer.screenToTile(e.clientX, e.clientY);
@@ -8140,11 +8205,20 @@ glCanvas.addEventListener("contextmenu", (e) => {
   handleContextTileRequest(e.clientX, e.clientY);
 });
 
-// Mobile Touch Support: Tap, 320 ms Long-Press Context Bubble, and Pinch-to-Zoom!
+// Mobile Touch Support: Tap, 1-Finger Drag-to-Pan, 320 ms Long-Press Context Bubble, and 2-Finger Pinch-Zoom + Pan
 let longPressTimer: number | null = null;
 let longPressFired = false;
+let touchPanning = false;
+let touchStartX = 0;
+let touchStartY = 0;
+let touchLastX = 0;
+let touchLastY = 0;
+let suppressClickUntil = 0;
 let pinchStartDist = 0;
 let pinchStartZoom = 2;
+let pinchLastMidX = 0;
+let pinchLastMidY = 0;
+const TOUCH_PAN_THRESHOLD_PX = 10;
 
 glCanvas.addEventListener(
   "touchstart",
@@ -8158,11 +8232,21 @@ glCanvas.addEventListener(
       const dy = e.touches[0].clientY - e.touches[1].clientY;
       pinchStartDist = Math.hypot(dx, dy);
       pinchStartZoom = renderer.zoom;
+      pinchLastMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      pinchLastMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      renderer.hoverTile = null;
+      renderer.hoverPath = [];
+      lastHoverPathKey = "";
       return;
     }
     if (e.touches.length === 1) {
       longPressFired = false;
+      touchPanning = false;
       const touch = e.touches[0];
+      touchStartX = touch.clientX;
+      touchStartY = touch.clientY;
+      touchLastX = touch.clientX;
+      touchLastY = touch.clientY;
       longPressTimer = window.setTimeout(() => {
         longPressFired = true;
         handleContextTileRequest(touch.clientX, touch.clientY);
@@ -8175,30 +8259,76 @@ glCanvas.addEventListener(
 glCanvas.addEventListener(
   "touchmove",
   (e) => {
-    if (longPressTimer) {
-      clearTimeout(longPressTimer);
-      longPressTimer = null;
-    }
     if (e.touches.length === 2 && pinchStartDist > 0) {
+      if (longPressTimer) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
       const ratio = Math.hypot(dx, dy) / pinchStartDist;
       renderer.zoom = Math.max(1, Math.min(4, Math.round(pinchStartZoom * ratio)));
+      const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+      const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      if (session.running) {
+        renderer.panByPixels(midX - pinchLastMidX, midY - pinchLastMidY, session.cells, session.heroX, session.heroY);
+        syncRecenterPill();
+      }
+      pinchLastMidX = midX;
+      pinchLastMidY = midY;
+      touchPanning = true;
+      return;
+    }
+    if (e.touches.length === 1 && !longPressFired && session.running) {
+      const touch = e.touches[0];
+      const totalMove = Math.hypot(touch.clientX - touchStartX, touch.clientY - touchStartY);
+      if (!touchPanning && totalMove >= TOUCH_PAN_THRESHOLD_PX) {
+        if (longPressTimer) {
+          clearTimeout(longPressTimer);
+          longPressTimer = null;
+        }
+        hideTileTooltip();
+        hideContextBubble();
+        renderer.hoverTile = null;
+        renderer.hoverPath = [];
+        lastHoverPathKey = "";
+        touchPanning = true;
+      }
+      if (touchPanning) {
+        renderer.panByPixels(touch.clientX - touchLastX, touch.clientY - touchLastY, session.cells, session.heroX, session.heroY);
+        syncRecenterPill();
+      }
+      touchLastX = touch.clientX;
+      touchLastY = touch.clientY;
     }
   },
   { passive: true }
 );
 
-glCanvas.addEventListener("touchend", (e) => {
+const finishTouchGesture = (e: TouchEvent) => {
   if (longPressTimer) {
     clearTimeout(longPressTimer);
     longPressTimer = null;
   }
-  if (longPressFired) {
-    e.preventDefault();
-    longPressFired = false;
+  if (e.touches.length === 1) {
+    // Transitioning from 2-finger pinch to 1 finger: re-anchor without firing a stray tap
+    pinchStartDist = 0;
+    touchLastX = e.touches[0].clientX;
+    touchLastY = e.touches[0].clientY;
+    touchPanning = true;
+    return;
   }
-});
+  pinchStartDist = 0;
+  if (longPressFired || touchPanning) {
+    e.preventDefault();
+    suppressClickUntil = performance.now() + 350;
+    longPressFired = false;
+    touchPanning = false;
+  }
+};
+
+glCanvas.addEventListener("touchend", finishTouchGesture);
+glCanvas.addEventListener("touchcancel", finishTouchGesture);
 
 // Expose DIRS_8 check helper for quick debugging if needed
 void DIRS_8;

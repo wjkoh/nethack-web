@@ -211,7 +211,9 @@ import { formatAscensionCrestLines } from "../src/ui/cinematics.ts";
 import { buildGetlinAssist, findTileIdByName, resolveItemTileId, searchAllMonsters } from "../src/ui/getlinAssist.ts";
 import {
   buildHoverPathPreview,
+  clampCameraPanOffset,
   classifyCellHazard,
+  isHoverPathAlignedWithHero,
   isMaskedTrapCell,
   resolveCellHazardTile,
   traceLineOfFire,
@@ -5595,6 +5597,39 @@ assert.ok(
     } finally {
       setLocale("en", { syncUrl: false });
     }
+  }
+
+  // Stale hoverPath closed-loop guard & mobile camera pan bounds clamping
+  {
+    assert.equal(isHoverPathAlignedWithHero([], 20, 10), false);
+    assert.equal(
+      isHoverPathAlignedWithHero([{ x: 19, y: 10 }, { x: 18, y: 10 }], 20, 10),
+      true,
+      "Adjacent first step is valid"
+    );
+    assert.equal(
+      isHoverPathAlignedWithHero([{ x: 19, y: 9 }, { x: 18, y: 9 }], 20, 10),
+      true,
+      "Diagonal adjacent first step is valid"
+    );
+    assert.equal(
+      isHoverPathAlignedWithHero([{ x: 13, y: 9 }, { x: 14, y: 9 }, { x: 19, y: 10 }], 20, 10),
+      false,
+      "Stale path starting 7 tiles away from moved hero must be rejected"
+    );
+
+    const seenCells = [
+      { x: 10, y: 5, seen: true },
+      { x: 30, y: 15, seen: true },
+      { x: 75, y: 19, seen: false },
+    ] as unknown as Parameters<typeof clampCameraPanOffset>[0];
+    // Hero at (20, 10); explored bounds [10..30, 5..15] + 3 margin => [7..33, 2..18]
+    const within = clampCameraPanOffset(seenCells, 20, 10, -5, 3, 3);
+    assert.deepEqual(within, { panX: -5, panY: 3 });
+    const tooFarLeft = clampCameraPanOffset(seenCells, 20, 10, -40, -25, 3);
+    assert.deepEqual(tooFarLeft, { panX: -13, panY: -8 });
+    const tooFarRight = clampCameraPanOffset(seenCells, 20, 10, 50, 25, 3);
+    assert.deepEqual(tooFarRight, { panX: 13, panY: 8 });
   }
 
   // Parameterized tf() interpolation in EN and KO

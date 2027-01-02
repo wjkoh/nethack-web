@@ -316,10 +316,14 @@ export async function exportReplayVideo(
 
   const savedCamX = renderer.camX;
   const savedCamY = renderer.camY;
+  const savedPanX = renderer.panX;
+  const savedPanY = renderer.panY;
   const savedHover = renderer.hoverTile;
   const savedPath = renderer.activePath;
   const savedCallouts = renderer.callouts.slice();
 
+  renderer.panX = 0;
+  renderer.panY = 0;
   renderer.hoverTile = null;
   renderer.activePath = [];
   renderer.callouts.length = 0;
@@ -533,6 +537,8 @@ export async function exportReplayVideo(
   } finally {
     renderer.camX = savedCamX;
     renderer.camY = savedCamY;
+    renderer.panX = savedPanX;
+    renderer.panY = savedPanY;
     renderer.hoverTile = savedHover;
     renderer.activePath = savedPath;
     renderer.callouts.length = 0;

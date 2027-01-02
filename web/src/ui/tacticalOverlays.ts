@@ -148,6 +148,61 @@ export function buildHoverPathPreview(
   });
 }
 
+/**
+ * True only when `path` is non-empty and its first step is immediately adjacent
+ * to the hero's current position (Chebyshev distance <= 1). Prevents drawing a
+ * stale diagonal jump-back line if the hero moved without triggering mousemove.
+ */
+export function isHoverPathAlignedWithHero(
+  path: ReadonlyArray<GridPoint>,
+  heroX: number,
+  heroY: number
+): boolean {
+  if (path.length === 0) return false;
+  const first = path[0];
+  return Math.max(Math.abs(first.x - heroX), Math.abs(first.y - heroY)) <= 1;
+}
+
+/**
+ * Clamp a free-look camera pan offset relative to `(heroX, heroY)` so the camera
+ * stays within the explored dungeon bounds (plus `margin` tiles) and never drifts
+ * off into empty void.
+ */
+export function clampCameraPanOffset(
+  cells: ReadonlyArray<MapCell>,
+  heroX: number,
+  heroY: number,
+  panX: number,
+  panY: number,
+  margin = 3
+): { panX: number; panY: number } {
+  let minX = heroX;
+  let maxX = heroX;
+  let minY = heroY;
+  let maxY = heroY;
+
+  for (let i = 0; i < cells.length; i++) {
+    const c = cells[i];
+    if (!c || !c.seen) continue;
+    if (c.x < minX) minX = c.x;
+    if (c.x > maxX) maxX = c.x;
+    if (c.y < minY) minY = c.y;
+    if (c.y > maxY) maxY = c.y;
+  }
+
+  const boundMinX = Math.max(0, minX - margin);
+  const boundMaxX = Math.min(MAP_COLS - 1, maxX + margin);
+  const boundMinY = Math.max(0, minY - margin);
+  const boundMaxY = Math.min(MAP_ROWS - 1, maxY + margin);
+
+  const clampedCamX = Math.max(boundMinX, Math.min(boundMaxX, heroX + panX));
+  const clampedCamY = Math.max(boundMinY, Math.min(boundMaxY, heroY + panY));
+  return {
+    panX: clampedCamX - heroX,
+    panY: clampedCamY - heroY,
+  };
+}
+
 function isRayWallCell(cells: ReadonlyArray<MapCell>, x: number, y: number, meta: AtlasMeta | null): boolean {
   if (x < 1 || x >= MAP_COLS || y < 0 || y >= MAP_ROWS) return true;
   const cell = cells[y * MAP_COLS + x];
