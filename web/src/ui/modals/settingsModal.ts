@@ -179,6 +179,7 @@ export function openSettingsModal(deps: SettingsModalDeps): void {
           active: !dpadVisible,
           onClick: () => {
             touchDpadEl?.classList.add("hidden");
+            document.getElementById("app")?.classList.remove("dpad-open");
             try {
               localStorage.setItem("nethack_web_touch_dpad_v1", "hidden");
             } catch {
@@ -192,6 +193,7 @@ export function openSettingsModal(deps: SettingsModalDeps): void {
           active: dpadVisible,
           onClick: () => {
             touchDpadEl?.classList.remove("hidden");
+            document.getElementById("app")?.classList.add("dpad-open");
             try {
               localStorage.setItem("nethack_web_touch_dpad_v1", "visible");
             } catch {

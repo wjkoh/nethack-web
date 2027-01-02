@@ -2590,13 +2590,13 @@ button:disabled {
 /* Optional One-Handed 8-Way Touch D-Pad (borderless floating arrows, left-thumb reach) */
 #touch-dpad {
   position: fixed;
-  bottom: calc(152px + env(safe-area-inset-bottom, 0px));
-  left: calc(10px + env(safe-area-inset-left, 0px));
+  bottom: calc(116px + env(safe-area-inset-bottom, 0px));
+  left: calc(12px + env(safe-area-inset-left, 0px));
   z-index: 18;
   display: grid;
   grid-template-columns: repeat(3, 44px);
   grid-template-rows: repeat(3, 44px);
-  gap: 5px;
+  gap: 4px;
   padding: 0;
   background: transparent;
   border: none;
@@ -2664,6 +2664,15 @@ button:disabled {
     left: calc(10px + env(safe-area-inset-left, 0px));
     right: calc(10px + env(safe-area-inset-right, 0px));
     max-width: none;
+  }
+  #touch-dpad {
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    left: calc(10px + env(safe-area-inset-left, 0px));
+  }
+  #app.dpad-open #status-panel {
+    left: calc(158px + env(safe-area-inset-left, 0px));
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
   }
   .status-bars {
     flex-wrap: wrap;
@@ -2748,6 +2757,64 @@ button:disabled {
     right: calc(8px + env(safe-area-inset-right, 0px));
     max-width: none;
     padding: 6px 9px;
+  }
+  #touch-dpad {
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    left: calc(8px + env(safe-area-inset-left, 0px));
+  }
+  #app.dpad-open #status-panel {
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    left: calc(156px + env(safe-area-inset-left, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  #app.dpad-open #status-panel .status-top {
+    gap: 6px;
+    justify-content: space-between;
+  }
+  #app.dpad-open #hero-title {
+    font-size: 11.5px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #app.dpad-open #btn-hero-sheet {
+    flex-shrink: 0;
+    padding: 2px 7px;
+    font-size: 10.5px;
+  }
+  #app.dpad-open #status-panel .status-bars {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  #app.dpad-open #status-panel .bar-group {
+    width: 100%;
+    gap: 5px;
+  }
+  #app.dpad-open #status-panel .bar-label {
+    min-width: 24px;
+    font-size: 10.5px;
+  }
+  #app.dpad-open #status-panel .bar-track {
+    flex: 1;
+    width: auto;
+    min-width: 34px;
+  }
+  #app.dpad-open #status-panel .bar-val {
+    font-size: 10.5px;
+    flex-shrink: 0;
+  }
+  #app.dpad-open #status-panel .status-meta-row {
+    gap: 6px;
+  }
+  #app.dpad-open #status-panel .stat-chip {
+    font-size: 11px;
+  }
+  #app.dpad-open #hero-sheet {
+    bottom: calc(214px + env(safe-area-inset-bottom, 0px));
   }
   .quick-belt {
     flex-wrap: nowrap;
@@ -2883,8 +2950,13 @@ button:disabled {
     display: none !important;
   }
   #touch-dpad {
-    bottom: calc(112px + env(safe-area-inset-bottom, 0px));
-    left: calc(10px + env(safe-area-inset-left, 0px));
+    bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+    left: calc(8px + env(safe-area-inset-left, 0px));
+  }
+  #app.dpad-open #status-panel {
+    bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+    left: calc(156px + env(safe-area-inset-left, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
   }
 }
 

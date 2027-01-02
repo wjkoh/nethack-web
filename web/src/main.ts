@@ -2233,19 +2233,14 @@ function positionFloorBar(): void {
   const bh = floorBarEl.offsetHeight || 38;
   const bottomSafe = window.innerWidth < 768 ? 136 : 92;
   const statusPanelEl = document.getElementById("status-panel");
-  const statusAvoidRect =
-    statusPanelEl && !statusPanelEl.classList.contains("hidden") ? statusPanelEl.getBoundingClientRect() : null;
-  const avoidRects =
-    statusAvoidRect && statusAvoidRect.width > 0 && statusAvoidRect.height > 0
-      ? [
-          {
-            left: statusAvoidRect.left,
-            top: statusAvoidRect.top,
-            right: statusAvoidRect.right,
-            bottom: statusAvoidRect.bottom,
-          },
-        ]
-      : [];
+  const avoidRects: Array<{ left: number; top: number; right: number; bottom: number }> = [];
+  for (const el of [statusPanelEl, touchDpadEl]) {
+    if (!el || el.classList.contains("hidden")) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      avoidRects.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+    }
+  }
   const anchor = computeFloorBarPosition({
     heroScreenX: pos.x,
     heroScreenY: pos.y,
@@ -5779,9 +5774,16 @@ function triggerWaitTurn(): void {
 
 document.getElementById("btn-search")?.addEventListener("click", () => triggerSearchTurn());
 document.getElementById("btn-wait")?.addEventListener("click", () => triggerWaitTurn());
+const appRootEl = document.getElementById("app");
 const touchDpadEl = document.getElementById("touch-dpad");
 const btnDpadEl = document.getElementById("btn-dpad");
 const TOUCH_DPAD_STORAGE_KEY = "nethack_web_touch_dpad_v1";
+
+function setTouchDpadVisible(visible: boolean): void {
+  touchDpadEl?.classList.toggle("hidden", !visible);
+  btnDpadEl?.classList.toggle("active", visible);
+  appRootEl?.classList.toggle("dpad-open", visible);
+}
 
 function initTouchDpadDefault(): void {
   if (!touchDpadEl) return;
@@ -5795,16 +5797,14 @@ function initTouchDpadDefault(): void {
     typeof window !== "undefined" &&
     (window.innerWidth <= 767 || window.matchMedia?.("(pointer: coarse)").matches === true);
   const showByDefault = saved === "visible" || (saved !== "hidden" && isMobileViewport);
-  touchDpadEl.classList.toggle("hidden", !showByDefault);
-  btnDpadEl?.classList.toggle("active", showByDefault);
+  setTouchDpadVisible(showByDefault);
 }
 initTouchDpadDefault();
 
 btnDpadEl?.addEventListener("click", () => {
   if (!touchDpadEl) return;
   const opening = touchDpadEl.classList.contains("hidden");
-  touchDpadEl.classList.toggle("hidden", !opening);
-  btnDpadEl.classList.toggle("active", opening);
+  setTouchDpadVisible(opening);
   try {
     localStorage.setItem(TOUCH_DPAD_STORAGE_KEY, opening ? "visible" : "hidden");
   } catch {
