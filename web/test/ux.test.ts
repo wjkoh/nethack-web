@@ -4033,4 +4033,37 @@ assert.ok(
   assert.equal(chips.find((c) => c.id === 3)?.severity, "lethal", "Hostile high priest on high cleric tile must remain lethal severity");
 }
 
+// 187. Threat strip supplements nearby ESP/visible hostile cells when 32-entry C monster telemetry cap saturates (Sprint 95 QA)
+{
+  const tileNames = new Array(800).fill("");
+  tileNames[250] = "Angel,male";
+  tileNames[640] = "Famine,male";
+  tileNames[562] = "aligned cleric,male";
+
+  const grid = makeGrid();
+  // 32 distant ESP priests at x=45..76, y=5 saturating telemetry cap
+  const distantMons = [];
+  for (let i = 0; i < 32; i++) {
+    const x = 45 + i;
+    const y = 5;
+    grid[y * MAP_COLS + x].seen = true;
+    grid[y * MAP_COLS + x].mgFlags = MG_FLAGS.MON | MG_FLAGS.DETECT;
+    grid[y * MAP_COLS + x].fgTile = 562;
+    distantMons.push({ m_id: i + 1, x, y, hp: 70, hpmax: 70, flags: 0, name: "priest" });
+  }
+  // Adjacent Famine at (11, 10) and Angel at (9, 10) missing from capped telemetry but present on map grid via Blind+ESP (visible=false, MG_FLAGS.MON only)
+  grid[10 * MAP_COLS + 11].seen = true;
+  grid[10 * MAP_COLS + 11].mgFlags = MG_FLAGS.MON;
+  grid[10 * MAP_COLS + 11].fgTile = 640;
+  grid[10 * MAP_COLS + 9].seen = true;
+  grid[10 * MAP_COLS + 9].mgFlags = MG_FLAGS.MON;
+  grid[10 * MAP_COLS + 9].fgTile = 250;
+
+  const chips = buildVisibleHostileChips(distantMons, grid, 10, 10, 4, tileNames);
+  assert.equal(chips[0]?.name, "Famine", "Adjacent ESP Rider Famine must top threat strip even when 32-slot telemetry is saturated");
+  assert.equal(chips[0]?.dist, 1);
+  assert.equal(chips[1]?.name, "Angel", "Adjacent ESP Angel must appear ahead of 40-tile-away priests");
+  assert.equal(chips[1]?.dist, 1);
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

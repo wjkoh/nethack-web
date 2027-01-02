@@ -1,6 +1,6 @@
 import { MG_FLAGS, WEB_MON, WEB_TILE_NONE, type MonsterTelem } from "../engine/protocol";
 import { MAP_COLS, type MapCell } from "../engine/session";
-import { isTelemetryMonsterRevealed } from "../engine/pathfinding";
+import { isCellHostile, isTelemetryMonsterRevealed } from "../engine/pathfinding";
 
 export interface MonsterThreatProfile {
   severity: "lethal" | "warn" | "info";
@@ -369,9 +369,52 @@ export function buildVisibleHostileChips(
   tileNames?: ReadonlyArray<string>
 ): VisibleHostileChip[] {
   const out: VisibleHostileChip[] = [];
+  const seenCoords = new Set<number>();
+  let totalMonCount = 0;
+
+  const pushThreat = (
+    id: number,
+    x: number,
+    y: number,
+    tileId: number,
+    rawName: string,
+    hp: number,
+    hpMax: number
+  ) => {
+    const dist = Math.max(Math.abs(x - heroX), Math.abs(y - heroY));
+    const prof = getMonsterThreatProfile(rawName);
+    const isHostilePriest =
+      /\b(priest|priestess|cleric)\b/i.test(rawName) && !/\bhigh (priest|priestess|cleric)\b/i.test(rawName);
+    const severity: VisibleHostileChip["severity"] =
+      prof?.severity === "lethal"
+        ? "lethal"
+        : prof?.severity === "warn" || isHostilePriest
+        ? "warn"
+        : "normal";
+    const shortTag = isHostilePriest
+      ? "Cleric Spells & Curses"
+      : prof
+      ? prof.headline.split(/[·,/]/)[0].trim()
+      : null;
+    out.push({
+      id,
+      x,
+      y,
+      tileId,
+      name: rawName.replace(/\b\w/g, (c) => c.toUpperCase()),
+      dist,
+      hp,
+      hpMax,
+      severity,
+      tag: shortTag,
+    });
+  };
+
   for (const m of monsters) {
-    if ((m.flags & (WEB_MON.TAME | WEB_MON.PEACEFUL)) !== 0) continue;
+    totalMonCount++;
     const idx = m.y * MAP_COLS + m.x;
+    if (idx >= 0 && idx < cells.length) seenCoords.add(idx);
+    if ((m.flags & (WEB_MON.TAME | WEB_MON.PEACEFUL)) !== 0) continue;
     const cell = idx >= 0 && idx < cells.length ? cells[idx] : null;
     if (!cell || !isTelemetryMonsterRevealed(cell)) continue;
 
@@ -387,32 +430,32 @@ export function buildVisibleHostileChips(
       }
     }
 
-    const dist = Math.max(Math.abs(m.x - heroX), Math.abs(m.y - heroY));
-    const prof = getMonsterThreatProfile(m.name);
-    const isHostilePriest = /\b(priest|priestess|cleric)\b/i.test(m.name) && !/\bhigh (priest|priestess|cleric)\b/i.test(m.name);
-    const severity: VisibleHostileChip["severity"] =
-      prof?.severity === "lethal"
-        ? "lethal"
-        : prof?.severity === "warn" || isHostilePriest
-        ? "warn"
-        : "normal";
-    const shortTag = isHostilePriest
-      ? "Cleric Spells & Curses"
-      : prof
-      ? prof.headline.split(/[·,/]/)[0].trim()
-      : null;
-    out.push({
-      id: m.m_id,
-      x: m.x,
-      y: m.y,
-      tileId: resolvedTileId,
-      name: m.name.replace(/\b\w/g, (c) => c.toUpperCase()),
-      dist,
-      hp: m.hp,
-      hpMax: m.hpmax,
-      severity,
-      tag: shortTag,
-    });
+    pushThreat(m.m_id, m.x, m.y, resolvedTileId, m.name, m.hp, m.hpmax);
+  }
+
+  // When C monster telemetry hits its 32-entry cap (e.g. Blind + ESP on Astral Plane),
+  // supplement with nearby live/ESP-detected hostile monster tiles from the map grid
+  // so adjacent Riders/Angels are never crowded out by distant fmon-head monsters.
+  if (totalMonCount >= 32 && tileNames && tileNames.length > 0) {
+    let synthId = -1;
+    for (let idx = 0; idx < cells.length; idx++) {
+      if (seenCoords.has(idx)) continue;
+      const cell = cells[idx];
+      if (!cell || (cell.x === heroX && cell.y === heroY)) continue;
+      if (!isCellHostile(cell)) continue;
+      const dist = Math.max(Math.abs(cell.x - heroX), Math.abs(cell.y - heroY));
+      if (dist > 6) continue;
+      const rawTile = tileNames[cell.fgTile];
+      if (!rawTile) continue;
+      const displayName = rawTile
+        .replace(/,\s*(?:male|female)$/i, "")
+        .replace(/^aligned\s+cleric$/i, "priest")
+        .replace(/^high\s+cleric$/i, "high priest")
+        .replace(/^cleric$/i, "priest")
+        .trim();
+      if (!displayName) continue;
+      pushThreat(synthId--, cell.x, cell.y, cell.fgTile, displayName, 0, 0);
+    }
   }
   const sevRank = (s: VisibleHostileChip["severity"]) => (s === "lethal" ? 0 : s === "warn" ? 1 : 2);
   const tierRank = (c: VisibleHostileChip) => {
