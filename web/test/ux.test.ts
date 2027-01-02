@@ -4714,6 +4714,7 @@ assert.ok(
     assert.equal(tContextActionLabel("Look Inside"), "안 들여다보기");
     assert.equal(tContextActionLabel("Put In"), "넣기");
     assert.equal(tContextActionLabel("Take Out"), "꺼내기");
+    assert.equal(tContextActionLabel("put in, then take out"), "넣은 뒤 꺼내기");
     assert.equal(tContextActionLabel("Read Scroll"), "두루마리 읽기");
     assert.equal(tContextActionLabel("Hold in Hands"), "손에 들기");
     assert.equal(tContextActionLabel("Encyclopedia Info"), "백과사전 정보");
@@ -4979,6 +4980,35 @@ assert.ok(
   assert.equal(translateEngineMessageKo("You hear some noises."), "어디선가 소란스러운 소리가 들립니다.");
   assert.equal(translateEngineMessageKo("You finish your dressing maneuver."), "방어구 착용을 마쳤습니다.");
   assert.equal(translateEngineMessageKo("You finish taking off your leather armor."), "가죽 갑옷을 벗었습니다.");
+  // 10,000-turn multi-role Korean playthrough sweep regressions
+  assert.equal(translateEngineMessageKo("It's a wall."), "단단한 벽입니다.");
+  assert.equal(translateEngineMessageKo("Not carrying anything."), "소지한 물건이 없습니다.");
+  assert.equal(
+    translateEngineMessageKo("This food really hits the spot!"),
+    "든든하게 배를 채웠습니다!"
+  );
+  assert.equal(
+    translateEngineMessageKo("Your wand of wishing glows feebly blue for a moment."),
+    "소원의 마법봉이 잠시 희미하게 푸른 빛을 발했습니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("The Wizard of Yendor suddenly appears next to you!"),
+    "옌도르의 마법사가 갑자기 바로 옆에 나타났습니다!"
+  );
+  assert.equal(
+    translateEngineMessageKo("You drop 3 potions of holy water."),
+    "성수 3개를 버렸습니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("Konnichi wa Sam, welcome to NetHack! You are a lawful male human Samurai."),
+    "Sam님, NetHack의 세계에 오신 것을 환영합니다!"
+  );
+  assert.equal(translateEnginePromptKo("Do what with your sack?"), "자루에 무엇을 하시겠습니까?");
+  assert.equal(translateEnginePromptKo("Call an orange potion:"), "주황빛 물약 별칭 입력");
+  assert.equal(
+    translateEnginePromptKo("Really step into that magic portal?"),
+    "정말로 마법 포털 쪽으로 들어가시겠습니까?"
+  );
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");

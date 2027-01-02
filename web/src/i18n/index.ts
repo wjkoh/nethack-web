@@ -692,6 +692,10 @@ export function tContextActionLabel(enLabel: string): string {
     "Name / Call": "이름·별칭 붙이기",
   };
   if (map[enLabel]) return map[enLabel];
+  const lowKey = enLabel.trim().toLowerCase();
+  for (const [k, v] of Object.entries(map)) {
+    if (k.toLowerCase() === lowKey) return v;
+  }
   if (KO_UI[`inv.${enLabel}`]) return KO_UI[`inv.${enLabel}`];
   // Dynamic "Attack <monster>" tile action
   const atkM = enLabel.trim().match(/^Attack\s+(.+)$/i);

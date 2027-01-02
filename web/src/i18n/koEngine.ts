@@ -519,6 +519,7 @@ export const ITEM_BASE_KO: Record<string, string> = {
   "scimitar": "시미터",
   "silver saber": "은 세이버",
   "katana": "카타나",
+  "wakizashi": "와키자시",
   "tsurugi": "츠루기",
   "runesword": "룬소드",
   "elven broadsword": "엘프 브로드소드",
@@ -688,6 +689,8 @@ export const ITEM_BASE_KO: Record<string, string> = {
   // Potions
   "holy water": "성수",
   "unholy water": "저주받은 물",
+  "potion of holy water": "성수",
+  "potion of unholy water": "저주받은 물",
   "water": "물",
   "potion of water": "물병",
   "potion of healing": "치유의 물약",
@@ -895,6 +898,12 @@ export const ITEM_BASE_KO: Record<string, string> = {
   "wet towel": "젖은 수건",
   "bag": "가방",
   "cape": "망토",
+  "suit": "갑옷",
+  "armor": "갑옷",
+  "helm": "투구",
+  "gloves": "장갑",
+  "meat": "고기",
+  "death ray": "죽음의 광선",
   "potion": "물약",
   "scroll": "두루마리",
   "wand": "마법봉",
@@ -934,6 +943,13 @@ export const ITEM_BASE_KO: Record<string, string> = {
   "banana": "바나나",
   "carrot": "당근",
   "clove of garlic": "마늘 한 쪽",
+  "cloves of garlic": "마늘 쪽",
+  "spell": "주문",
+  "sleep ray": "수면 광선",
+  "bolt of fire": "화염 광선",
+  "bolt of cold": "냉기 광선",
+  "bolt of lightning": "번개 광선",
+  "magic missile": "마법 화살",
   "sprig of wolfsbane": "늑대독 풀",
   "slime mold": "점균류",
   "fortune cookie": "포춘 쿠키",
@@ -1224,6 +1240,13 @@ const GENERIC_NOUN_KO: Record<string, string> = {
 export const TERRAIN_KO: Record<string, string> = {
   "stairs down": "내려가는 계단",
   "stairs up": "올라가는 계단",
+  "staircase down": "내려가는 계단",
+  "staircase up": "올라가는 계단",
+  "branch staircase down": "분기 내려가는 계단",
+  "branch staircase up": "분기 올라가는 계단",
+  "unexplored area": "미탐험 구역",
+  "stone": "석재",
+  "engraving": "바닥 글씨",
   "ladder down": "내려가는 사다리",
   "ladder up": "올라가는 사다리",
   "fountain": "분수",
@@ -1342,8 +1365,16 @@ export function translateMonsterNameKo(raw: string): string {
   };
   if (pronounMap[lower]) return pronounMap[lower];
   if (MONSTER_KO[lower]) return MONSTER_KO[lower];
-  // Handle possessive named undead & corpses ("Shadowhawk's ghost" -> "Shadowhawk의 유령")
-  const possM = core.match(/^(.+?)'s\s+(ghost|zombie|mummy|skeleton|shade|corpse)$/i);
+  // Handle saddled / poor / angry / invisible monster adjectives
+  const saddledM = core.match(/^saddled\s+(.+)$/i);
+  if (saddledM) return `안장 얹은 ${translateMonsterNameKo(saddledM[1])}`;
+  const poorM = core.match(/^(poor|angry|invisible)\s+(.+)$/i);
+  if (poorM) {
+    const adjMap: Record<string, string> = { poor: "불쌍한", angry: "성난", invisible: "투명한" };
+    return `${adjMap[poorM[1].toLowerCase()]} ${translateMonsterNameKo(poorM[2])}`;
+  }
+  // Handle possessive named undead & corpses ("Shadowhawk's ghost", "Andreas' ghost" -> "Andreas의 유령")
+  const possM = core.match(/^(.+?)'s?\s+(ghost|zombie|mummy|skeleton|shade|corpse)$/i);
   if (possM) {
     const nounKo = possM[2].toLowerCase() === "corpse" ? "시체" : translateMonsterNameKo(possM[2]);
     return `${possM[1]}의 ${nounKo}`;
@@ -1389,7 +1420,7 @@ function translateStatusParenKo(inner: string): string {
     if (low === "weapon in left hand") return "왼손 장착";
     if (low === "alternate weapon; not wielded") return "보조 무기";
     if (low === "being worn") return "착용 중";
-    if (low === "in quiver") return "화살통";
+    if (low === "in quiver" || low === "at the ready") return "화살통";
     if (low === "on left hand") return "왼손 착용";
     if (low === "on right hand") return "오른손 착용";
     if (low === "lit") return "점화됨";
@@ -1402,6 +1433,8 @@ function translateStatusParenKo(inner: string): string {
     if (costM) return `${costM[1]} 조크미드`;
     const chgM = low.match(/^(\d+):(\d+)$/);
     if (chgM) return `충전 ${chgM[2]}`;
+    const totalM = low.match(/^(\d+)\s+in\s+total$/);
+    if (totalM) return `총 ${totalM[1]}개`;
     return p.trim();
   });
   return parts.join(", ");
@@ -1554,6 +1587,7 @@ export function translateItemNameKo(raw: string): string {
       [/^partly eaten\s+/i, "먹다 남은"],
       [/^partially eaten\s+/i, "먹다 남은"],
       [/^empty\s+/i, "빈"],
+      [/^broken\s+/i, "부서진"],
       [/^unlocked\s+/i, "열린"],
       [/^locked\s+/i, "잠긴"],
       [/^lit\s+/i, "불붙은"],
@@ -1660,6 +1694,8 @@ export function translateLevelDescKo(raw: string): string {
   if (!s) return s;
   const dlvlM = s.match(/^Dlvl:(\d+)$/i);
   if (dlvlM) return `지하 ${dlvlM[1]}층`;
+  const homeM = s.match(/^Home\s+(\d+)$/i);
+  if (homeM) return `퀘스트 본부 ${homeM[1]}층`;
   const map: Record<string, string> = {
     "minetown": "광산 마을",
     "mine's end": "광산 최하층",
@@ -1767,6 +1803,34 @@ export function translateEnginePromptKo(raw: string): string {
     "do you want an account of creatures vanquished?": "처치한 몬스터 목록을 확인하시겠습니까?",
     "split off how many?": "몇 개를 나누시겠습니까?",
     "what command?": "어떤 명령을 실행하시겠습니까?",
+    "extended command": "확장 명령 입력",
+    "choose which spell to cast": "시전할 주문을 선택하세요",
+    "currently known spells": "현재 알고 있는 주문 목록",
+    "options": "게임 옵션",
+    "pick up what?": "무엇을 주우시겠습니까?",
+    "do you want to see your conduct?": "수행 기록을 확인하시겠습니까?",
+    "what do you want to do?": "무엇을 하시겠습니까?",
+    "pick a gender or sex": "성별을 선택하세요",
+    "view which?": "어느 항목을 보시겠습니까?",
+    "what do you want to fire?": "무엇을 발사하시겠습니까?",
+    "view discoveries for which sort of objects?": "어떤 종류의 발견 기록을 보시겠습니까?",
+    "really quit without saving?": "저장하지 않고 정말 종료하시겠습니까?",
+    "you have that readied. wield it instead?": "화살통에 준비된 물건입니다. 대신 무기로 장착하시겠습니까?",
+    "what do you want to look at:": "무엇을 살펴보시겠습니까?",
+    "what type of object do you want an inventory of?": "어떤 종류의 소지품을 보시겠습니까?",
+    "what do you want to call this dungeon level?": "이 층에 어떤 메모를 남기시겠습니까?",
+    "talk to whom? (in what direction)": "누구와 대화하시겠습니까? (방향 선택)",
+    "do you want to enter explore mode?": "탐험 모드로 전환하시겠습니까?",
+    "what do you want to adjust?": "어떤 아이템의 슬롯을 변경하시겠습니까?",
+    "set what options?": "어떤 옵션을 설정하시겠습니까?",
+    "status hilites:": "상태 강조 설정",
+    "select symbol set:": "기호 세트 선택",
+    "select number_pad mode:": "숫자 패드 모드 선택",
+    "what do you want to rub on the stone?": "돌에 무엇을 문지르시겠습니까?",
+    "what do you want to write on?": "어디에 글씨를 쓰시겠습니까?",
+    "view known spells list sorted": "알고 있는 주문 정렬 기준 선택",
+    "set fruit to what?": "좋아하는 과일 이름을 입력하세요",
+    "current skills:": "현재 숙련도 목록",
     "what do you look for?": "무엇을 찾으시겠습니까?",
     "hide [h] or spin a web [s]?": "숨기 또는 거미줄 치기를 선택하세요.",
     "which ring-finger, right or left?": "어느 손에 반지를 끼시겠습니까?",
@@ -1799,14 +1863,23 @@ export function translateEnginePromptKo(raw: string): string {
   if ((m = clean.match(/^Pay (\d+) zorkmids?\?$/i))) {
     return `${m[1]} 조크미드를 결제하시겠습니까?`;
   }
-  if ((m = clean.match(/^Call (?:a|an|the) (.+):?$/i))) {
+  if ((m = clean.match(/^Call (?:a|an|the) (.+?):?$/i))) {
     return `${translateItemNameKo(m[1])} 별칭 입력`;
   }
-  if ((m = clean.match(/^What do you want to call (?:this|these|a|an|the) (.+)\?$/i))) {
+  if ((m = clean.match(/^What do you want to call (?:this|these|a|an|the) (.+?)\?$/i))) {
     return `${translateItemNameKo(m[1])}에 어떤 별칭을 붙이시겠습니까?`;
   }
-  if ((m = clean.match(/^Name (?:a|an|the) (.+):?$/i))) {
+  if ((m = clean.match(/^Name (?:a|an|the) (.+?):?$/i))) {
     return `${translateItemNameKo(m[1])} 이름 입력`;
+  }
+  if ((m = clean.match(/^Really step (?:onto|into) that (.+?)\?$/i))) {
+    return `정말로 ${translateTerrainNameKo(m[1])} 쪽으로 들어가시겠습니까?`;
+  }
+  if ((m = clean.match(/^You have (?:a little trouble|trouble|much trouble|extreme difficulty) lifting (.+?)\.\s+Continue\?$/i))) {
+    return `짐이 무거워 ${withJosa(translateItemNameKo(m[1]), "을/를")} 들기 힘듭니다. 계속하시겠습니까?`;
+  }
+  if ((m = clean.match(/^You have (.+?) readied\.\s+Wield (?:one|it)\?$/i))) {
+    return `화살통에 ${withJosa(translateItemNameKo(m[1]), "이/가")} 준비되어 있습니다. 무기로 드시겠습니까?`;
   }
   if ((m = clean.match(/^There is (.+) here; eat it\?$/i))) {
     return `바닥의 ${withJosa(translateItemNameKo(m[1]), "을/를")} 드시겠습니까?`;
@@ -1820,11 +1893,32 @@ export function translateEnginePromptKo(raw: string): string {
   if ((m = clean.match(/^Put in what type of objects\?$/i))) {
     return "어떤 종류의 물건을 넣으시겠습니까?";
   }
-  if ((m = clean.match(/^Do what with (?:the |a |an )?(.+)\?$/i))) {
+  if ((m = clean.match(/^Do what with (?:your |the |a |an )?(.+)\?$/i))) {
     return `${translateItemNameKo(m[1])}에 무엇을 하시겠습니까?`;
   }
-  if ((m = clean.match(/^(?:The |A |An )?(.+?)\s+is empty\.\s+Do what with it\?$/i))) {
+  if ((m = clean.match(/^(?:Your |The |A |An )?(.+?)\s+is empty\.\s+Do what with it\?$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "이/가")} 비어 있습니다. 무엇을 하시겠습니까?`;
+  }
+  if ((m = clean.match(/^Put what into (?:your |the |a |an )?(.+?)\?$/i))) {
+    return `${translateItemNameKo(m[1])}에 무엇을 넣으시겠습니까?`;
+  }
+  if ((m = clean.match(/^Take what out of (?:your |the |a |an )?(.+?)\?$/i))) {
+    return `${translateItemNameKo(m[1])}에서 무엇을 꺼내시겠습니까?`;
+  }
+  if ((m = clean.match(/^What do you want to stash in (?:your |the |a |an )?(.+?)\?$/i))) {
+    return `${translateItemNameKo(m[1])}에 무엇을 보관하시겠습니까?`;
+  }
+  if ((m = clean.match(/^What do you want to name (?:this|these|the|a|an|your) (.+?)\?$/i))) {
+    return `${translateItemNameKo(m[1])}에 어떤 이름을 붙이시겠습니까?`;
+  }
+  if ((m = clean.match(/^Are you really sure you want to break (?:your |the )?(.+?)\?$/i))) {
+    return `정말로 ${withJosa(translateItemNameKo(m[1]), "을/를")} 부러뜨리시겠습니까?`;
+  }
+  if (/^Adjust letter to what\b/i.test(clean)) {
+    return "변경할 슬롯 문자를 선택하세요.";
+  }
+  if (/^Shall I pick your .+ for you\?/i.test(clean)) {
+    return "캐릭터 성별·성향을 자동으로 선택할까요?";
   }
   if ((m = clean.match(/^Contents of (?:the |a |an )?(.+?):?$/i))) {
     return `${translateItemNameKo(m[1])} 내용물`;
@@ -1881,7 +1975,39 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "you see a message scrawled in blood here.": "이곳에 피로 휘갈겨 쓴 글씨가 보입니다.",
     "you write in the dust with your fingertip.": "손가락으로 바닥 먼지에 글씨를 새겼습니다.",
     "the door is already open.": "문은 이미 열려 있습니다.",
+    "this door is already open.": "이 문은 이미 열려 있습니다.",
     "the door is already closed.": "문은 이미 닫혀 있습니다.",
+    "this door is already closed.": "이 문은 이미 닫혀 있습니다.",
+    "you hear a monster behind the boulder.": "바위 너머에서 몬스터의 기척이 들립니다.",
+    "you avoid harm.": "해를 피했습니다.",
+    "your knowledge of this spell is twisted.": "이 주문에 대한 기억이 뒤틀려 있습니다.",
+    "it invokes nightmarish images in your mind...": "머릿속에 악몽 같은 환영이 떠오릅니다...",
+    "you feel very greedy, and sense gold!": "강한 탐욕이 밀려오며 금화의 위치가 감지됩니다!",
+    "you die from your illness.": "질병으로 숨졌습니다.",
+    "you die from starvation.": "극심한 굶주림으로 숨졌습니다.",
+    "you have recovered from your illness.": "질병에서 완전히 회복되었습니다.",
+    "you find a hidden door.": "숨겨진 비밀 문을 발견했습니다.",
+    "you feel weak!": "기력이 급격히 약해졌습니다!",
+    "you feel tough!": "몸이 한층 단단해진 기분이 듭니다!",
+    "you feel hungry.": "배가 고픕니다.",
+    "you feel a bit steadier now.": "정신이 조금 더 맑아졌습니다.",
+    "you resume your meal.": "식사를 다시 이어갑니다.",
+    "you consume the last bite of your meal.": "식사의 마지막 한 입까지 다 먹었습니다.",
+    "you break out in hives.": "온몸에 두드러기가 돋았습니다.",
+    "you must have been leading a healthy life-style.": "건강한 생활 습관 덕분인 것 같습니다.",
+    "you must have been exercising diligently.": "꾸준한 단련의 성과가 나타납니다.",
+    "you haven't been exercising properly.": "단련이 부족했던 것 같습니다.",
+    "you feel your magical energy drain away!": "마력이 빠져나가는 기분이 듭니다!",
+    "you no longer have a second weapon readied.": "보조 무기 준비가 해제되었습니다.",
+    "you are not wearing any armor.": "갑옷을 착용하고 있지 않습니다.",
+    "your face is already clean.": "얼굴은 이미 깨끗합니다.",
+    "no travel destination set.": "지정된 이동 목적지가 없습니다.",
+    "showing known terrain, traps, and objects only...": "알려진 지형, 함정, 아이템만 표시합니다...",
+    "thump!": "쿵!",
+    "who was that maud person anyway?": "도대체 모드(Maud)라는 사람이 누구였지?",
+    "huh, what? where am i?": "어, 뭐지? 여기가 어디야?",
+    "move cursor to gold:": "금화 위치로 커서를 이동하세요:",
+    "move cursor to the spot to hit:": "공격할 위치로 커서를 이동하세요:",
     "this doorway has no door.": "이 문틀에는 문이 없습니다.",
     "you see no door there.": "그곳에는 문이 없습니다.",
     "you hear a door open.": "어디선가 문 열리는 소리가 들립니다.",
@@ -2163,12 +2289,135 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "you don't have anything to read.": "읽을 것이 없습니다.",
     "you don't have anything to zap.": "사용할 마법봉이 없습니다.",
     "it is a wall.": "단단한 벽입니다.",
+    "it's a wall.": "단단한 벽입니다.",
+    "not carrying anything.": "소지한 물건이 없습니다.",
+    "there appears to be no shopkeeper here to receive your payment.": "이곳에 돈을 받을 상점 주인이 없습니다.",
+    "not wearing any accessories or armor.": "착용 중인 방어구나 장신구가 없습니다.",
+    "not wearing any armor or accessories.": "착용 중인 방어구나 장신구가 없습니다.",
+    "you don't know any spells right now.": "현재 알고 있는 주문이 없습니다.",
+    "you don't know that spell.": "알지 못하는 주문입니다.",
+    "you don't have enough energy to cast that spell yet.": "아직 그 주문을 시전할 마력이 부족합니다.",
+    "you don't have enough energy to cast that spell.": "그 주문을 시전할 마력이 부족합니다.",
+    "you are already bare handed.": "이미 맨손 상태입니다.",
+    "you are bare handed.": "현재 맨손 상태입니다.",
+    "your hands are empty.": "양손이 비어 있습니다.",
+    "you begin bashing monsters with your bare hands.": "맨손으로 몬스터를 공격하기 시작합니다.",
+    "your leg feels better.": "다리가 한결 나아졌습니다.",
+    "your right leg is in no shape for kicking.": "오른쪽 다리를 다쳐 발차기를 할 수 없습니다.",
+    "your left leg is in no shape for kicking.": "왼쪽 다리를 다쳐 발차기를 할 수 없습니다.",
+    "dumb move! you strain a muscle.": "무모한 행동이었습니다! 근육을 삐었습니다.",
+    "your clumsy kick does no damage.": "어설픈 발차기는 피해를 주지 못했습니다.",
+    "sorry, i don't know how to use that.": "죄송하지만 그것은 어떻게 쓰는지 알 수 없습니다.",
+    "you can't move diagonally into an intact doorway.": "온전한 문틀 안으로는 대각선으로 이동할 수 없습니다.",
+    "you can't move diagonally out of an intact doorway.": "온전한 문틀 밖으로는 대각선으로 이동할 수 없습니다.",
+    "you are already wielding that!": "이미 그 무기를 들고 있습니다!",
+    "you are not wearing that.": "그것은 착용하고 있지 않습니다.",
+    "you cannot drop something you are wearing.": "착용 중인 장비는 바로 버릴 수 없습니다.",
+    "you cannot throw something you are wearing.": "착용 중인 장비는 던질 수 없습니다.",
+    "you are not wearing an amulet.": "아뮬렛을 착용하고 있지 않습니다.",
+    "you are not wearing any rings.": "반지를 착용하고 있지 않습니다.",
+    "your lamp is now on.": "램프에 불을 켰습니다.",
+    "your lamp is now off.": "램프 불을 껐습니다.",
+    "you regain consciousness.": "의식을 되찾았습니다.",
+    "you can hear again.": "소리가 다시 들립니다.",
+    "done.": "완료되었습니다.",
+    "you're finally finished.": "마침내 작업을 마쳤습니다.",
+    "you're having a hard time getting all of it down.": "목으로 넘기기가 꽤 힘듭니다.",
+    "(it must have died too long ago to be safe to eat.)": "(죽은 지 너무 오래되어 먹기 위험한 상태였던 것 같습니다.)",
+    "you feel deathly sick.": "치명적인 병세가 온몸을 덮칩니다!",
+    "your sickness feels worse.": "병세가 더욱 악화되었습니다!",
+    "your sickness is severe.": "병세가 매우 심각합니다!",
+    "you are at death's door.": "죽음의 문턱에 다다랐습니다!",
+    "you die...": "당신은 쓰러져 숨졌습니다...",
+    "you see no objects here.": "이곳에 보이는 물건이 없습니다.",
+    "you don't find anything here to loot.": "이곳에는 열어볼 상자나 가방이 없습니다.",
+    "you know of no traps there.": "그곳에는 알려진 함정이 없습니다.",
+    "you aren't carrying anything to adjust.": "슬롯을 변경할 물건이 없습니다.",
+    "you are not on an altar.": "제단 위에 서 있지 않습니다.",
+    "a lit field surrounds you!": "주변이 환한 빛으로 밝혀졌습니다!",
+    "you sense the presence of monsters.": "주변 몬스터들의 기척이 느껴집니다.",
+    "you feel full of awe.": "경외감이 온몸을 감쌉니다.",
+    "you don't have a special ability in your normal form!": "현재 모습에서는 사용할 특수 능력이 없습니다!",
+    "you don't know how to turn undead!": "언데드 퇴치 능력을 알지 못합니다!",
+    "there is a doorway here.": "이곳에 문틀이 있습니다.",
+    "your movements are now unencumbered.": "짐이 가벼워져 자유롭게 움직일 수 있습니다.",
+    "your movements are only slowed slightly by your load.": "짐 때문에 움직임이 약간 느려졌습니다.",
+    "you rebalance your load. movement is difficult.": "짐의 균형을 다시 잡았지만 이동이 힘듭니다.",
+    "the stairs are solidly affixed.": "계단이 바닥에 단단히 고정되어 있습니다.",
+    "it won't come off the hinges.": "경첩에서 떨어지지 않습니다.",
+    "you have nothing to brace yourself against.": "몸을 지탱할 곳이 없습니다.",
+    "you have no ammunition readied.": "화살통에 준비된 탄약이 없습니다.",
+    "you have no secondary weapon readied.": "준비된 보조 무기가 없습니다.",
+    "you cannot wield gold.": "금화는 무기로 들 수 없습니다.",
+    "you can't jump very far.": "그렇게 멀리까지는 뛸 수 없습니다.",
+    "too far!": "너무 멉니다!",
+    "i see nobody there.": "그곳에는 아무도 보이지 않습니다.",
+    "you may wish for an object.": "원하는 물건을 소원으로 빌 수 있습니다.",
+    "you hear a muffled shatter.": "어디선가 둔탁하게 깨지는 소리가 들립니다.",
+    "you dishonorably attack the innocent!": "무고한 대상을 비겁하게 공격했습니다!",
+    "you begin to memorize the runes.": "마법서의 룬 문자를 외우기 시작합니다.",
+    "you flip a gold piece.": "금화 하나를 공중으로 튕겼습니다.",
+    "it comes up heads.": "앞면이 나왔습니다.",
+    "it comes up tails.": "뒷면이 나왔습니다.",
+    "your wallet is empty.": "지갑이 비어 있습니다.",
+    "the magical ink in this spellbook is fresh.": "이 마법서의 마법 잉크는 아주 선명합니다.",
+    "the magical ink in this spellbook is slightly faded.": "이 마법서의 마법 잉크가 살짝 바랬습니다.",
+    "the magical ink in this spellbook is faded.": "이 마법서의 마법 잉크가 많이 바랬습니다.",
+    "the magical ink in this spellbook is very faded.": "이 마법서의 마법 잉크가 거의 지워져 갑니다.",
+    "no creatures have been genocided.": "멸종된 종족이 없습니다.",
+    "there is no command available to repeat.": "반복 실행할 이전 명령이 없습니다.",
+    "suspend command not available.": "일시 중지 명령은 지원되지 않습니다.",
+    "core dumped.": "코어 덤프가 발생했습니다.",
+    "automatic description of features under cursor is on.": "커서 아래 지형 자동 설명이 켜졌습니다.",
+    "automatic description of features under cursor is off.": "커서 아래 지형 자동 설명이 꺼졌습니다.",
+    "automatic description is off.": "자동 설명이 꺼졌습니다.",
+    "showing known terrain and traps only...": "알려진 지형과 함정만 표시합니다...",
+    "where do you want to travel to?": "어디로 이동하시겠습니까?",
+    "where do you want to hit?": "어느 곳을 공격하시겠습니까?",
+    "move cursor to the desired destination:": "원하는 목적지로 커서를 이동하세요:",
+    "move cursor to a monster, object or location:": "몬스터, 아이템, 또는 위치로 커서를 이동하세요:",
+    "autopickup: on, for all objects.": "자동 줍기: 켜짐 (모든 아이템)",
+    "autopickup: off.": "자동 줍기: 꺼짐",
+    "ask about '&' or '?' to get more info.": "자세한 정보는 '?' 도움말을 참고하세요.",
     "ouch!": "아야!",
     "your armor is too heavy.": "갑옷이 너무 무겁습니다.",
     "the cool draught refreshes you.": "시원한 물 한 모금이 갈증을 달래줍니다.",
     "you finish eating.": "식사를 마쳤습니다.",
     "you stop eating.": "식사를 멈췄습니다.",
     "that food really hit the spot!": "든든하게 배를 채웠습니다!",
+    "this food really hits the spot!": "든든하게 배를 채웠습니다!",
+    "this tastes like slime mold juice.": "점균류 즙 같은 맛이 납니다.",
+    "there is a boulder here, but you cannot lift any more.": "이곳에 바위가 있지만 짐이 너무 많아 들 수 없습니다.",
+    "you must put it down to unlock.": "자물쇠를 열려면 먼저 바닥에 내려놓아야 합니다.",
+    "you don't find anything.": "아무것도 발견하지 못했습니다.",
+    "you cannot wear gloves over your weapon.": "무기를 든 채로는 장갑을 낄 수 없습니다.",
+    "your load is too heavy to balance yourself for a kick.": "짐이 너무 무거워 발차기 균형을 잡을 수 없습니다.",
+    "you are not using any tools.": "현재 사용 중인 도구가 없습니다.",
+    "there is a staircase up out of the dungeon here.": "이곳에 던전 밖으로 나가는 올라가는 계단이 있습니다.",
+    "blecch! rotten food!": "으악! 썩은 음식입니다!",
+    "ouch! you bump into a door.": "아야! 문에 부딪혔습니다.",
+    "you have nothing to ready for firing.": "화살통에 준비할 투사체가 없습니다.",
+    "pick a monster, object or location.": "몬스터, 아이템, 또는 위치를 선택하세요.",
+    "can be many things (unexplored area)": "알 수 없는 곳 (미탐험 구역)",
+    "you materialize in a different location!": "다른 위치로 순간이동했습니다!",
+    "you can't force anything when not wielding a weapon.": "무기를 들고 있지 않아 강제로 열 수 없습니다.",
+    "you feel fragile!": "몸이 연약해진 기분이 듭니다!",
+    "you haven't been watching your health.": "체력을 제대로 살피지 않았습니다.",
+    "you are already wearing that!": "이미 착용 중인 장비입니다!",
+    "automatic description is on.": "자동 설명이 켜졌습니다.",
+    "you detect an unseen monster!": "보이지 않는 몬스터의 기척을 감지했습니다!",
+    "you cannot wield that!": "그것은 무기로 들 수 없습니다!",
+    "you choke over your food.": "음식이 목에 걸려 숨이 막힙니다!",
+    "you aren't carrying anything.": "소지한 물건이 없습니다.",
+    "you hear something shatter!": "어디선가 무언가 깨지는 소리가 들립니다!",
+    "that spellbook is not blank!": "그 마법서는 빈 책이 아닙니다!",
+    "you hear the rumble of distant thunder...": "멀리서 천둥이 울리는 듯한 소리가 들립니다...",
+    "your muscles won't obey you.": "근육이 말을 듣지 않습니다.",
+    "persistent inventory display is empty.": "소지품이 비어 있습니다.",
+    "use #optionsfull to set any option instead.": "옵션 변경은 설정 메뉴를 이용해 주세요.",
+    "you read:": "읽은 내용:",
+    "medusa's gaze is reflected by your shield.": "메두사의 시선이 방패에 반사되었습니다!",
+    "a snake was hidden under a statue of medusa!": "메두사 석상 아래에 뱀이 숨어 있었습니다!",
     "thank you!": "감사합니다!",
     "never mind.": "취소했습니다.",
     "unknown command.": "알 수 없는 명령입니다.",
@@ -2377,6 +2626,221 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
 
   let m: RegExpMatchArray | null;
 
+  // Replay & HUD synthetic captions ("Entered Dlvl:15", "Critical HP (34/156)!", "Clutch recovery (20 → 136 HP)!")
+  if ((m = s.match(/^Entered (.+)$/i))) {
+    return `${translateLevelDescKo(m[1])} 입장`;
+  }
+  if ((m = s.match(/^Critical HP \((\d+)\/(\d+)\)!$/i))) {
+    return `치명적 체력 위험 (${m[1]}/${m[2]})!`;
+  }
+  if ((m = s.match(/^Clutch recovery \((\d+)\s*→\s*(\d+) HP\)!$/i))) {
+    return `극적인 체력 회복 (${m[1]} → ${m[2]} HP)!`;
+  }
+  // Farlook & travel-target status lines ("unexplored area (no travel path)", "(northwest): corridor.")
+  if ((m = s.match(/^(.+?)\s*\((no travel path|invalid target)\)$/i))) {
+    const suffix = m[2].toLowerCase() === "no travel path" ? "이동 경로 없음" : "잘못된 대상";
+    return `${translateTerrainNameKo(translateItemNameKo(m[1]))} (${suffix})`;
+  }
+  if ((m = s.match(/^\(([^)]+)\):\s*(.+?)\.?$/))) {
+    const dirKo = m[1]
+      .replace(/northwest/gi, "북서")
+      .replace(/northeast/gi, "북동")
+      .replace(/southwest/gi, "남서")
+      .replace(/southeast/gi, "남동")
+      .replace(/north/gi, "북")
+      .replace(/south/gi, "남")
+      .replace(/east/gi, "동")
+      .replace(/west/gi, "서");
+    const rawDesc = m[2].trim();
+    const terrKo = translateTerrainNameKo(rawDesc);
+    const monKo = terrKo !== rawDesc ? terrKo : translateMonsterNameKo(rawDesc);
+    const finalKo = monKo !== rawDesc ? monKo : translateItemNameKo(rawDesc);
+    return `(${dirKo}): ${finalKo}`;
+  }
+  if (TERRAIN_KO[low]) {
+    return TERRAIN_KO[low];
+  }
+
+  // Generic "You don't have anything (else) to X." & "That is a silly thing to X."
+  if ((m = s.match(/^You don't have anything to dip (.+?) into\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 담글 곳이 없습니다.`;
+  }
+  if ((m = s.match(/^You don't have anything( else)? to (.+?)\.$/i))) {
+    const verbMap: Record<string, string> = {
+      eat: "먹을",
+      drink: "마실",
+      read: "읽을",
+      zap: "발사할",
+      wear: "입을",
+      "put on": "착용할",
+      wield: "장착할",
+      "use or apply": "사용할",
+      throw: "던질",
+      drop: "버릴",
+      rub: "문지를",
+      dip: "담글",
+      invoke: "발동할",
+      fire: "발사할",
+      ready: "준비할",
+      sacrifice: "제물로 바칠",
+      charge: "충전할",
+      identify: "감정할",
+    };
+    const vKo = verbMap[m[2].toLowerCase()] || m[2];
+    return `${m[1] ? "더 이상 " : ""}${vKo} 물건이 없습니다.`;
+  }
+  if ((m = s.match(/^That is a silly thing to (.+?)\.$/i))) {
+    const verbMap: Record<string, string> = {
+      read: "읽기",
+      drink: "마시기",
+      eat: "먹기",
+      wear: "입기",
+      "put on": "착용하기",
+      zap: "발사하기",
+      invoke: "발동하기",
+      wield: "장착하기",
+      rub: "문지르기",
+      "write on": "글씨 쓰기",
+    };
+    const vKo = verbMap[m[1].toLowerCase()] || m[1];
+    return `그것은 ${vKo}에 알맞지 않습니다.`;
+  }
+
+  // Spellbook study & learning
+  if ((m = s.match(/^You know "([^"]+)" quite well already\.$/i))) {
+    const spKo = ITEM_BASE_KO[`spellbook of ${m[1].toLowerCase()}`]?.replace(/의 마법서$/, "") || m[1];
+    return `"${spKo}" 주문은 이미 충분히 잘 알고 있습니다.`;
+  }
+  if ((m = s.match(/^You learn the "([^"]+)" spell\.$/i))) {
+    const spKo = ITEM_BASE_KO[`spellbook of ${m[1].toLowerCase()}`]?.replace(/의 마법서$/, "") || m[1];
+    return `"${spKo}" 주문을 익혔습니다!`;
+  }
+  if ((m = s.match(/^You flip through the pages of (?:the |a |an )?(.+?)\.$/i))) {
+    return `${translateItemNameKo(m[1])}의 페이지를 넘겨 봅니다.`;
+  }
+  if ((m = s.match(/^You aren't wielding (?:a|an) (.+?),\s+so you throw your (.+?) by hand\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 들고 있지 않아 ${withJosa(translateItemNameKo(m[2]), "을/를")} 손으로 던졌습니다.`;
+  }
+  if ((m = s.match(/^You stop eating (?:the |a |an )?(.+?)\.$/i))) {
+    return `${translateItemNameKo(m[1])} 먹기를 멈췄습니다.`;
+  }
+  if ((m = s.match(/^Your (.+?) remains readied\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 화살통에 그대로 준비되어 있습니다.`;
+  }
+  if ((m = s.match(/^Unknown direction:\s*'([^']+)'(?:\s*\(([^)]+)\))?\.?$/i))) {
+    return m[2] && /aborted/i.test(m[2])
+      ? `잘못된 방향 입력 '${m[1]}' (취소됨)`
+      : `잘못된 방향 입력: '${m[1]}'`;
+  }
+  if ((m = s.match(/^Can't find dungeon feature '([^']+)'\.$/i))) {
+    return `이 층에서 '${m[1]}' 지형을 찾을 수 없습니다.`;
+  }
+
+  // Rays, bolts, teleports, boss movement, and monster misc actions
+  if ((m = s.match(/^The (death ray|bolt of lightning|bolt of fire|bolt of cold|sleep ray|magic missile)\s+(hits you|whizzes by you|bounces)!$/i))) {
+    const rayMap: Record<string, string> = {
+      "death ray": "죽음의 광선",
+      "bolt of lightning": "번개 광선",
+      "bolt of fire": "화염 광선",
+      "bolt of cold": "냉기 광선",
+      "sleep ray": "수면 광선",
+      "magic missile": "마법 화살",
+    };
+    const rKo = rayMap[m[1].toLowerCase()] || m[1];
+    const act =
+      m[2].toLowerCase() === "hits you"
+        ? "당신을 명중했습니다!"
+        : m[2].toLowerCase() === "bounces"
+          ? "벽에 반사되어 튕겨 나갑니다!"
+          : "당신 곁을 아슬아슬하게 스쳐 지나갔습니다!";
+    return `${withJosa(rKo, "이/가")} ${act}`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+is killed by (?:the |a |an )?(.+?)!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${translateItemNameKo(m[2])}에 맞아 쓰러졌습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+vanishes and reappears (farther away|close by|next to you)\.?$/i))) {
+    const where =
+      m[2].toLowerCase() === "farther away"
+        ? "멀리"
+        : m[2].toLowerCase() === "next to you"
+          ? "바로 옆에"
+          : "가까이에";
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 사라졌다가 ${where} 다시 나타났습니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+vanishes!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 순간이동해 사라졌습니다!`;
+  }
+  if ((m = s.match(/^Reached Experience Level (\d+)!$/i))) {
+    return `경험치 레벨 ${m[1]} 달성!`;
+  }
+  if ((m = s.match(/^Unavailable command '([^']+)'\.$/i))) {
+    return `'${m[1]}' 명령은 사용할 수 없습니다.`;
+  }
+  if ((m = s.match(/^Your (.+?) (?:is|are) welded to your hand!$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 저주에 걸려 손에 들러붙었습니다!`;
+  }
+  if ((m = s.match(/^You don't have the strength to break your (.+?)!$/i))) {
+    return `힘이 부족해 ${withJosa(translateItemNameKo(m[1]), "을/를")} 부러뜨릴 수 없습니다!`;
+  }
+  if ((m = s.match(/^You cannot escape from (?:the |a |an )?(.+?)!$/i))) {
+    return `${translateMonsterNameKo(m[1])}에게서 빠져나올 수 없습니다!`;
+  }
+  if ((m = s.match(/^You pull free from (?:the |a |an )?(.+?)\.$/i))) {
+    return `${translateMonsterNameKo(m[1])}에게서 빠져나왔습니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+turns to dust\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 가루가 되어 사라졌습니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+is turned to stone!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 돌로 굳어 석화되었습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+doesn't seem to move!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "은/는")} 꼼짝도 하지 않습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+is destroyed!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 파괴되었습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+resists!$/i))) {
+    return `${withJosa(translateItemNameKo(translateMonsterNameKo(m[1])), "이/가")} 저항했습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+drinks (.+?)!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${withJosa(translateItemNameKo(m[2]), "을/를")} 마셨습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+seems more experienced\.$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 더 강해진 듯 보입니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+throws (.+?)!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${withJosa(translateItemNameKo(m[2]), "을/를")} 던졌습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+wields (.+?)!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${withJosa(translateItemNameKo(m[2]), "을/를")} 무기로 들었습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+(?:suddenly\s+)?appears (close by|next to you)!$/i))) {
+    const adv = /suddenly/i.test(s) ? "갑자기 " : "";
+    const where = m[2].toLowerCase() === "next to you" ? "바로 옆에" : "가까이에";
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${adv}${where} 나타났습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+(?:swings|thrusts|slashes|stabs|strikes|bashes|clubs|whips|hacks) (?:his|her|its) (.+?)(?:\s+at (?:the |a |an |your )?(.+?))?[!.]$/i))) {
+    const subj = translateMonsterNameKo(m[1]);
+    const wep = translateItemNameKo(m[2]);
+    if (m[3]) {
+      return `${withJosa(subj, "이/가")} ${translateMonsterNameKo(m[3])}에게 ${withJosa(wep, "을/를")} 휘둘렀습니다.`;
+    }
+    return `${withJosa(subj, "이/가")} ${withJosa(wep, "을/를")} 휘둘렀습니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+yelps!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 낑낑거리며 비명을 지릅니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+jumps,\s+nimbly evading your kick\.$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 날렵하게 뛰어올라 발차기를 피했습니다.`;
+  }
+  if ((m = s.match(/^Welcome to ([^']+)'s treasure zoo!$/i))) {
+    return `${m[1]}의 보물 동물원에 오신 것을 환영합니다!`;
+  }
+  if ((m = s.match(/^(.+?) needs food,\s*badly!$/i))) {
+    return "식량이 절실히 필요합니다!";
+  }
+
   // Context-bubble subtitles ("Hostile · Distance 3", "Distance 2", etc.)
   if ((m = s.match(/^Distance (\d+)$/i))) {
     return `거리 ${m[1]}칸`;
@@ -2394,13 +2858,13 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
 
   // Welcome / restore banner
-  if ((m = s.match(/^(?:Velkommen|Welcome|Aloha|Greetings|Hello)\s+([^,!]+),?\s+welcome back to NetHack!?$/i))) {
+  if ((m = s.match(/^(?:Velkommen|Welcome|Aloha|Greetings|Hello|Salutations|Konnichi wa|Hail|Shalom)\s+([^,!]+),?\s+welcome back to NetHack!?$/i))) {
     return `${m[1]}님, 다시 돌아오신 것을 환영합니다!`;
   }
-  if ((m = s.match(/^(?:Velkommen|Welcome|Aloha|Greetings|Hello)\s+([^,!]+),\s+the\s+[^,]+,\s+welcome back to NetHack!?$/i))) {
+  if ((m = s.match(/^(?:Velkommen|Welcome|Aloha|Greetings|Hello|Salutations|Konnichi wa|Hail|Shalom)\s+([^,!]+),\s+the\s+[^,]+,\s+welcome back to NetHack!?$/i))) {
     return `${m[1]}님, 다시 돌아오신 것을 환영합니다!`;
   }
-  if ((m = s.match(/^(?:Velkommen|Welcome|Aloha|Greetings|Hello)\s+([^,!]+),?\s+welcome to NetHack!\s+You are a (.+)\.$/i))) {
+  if ((m = s.match(/^(?:Velkommen|Welcome|Aloha|Greetings|Hello|Salutations|Konnichi wa|Hail|Shalom)\s+([^,!]+),?\s+welcome to NetHack!\s+You are a (.+)\.$/i))) {
     return `${m[1]}님, NetHack의 세계에 오신 것을 환영합니다!`;
   }
 
@@ -2463,6 +2927,21 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   if ((m = s.match(/^You strike (?:the |a |an )?(.+?)!$/i))) {
     return `${withJosa(translateMonsterNameKo(m[1]), "을/를")} 강타했습니다!`;
   }
+  if ((m = s.match(/^You bash (?:the |a |an )?(.+?)[!.]$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "을/를")} 강하게 내리쳤습니다!`;
+  }
+  if ((m = s.match(/^You now wield (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 무기로 장착했습니다.`;
+  }
+  if ((m = s.match(/^You begin bashing monsters with your (.+?)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "으로/로")} 몬스터를 내리치기 시작합니다.`;
+  }
+  if ((m = s.match(/^You shoot (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 발사했습니다.`;
+  }
+  if ((m = s.match(/^You are hit by (.+?)[!.]$/i))) {
+    return `${translateItemNameKo(m[1])}에 맞았습니다!`;
+  }
 
   // Combat: monster-vs-monster (pets & conflict) — must run before monster-vs-you catch-all!
   if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+(kills|destroys)\s+(?:the |a |an |your )?(.+?)([!.])$/i)) && !/^(?:you|again|you again)$/i.test(m[3])) {
@@ -2470,13 +2949,19 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     const verb = m[2].toLowerCase() === "destroys" ? "파괴했습니다" : "처치했습니다";
     return `${withJosa(subj, "이/가")} ${withJosa(translateMonsterNameKo(m[3]), "을/를")} ${verb}${m[4]}`;
   }
-  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+(just misses|barely misses|misses)\s+(?:the |a |an |your )?(.+?)[!.]$/i)) && !/^(?:you|again|you again)$/i.test(m[3])) {
-    const subj = /^your\s/i.test(s) ? `동료 ${translateMonsterNameKo(m[1])}` : translateMonsterNameKo(m[1]);
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+(just misses|barely misses|misses|miss)\s+(?:the |a |an |your )?(.+?)[!.]$/i)) && !/^(?:you|again|you again)$/i.test(m[3])) {
+    const rawSubj = m[1];
+    const monSubj = translateMonsterNameKo(rawSubj);
+    const subjKo = monSubj !== rawSubj.replace(/^(?:the|a|an|your)\s+/i, "") ? monSubj : translateItemNameKo(rawSubj);
+    const subj = /^your\s/i.test(s) ? `동료 ${subjKo}` : subjKo;
     const adv = /just|barely/i.test(m[2]) ? "아슬아슬하게 " : "";
     return `${withJosa(subj, "이/가")} ${translateMonsterNameKo(m[3])} 공격에 ${adv}빗나갔습니다.`;
   }
   if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+(hits|bites|claws|stings|kicks|butts|touches|burns|freezes)\s+(?:the |a |an |your )?(.+?)([!.])$/i)) && !/^(?:you|again|you again)$/i.test(m[3])) {
-    const subj = /^your\s/i.test(s) ? `동료 ${translateMonsterNameKo(m[1])}` : translateMonsterNameKo(m[1]);
+    const rawSubj = m[1];
+    const monSubj = translateMonsterNameKo(rawSubj);
+    const subjKo = monSubj !== rawSubj.replace(/^(?:the|a|an|your)\s+/i, "") ? monSubj : translateItemNameKo(rawSubj);
+    const subj = /^your\s/i.test(s) ? `동료 ${subjKo}` : subjKo;
     const verbMap: Record<string, string> = {
       hits: "가격했습니다",
       bites: "물었습니다",
@@ -2535,7 +3020,7 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   if ((m = s.match(/^(?:The |A |An )?(.+?)\s+flees in terror!$/i))) {
     return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 공포에 질려 도망칩니다!`;
   }
-  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+turns to flee!$/i))) {
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+turns to flee[!.]$/i))) {
     return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 도망치려 합니다!`;
   }
 
@@ -2829,7 +3314,7 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
 
   // Pet & monster action messages
-  if ((m = s.match(/^(Your |The |A |An )?(.+?)\s+(?:barks|yips|mews|whines|purrs|hisses|growls|snarls|howls|squeaks|roars)!?\.?$/i))) {
+  if ((m = s.match(/^(Your |The |A |An )?(.+?)\s+(?:barks|yips|mews|whines|purrs|hisses|growls|snarls|howls|squeaks|roars|yowls)!?\.?$/i))) {
     const prefix = m[1] && /^your/i.test(m[1]) ? "동료 " : "";
     return `${prefix}${withJosa(translateMonsterNameKo(m[2]), "이/가")} 울음소리를 냅니다.`;
   }
@@ -2925,7 +3410,11 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     return "바위를 밀어 보았지만 꿈쩍도 하지 않습니다.";
   }
   if ((m = s.match(/^You kick (?:the |a |an )?(.+?)\.$/i))) {
-    return `${withJosa(translateMonsterNameKo(translateTerrainNameKo(m[1])), "을/를")} 발로 찼습니다.`;
+    const raw = m[1];
+    const terr = translateTerrainNameKo(raw);
+    const mon = terr !== raw ? terr : translateMonsterNameKo(raw);
+    const finalTarget = mon !== raw ? mon : translateItemNameKo(raw);
+    return `${withJosa(finalTarget, "을/를")} 발로 찼습니다.`;
   }
   // Enchanting, charging, erosion-proofing, glowing & vibrating items (read.c / wield.c)
   const glowColorKo = (rawColor: string): string => {
@@ -2969,9 +3458,9 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   if ((m = s.match(/^Your (.+?)\s+evaporates?\.$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "이/가")} 증발해 사라졌습니다!`;
   }
-  if ((m = s.match(/^Your (.+?)\s+(violently\s+|feebly\s+|faintly\s+)?glows?(?:\s+([a-z ]+?))?\s+for a (moment|while)\.$/i))) {
+  if ((m = s.match(/^Your (.+?)\s+(violently\s+|feebly\s+|faintly\s+)?glows?\s+(feebly\s+|faintly\s+)?(?:([a-z ]+?)\s+)?for a (moment|while)\.$/i))) {
     const item = translateItemNameKo(m[1]);
-    const advRaw = (m[2] || "").trim().toLowerCase();
+    const advRaw = (m[2] || m[3] || "").trim().toLowerCase();
     const adv =
       advRaw === "violently"
         ? "격렬하게 "
@@ -2980,8 +3469,8 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
           : advRaw === "faintly"
             ? "은은하게 "
             : "";
-    const dur = m[4].toLowerCase() === "while" ? "한동안" : "잠시";
-    return `${withJosa(item, "이/가")} ${dur} ${adv}${glowLightKo(m[3])} 발했습니다.`;
+    const dur = m[5].toLowerCase() === "while" ? "한동안" : "잠시";
+    return `${withJosa(item, "이/가")} ${dur} ${adv}${glowLightKo(m[4])} 발했습니다.`;
   }
   if ((m = s.match(/^Your (.+?)\s+glows?\s+with an?\s+([a-z ]+?)\s+aura\.$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "이/가")} ${glowColorKo(m[2])} 오라를 발했습니다.`;
