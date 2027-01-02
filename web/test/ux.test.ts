@@ -5229,6 +5229,18 @@ assert.ok(
     translateEngineMessageKo("A gush of water hits your right arm!"),
     "물줄기가 당신의 오른팔에 쏟아졌습니다!"
   );
+  assert.equal(
+    translateEngineMessageKo("You are caught in a bear trap."),
+    "곰 덫에 발이 잡혀 있습니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("You finally wriggle free."),
+    "마침내 몸을 비틀어 빠져나왔습니다!"
+  );
+  assert.equal(
+    translateEngineMessageKo("You crawl to the edge of the pit."),
+    "구덩이 가장자리로 기어 올라왔습니다."
+  );
   // Regression test: Auto-Explore must abort when blind and never oscillate between two visited frontiers
   assert.equal(
     getPathAbortReason({

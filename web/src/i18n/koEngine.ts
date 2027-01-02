@@ -2069,6 +2069,21 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "you fall into a pit!": "구덩이에 빠졌습니다!",
     "you climb out of the pit.": "구덩이에서 기어 나왔습니다.",
     "you are caught in a bear trap!": "곰 덫에 발이 잡혔습니다!",
+    "you are caught in a bear trap.": "곰 덫에 발이 잡혀 있습니다.",
+    "you are stuck to the web.": "거미줄에 붙잡혀 있습니다.",
+    "you are stuck in the lava.": "용암에 빠져 갇혀 있습니다.",
+    "you are still in a pit.": "아직 구덩이 안에 있습니다.",
+    "you've fallen, and you can't get up.": "구덩이에 빠져 일어날 수 없습니다.",
+    "you are chained to the buried ball.": "땅에 묻힌 쇠구슬에 묶여 있습니다.",
+    "you finally wriggle free.": "마침내 몸을 비틀어 빠져나왔습니다!",
+    "you finally wrench the ball free.": "마침내 쇠구슬을 뽑아내어 빠져나왔습니다!",
+    "you disentangle yourself.": "거미줄을 풀어내고 빠져나왔습니다.",
+    "sting cuts through the web!": "스팅이 거미줄을 단번에 베어 냈습니다!",
+    "you crawl to the edge of the pit.": "구덩이 가장자리로 기어 올라왔습니다.",
+    "you ride to the edge of the pit.": "탈것을 타고 구덩이 가장자리로 올라왔습니다.",
+    "you climb from the pit.": "구덩이에서 올라왔습니다.",
+    "you pull yourself to the edge of the lava.": "용암 가장자리로 기어 나왔습니다.",
+    "you move within the chain's reach.": "쇠사슬이 닿는 범위 안에서 움직였습니다.",
     "you free yourself from the bear trap.": "곰 덫에서 빠져나왔습니다.",
     "you are stuck in a web!": "거미줄에 걸렸습니다!",
     "you break free of the web.": "거미줄을 뚫고 빠져나왔습니다.",
@@ -3038,6 +3053,12 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^A gush of water hits (?:the |a |an |your )?(.+?)!$/i))) {
     return `물줄기가 ${translateMonsterNameKo(m[1])}에게 쏟아졌습니다!`;
+  }
+  if (/^You are stuck in the .+\.$/i.test(s)) {
+    return "바닥에 단단히 끼어 갇혀 있습니다.";
+  }
+  if (/^You (?:crawl|ride|climb|fly|float|struggle against the air currents and float) (?:to the edge of|from) the (?:spiked )?pit\.$/i.test(s)) {
+    return "구덩이에서 빠져나왔습니다.";
   }
   if ((m = s.match(/^Standing on (.+)$/i))) {
     return `${translateTerrainNameKo(m[1])} 위에 서 있음`;
