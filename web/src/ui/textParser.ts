@@ -676,16 +676,35 @@ export function isEndgameDisclosurePrompt(question: string): boolean {
 }
 
 /**
+ * Extract the official numeric score from NetHack's top-ten score table message when present.
+ */
+export function extractFinalScore(messages: ReadonlyArray<string>): number | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const t = messages[i].trim();
+    const m = t.match(/^\d+\s+(\d+)\s+\S+-[A-Za-z]{3}-[A-Za-z]{3}-/);
+    if (m) {
+      const score = parseInt(m[1], 10);
+      if (Number.isFinite(score) && score >= 0) return score;
+    }
+  }
+  return null;
+}
+
+/**
  * Extract the best human-readable cause-of-death summary from recent NetHack messages.
  */
 export function extractDeathCause(messages: ReadonlyArray<string>, exitBanner = ""): string {
   if (exitBanner.trim()) return exitBanner.trim();
-  const isBoilerplate = (m: string): boolean =>
-    /^(velkommen|welcome to nethack|since you were in (wizard|explore) mode|the score list will not be checked|be seeing you|goodbye|farwell|farewell|you may wish to|press space|continue)/i.test(
-      m.trim()
+  const isBoilerplate = (m: string): boolean => {
+    const t = m.trim();
+    return (
+      /^(velkommen|welcome to nethack|since you were in (wizard|explore) mode|the score list will not be checked|be seeing you|goodbye|farwell|farewell|you may wish to|press space|continue|you made the top ten list|no\s+points\s+name\b)/i.test(
+        t
+      ) || /^\d+\s+\d+\s+\S+-[A-Za-z]{3}-[A-Za-z]{3}-/.test(t)
     );
+  };
   const recent = messages
-    .slice(-14)
+    .slice(-18)
     .map((m) => m.trim())
     .filter((m) => m.length > 0 && !isBoilerplate(m));
   const fatal = [...recent]

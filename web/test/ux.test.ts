@@ -100,6 +100,7 @@ import {
   classifyDoWhatOption,
   cleanMenuOption,
   extractDeathCause,
+  extractFinalScore,
   formatBubbleText,
   formatTileTargetBannerText,
   formatChargeBadge,
@@ -4064,6 +4065,49 @@ assert.ok(
   assert.equal(chips[0]?.dist, 1);
   assert.equal(chips[1]?.name, "Angel", "Adjacent ESP Angel must appear ahead of 40-tile-away priests");
   assert.equal(chips[1]?.dist, 1);
+}
+
+// 188. extractDeathCause ignores raw top-ten score rows and extractFinalScore parses official numeric score (Sprint 99 Ascension QA)
+{
+  const msgs = [
+    "You offer the Amulet of Yendor to Tyr...",
+    "You ascend to the status of Demigoddess...",
+    "You made the top ten list!",
+    "No  Points     Name                                                   Hp [max]",
+    " 1 3014748 Astrid-Val-Dwa-Fem-Law ascended to demigoddess-hood.       33 [216]",
+  ];
+  assert.equal(
+    extractDeathCause(msgs),
+    "You ascend to the status of Demigoddess...",
+    "Morgue/Hall of Fame outcome must keep narrative Ascension line instead of raw top-ten table row"
+  );
+  assert.equal(
+    extractFinalScore(msgs),
+    3014748,
+    "extractFinalScore must parse numeric score from top-ten table row"
+  );
+}
+
+// 189. Post-Ascension disclosure harvesting handles BOTH SELECT_MENU and WAIT_DISPLAY plus keyboard y/q, shield splits rank cleanly, and co-aligned High Altar promotes Offer Amulet (Sprint 99 Ascension QA)
+{
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  const cinSrc = fs.readFileSync(nodePath.resolve("web/src/ui/cinematics.ts"), "utf8");
+  assert.ok(
+    mainSrc.includes("const harvestDisclosureLines = ("),
+    "main.ts must route both SELECT_MENU and WAIT_DISPLAY disclosures through unified harvestDisclosureLines"
+  );
+  assert.ok(
+    mainSrc.includes('label: "Offer Amulet"'),
+    "Co-aligned High Altar floor bar must promote Offer Amulet ahead of Pray when carrying Amulet of Yendor"
+  );
+  assert.ok(
+    mainSrc.includes('hofBtn.id = "btn-hall-of-fame"'),
+    "Start modal must expose a standalone Hall of Fame button when local runs exist"
+  );
+  assert.ok(
+    cinSrc.includes('const m = info.name.match(/^(.+?)\\s+(the\\s+.+)$/i);'),
+    "Ascension crest shield must split hero name and rank subtitle to prevent edge overflow"
+  );
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

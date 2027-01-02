@@ -1,4 +1,5 @@
 import {
+  ALTAR_FLAG,
   BL_COND_NAMES,
   BL_FIELD,
   CAPACITY_STATES,
@@ -11,6 +12,7 @@ import {
   WEB_REQ,
   WEB_TILE_NONE,
   type InputRequest,
+  type MenuItemEvent,
 } from "./engine/protocol";
 import {
   MAP_COLS,
@@ -118,6 +120,7 @@ import {
   formatTileDisplayName,
   formatTileTargetBannerText,
   extractDeathCause,
+  extractFinalScore,
   formatLogLine,
   isAttributesWindow,
   isAutoFloorListWindow,
@@ -1128,13 +1131,77 @@ function handlePromptState(req: InputRequest | null): void {
     return;
   }
 
+  // Auto-arm post-game disclosure capture whenever NetHack asks any endgame disclosure question,
+  // regardless of whether the player clicks buttons or uses keyboard y/n/q.
+  if (req.reqType === WEB_REQ.YN && isEndgameDisclosurePrompt(req.str0 || "")) {
+    awaitingPossessionCapture = true;
+  }
+
   // Harvest NetHack's post-death/post-run disclosures (identified possessions, containers,
-  // final attributes/intrinsics, vanquished creatures, genocided species, and conducts)!
+  // final attributes/intrinsics, vanquished creatures, genocided species, and conducts).
+  // NetHack 5.0.1 delivers these via BOTH SELECT_MENU (PICK_NONE) and WAIT_DISPLAY windows!
+  const harvestDisclosureLines = (
+    rawLines: ReadonlyArray<string>,
+    menuItems?: ReadonlyArray<MenuItemEvent>
+  ): void => {
+    const nonEmpty = rawLines.map((l) => l.trim()).filter(Boolean);
+    if (nonEmpty.length === 0) return;
+    const first = nonEmpty[0];
+    if (/^Contents of .+:$/i.test(first)) {
+      const cTitle = first.replace(/:$/, "");
+      if (!session.finalIdentifiedContainers.some((c) => c.title === cTitle)) {
+        session.finalIdentifiedContainers.push({
+          title: cTitle,
+          items: nonEmpty.slice(1),
+        });
+      }
+      return;
+    }
+    if (
+      /^Vanquished creatures:?$/i.test(first) ||
+      nonEmpty.some((l) => /\bcreatures?\s+vanquished\.?$/i.test(l))
+    ) {
+      session.finalVanquishedLines = [...rawLines];
+      return;
+    }
+    if (
+      /^(?:Genocided|Extinct) species:?$/i.test(first) ||
+      nonEmpty.some((l) => /^\d+\s+species\s+(?:genocided|extinct)\.?$/i.test(l))
+    ) {
+      session.finalGenocidedLines = [...rawLines];
+      return;
+    }
+    if (/^Voluntary challenges:?$/i.test(first) || isConductsWindow(rawLines)) {
+      session.finalConductLines = [...rawLines];
+      return;
+    }
+    if (/^(?:Final |Base )?Attributes:?$/i.test(first) || isAttributesWindow(rawLines)) {
+      session.finalAttributesLines = [...rawLines];
+      return;
+    }
+    if (
+      menuItems &&
+      menuItems.length > 0 &&
+      session.finalIdentifiedItems.length === 0 &&
+      !/^Dungeon Overview/i.test(first) &&
+      menuItems.some(
+        (it) =>
+          it.text.trim().length > 0 &&
+          (it.accel > 0 || /^[a-zA-Z$]\s*-\s*/.test(it.text.trim()) || /\b(?:Weapons|Armor|Tools|Potions|Scrolls|Wands|Rings|Amulets|Comestibles|Coins)\b/i.test(it.text))
+      )
+    ) {
+      session.finalIdentifiedItems = menuItems.filter((it) => it.text.trim().length > 0);
+    }
+  };
+
   if (awaitingPossessionCapture) {
     if (req.reqType === WEB_REQ.SELECT_MENU) {
       const menu = session.menus.get(req.arg0);
-      if (menu && menu.items.length > 0 && session.finalIdentifiedItems.length === 0) {
-        session.finalIdentifiedItems = menu.items.filter((it) => it.text.trim().length > 0);
+      if (menu && menu.items.length > 0) {
+        harvestDisclosureLines(
+          menu.items.map((it) => it.text),
+          menu.items
+        );
       }
       if (collectingIdentifiedMorgue) {
         session.sendMenuSelection([]);
@@ -1143,22 +1210,7 @@ function handlePromptState(req: InputRequest | null): void {
     } else if (req.reqType === WEB_REQ.WAIT_DISPLAY) {
       const tw = session.textWindows.get(req.arg0);
       if (tw && tw.lines.length > 0) {
-        const first = tw.lines[0].trim();
-        const nonEmpty = tw.lines.map((l) => l.trim()).filter(Boolean);
-        if (/^Contents of .+:$/i.test(first)) {
-          session.finalIdentifiedContainers.push({
-            title: first.replace(/:$/, ""),
-            items: nonEmpty.slice(1),
-          });
-        } else if (/^Vanquished creatures:?$/i.test(first) || nonEmpty.some((l) => /creatures? vanquished/i.test(l))) {
-          session.finalVanquishedLines = [...tw.lines];
-        } else if (/^(?:Genocided|Extinct) species:?$/i.test(first)) {
-          session.finalGenocidedLines = [...tw.lines];
-        } else if (/^Voluntary challenges:?$/i.test(first) || isConductsWindow(tw.lines)) {
-          session.finalConductLines = [...tw.lines];
-        } else if (/^(?:Final |Base )?Attributes:?$/i.test(first) || isAttributesWindow(tw.lines)) {
-          session.finalAttributesLines = [...tw.lines];
-        }
+        harvestDisclosureLines(tw.lines);
         if (collectingIdentifiedMorgue) {
           session.sendKey(" ");
           return;
@@ -2507,10 +2559,17 @@ function renderFloorContextBar(): void {
     prioritizeFeatureFirst = true;
     featureLabel = describeAltar(tflags);
     const crossAligned = isCrossAlignedAltar(tflags, session.getStatusStr(BL_FIELD.ALIGN, ""));
+    const isHighAltar = (tflags & ALTAR_FLAG.SANCTUM) !== 0;
+    const hasAmuletOfYendor = invItems.some((it) => /\bamulet of yendor\b/i.test(it.text));
     const hasCarriedCorpse = invItems.some((it) => /\bcorpse\b/i.test(it.text));
-    // 3. Altar Sacrifice Priority: promote Offer Corpse ahead of Pray when a corpse lies on the altar,
-    //    is carried in inventory, or whenever standing on a cross-aligned altar.
-    if (containerInfo.hasCorpse || hasCarriedCorpse) {
+    // 3. Altar Sacrifice Priority: on a co-aligned High Altar carrying the Amulet of Yendor,
+    //    promote Offer Amulet as the primary action; otherwise promote Offer Corpse or cross-aligned Offer.
+    if (isHighAltar && !crossAligned && hasAmuletOfYendor) {
+      featureButtons.push(
+        { label: "Offer Amulet", primary: true, act: { id: "aoffer_amulet", label: "Offer Amulet", icon: "O", kind: "extcmd", extcmd: "offer" } },
+        { label: "Pray", act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } }
+      );
+    } else if (containerInfo.hasCorpse || hasCarriedCorpse) {
       featureButtons.push(
         {
           label: "Offer Corpse",
@@ -3759,6 +3818,13 @@ function renderNativeInfoSheet(
     const list = document.createElement("div");
     list.className = "stat-trait-list";
     for (const c of conducts) {
+      if (/^[A-Za-z][A-Za-z\s]{2,32}:$/.test(c)) {
+        const subHdr = document.createElement("div");
+        subHdr.className = "morgue-section-hdr";
+        subHdr.textContent = c.replace(/:$/, "");
+        list.appendChild(subHdr);
+        continue;
+      }
       const row = document.createElement("div");
       row.className = "conduct-row";
       const badge = document.createElement("span");
@@ -5024,22 +5090,31 @@ interface HallOfFameEntry {
   turns: number;
   gold: number;
   xp: number;
+  score?: number;
   cause: string;
   date: string;
 }
 
 const HOF_KEY = "nethack_web_hall_of_fame_v1";
 
-function recordHallOfFame(entry: HallOfFameEntry): HallOfFameEntry[] {
-  let list: HallOfFameEntry[] = [];
+function loadHallOfFame(): HallOfFameEntry[] {
   try {
     const raw = localStorage.getItem(HOF_KEY);
-    if (raw) list = JSON.parse(raw) as HallOfFameEntry[];
+    if (raw) return JSON.parse(raw) as HallOfFameEntry[];
   } catch {
-    list = [];
+    // ignore storage errors
   }
+  return [];
+}
+
+function recordHallOfFame(entry: HallOfFameEntry): HallOfFameEntry[] {
+  const list = loadHallOfFame().filter(
+    (r) => !(r.hero === entry.hero && r.dlvl === entry.dlvl && r.turns === entry.turns)
+  );
   list.unshift(entry);
-  list.sort((a, b) => b.gold + b.turns * 5 + b.xp * 100 - (a.gold + a.turns * 5 + a.xp * 100));
+  const rankScore = (r: HallOfFameEntry) =>
+    typeof r.score === "number" && r.score > 0 ? r.score : r.gold + r.turns * 5 + r.xp * 100;
+  list.sort((a, b) => rankScore(b) - rankScore(a));
   const trimmed = list.slice(0, 10);
   try {
     localStorage.setItem(HOF_KEY, JSON.stringify(trimmed));
@@ -5047,6 +5122,45 @@ function recordHallOfFame(entry: HallOfFameEntry): HallOfFameEntry[] {
     // ignore storage quota errors
   }
   return trimmed;
+}
+
+function showHallOfFameModal(onBack: () => void): void {
+  const hof = loadHallOfFame();
+  showModal((el) => {
+    const h = document.createElement("h3");
+    h.className = "modal-title";
+    h.textContent = "Local Hall of Fame";
+    el.appendChild(h);
+    if (hof.length === 0) {
+      const p = document.createElement("p");
+      p.className = "modal-subtitle";
+      p.textContent = "No completed descents recorded yet.";
+      el.appendChild(p);
+    } else {
+      const tbl = document.createElement("table");
+      tbl.className = "hof-table";
+      tbl.innerHTML =
+        `<thead><tr><th>Hero</th><th>Depth</th><th>Turns</th><th>Score</th><th>Outcome</th></tr></thead>` +
+        `<tbody>${hof
+          .map((r) => {
+            const pts =
+              typeof r.score === "number" && r.score > 0
+                ? r.score.toLocaleString("en-US")
+                : `${r.gold} Au`;
+            return `<tr><td>${r.hero}</td><td>${r.dlvl}</td><td>${r.turns.toLocaleString("en-US")}</td><td>${pts}</td><td>${r.cause.length > 48 ? r.cause.slice(0, 47) + "…" : r.cause}</td></tr>`;
+          })
+          .join("")}</tbody>`;
+      el.appendChild(tbl);
+    }
+    const actions = document.createElement("div");
+    actions.className = "modal-actions";
+    const backBtn = document.createElement("button");
+    backBtn.className = "active";
+    backBtn.textContent = "Back";
+    backBtn.onclick = onBack;
+    actions.appendChild(backBtn);
+    el.appendChild(actions);
+  });
 }
 
 function showDeathSummaryModal(_exitCode: number): void {
@@ -5069,7 +5183,8 @@ function showDeathSummaryModal(_exitCode: number): void {
   ].join(" ");
 
   const ripBlock = session.capturedDisclosures.find((d) => d.includes("REST") || d.includes("IN PEACE"));
-  const recentMsgs = session.messages.filter((m) => !isEngineNoiseMessage(m)).slice(-14);
+  const recentMsgs = session.messages.filter((m) => !isEngineNoiseMessage(m)).slice(-20);
+  const finalScore = extractFinalScore(session.messages);
   const deathMsg = extractDeathCause(recentMsgs, session.exitBanner);
   const ascended =
     isAscensionNarration(recentMsgs) ||
@@ -5090,6 +5205,7 @@ function showDeathSummaryModal(_exitCode: number): void {
     turns,
     gold: totalGold,
     xp,
+    score: finalScore ?? undefined,
     cause: deathMsg.slice(0, 80),
     date: new Date().toISOString().slice(0, 10),
   });
@@ -5175,12 +5291,13 @@ function showDeathSummaryModal(_exitCode: number): void {
     const displayHp = !ascended && !escaped ? 0 : hp;
     const stats: Array<[string, string]> = [
       ["Depth", dlvl],
-      ["Turns", String(turns)],
+      ["Turns", turns.toLocaleString("en-US")],
       ["HP / Max", `${displayHp} / ${hpMax}`],
       ["Pw / Max", `${pw} / ${pwMax}`],
       ["Armor Class", ac],
       ["XP Level", String(xp)],
-      ["Gold", `${totalGold} Au`],
+      ["Gold", `${totalGold.toLocaleString("en-US")} Au`],
+      ...(finalScore !== null ? [["Score", finalScore.toLocaleString("en-US")] as [string, string]] : []),
       ["Alignment", align || "-"],
     ];
     for (const [lbl, val] of stats) {
@@ -5312,13 +5429,16 @@ function showDeathSummaryModal(_exitCode: number): void {
         const tbl = document.createElement("table");
         tbl.className = "hof-table";
         tbl.innerHTML =
-          `<thead><tr><th>Hero</th><th>Depth</th><th>Turns</th><th>Gold</th><th>Outcome</th></tr></thead>` +
+          `<thead><tr><th>Hero</th><th>Depth</th><th>Turns</th><th>Score</th><th>Outcome</th></tr></thead>` +
           `<tbody>${hof
             .slice(0, 5)
-            .map(
-              (r) =>
-                `<tr><td>${r.hero}</td><td>${r.dlvl}</td><td>${r.turns}</td><td>${r.gold}</td><td>${r.cause.length > 44 ? r.cause.slice(0, 43) + "…" : r.cause}</td></tr>`
-            )
+            .map((r) => {
+              const pts =
+                typeof r.score === "number" && r.score > 0
+                  ? r.score.toLocaleString("en-US")
+                  : `${r.gold.toLocaleString("en-US")} Au`;
+              return `<tr><td>${r.hero}</td><td>${r.dlvl}</td><td>${r.turns.toLocaleString("en-US")}</td><td>${pts}</td><td>${r.cause.length > 44 ? r.cause.slice(0, 43) + "…" : r.cause}</td></tr>`;
+            })
             .join("")}</tbody>`;
         el.appendChild(tbl);
       }
@@ -5385,6 +5505,7 @@ function showDeathSummaryModal(_exitCode: number): void {
           const grid = document.createElement("div");
           grid.className = "stat-trait-list";
           for (const c of finalConducts) {
+            if (/^[A-Za-z][A-Za-z\s]{2,32}:$/.test(c)) continue;
             const pill = document.createElement("span");
             pill.className = "stat-trait-pill";
             pill.textContent = c;
@@ -5677,6 +5798,15 @@ function showStartModal(notice?: string): void {
       void replayRecorder.restoreFromIndexedDb().then(() => showReplayModal(() => showStartModal()));
     };
 
+    const hofEntries = loadHallOfFame();
+    let hofBtn: HTMLButtonElement | null = null;
+    if (hofEntries.length > 0) {
+      hofBtn = document.createElement("button");
+      hofBtn.id = "btn-hall-of-fame";
+      hofBtn.textContent = "Hall of Fame";
+      hofBtn.onclick = () => showHallOfFameModal(() => showStartModal());
+    }
+
     const resumeBtn = document.createElement("button");
     resumeBtn.textContent = "Resume Browser Save";
     resumeBtn.onclick = () => {
@@ -5690,7 +5820,11 @@ function showStartModal(notice?: string): void {
       session.start(["-u", activeHeroName]);
     };
 
-    actions.append(importInput, importBtn, replayBtn, resumeBtn);
+    if (hofBtn) {
+      actions.append(importInput, importBtn, replayBtn, hofBtn, resumeBtn);
+    } else {
+      actions.append(importInput, importBtn, replayBtn, resumeBtn);
+    }
     el.appendChild(actions);
   });
 }
@@ -6586,6 +6720,23 @@ window.addEventListener("keydown", (e) => {
           return;
         }
         e.preventDefault();
+        if (isEndgameDisclosurePrompt(req.str0 || "")) {
+          const isPossessionsPrompt = /possessions identified|what you had when you (?:died|quit)/i.test(
+            req.str0 || ""
+          );
+          if (isPossessionsPrompt && k === "q") {
+            awaitingPossessionCapture = true;
+            collectingIdentifiedMorgue = true;
+            session.sendKey("y");
+            return;
+          }
+          if (isPossessionsPrompt && k === "y") {
+            awaitingPossessionCapture = true;
+            collectingIdentifiedMorgue = false;
+            session.sendKey("y");
+            return;
+          }
+        }
         if (/\bzap\b/i.test(req.str0 || "")) markZapAttempt();
         session.sendKey(k);
         return;
