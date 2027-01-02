@@ -62,9 +62,15 @@ import {
 } from "./replay/exporter";
 import type { ReplayPacingMode } from "./replay/types";
 import {
+  enHintTitle,
+  formatDisplayAppearance,
+  formatDisplayAttrSectionTitle,
+  formatDisplayAttributeLine,
   formatDisplayChargeBadge,
+  formatDisplayConductLine,
   formatDisplayCustomLabel,
   formatDisplayDeathCause,
+  formatDisplayEntity,
   formatDisplayHeroTitle,
   formatDisplayIntrinsicSource,
   formatDisplayItem,
@@ -72,18 +78,26 @@ import {
   formatDisplayMessage,
   formatDisplayMisclickWarning,
   formatDisplayMonster,
+  formatDisplayOverviewBranch,
+  formatDisplayOverviewLevel,
+  formatDisplayOverviewNote,
   formatDisplayPriceId,
   formatDisplayPrompt,
   formatDisplayReplayError,
   formatDisplayReplayProgress,
+  formatDisplaySpellName,
   formatDisplayStashSpot,
   formatDisplayTerrain,
+  formatDisplayThreatProfile,
   getLocale,
-  isKorean,
+  getSupportedLocales,
+  initLocale,
+  isLocalized,
   localizeGetlinAssist,
   onLocaleChange,
   setLocale,
   t,
+  tf,
   tActionLabel,
   tAlignmentLabel,
   tAtlasFeature,
@@ -103,15 +117,6 @@ import {
   tSpellSchool,
   tStatAbbrev,
   tVerbLabel,
-  translateAppearanceKo,
-  translateAttrSectionTitleKo,
-  translateAttributeLineKo,
-  translateConductLineKo,
-  translateOverviewBranchKo,
-  translateOverviewLevelKo,
-  translateOverviewNoteKo,
-  translateSpellNameKo,
-  translateThreatProfileKo,
 } from "./i18n/index";
 import {
   buildCoopVisibleSnapshot,
@@ -474,26 +479,23 @@ function applyControlMode(mode: ControlMode): void {
   }
   const btn = document.getElementById("btn-keys-mode");
   if (btn) {
-    btn.textContent = isKorean()
-      ? mode === "modern"
-        ? "조작: 모던"
-        : "조작: 클래식"
-      : mode === "modern"
-      ? "Keys: Modern"
-      : "Keys: Classic";
+    btn.textContent =
+      mode === "modern"
+        ? t("keys.modern", "Keys: Modern")
+        : t("keys.classic", "Keys: Classic");
   }
   const setTip = (id: string, tip: string) => {
     const el = document.getElementById(id);
     if (el) el.title = tip;
   };
   if (mode === "modern") {
-    setTip("btn-actions", isKorean() ? "모든 던전 행동 (Q 또는 /)" : "All Dungeon Actions (Q or /)");
-    setTip("btn-explore", isKorean() ? "가장 가까운 미탐험 구역 자동 탐험 (F)" : "Auto-Explore nearest unseen room (F)");
-    setTip("btn-inv", isKorean() ? "가방 열기 (E)" : "Visual Inventory (E)");
+    setTip("btn-actions", t("tip.actions.modern", "All Dungeon Actions (Q or /)"));
+    setTip("btn-explore", t("tip.explore.modern", "Auto-Explore nearest unseen room (F)"));
+    setTip("btn-inv", t("tip.inv.modern", "Visual Inventory (E)"));
   } else {
-    setTip("btn-actions", isKorean() ? "모든 던전 행동 (#)" : "All Dungeon Actions (#)");
-    setTip("btn-explore", isKorean() ? "가장 가까운 미탐험 구역 자동 탐험" : "Auto-Explore nearest unseen room");
-    setTip("btn-inv", isKorean() ? "가방 열기 (i)" : "Visual Inventory (i)");
+    setTip("btn-actions", t("tip.actions.classic", "All Dungeon Actions (#)"));
+    setTip("btn-explore", t("tip.explore.classic", "Auto-Explore nearest unseen room"));
+    setTip("btn-inv", t("tip.inv.classic", "Visual Inventory (i)"));
   }
 }
 
@@ -771,7 +773,7 @@ function updateWorldBubbleDomText(el: HTMLElement, rawText: string): void {
   const span = el.querySelector("span");
   const rendered = renderWorldBubbleDisplayText(rawText);
   if (span) span.textContent = rendered;
-  el.title = isKorean() && rendered !== rawText ? `EN: ${rawText}` : isKorean() ? "클릭하여 닫기" : "Click to dismiss";
+  el.title = isLocalized() && rendered !== rawText ? `EN: ${rawText}` : t("bubble.dismiss", "Click to dismiss");
 }
 
 function pushSyntheticHeroBubble(text: string, tone: "alert" | "lore" = "alert"): void {
@@ -1205,7 +1207,7 @@ const session = new NetHackBrowserSession({
   onError(msg) {
     clearActionQueue();
     const localized = formatDisplayReplayError(msg);
-    showStartModal(isKorean() ? `엔진 오류: ${localized}` : `Engine error: ${msg}`);
+    showStartModal(tf("error.engine", "Engine error: {msg}", { msg: localized }));
   },
 });
 
@@ -1999,7 +2001,7 @@ function syncWorldBubbles(nowMs: number): void {
     if (!el) {
       el = document.createElement("div");
       el.className = `world-bubble tone-${b.tone}${b.persistent ? " persistent" : ""}`;
-      el.title = isKorean() ? "클릭하여 닫기" : "Click to dismiss";
+      el.title = t("bubble.dismiss", "Click to dismiss");
       el.onclick = (ev) => {
         ev.stopPropagation();
         const idx = worldBubbles.findIndex((x) => x.id === b.id);
@@ -2198,11 +2200,11 @@ function renderParsedItemBlock(item: ParsedItem, duplicateSlot?: string | null):
 
   if (duplicateSlot && controlMode === "modern") {
     addPill(
-      isKorean() ? `슬롯 ${duplicateSlot}` : `Slot ${duplicateSlot}`,
+      tf("item.slot", "Slot {slot}", { slot: duplicateSlot }),
       "pill-slot",
-      isKorean()
-        ? `가방 슬롯 ${duplicateSlot} — 턴이 지나도 이 아이템에 고정됩니다`
-        : `Inventory slot ${duplicateSlot} — stays pinned to this exact item across turns`
+      tf("item.slot_tip", "Inventory slot {slot} — stays pinned to this exact item across turns", {
+        slot: duplicateSlot,
+      })
     );
   }
   if (item.customLabel) {
@@ -2210,14 +2212,14 @@ function renderParsedItemBlock(item: ParsedItem, duplicateSlot?: string | null):
     addPill(
       dispLabel,
       "pill-named",
-      isKorean() ? `명칭: "${item.customLabel}"` : `Named "${item.customLabel}"`
+      tf("item.named_tip", 'Named "{label}"', { label: item.customLabel })
     );
   }
   if (item.statusTag) {
     addPill(tItemStatusTag(item.statusTag), item.isEquipped ? "pill-equipped" : "pill-uncursed");
   }
   if (item.unpaid) {
-    const unpaidLbl = isKorean() ? "미결제" : "Unpaid";
+    const unpaidLbl = t("item.unpaid", "Unpaid");
     addPill(item.price !== null ? `${unpaidLbl} · ${item.price} Au` : unpaidLbl, "pill-shop");
   } else if (item.price !== null) {
     addPill(`${item.price} Au`, "pill-shop");
@@ -2237,19 +2239,15 @@ function renderParsedItemBlock(item: ParsedItem, duplicateSlot?: string | null):
     const dispCb = formatDisplayChargeBadge(cb.label, cb.title);
     addPill(dispCb.label, cb.empty ? "pill-empty" : "pill-qty", dispCb.title);
   }
-  if (item.buc === "blessed") addPill(isKorean() ? "축복" : "Blessed", "pill-blessed");
-  else if (item.buc === "cursed") addPill(isKorean() ? "저주" : "Cursed", "pill-cursed");
-  else if (item.buc === "uncursed") addPill(isKorean() ? "일반" : "Uncursed", "pill-uncursed");
+  if (item.buc === "blessed") addPill(t("item.blessed", "Blessed"), "pill-blessed");
+  else if (item.buc === "cursed") addPill(t("item.cursed", "Cursed"), "pill-cursed");
+  else if (item.buc === "uncursed") addPill(t("item.uncursed", "Uncursed"), "pill-uncursed");
   if (isPetrifyingCorpseName(item.name)) {
     const gloved = isHeroWearingGloves(parseInventoryItems(session.inventory));
     addPill(
-      isKorean()
-        ? gloved
-          ? "석화 주의!"
-          : "석화 · 장갑 필수"
-        : gloved
-        ? "Petrifies!"
-        : "Petrifies · Need Gloves",
+      gloved
+        ? t("item.petrifies", "Petrifies!")
+        : t("item.petrifies_gloves", "Petrifies · Need Gloves"),
       "pill-cursed"
     );
   }
@@ -2262,14 +2260,8 @@ function showContextBubble(model: TileContextMenuModel): void {
   activeContextTile = { x: model.x, y: model.y };
   contextBubbleEl.innerHTML = "";
 
-  const dispTitle = isKorean()
-    ? formatDisplayMonster(model.title).hoverEn
-      ? formatDisplayMonster(model.title)
-      : formatDisplayTerrain(model.title).hoverEn
-      ? formatDisplayTerrain(model.title)
-      : formatDisplayItem(model.title)
-    : { text: model.title };
-  const dispSub = isKorean() ? formatDisplayMessage(model.subtitle) : model.subtitle;
+  const dispTitle = formatDisplayEntity(model.title, ["monster", "terrain", "item"]);
+  const dispSub = formatDisplayMessage(model.subtitle);
   const hdr = document.createElement("div");
   hdr.className = "ctx-hdr";
   hdr.innerHTML =
@@ -2284,7 +2276,7 @@ function showContextBubble(model: TileContextMenuModel): void {
     const btn = document.createElement("button");
     btn.className = act.primary ? "ctx-btn primary" : "ctx-btn";
     btn.textContent = tContextActionLabel(act.label);
-    if (isKorean()) btn.title = `English: ${act.label}`;
+    if (isLocalized()) btn.title = enHintTitle(act.label);
     btn.onclick = (e) => {
       e.stopPropagation();
       executeContextAction(act);
@@ -2324,19 +2316,16 @@ function showDirectionPad(promptText = "Tap a direction or any target tile"): vo
 
   const hintChip = document.createElement("span");
   hintChip.className = "dir-hint-chip";
-  hintChip.textContent = isKorean()
-    ? controlMode === "modern"
-      ? "WASD / 방향키 / 클릭 · . 제자리"
-      : "h j k l y u b n / 클릭 · . 제자리"
-    : controlMode === "modern"
-    ? "WASD / Arrows / Click · . self"
-    : "h j k l y u b n / Click · . self";
+  hintChip.textContent =
+    controlMode === "modern"
+      ? t("dir.hint_modern", "WASD / Arrows / Click · . self")
+      : t("dir.hint_classic", "h j k l y u b n / Click · . self");
   banner.appendChild(hintChip);
 
   const downBtn = document.createElement("button");
   downBtn.className = "dir-vert-btn";
-  downBtn.textContent = isKorean() ? "아래 (>)" : "Down (>)";
-  downBtn.title = isKorean() ? "아래 방향 (>)" : "Aim Downward (>)";
+  downBtn.textContent = t("dir.down_key", "Down (>)");
+  downBtn.title = t("dir.down_tip", "Aim Downward (>)");
   downBtn.onclick = (e) => {
     e.stopPropagation();
     armZapDirection(">");
@@ -2344,8 +2333,8 @@ function showDirectionPad(promptText = "Tap a direction or any target tile"): vo
   };
   const upBtn = document.createElement("button");
   upBtn.className = "dir-vert-btn";
-  upBtn.textContent = isKorean() ? "위 (<)" : "Up (<)";
-  upBtn.title = isKorean() ? "위 방향 (<)" : "Aim Upward (<)";
+  upBtn.textContent = t("dir.up_key", "Up (<)");
+  upBtn.title = t("dir.up_tip", "Aim Upward (<)");
   upBtn.onclick = (e) => {
     e.stopPropagation();
     armZapDirection("<");
@@ -2367,7 +2356,7 @@ function showDirectionPad(promptText = "Tap a direction or any target tile"): vo
     b.dataset.dx = String(d.dx);
     b.dataset.dy = String(d.dy);
     b.textContent = d.glyph;
-    b.title = isKorean() ? `방향 (${d.key})` : `Direction (${d.key})`;
+    b.title = tf("dir.key_tip", "Direction ({key})", { key: d.key });
     const previewRay = () => {
       if (d.dx === 0 && d.dy === 0) {
         renderer.aimRay = null;
@@ -2425,7 +2414,7 @@ function showTileTargetBanner(): void {
   const latest = (session.messages[session.messages.length - 1] || "").trim();
   const goalText = formatTileTargetBannerText(latest);
   const span = document.createElement("span");
-  span.textContent = isKorean() ? "목표 타일을 클릭하거나 선택하세요" : goalText;
+  span.textContent = t("target.prompt", goalText);
   banner.appendChild(span);
 
   const confirmBtn = document.createElement("button");
@@ -2434,7 +2423,7 @@ function showTileTargetBanner(): void {
   banner.appendChild(confirmBtn);
 
   const heroBtn = document.createElement("button");
-  heroBtn.textContent = isKorean() ? "현재 위치" : "Here";
+  heroBtn.textContent = t("target.here", "Here");
   heroBtn.onclick = () => session.sendPosClick(session.heroX, session.heroY, 1);
   banner.appendChild(heroBtn);
 
@@ -2510,7 +2499,7 @@ function renderInventoryDrawer(): void {
         const vb = document.createElement("button");
         if (v.primary) vb.classList.add("active");
         vb.textContent = tVerbLabel(v.label);
-        if (isKorean()) vb.title = `English: ${v.label}`;
+        if (isLocalized()) vb.title = enHintTitle(v.label);
         vb.onclick = (e) => {
           e.stopPropagation();
           const runVerb = () => {
@@ -2604,7 +2593,7 @@ function buildActionsDeck(): void {
   if (rows.length === 0) {
     const empty = document.createElement("div");
     empty.className = "actions-empty";
-    empty.textContent = isKorean() ? "일치하는 행동이 없습니다" : "No matching actions";
+    empty.textContent = t("actions.empty", "No matching actions");
     actionsGridEl.appendChild(empty);
     return;
   }
@@ -2614,7 +2603,7 @@ function buildActionsDeck(): void {
     const b = document.createElement("button");
     b.className = "action-deck-btn";
     b.textContent = tActionLabel(entry.label);
-    if (isKorean()) b.title = `English: ${entry.label}`;
+    if (isLocalized()) b.title = enHintTitle(entry.label);
     b.onclick = () => executeContextAction(entry.action);
     actionsGridEl.appendChild(b);
     if (!firstBtn) firstBtn = b;
@@ -3473,9 +3462,9 @@ function renderFloorContextBar(): void {
           : tFloorLabel(itemClickEntry.label);
         chip.onclick = () => executeContextAction(itemClickEntry.act);
       } else if (levitating) {
-        chip.title = isKorean()
-          ? `바닥 위로 떠 있습니다. 부유를 해제하세요 · English: ${fi.name}`
-          : "Floating above floor — remove Levitation to reach";
+        chip.title = tf("floor.levitating_tip", "Floating above floor — remove Levitation to reach", {
+          name: fi.name,
+        });
       }
       if (fi.tileId !== WEB_TILE_NONE) {
         chip.appendChild(makeTileSpriteEl(fi.tileId, meta));
@@ -3501,19 +3490,15 @@ function renderFloorContextBar(): void {
         const warn = document.createElement("span");
         warn.className = "pill pill-cursed";
         const gloved = isHeroWearingGloves(invItems);
-        warn.textContent = isKorean()
-          ? gloved
-            ? "석화 주의!"
-            : "석화 · 장갑 필수"
-          : gloved
-          ? "Petrifies!"
-          : "Petrifies · Need Gloves";
+        warn.textContent = gloved
+          ? t("item.petrifies", "Petrifies!")
+          : t("item.petrifies_gloves", "Petrifies · Need Gloves");
         chip.appendChild(warn);
       }
       if (parsed.unpaid || effectivePrice !== null) {
         const pb = document.createElement("span");
         pb.className = "pill pill-shop";
-        const unpaidLbl = isKorean() ? "미결제" : "Unpaid";
+        const unpaidLbl = t("item.unpaid", "Unpaid");
         pb.textContent = parsed.unpaid
           ? effectivePrice !== null
             ? `${unpaidLbl} · ${effectivePrice} Au`
@@ -3538,11 +3523,11 @@ function renderFloorContextBar(): void {
         const b = document.createElement("span");
         if ((fi.flags & WEB_OBJ.BLESSED) !== 0) {
           b.className = "pill pill-blessed";
-          b.textContent = isKorean() ? "축복" : "Blessed";
+          b.textContent = t("item.blessed", "Blessed");
           chip.appendChild(b);
         } else if ((fi.flags & WEB_OBJ.CURSED) !== 0) {
           b.className = "pill pill-cursed";
-          b.textContent = isKorean() ? "저주" : "Cursed";
+          b.textContent = t("item.cursed", "Cursed");
           chip.appendChild(b);
         }
       }
@@ -3552,13 +3537,9 @@ function renderFloorContextBar(): void {
       const more = document.createElement("span");
       more.className = itemClickEntry ? "floor-more-pill clickable" : "floor-more-pill";
       const extraCnt = items.length - maxPreview;
-      more.textContent = isKorean()
-        ? floorListCapped
-          ? `외 ${extraCnt}+개`
-          : `외 ${extraCnt}개`
-        : floorListCapped
-        ? `${extraCnt}+ more`
-        : `+${extraCnt} more`;
+      more.textContent = floorListCapped
+        ? tf("floor.more_capped", "{count}+ more", { count: extraCnt })
+        : tf("floor.more", "+{count} more", { count: extraCnt });
       if (itemClickEntry) {
         more.title = tFloorLabel(itemClickEntry.label);
         more.onclick = () => executeContextAction(itemClickEntry.act);
@@ -3580,7 +3561,7 @@ function renderFloorContextBar(): void {
     const isSelected = idx === floorActionIndex;
     if (isSelected) btn.className = "primary-btn kbd-focus";
     btn.textContent = tFloorLabel(entry.label);
-    if (isKorean()) btn.title = `English: ${entry.label}`;
+    if (isLocalized()) btn.title = enHintTitle(entry.label);
     btn.onclick = () => {
       const bareHandedPetrify =
         (entry.act.id === "floor_pick" || entry.act.id === "floor_eat") &&
@@ -3617,10 +3598,10 @@ function renderHud(): void {
     const cat = classifyLogCategory(line);
     div.className = `msg-line cat-${cat}${idx === recent.length - 1 ? " latest" : ""}`;
     const enFormatted = formatLogLine(line, controlMode === "modern");
-    const koFormatted = formatDisplayMessage(enFormatted);
-    div.textContent = koFormatted;
-    if (isKorean() && koFormatted !== enFormatted) {
-      div.title = `English: ${enFormatted}`;
+    const localized = formatDisplayMessage(enFormatted);
+    div.textContent = localized;
+    if (isLocalized() && localized !== enFormatted) {
+      div.title = enHintTitle(enFormatted);
     }
     msgLogEl.appendChild(div);
   });
@@ -3628,16 +3609,16 @@ function renderHud(): void {
 
   const rawHeroTitle = session.getStatusStr(BL_FIELD.TITLE, activeHeroName);
   heroTitleEl.textContent = formatDisplayHeroTitle(rawHeroTitle);
-  if (isKorean() && heroTitleEl.textContent !== rawHeroTitle) {
-    heroTitleEl.title = `English: ${rawHeroTitle}`;
+  if (isLocalized() && heroTitleEl.textContent !== rawHeroTitle) {
+    heroTitleEl.title = enHintTitle(rawHeroTitle);
   }
   const dlvl = session.getStatusStr(BL_FIELD.LEVELDESC, "Dlvl:1");
   const dlvlDisp = formatDisplayLevel(dlvl);
   dlvlBadgeEl.textContent = dlvlDisp;
-  if (isKorean() && dlvlDisp !== dlvl) dlvlBadgeEl.title = `English: ${dlvl}`;
+  if (isLocalized() && dlvlDisp !== dlvl) dlvlBadgeEl.title = enHintTitle(dlvl);
   if (mobileDlvlBadgeEl) {
     mobileDlvlBadgeEl.textContent = dlvlDisp;
-    if (isKorean() && dlvlDisp !== dlvl) mobileDlvlBadgeEl.title = `English: ${dlvl}`;
+    if (isLocalized() && dlvlDisp !== dlvl) mobileDlvlBadgeEl.title = enHintTitle(dlvl);
   }
 
   const [rawHp, hpMax] = session.getHP();
@@ -3693,7 +3674,7 @@ function renderHud(): void {
       const span = document.createElement("span");
       span.className = "cond-pill";
       span.textContent = t(`cond.${label}`, label);
-      if (isKorean()) span.title = `English: ${label}`;
+      if (isLocalized()) span.title = enHintTitle(label);
       condPillsEl.appendChild(span);
     }
   }
@@ -3712,7 +3693,7 @@ function renderHud(): void {
       espPill.style.borderColor = "rgba(88, 208, 240, 0.7)";
       espPill.style.color = "#a6ecff";
       espPill.textContent = t("cond.ESP", "ESP");
-      if (isKorean()) espPill.title = "English: ESP Telepathy";
+      if (isLocalized()) espPill.title = enHintTitle("ESP Telepathy");
       condPillsEl.appendChild(espPill);
     }
   }
@@ -3787,12 +3768,12 @@ function renderThreatStrip(): void {
     btn.className = `threat-chip sev-${ch.severity}`;
     const dispMon = formatDisplayMonster(ch.name);
     btn.title = directionPromptActive
-      ? isKorean()
-        ? `${dispMon.text} 방향으로 조준 · English: ${ch.name}`
-        : `Aim toward ${ch.name}`
-      : isKorean()
-      ? `${dispMon.text} (${ch.dist}칸) · English: ${ch.name} · 클릭하여 행동`
-      : `${ch.name} (${ch.dist} tiles away) — Click to act or inspect`;
+      ? tf("threat.aim_tip", "Aim toward {en}", { name: dispMon.text, en: ch.name })
+      : tf("threat.click_tip", "{en} ({dist} tiles away) — Click to act or inspect", {
+          name: dispMon.text,
+          dist: ch.dist,
+          en: ch.name,
+        });
     if (ch.tileId !== WEB_TILE_NONE) {
       btn.appendChild(makeTileSpriteEl(ch.tileId, meta));
     }
@@ -3805,7 +3786,7 @@ function renderThreatStrip(): void {
     nm.textContent = dispMon.text;
     const dist = document.createElement("span");
     dist.className = "threat-chip-dist";
-    dist.textContent = isKorean() ? (ch.dist === 1 ? "인접" : `${ch.dist}칸`) : ch.dist === 1 ? "ADJ" : `${ch.dist}t`;
+    dist.textContent = ch.dist === 1 ? t("threat.adj", "ADJ") : tf("threat.dist", "{dist}t", { dist: ch.dist });
     top.append(nm, dist);
     body.appendChild(top);
     if (ch.tag) {
@@ -3848,7 +3829,7 @@ function renderHeroSheet(): void {
   hdrBtns.className = "hero-sheet-hdr-btns";
   const fullAttrBtn = document.createElement("button");
   fullAttrBtn.className = "mini-hud-btn";
-  fullAttrBtn.textContent = isKorean() ? "전체 능력치" : "Full Attributes";
+  fullAttrBtn.textContent = t("sheet.full_attr", "Full Attributes");
   fullAttrBtn.onclick = () => {
     heroSheetEl.classList.add("hidden");
     btnHeroSheetEl.classList.remove("active");
@@ -3873,9 +3854,9 @@ function renderHeroSheet(): void {
     card.className = s.item ? "hero-gear-slot" : "hero-gear-slot empty";
     if (s.item) {
       card.appendChild(makeTileSpriteEl(s.item.tileId, meta));
-      card.title = isKorean()
-        ? `${formatDisplayItem(s.item.parsed.name).text} · 클릭하여 가방 열기`
-        : `${s.item.parsed.name} — Click to open Bag`;
+      card.title = tf("sheet.slot_tip", "{name} — Click to open Bag", {
+        name: formatDisplayItem(s.item.parsed.name).text,
+      });
       card.onclick = () => {
         heroSheetEl.classList.add("hidden");
         btnHeroSheetEl.classList.remove("active");
@@ -3893,9 +3874,11 @@ function renderHeroSheet(): void {
       const compactEn = compactGearDisplayName(s.item.parsed.name, s.item.parsed.enchant);
       const dispGear = formatDisplayItem(compactEn);
       nm.textContent = dispGear.text;
-      if (dispGear.hoverEn) card.title = `English: ${s.item.parsed.name} · 클릭하여 가방 열기`;
+      if (dispGear.hoverEn) {
+        card.title = tf("sheet.slot_tip_en", "{en} — Click to open Bag", { en: s.item.parsed.name });
+      }
     } else {
-      nm.textContent = isKorean() ? "비어 있음" : "Empty";
+      nm.textContent = t("sheet.empty", "Empty");
     }
     body.append(lbl, nm);
     if (s.item && (s.item.parsed.buc === "blessed" || s.item.parsed.buc === "cursed")) {
@@ -3904,13 +3887,7 @@ function renderHeroSheet(): void {
       const pill = document.createElement("span");
       pill.className = s.item.parsed.buc === "blessed" ? "pill pill-blessed" : "pill pill-cursed";
       pill.textContent =
-        s.item.parsed.buc === "blessed"
-          ? isKorean()
-            ? "축복"
-            : "Blessed"
-          : isKorean()
-          ? "저주"
-          : "Cursed";
+        s.item.parsed.buc === "blessed" ? t("item.blessed", "Blessed") : t("item.cursed", "Cursed");
       metaRow.appendChild(pill);
       body.appendChild(metaRow);
     }
@@ -3925,18 +3902,17 @@ function renderHeroSheet(): void {
     const none = document.createElement("span");
     none.className = "modal-subtitle";
     none.style.margin = "0";
-    none.textContent = isKorean()
-      ? "아직 확인된 저항력이나 특수 특성이 없습니다."
-      : "No resistances or special intrinsics observed yet.";
+    none.textContent = t("sheet.no_intrinsics", "No resistances or special intrinsics observed yet.");
     intrWrap.appendChild(none);
   } else {
     for (const intr of intrinsics) {
       const pill = document.createElement("span");
       pill.className = `pill pill-intr-${intr.tier}`;
       pill.textContent = tIntrinsicLabel(intr.label);
-      pill.title = isKorean()
-        ? `English: ${intr.label} · 출처: ${formatDisplayIntrinsicSource(intr.source)}`
-        : `Source: ${intr.source}`;
+      pill.title = tf("sheet.intrinsic_tip", "Source: {source}", {
+        en: intr.label,
+        source: formatDisplayIntrinsicSource(intr.source),
+      });
       intrWrap.appendChild(pill);
     }
   }
@@ -4041,7 +4017,7 @@ function showDungeonAtlasModal(): void {
           if (stashCount > 0) {
             const sp = document.createElement("span");
             sp.className = "pill pill-named";
-            sp.textContent = isKorean() ? `보관 ${stashCount}개` : `${stashCount} stashed`;
+            sp.textContent = tf("atlas.stashed_count", "{count} stashed", { count: stashCount });
             sp.style.cursor = "pointer";
             sp.onclick = () => {
               atlasActiveTab = "stash";
@@ -4068,9 +4044,9 @@ function showDungeonAtlasModal(): void {
               };
               row.appendChild(gb);
             };
-            if (lv.features.includes("Stairs Down")) quickGo(isKorean() ? "내려가기" : "Go Down", "stairs_down");
-            if (lv.features.includes("Stairs Up")) quickGo(isKorean() ? "올라가기" : "Go Up", "stairs_up");
-            if (lv.features.includes("Magic Portal")) quickGo(isKorean() ? "포털로 이동" : "Go to Portal", "magic_portal");
+            if (lv.features.includes("Stairs Down")) quickGo(t("atlas.go_down", "Go Down"), "stairs_down");
+            if (lv.features.includes("Stairs Up")) quickGo(t("atlas.go_up", "Go Up"), "stairs_up");
+            if (lv.features.includes("Magic Portal")) quickGo(t("atlas.go_portal", "Go to Portal"), "magic_portal");
           }
 
           card.appendChild(row);
@@ -4080,9 +4056,7 @@ function showDungeonAtlasModal(): void {
       if (scrollBox.childElementCount === 0) {
         const empty = document.createElement("p");
         empty.className = "modal-subtitle";
-        empty.textContent = isKorean()
-          ? "던전을 탐험하면 방문한 분기와 층이 자동으로 기록됩니다."
-          : "Explore dungeon rooms to populate your branch atlas automatically.";
+        empty.textContent = t("atlas.empty", "Explore dungeon rooms to populate your branch atlas automatically.");
         scrollBox.appendChild(empty);
       }
       el.appendChild(scrollBox);
@@ -4106,7 +4080,7 @@ function showDungeonAtlasModal(): void {
           dungeonAtlas,
           q,
           curDlvl,
-          isKorean()
+          isLocalized()
             ? (item, spotTitle, dlvl) =>
                 `${formatDisplayItem(item).text} ${formatDisplayStashSpot(spotTitle)} ${formatDisplayLevel(dlvl)}`
             : undefined
@@ -4115,12 +4089,11 @@ function showDungeonAtlasModal(): void {
           const empty = document.createElement("p");
           empty.className = "modal-subtitle";
           empty.textContent = q
-            ? isKorean()
-              ? `"${q}"에 해당하는 보관 아이템이 없습니다.`
-              : `No stashed items matching "${q}".`
-            : isKorean()
-            ? "바닥 아이템을 밟거나 상자·가방을 열면 층별 보관함이 자동으로 기록됩니다."
-            : "Step onto floor loot or open chests/bags to build your cross-floor Stash Ledger.";
+            ? tf("atlas.stash_no_match", 'No stashed items matching "{query}".', { query: q })
+            : t(
+                "atlas.stash_empty",
+                "Step onto floor loot or open chests/bags to build your cross-floor Stash Ledger."
+              );
           listEl.appendChild(empty);
           return;
         }
@@ -4143,7 +4116,7 @@ function showDungeonAtlasModal(): void {
           if (hit.isCurrentLevel && typeof hit.x === "number" && typeof hit.y === "number") {
             const walkBtn = document.createElement("button");
             walkBtn.className = "mini-hud-btn";
-            walkBtn.textContent = isKorean() ? "이동하기" : "Walk There";
+            walkBtn.textContent = t("atlas.walk_there", "Walk There");
             walkBtn.onclick = () => {
               hideModal();
               executeContextAction({
@@ -4169,7 +4142,7 @@ function showDungeonAtlasModal(): void {
     const actions = document.createElement("div");
     actions.className = "modal-actions";
     const nhOverBtn = document.createElement("button");
-    nhOverBtn.textContent = isKorean() ? "넷핵 던전 개요 (Ctrl+O)" : "NetHack Overview (Ctrl+O)";
+    nhOverBtn.textContent = t("atlas.nh_overview", "NetHack Overview (Ctrl+O)");
     nhOverBtn.onclick = () => {
       hideModal();
       session.sendKey("\x0f");
@@ -4248,7 +4221,7 @@ function renderNativeInfoSheet(
 ): boolean {
   if (isAttributesWindow(rawLines)) {
     const attrData = parseAttributesWindow(rawLines);
-    h.textContent = isKorean() ? "영웅 능력치 및 특성" : "Hero Attributes";
+    h.textContent = t("info.attributes", "Hero Attributes");
     const sheet = document.createElement("div");
     sheet.className = "stat-sheet";
     for (const sec of attrData.sections) {
@@ -4256,15 +4229,15 @@ function renderNativeInfoSheet(
       card.className = "stat-sheet-card";
       const st = document.createElement("div");
       st.className = "stat-sheet-hdr";
-      st.textContent = isKorean() ? translateAttrSectionTitleKo(sec.title) : sec.title;
+      st.textContent = formatDisplayAttrSectionTitle(sec.title);
       card.appendChild(st);
       const grid = document.createElement("div");
       grid.className = "stat-trait-list";
       for (const item of sec.items) {
         const row = document.createElement("div");
         row.className = "stat-trait-row";
-        row.textContent = isKorean() ? translateAttributeLineKo(item) : item;
-        if (isKorean()) row.title = `English: ${item}`;
+        row.textContent = formatDisplayAttributeLine(item);
+        if (isLocalized()) row.title = enHintTitle(item);
         grid.appendChild(row);
       }
       card.appendChild(grid);
@@ -4275,7 +4248,7 @@ function renderNativeInfoSheet(
   }
   if (isConductsWindow(rawLines)) {
     const conducts = parseConductsWindow(rawLines);
-    h.textContent = isKorean() ? "자발적 수행 기록" : "Voluntary Conducts";
+    h.textContent = t("info.conducts", "Voluntary Conducts");
     const list = document.createElement("div");
     list.className = "stat-trait-list";
     for (const c of conducts) {
@@ -4283,7 +4256,7 @@ function renderNativeInfoSheet(
         const subHdr = document.createElement("div");
         subHdr.className = "morgue-section-hdr";
         const rawHdr = c.replace(/:$/, "");
-        subHdr.textContent = isKorean() ? translateConductLineKo(rawHdr) : rawHdr;
+        subHdr.textContent = formatDisplayConductLine(rawHdr);
         list.appendChild(subHdr);
         continue;
       }
@@ -4292,10 +4265,12 @@ function renderNativeInfoSheet(
       const badge = document.createElement("span");
       const isActiveConduct = /\b(never|not|kept|strict|illiterate|vegetarian|vegan|foodless|atheist|pacifist)\b/i.test(c);
       badge.className = isActiveConduct ? "pill pill-blessed" : "pill pill-uncursed";
-      badge.textContent = isKorean() ? (isActiveConduct ? "유지 중" : "참고") : isActiveConduct ? "Active" : "Note";
+      badge.textContent = isActiveConduct
+        ? t("info.conduct_active", "Active")
+        : t("info.conduct_note", "Note");
       const txt = document.createElement("span");
-      txt.textContent = isKorean() ? translateConductLineKo(c) : c;
-      if (isKorean() && txt.textContent !== c) txt.title = `English: ${c}`;
+      txt.textContent = formatDisplayConductLine(c);
+      if (isLocalized() && txt.textContent !== c) txt.title = enHintTitle(c);
       row.append(badge, txt);
       list.appendChild(row);
     }
@@ -4304,7 +4279,7 @@ function renderNativeInfoSheet(
   }
   if (isDungeonOverviewWindow(rawLines)) {
     const branches = parseDungeonOverviewWindow(rawLines);
-    h.textContent = isKorean() ? "던전 탐험 개요" : "Dungeon Overview";
+    h.textContent = t("info.overview", "Dungeon Overview");
     const tree = document.createElement("div");
     tree.className = "stat-sheet";
     for (const br of branches) {
@@ -4312,13 +4287,13 @@ function renderNativeInfoSheet(
       card.className = "stat-sheet-card";
       const st = document.createElement("div");
       st.className = "stat-sheet-hdr";
-      st.textContent = isKorean() ? translateOverviewBranchKo(br.branch) : br.branch;
+      st.textContent = formatDisplayOverviewBranch(br.branch);
       card.appendChild(st);
       for (const lv of br.levels) {
         const row = document.createElement("div");
         row.className = "overview-level-row";
         const lvTag = document.createElement("strong");
-        lvTag.textContent = isKorean() ? translateOverviewLevelKo(lv.label) : lv.label;
+        lvTag.textContent = formatDisplayOverviewLevel(lv.label);
         row.appendChild(lvTag);
         if (lv.notes.length > 0) {
           const notes = document.createElement("div");
@@ -4332,8 +4307,8 @@ function renderNativeInfoSheet(
               : /fountain|sink|throne/i.test(n)
               ? "pill pill-enchant"
               : "pill pill-uncursed";
-            chip.textContent = isKorean() ? translateOverviewNoteKo(n) : n;
-            if (isKorean() && chip.textContent !== n) chip.title = `English: ${n}`;
+            chip.textContent = formatDisplayOverviewNote(n);
+            if (isLocalized() && chip.textContent !== n) chip.title = enHintTitle(n);
             notes.appendChild(chip);
           }
           row.appendChild(notes);
@@ -4347,15 +4322,11 @@ function renderNativeInfoSheet(
   }
   if (rawLines.some((l) => /^\s*(?:Vanquished creatures:|\d+\s+creatures?\s+vanquished\.?)\s*$/i.test(l))) {
     const vanq = parseVanquishedWindow(rawLines);
-    h.textContent = isKorean()
-      ? `처치한 몬스터 (${vanq.total})`
-      : `Vanquished Creatures (${vanq.total})`;
+    h.textContent = tf("info.vanquished_count", "Vanquished Creatures ({count})", { count: vanq.total });
     if (vanq.entries.length === 0) {
       const p = document.createElement("p");
       p.className = "modal-subtitle";
-      p.textContent = isKorean()
-        ? "아직 처치한 몬스터가 없습니다."
-        : "No creatures have been vanquished.";
+      p.textContent = t("info.vanquished_empty", "No creatures have been vanquished.");
       el.appendChild(p);
     } else {
       const vBox = document.createElement("div");
@@ -4394,7 +4365,7 @@ function renderPromptModal(req: InputRequest): void {
       const h = document.createElement("h3");
       h.className = "modal-title";
       h.textContent = formatDisplayPrompt(metaYn.title);
-      if (isKorean() && h.textContent !== metaYn.title) h.title = `English: ${metaYn.title}`;
+      if (isLocalized() && h.textContent !== metaYn.title) h.title = enHintTitle(metaYn.title);
       el.appendChild(h);
 
       if (metaYn.kind === "item") {
@@ -4412,16 +4383,18 @@ function renderPromptModal(req: InputRequest): void {
       if (isCursedBoHPrompt || (isTakeOutPrompt && /\bcursed\b.*\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
         const banner = document.createElement("div");
         banner.className = "modal-safety-banner";
-        banner.textContent = isKorean()
-          ? "저주받은 차원의 가방 주의: 물건을 꺼낼 때 영구히 사라질 수 있습니다. 먼저 성수나 저주 해제로 저주를 푸세요."
-          : "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first.";
+        banner.textContent = t(
+          "safety.cursed_boh",
+          "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first."
+        );
         el.appendChild(banner);
       } else if (isPutInPrompt && (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
         const banner = document.createElement("div");
         banner.className = "modal-safety-banner warn";
-        banner.textContent = isKorean()
-          ? "차원의 가방 안전 주의: 무효화의 마법봉, 속임수 가방, 다른 차원의 가방은 절대 넣지 마세요."
-          : "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside.";
+        banner.textContent = t(
+          "safety.boh_put",
+          "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside."
+        );
         el.appendChild(banner);
       }
 
@@ -4430,7 +4403,7 @@ function renderPromptModal(req: InputRequest): void {
         if (candidates.length === 0) {
           const empty = document.createElement("div");
           empty.className = "modal-subtitle";
-          empty.textContent = isKorean() ? "가방에 해당하는 물건이 없습니다." : "No matching items in your pack.";
+          empty.textContent = t("prompt.no_matching_items", "No matching items in your pack.");
           list.appendChild(empty);
         } else {
           const candDupSlots = findDuplicateItemSlots(
@@ -4454,13 +4427,13 @@ function renderPromptModal(req: InputRequest): void {
         actions.className = "modal-actions";
         if (metaYn.allowHands) {
           const handsBtn = document.createElement("button");
-          handsBtn.textContent = isKorean() ? "맨손" : "Bare Hands";
+          handsBtn.textContent = t("prompt.bare_hands", "Bare Hands");
           handsBtn.onclick = () => session.sendKey("-");
           actions.appendChild(handsBtn);
         }
         if (metaYn.allowAll) {
           const allBtn = document.createElement("button");
-          allBtn.textContent = isKorean() ? "전체 보기" : "Show All Items";
+          allBtn.textContent = t("prompt.show_all_items", "Show All Items");
           allBtn.onclick = () => session.sendKey("*");
           actions.appendChild(allBtn);
         }
@@ -4475,9 +4448,10 @@ function renderPromptModal(req: InputRequest): void {
       if (metaYn.kind === "letter") {
         const sub = document.createElement("p");
         sub.className = "modal-subtitle";
-        sub.textContent = isKorean()
-          ? "새 아이템 슬롯 문자를 선택하거나 취소를 눌러 기존 슬롯을 유지하세요."
-          : "Choose a new inventory slot letter, or press Cancel to keep the current slot.";
+        sub.textContent = t(
+          "prompt.letter_sub",
+          "Choose a new inventory slot letter, or press Cancel to keep the current slot."
+        );
         el.appendChild(sub);
         const chips = document.createElement("div");
         chips.className = "preset-chips";
@@ -4493,7 +4467,7 @@ function renderPromptModal(req: InputRequest): void {
         actions.className = "modal-actions";
         if (metaYn.allowAll) {
           const usedBtn = document.createElement("button");
-          usedBtn.textContent = isKorean() ? "사용 중인 문자 보기" : "Show Used Letters";
+          usedBtn.textContent = t("prompt.show_used_letters", "Show Used Letters");
           usedBtn.onclick = () => session.sendKey("?");
           actions.appendChild(usedBtn);
         }
@@ -4508,9 +4482,10 @@ function renderPromptModal(req: InputRequest): void {
       if (metaYn.kind === "symbol") {
         const sub = document.createElement("p");
         sub.className = "modal-subtitle";
-        sub.textContent = isKorean()
-          ? "이 층에서 찾을 아이템·지형 종류를 선택하거나 NetHack 기호 키를 누르세요."
-          : "Choose an object or feature class to locate on this level, or press any NetHack symbol key.";
+        sub.textContent = t(
+          "prompt.symbol_sub",
+          "Choose an object or feature class to locate on this level, or press any NetHack symbol key."
+        );
         el.appendChild(sub);
         const chips = document.createElement("div");
         chips.className = "preset-chips";
@@ -4588,8 +4563,8 @@ function renderPromptModal(req: InputRequest): void {
         banner.className = ascended ? "morgue-banner ascended" : "morgue-banner";
         const dispCause = formatDisplayDeathCause(cause);
         banner.innerHTML =
-          `<div><strong>${formatDisplayHeroTitle(heroTitle)}</strong> · ${formatDisplayLevel(dlvl)} · ${isKorean() ? `턴 ${turns}` : `Turn ${turns}`} · ${totalGold} Au</div>` +
-          `<div class="morgue-cause" title="${isKorean() ? `English: ${cause}` : ""}">${dispCause}</div>`;
+          `<div><strong>${formatDisplayHeroTitle(heroTitle)}</strong> · ${formatDisplayLevel(dlvl)} · ${tf("morgue.turn_tag", "Turn {turns}", { turns })} · ${totalGold} Au</div>` +
+          `<div class="morgue-cause" title="${enHintTitle(cause)}">${dispCause}</div>`;
         el.appendChild(banner);
 
         const qSub = document.createElement("p");
@@ -4602,9 +4577,10 @@ function renderPromptModal(req: InputRequest): void {
       if (isAddEngraving) {
         const tip = document.createElement("p");
         tip.className = "modal-subtitle";
-        tip.textContent = isKorean()
-          ? "흐려진 엘베레스(Elbereth)를 새로 쓸 때는 기존 글씨를 지우고 다시 새기는 것이 안전합니다."
-          : "Wiping and rewriting cleanly is recommended when refreshing eroded Elbereth.";
+        tip.textContent = t(
+          "prompt.engrave_tip",
+          "Wiping and rewriting cleanly is recommended when refreshing eroded Elbereth."
+        );
         el.appendChild(tip);
       }
 
@@ -4619,7 +4595,7 @@ function renderPromptModal(req: InputRequest): void {
         let label = ynChoiceLabel(ch, metaYn.title);
         if (isDisclosure && ch === "q" && isAscendedDisclosure) {
           label = t("modal.view_ascension", "View Ascension Record");
-        } else if (isKorean()) {
+        } else if (isLocalized()) {
           label = tContextActionLabel(label);
         }
         b.appendChild(document.createTextNode(label));
@@ -4667,7 +4643,7 @@ function renderPromptModal(req: InputRequest): void {
       const h = document.createElement("h3");
       h.className = "modal-title";
       h.textContent = assist.title;
-      if (isKorean() && h.textContent !== rawAssist.title) h.title = `English: ${rawAssist.title}`;
+      if (isLocalized() && h.textContent !== rawAssist.title) h.title = enHintTitle(rawAssist.title);
       el.appendChild(h);
 
       if (assist.subtitle) {
@@ -4727,7 +4703,7 @@ function renderPromptModal(req: InputRequest): void {
         }
         const bk = document.createElement("button");
         bk.textContent = "⌫";
-        bk.title = isKorean() ? "마지막 음표 지우기" : "Delete last note";
+        bk.title = t("prompt.delete_note", "Delete last note");
         bk.onclick = () => {
           inp.value = inp.value.slice(0, -1);
         };
@@ -4910,16 +4886,15 @@ function renderPromptModal(req: InputRequest): void {
       const rawSelectTitle =
         cleanPrompt ||
         (isInvCategoryHdr ? "Inventory" : promotedTitle || (how === 0 ? "Dungeon Info" : "Choose an Option"));
-      h.textContent = isKorean()
-        ? rawSelectTitle === "Inventory"
+      h.textContent =
+        rawSelectTitle === "Inventory"
           ? t("hud.inventory", "Inventory")
           : rawSelectTitle === "Dungeon Info"
-          ? "던전 정보"
+          ? t("menu.dungeon_info", "Dungeon Info")
           : rawSelectTitle === "Choose an Option"
-          ? "항목을 선택하세요"
-          : formatDisplayPrompt(rawSelectTitle)
-        : rawSelectTitle;
-      if (isKorean() && h.textContent !== rawSelectTitle) h.title = `English: ${rawSelectTitle}`;
+          ? t("menu.choose_option", "Choose an Option")
+          : formatDisplayPrompt(rawSelectTitle);
+      if (isLocalized() && h.textContent !== rawSelectTitle) h.title = enHintTitle(rawSelectTitle);
       el.appendChild(h);
 
       const promptTitle = rawSelectTitle;
@@ -4930,16 +4905,18 @@ function renderPromptModal(req: InputRequest): void {
       if (isCursedBoHPrompt || (isTakeOutPrompt && /\bcursed\b.*\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
         const banner = document.createElement("div");
         banner.className = "modal-safety-banner";
-        banner.textContent = isKorean()
-          ? "저주받은 차원의 가방 주의: 물건을 꺼낼 때 영구히 사라질 수 있습니다. 먼저 성수나 저주 해제로 저주를 푸세요."
-          : "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first.";
+        banner.textContent = t(
+          "safety.cursed_boh",
+          "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first."
+        );
         el.appendChild(banner);
       } else if (isPutInPrompt && (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
         const banner = document.createElement("div");
         banner.className = "modal-safety-banner warn";
-        banner.textContent = isKorean()
-          ? "차원의 가방 안전 주의: 무효화의 마법봉, 속임수 가방, 다른 차원의 가방은 절대 넣지 마세요."
-          : "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside.";
+        banner.textContent = t(
+          "safety.boh_put",
+          "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside."
+        );
         el.appendChild(banner);
       }
 
@@ -4952,13 +4929,10 @@ function renderPromptModal(req: InputRequest): void {
       const syncConfirm = () => {
         if (!confirmBtn) return;
         const n = selectedIds.size;
-        confirmBtn.textContent = isKorean()
-          ? n > 0
-            ? `선택 확인 (${n})`
-            : "확인"
-          : n > 0
-          ? `Confirm (${n})`
-          : "Confirm";
+        confirmBtn.textContent =
+          n > 0
+            ? tf("menu.confirm_count", "Confirm ({count})", { count: n })
+            : t("modal.confirm", "Confirm");
         confirmBtn.disabled = n === 0;
       };
 
@@ -5006,9 +4980,9 @@ function renderPromptModal(req: InputRequest): void {
             const top = document.createElement("div");
             top.className = "spell-card-top";
             const nm = document.createElement("strong");
-            const koSpellName = isKorean() ? translateSpellNameKo(sp.name) : sp.name;
-            nm.textContent = koSpellName;
-            if (isKorean() && koSpellName !== sp.name) nm.title = `English: ${sp.name}`;
+            const dispSpellName = formatDisplaySpellName(sp.name);
+            nm.textContent = dispSpellName;
+            if (isLocalized() && dispSpellName !== sp.name) nm.title = enHintTitle(sp.name);
             top.appendChild(nm);
 
             const badges = document.createElement("div");
@@ -5020,15 +4994,16 @@ function renderPromptModal(req: InputRequest): void {
 
             const costPill = document.createElement("span");
             costPill.className = curPw < sp.energyCost ? "pill pill-cursed" : "pill pill-enchant";
-            costPill.textContent = isKorean()
-              ? `Lv ${sp.level} · 마력 ${sp.energyCost}`
-              : `Lv ${sp.level} · ${sp.energyCost} Pw`;
+            costPill.textContent = tf("spell.cost", "Lv {level} · {cost} Pw", {
+              level: sp.level,
+              cost: sp.energyCost,
+            });
             badges.appendChild(costPill);
 
             const failPill = document.createElement("span");
             failPill.className =
               sp.failPct === 0 ? "pill pill-blessed" : sp.failPct <= 25 ? "pill pill-shop" : "pill pill-cursed";
-            failPill.textContent = isKorean() ? `실패 ${sp.failPct}%` : `${sp.failPct}% fail`;
+            failPill.textContent = tf("spell.fail", "{pct}% fail", { pct: sp.failPct });
             badges.appendChild(failPill);
             top.appendChild(badges);
             body.appendChild(top);
@@ -5048,9 +5023,9 @@ function renderPromptModal(req: InputRequest): void {
             memTrack.appendChild(memFill);
             const memLbl = document.createElement("span");
             memLbl.className = "spell-mem-lbl";
-            const koRet =
-              isKorean() && sp.retentionLabel === "Forgotten" ? "잊힘" : sp.retentionLabel;
-            memLbl.textContent = isKorean() ? `기억 ${koRet}` : `Memory ${sp.retentionLabel}`;
+            const retLabel =
+              sp.retentionLabel === "Forgotten" ? t("spell.forgotten", "Forgotten") : sp.retentionLabel;
+            memLbl.textContent = tf("spell.memory", "Memory {label}", { label: retLabel });
             memWrap.append(memTrack, memLbl);
             body.appendChild(memWrap);
             btn.appendChild(body);
@@ -5059,12 +5034,9 @@ function renderPromptModal(req: InputRequest): void {
             body.className = "menu-opt-body";
             const title = document.createElement("strong");
             const rawSpecial = stripKeyPrefix(it.text).replace(/^\[|\]$/g, "");
-            title.textContent =
-              isKorean() && /^sort spells$/i.test(rawSpecial)
-                ? "주문 정렬"
-                : isKorean()
-                ? tContextActionLabel(rawSpecial)
-                : rawSpecial;
+            title.textContent = /^sort spells$/i.test(rawSpecial)
+              ? t("spell.sort", rawSpecial)
+              : tContextActionLabel(rawSpecial);
             body.appendChild(title);
             btn.appendChild(body);
           }
@@ -5116,7 +5088,7 @@ function renderPromptModal(req: InputRequest): void {
           body.className = "menu-opt-body";
           const title = document.createElement("strong");
           title.textContent = tContextActionLabel(entry.label);
-          if (isKorean()) btn.title = `English: ${entry.label}`;
+          if (isLocalized()) btn.title = enHintTitle(entry.label);
           body.appendChild(title);
           btn.appendChild(body);
           btn.onclick = () => {
@@ -5150,19 +5122,15 @@ function renderPromptModal(req: InputRequest): void {
 
           const toggle = document.createElement("button");
           toggle.className = "more-actions-toggle";
-          toggle.textContent = isKorean()
-            ? `추가 행동 더 보기 (${hiddenRows.length}) ▸`
-            : `More actions (${hiddenRows.length}) ▸`;
+          toggle.textContent = tf("menu.more_actions", "More actions ({count}) ▸", {
+            count: hiddenRows.length,
+          });
           toggle.onclick = () => {
             const opening = moreWrap.classList.contains("hidden");
             moreWrap.classList.toggle("hidden", !opening);
-            toggle.textContent = isKorean()
-              ? opening
-                ? "추가 행동 접기 ▾"
-                : `추가 행동 더 보기 (${hiddenRows.length}) ▸`
-              : opening
-              ? `Hide extra actions ▾`
-              : `More actions (${hiddenRows.length}) ▸`;
+            toggle.textContent = opening
+              ? t("menu.hide_actions", "Hide extra actions ▾")
+              : tf("menu.more_actions", "More actions ({count}) ▸", { count: hiddenRows.length });
           };
           list.appendChild(toggle);
           list.appendChild(moreWrap);
@@ -5220,13 +5188,16 @@ function renderPromptModal(req: InputRequest): void {
             row.className = how === 0 && !isHeading ? "menu-info-line" : "menu-item-hdr";
             const rawHdr = stripKeyPrefix(it.text).trim();
             const hdrKey = rawHdr.replace(/:$/, "").trim();
-            const koHdr = isKorean()
-              ? isSkillEnhanceMenu
-                ? t(`inv.${hdrKey}`, tMenuOptionLabel(rawHdr).label !== rawHdr ? tMenuOptionLabel(rawHdr).label : formatDisplayMessage(rawHdr))
-                : t(`inv.${hdrKey}`, formatDisplayMessage(rawHdr))
-              : rawHdr;
-            row.textContent = koHdr;
-            if (isKorean() && koHdr !== rawHdr) row.title = `English: ${rawHdr}`;
+            const dispHdr = isSkillEnhanceMenu
+              ? t(
+                  `inv.${hdrKey}`,
+                  tMenuOptionLabel(rawHdr).label !== rawHdr
+                    ? tMenuOptionLabel(rawHdr).label
+                    : formatDisplayMessage(rawHdr)
+                )
+              : t(`inv.${hdrKey}`, formatDisplayMessage(rawHdr));
+            row.textContent = dispHdr;
+            if (isLocalized() && dispHdr !== rawHdr) row.title = enHintTitle(rawHdr);
           }
           list.appendChild(row);
         } else {
@@ -5266,7 +5237,7 @@ function renderPromptModal(req: InputRequest): void {
             const dispOpt = tMenuOptionLabel(opt.label, opt.sublabel ?? undefined);
             const title = document.createElement("strong");
             title.textContent = dispOpt.label;
-            if (isKorean() && dispOpt.label !== opt.label) btn.title = `English: ${opt.label}`;
+            if (isLocalized() && dispOpt.label !== opt.label) btn.title = enHintTitle(opt.label);
             body.appendChild(title);
             if (dispOpt.sublabel) {
               const sub = document.createElement("span");
@@ -5330,14 +5301,11 @@ function renderPromptModal(req: InputRequest): void {
         const wearingGloves = isHeroWearingGloves(parseInventoryItems(session.inventory));
         const { safeIds, skippedHazardous } = selectSafeMultiMenuIds(selectableEntries, wearingGloves);
         if (safeIds.length > 0) {
-          const allLabel = isKorean()
-            ? skippedHazardous > 0
-              ? "안전 항목 선택"
-              : "전체 선택"
-            : skippedHazardous > 0
-            ? "Select Safe"
-            : "Select All";
-          const clearLabel = isKorean() ? "선택 해제" : "Clear All";
+          const allLabel =
+            skippedHazardous > 0
+              ? t("menu.select_safe", "Select Safe")
+              : t("menu.select_all", "Select All");
+          const clearLabel = t("menu.clear_all", "Clear All");
           const allBtn = document.createElement("button");
           allBtn.textContent = allLabel;
           allBtn.onclick = () => {
@@ -5397,7 +5365,7 @@ function renderPromptModal(req: InputRequest): void {
         stage.appendChild(buildCarvedTombstoneSvg(info));
         const btn = document.createElement("button");
         btn.className = "prologue-cta";
-        btn.textContent = isKorean() ? "모험 요약 보기" : "View Run Summary";
+        btn.textContent = t("msg.view_run_summary", "View Run Summary");
         btn.onclick = (e) => {
           e.stopPropagation();
           session.sendKey(" ");
@@ -5433,7 +5401,7 @@ function renderPromptModal(req: InputRequest): void {
       showModal((el) => {
         const h = document.createElement("h3");
         h.className = "modal-title";
-        h.textContent = isKorean() ? "던전 메시지" : "Dungeon Messages";
+        h.textContent = t("msg.dungeon_messages", "Dungeon Messages");
         el.appendChild(h);
 
         const feed = document.createElement("div");
@@ -5495,8 +5463,8 @@ function renderPromptModal(req: InputRequest): void {
     showModal((el) => {
       const h = document.createElement("h3");
       h.className = "modal-title";
-      h.textContent = isKorean() ? formatDisplayPrompt(parsed.title) : parsed.title;
-      if (isKorean() && h.textContent !== parsed.title) h.title = `English: ${parsed.title}`;
+      h.textContent = formatDisplayPrompt(parsed.title);
+      if (isLocalized() && h.textContent !== parsed.title) h.title = enHintTitle(parsed.title);
       el.appendChild(h);
 
       // Render container contents ("Contents of the large box:") & item lists with real 24x24 sprites & badges!
@@ -5509,22 +5477,24 @@ function renderPromptModal(req: InputRequest): void {
         // rendered natively
       } else if (isDiscoveriesWindow(parsed.title, rawLines)) {
         const entries = parseDiscoveriesLines(rawLines);
-        h.textContent = isKorean() ? "발견 도감" : "Discoveries Codex";
+        h.textContent = t("codex.title", "Discoveries Codex");
         const discovered = entries.filter((e) => !e.roleKnown);
         const sub = document.createElement("p");
         sub.className = "modal-subtitle";
-        sub.textContent = isKorean()
-          ? `이번 모험에서 ${discovered.length}종 감정됨 · 전체 ${entries.length}종 알려짐`
-          : `${discovered.length} identified this run · ${entries.length} total known item types.`;
+        sub.textContent = tf(
+          "codex.subtitle",
+          "{discovered} identified this run · {total} total known item types.",
+          { discovered: discovered.length, total: entries.length }
+        );
         el.appendChild(sub);
 
         let onlyRunDiscovered = discovered.length > 0;
         const tabs = document.createElement("div");
         tabs.className = "preset-chips";
         const btnRun = document.createElement("button");
-        btnRun.textContent = isKorean() ? `이번 모험 (${discovered.length})` : `This Run (${discovered.length})`;
+        btnRun.textContent = tf("codex.this_run", "This Run ({count})", { count: discovered.length });
         const btnAll = document.createElement("button");
-        btnAll.textContent = isKorean() ? `전체 (${entries.length})` : `All Known (${entries.length})`;
+        btnAll.textContent = tf("codex.all_known", "All Known ({count})", { count: entries.length });
         tabs.append(btnRun, btnAll);
         el.appendChild(tabs);
 
@@ -5543,7 +5513,7 @@ function renderPromptModal(req: InputRequest): void {
               lastCat = entry.category;
               const hdr = document.createElement("div");
               hdr.className = "menu-item-hdr";
-              hdr.textContent = isKorean() ? t(`inv.${entry.category}`, entry.category) : entry.category;
+              hdr.textContent = t(`inv.${entry.category}`, entry.category);
               list.appendChild(hdr);
             }
             const row = document.createElement("div");
@@ -5565,20 +5535,16 @@ function renderPromptModal(req: InputRequest): void {
             if (entry.appearance) {
               const ap = document.createElement("span");
               ap.className = "pill pill-enchant";
-              const koAp = isKorean() ? translateAppearanceKo(entry.appearance) : entry.appearance;
-              ap.textContent = koAp;
-              if (isKorean() && koAp !== entry.appearance) ap.title = `English: ${entry.appearance}`;
+              const dispAp = formatDisplayAppearance(entry.appearance);
+              ap.textContent = dispAp;
+              if (isLocalized() && dispAp !== entry.appearance) ap.title = enHintTitle(entry.appearance);
               badges.appendChild(ap);
             }
             const src = document.createElement("span");
             src.className = entry.roleKnown ? "pill pill-uncursed" : "pill pill-blessed";
-            src.textContent = isKorean()
-              ? entry.roleKnown
-                ? "기본 지식"
-                : "이번 발견"
-              : entry.roleKnown
-              ? "Role Known"
-              : "Discovered";
+            src.textContent = entry.roleKnown
+              ? t("codex.role_known", "Role Known")
+              : t("codex.discovered", "Discovered");
             badges.appendChild(src);
             body.appendChild(badges);
             row.appendChild(body);
@@ -5604,16 +5570,18 @@ function renderPromptModal(req: InputRequest): void {
       if (isCursedBoHPrompt || (isTakeOutPrompt && /\bcursed\b.*\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
         const banner = document.createElement("div");
         banner.className = "modal-safety-banner";
-        banner.textContent = isKorean()
-          ? "저주받은 차원의 가방 주의: 물건을 꺼낼 때 영구히 사라질 수 있습니다. 먼저 성수나 저주 해제로 저주를 푸세요."
-          : "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first.";
+        banner.textContent = t(
+          "safety.cursed_boh",
+          "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first."
+        );
         el.appendChild(banner);
       } else if (isPutInPrompt && (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
         const banner = document.createElement("div");
         banner.className = "modal-safety-banner warn";
-        banner.textContent = isKorean()
-          ? "차원의 가방 안전 주의: 무효화의 마법봉, 속임수 가방, 다른 차원의 가방은 절대 넣지 마세요."
-          : "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside.";
+        banner.textContent = t(
+          "safety.boh_put",
+          "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside."
+        );
         el.appendChild(banner);
       }
 
@@ -5626,7 +5594,7 @@ function renderPromptModal(req: InputRequest): void {
             const hdr = document.createElement("div");
             hdr.className = "menu-item-hdr";
             const hdrKey = line.replace(/:$/, "").trim();
-            hdr.textContent = isKorean() ? t(`inv.${hdrKey}`, formatDisplayMessage(line)) : line;
+            hdr.textContent = t(`inv.${hdrKey}`, formatDisplayMessage(line));
             list.appendChild(hdr);
             continue;
           }
@@ -5645,7 +5613,7 @@ function renderPromptModal(req: InputRequest): void {
         prose.className = "lore-prose";
         for (const para of parsed.paragraphs) {
           const p = document.createElement("p");
-          p.textContent = isKorean() ? formatDisplayMessage(para) : para;
+          p.textContent = formatDisplayMessage(para);
           prose.appendChild(p);
         }
         el.appendChild(prose);
@@ -5653,7 +5621,7 @@ function renderPromptModal(req: InputRequest): void {
         const pre = document.createElement("pre");
         pre.className = "text-win-pre";
         const rawBlock = parsed.rawText || rawLines.join("\n");
-        pre.textContent = isKorean()
+        pre.textContent = isLocalized()
           ? rawBlock
               .split("\n")
               .map((ln) => (/[-+|]{4,}|\S[ ]{3,}\S/.test(ln) ? ln : formatDisplayMessage(ln)))
@@ -5725,9 +5693,7 @@ function showHallOfFameModal(onBack: () => void): void {
       const tbl = document.createElement("table");
       tbl.className = "hof-table";
       tbl.innerHTML =
-        (isKorean()
-          ? `<thead><tr><th>영웅</th><th>층수</th><th>턴</th><th>점수</th><th>결과</th></tr></thead>`
-          : `<thead><tr><th>Hero</th><th>Depth</th><th>Turns</th><th>Score</th><th>Outcome</th></tr></thead>`) +
+        `<thead><tr><th>${t("hof.col.hero", "Hero")}</th><th>${t("hof.col.depth", "Depth")}</th><th>${t("hof.col.turns", "Turns")}</th><th>${t("hof.col.score", "Score")}</th><th>${t("hof.col.outcome", "Outcome")}</th></tr></thead>` +
         `<tbody>${hof.map((r) => renderHallOfFameRowHtml(r, 48)).join("")}</tbody>`;
       el.appendChild(tbl);
     }
@@ -5735,7 +5701,7 @@ function showHallOfFameModal(onBack: () => void): void {
     actions.className = "modal-actions";
     const backBtn = document.createElement("button");
     backBtn.className = "active";
-    backBtn.textContent = isKorean() ? "뒤로" : "Back";
+    backBtn.textContent = t("modal.back", "Back");
     backBtn.onclick = onBack;
     actions.appendChild(backBtn);
     el.appendChild(actions);
@@ -5850,22 +5816,14 @@ function showDeathSummaryModal(_exitCode: number): void {
 
     const banner = document.createElement("div");
     banner.className = ascended || escaped ? "morgue-banner ascended" : "morgue-banner";
-    const modeTag = isKorean()
-      ? ascended
-        ? "반신의 경지 달성"
-        : escaped
-        ? "생존 및 탈출"
-        : "영구 사망 모드"
-      : ascended
-      ? "Ascended to Demigodhood"
+    const modeTag = ascended
+      ? t("morgue.mode.ascended", "Ascended to Demigodhood")
       : escaped
-      ? "Survived & Escaped"
-      : "Pure Permadeath";
+      ? t("morgue.mode.escaped", "Survived & Escaped")
+      : t("morgue.mode.permadeath", "Pure Permadeath");
     const killTag =
       vanquished.total > 0
-        ? isKorean()
-          ? ` · 처치 ${vanquished.total}마리`
-          : ` · ${vanquished.total} Vanquished`
+        ? tf("morgue.kill_tag", " · {count} Vanquished", { count: vanquished.total })
         : "";
     banner.innerHTML =
       `<div><strong>${formatDisplayHeroTitle(title)}</strong> · ${formatDisplayLevel(dlvl)}${killTag} · ${modeTag}</div>` +
@@ -5876,15 +5834,17 @@ function showDeathSummaryModal(_exitCode: number): void {
     statGrid.className = "morgue-stats";
     const displayHp = !ascended && !escaped ? 0 : hp;
     const stats: Array<[string, string]> = [
-      [isKorean() ? "층수" : "Depth", formatDisplayLevel(dlvl)],
-      [isKorean() ? "턴 수" : "Turns", turns.toLocaleString("en-US")],
-      [isKorean() ? "체력 / 최대" : "HP / Max", `${displayHp} / ${hpMax}`],
-      [isKorean() ? "마력 / 최대" : "Pw / Max", `${pw} / ${pwMax}`],
-      [isKorean() ? "방어력 (AC)" : "Armor Class", ac],
-      [isKorean() ? "경험치 레벨" : "XP Level", String(xp)],
-      [isKorean() ? "금화" : "Gold", `${totalGold.toLocaleString("en-US")} Au`],
-      ...(finalScore !== null ? [[isKorean() ? "점수" : "Score", finalScore.toLocaleString("en-US")] as [string, string]] : []),
-      [isKorean() ? "성향" : "Alignment", align ? tAlignmentLabel(align) : "-"],
+      [t("morgue.stat.depth", "Depth"), formatDisplayLevel(dlvl)],
+      [t("morgue.stat.turns", "Turns"), turns.toLocaleString("en-US")],
+      [t("morgue.stat.hp", "HP / Max"), `${displayHp} / ${hpMax}`],
+      [t("morgue.stat.pw", "Pw / Max"), `${pw} / ${pwMax}`],
+      [t("morgue.stat.ac", "Armor Class"), ac],
+      [t("morgue.stat.xp", "XP Level"), String(xp)],
+      [t("morgue.stat.gold", "Gold"), `${totalGold.toLocaleString("en-US")} Au`],
+      ...(finalScore !== null
+        ? [[t("morgue.stat.score", "Score"), finalScore.toLocaleString("en-US")] as [string, string]]
+        : []),
+      [t("morgue.stat.align", "Alignment"), align ? tAlignmentLabel(align) : "-"],
     ];
     for (const [lbl, val] of stats) {
       const box = document.createElement("div");
@@ -5906,7 +5866,7 @@ function showDeathSummaryModal(_exitCode: number): void {
     } else {
       attrStrip.className = "modal-subtitle";
       attrStrip.style.marginBottom = "10px";
-      attrStrip.textContent = isKorean() ? `능력치: ${attrs}` : `Attributes: ${attrs}`;
+      attrStrip.textContent = tf("morgue.attrs_line", "Attributes: {attrs}", { attrs });
     }
     const heroSplit = document.createElement("div");
     heroSplit.className = "morgue-memorial-row";
@@ -5955,13 +5915,13 @@ function showDeathSummaryModal(_exitCode: number): void {
       if (finalItems.length > 0) {
         const invHdr = document.createElement("div");
         invHdr.className = "morgue-section-hdr";
-        invHdr.textContent = isKorean()
-          ? hasIdentified
-            ? `감정된 최종 소지품 (${finalItems.length})`
-            : `최종 소지품 (${finalItems.length})`
-          : hasIdentified
-          ? `Identified Possessions (${finalItems.length})`
-          : `Final Possessions (${finalItems.length})`;
+        invHdr.textContent = hasIdentified
+          ? tf("morgue.identified_possessions", "Identified Possessions ({count})", {
+              count: finalItems.length,
+            })
+          : tf("morgue.final_possessions", "Final Possessions ({count})", {
+              count: finalItems.length,
+            });
         el.appendChild(invHdr);
         const morgueDupSlots = findDuplicateItemSlots(
           finalItems.map((it) => ({ slot: it.slot, name: it.parsed.name, customLabel: it.parsed.customLabel }))
@@ -5998,7 +5958,7 @@ function showDeathSummaryModal(_exitCode: number): void {
       if (recentMsgs.length > 0) {
         const logHdr = document.createElement("div");
         logHdr.className = "morgue-section-hdr";
-        logHdr.textContent = isKorean() ? "마지막 순간" : "Final Moments";
+        logHdr.textContent = t("morgue.final_moments", "Final Moments");
         el.appendChild(logHdr);
         const feed = document.createElement("div");
         feed.className = "morgue-inv-grid";
@@ -6019,9 +5979,7 @@ function showDeathSummaryModal(_exitCode: number): void {
         const tbl = document.createElement("table");
         tbl.className = "hof-table";
         tbl.innerHTML =
-          (isKorean()
-            ? `<thead><tr><th>영웅</th><th>층수</th><th>턴</th><th>점수</th><th>결과</th></tr></thead>`
-            : `<thead><tr><th>Hero</th><th>Depth</th><th>Turns</th><th>Score</th><th>Outcome</th></tr></thead>`) +
+          `<thead><tr><th>${t("hof.col.hero", "Hero")}</th><th>${t("hof.col.depth", "Depth")}</th><th>${t("hof.col.turns", "Turns")}</th><th>${t("hof.col.score", "Score")}</th><th>${t("hof.col.outcome", "Outcome")}</th></tr></thead>` +
           `<tbody>${hof
             .slice(0, 5)
             .map((r) => renderHallOfFameRowHtml(r, 44))
@@ -6031,16 +5989,14 @@ function showDeathSummaryModal(_exitCode: number): void {
     } else if (morgueTab === "vanquished") {
       const vHdr = document.createElement("div");
       vHdr.className = "morgue-section-hdr";
-      vHdr.textContent = isKorean()
-        ? `처치한 몬스터 (${vanquished.total})`
-        : `Vanquished Creatures (${vanquished.total})`;
+      vHdr.textContent = tf("info.vanquished_count", "Vanquished Creatures ({count})", {
+        count: vanquished.total,
+      });
       el.appendChild(vHdr);
       if (vanquished.entries.length === 0) {
         const p = document.createElement("p");
         p.className = "modal-subtitle";
-        p.textContent = isKorean()
-          ? "이번 모험에서 처치한 몬스터가 없습니다."
-          : "No creatures were vanquished during this run.";
+        p.textContent = t("info.vanquished_run_empty", "No creatures were vanquished during this run.");
         el.appendChild(p);
       } else {
         const vBox = document.createElement("div");
@@ -6068,9 +6024,10 @@ function showDeathSummaryModal(_exitCode: number): void {
       if (!hasIntrinsicsOrConducts) {
         const p = document.createElement("p");
         p.className = "modal-subtitle";
-        p.textContent = isKorean()
-          ? "이번 모험의 최종 특성이나 수행 기록이 수집되지 않았습니다."
-          : "No final intrinsics or conducts were captured for this run.";
+        p.textContent = t(
+          "morgue.no_intrinsics",
+          "No final intrinsics or conducts were captured for this run."
+        );
         el.appendChild(p);
       } else {
         const sheet = document.createElement("div");
@@ -6080,15 +6037,15 @@ function showDeathSummaryModal(_exitCode: number): void {
           card.className = "stat-sheet-card";
           const st = document.createElement("div");
           st.className = "stat-sheet-hdr";
-          st.textContent = isKorean() ? translateAttrSectionTitleKo(sec.title) : sec.title;
+          st.textContent = formatDisplayAttrSectionTitle(sec.title);
           card.appendChild(st);
           const grid = document.createElement("div");
           grid.className = "stat-trait-list";
           for (const line of sec.items) {
             const pill = document.createElement("span");
             pill.className = "stat-trait-pill";
-            pill.textContent = isKorean() ? translateAttributeLineKo(line) : line;
-            if (isKorean() && pill.textContent !== line) pill.title = `English: ${line}`;
+            pill.textContent = formatDisplayAttributeLine(line);
+            if (isLocalized() && pill.textContent !== line) pill.title = enHintTitle(line);
             grid.appendChild(pill);
           }
           card.appendChild(grid);
@@ -6099,7 +6056,7 @@ function showDeathSummaryModal(_exitCode: number): void {
           card.className = "stat-sheet-card";
           const st = document.createElement("div");
           st.className = "stat-sheet-hdr";
-          st.textContent = isKorean() ? "자발적 수행 및 업적" : "Voluntary Conducts & Achievements";
+          st.textContent = t("morgue.conducts_hdr", "Voluntary Conducts & Achievements");
           card.appendChild(st);
           const grid = document.createElement("div");
           grid.className = "stat-trait-list";
@@ -6107,8 +6064,8 @@ function showDeathSummaryModal(_exitCode: number): void {
             if (/^[A-Za-z][A-Za-z\s]{2,32}:$/.test(c)) continue;
             const pill = document.createElement("span");
             pill.className = "stat-trait-pill";
-            pill.textContent = isKorean() ? translateConductLineKo(c) : c;
-            if (isKorean() && pill.textContent !== c) pill.title = `English: ${c}`;
+            pill.textContent = formatDisplayConductLine(c);
+            if (isLocalized() && pill.textContent !== c) pill.title = enHintTitle(c);
             grid.appendChild(pill);
           }
           card.appendChild(grid);
@@ -6119,7 +6076,7 @@ function showDeathSummaryModal(_exitCode: number): void {
           card.className = "stat-sheet-card";
           const st = document.createElement("div");
           st.className = "stat-sheet-hdr";
-          st.textContent = isKorean() ? "멸종시킨 몬스터 종" : "Genocided Species";
+          st.textContent = t("morgue.genocided_hdr", "Genocided Species");
           card.appendChild(st);
           const grid = document.createElement("div");
           grid.className = "stat-trait-list";
@@ -6142,19 +6099,15 @@ function showDeathSummaryModal(_exitCode: number): void {
     actions.className = "modal-actions";
     const replayBtn = document.createElement("button");
     replayBtn.id = "btn-morgue-replay";
-    replayBtn.textContent = isKorean() ? "리플레이 및 MP4 내보내기" : "Replay & Export MP4";
+    replayBtn.textContent = t("morgue.replay_btn", "Replay & Export MP4");
     replayBtn.onclick = () => showReplayModal(renderMorgueModal);
     const copyBtn = document.createElement("button");
-    copyBtn.textContent = isKorean()
-      ? ascended
-        ? "승천 기록 복사"
-        : "모르그 기록 복사"
-      : ascended
-      ? "Copy Ascension Record"
-      : "Copy Morgue Report";
+    copyBtn.textContent = ascended
+      ? t("morgue.copy_ascension", "Copy Ascension Record")
+      : t("morgue.copy", "Copy Morgue Report");
     copyBtn.onclick = () => {
       navigator.clipboard?.writeText(morgueText).catch(() => {});
-      copyBtn.textContent = isKorean() ? "복사됨!" : "Copied!";
+      copyBtn.textContent = t("morgue.copied", "Copied!");
     };
     const againBtn = document.createElement("button");
     againBtn.className = "active";
@@ -6170,14 +6123,15 @@ function showSaveExportModal(savedFiles: Record<string, Uint8Array>): void {
   showModal((el) => {
     const h = document.createElement("h3");
     h.className = "modal-title";
-    h.textContent = isKorean() ? "모험이 안전하게 저장되었습니다" : "Run Saved Safely";
+    h.textContent = t("save.title", "Run Saved Safely");
     el.appendChild(h);
 
     const p = document.createElement("p");
     p.className = "modal-subtitle";
-    p.textContent = isKorean()
-      ? "현재 NetHack 5.0.1 진행 상황이 브라우저 IndexedDB에 저장되었습니다. 기기 이동이나 캐시 초기화에 대비해 .nhsav 백업 파일을 다운로드할 수 있습니다."
-      : "Your NetHack 5.0.1 run is stored in browser IndexedDB. Download a portable .nhsav backup to transfer devices or guard against browser storage cleanup.";
+    p.textContent = t(
+      "save.body",
+      "Your NetHack 5.0.1 run is stored in browser IndexedDB. Download a portable .nhsav backup to transfer devices or guard against browser storage cleanup."
+    );
     el.appendChild(p);
 
     const actions = document.createElement("div");
@@ -6185,7 +6139,7 @@ function showSaveExportModal(savedFiles: Record<string, Uint8Array>): void {
 
     const dl = document.createElement("button");
     dl.className = "active";
-    dl.textContent = isKorean() ? ".nhsav 백업 다운로드" : "Download .nhsav Backup";
+    dl.textContent = t("save.download", "Download .nhsav Backup");
     dl.onclick = () => {
       const payload: Record<string, string> = {};
       for (const [k, u8] of Object.entries(savedFiles)) {
@@ -6206,7 +6160,7 @@ function showSaveExportModal(savedFiles: Record<string, Uint8Array>): void {
     };
 
     const resume = document.createElement("button");
-    resume.textContent = isKorean() ? "저장된 모험 이어하기" : "Resume Saved Run";
+    resume.textContent = t("save.resume", "Resume Saved Run");
     resume.onclick = () => {
       skipEndgameMessagePause = false;
       awaitingPossessionCapture = false;
@@ -6217,11 +6171,11 @@ function showSaveExportModal(savedFiles: Record<string, Uint8Array>): void {
     };
 
     const replayBtn = document.createElement("button");
-    replayBtn.textContent = isKorean() ? "리플레이 및 MP4 내보내기" : "Replay & Export MP4";
+    replayBtn.textContent = t("morgue.replay_btn", "Replay & Export MP4");
     replayBtn.onclick = () => showReplayModal(() => showSaveExportModal(savedFiles));
 
     const newRun = document.createElement("button");
-    newRun.textContent = isKorean() ? "새 모험" : "New Game";
+    newRun.textContent = t("save.new_game", "New Game");
     newRun.onclick = () => showStartModal();
 
     actions.append(newRun, replayBtn, dl, resume);
@@ -6233,7 +6187,7 @@ function showControlsGuideModal(): void {
   showModal((el) => {
     const h = document.createElement("h3");
     h.className = "modal-title";
-    h.textContent = isKorean() ? "조작 안내 및 단축키" : "Controls & Quick Guide";
+    h.textContent = t("guide.title", "Controls & Quick Guide");
     el.appendChild(h);
 
     const grid = document.createElement("div");
@@ -6255,51 +6209,31 @@ function showControlsGuideModal(): void {
       grid.appendChild(card);
     };
 
-    if (isKorean()) {
-      addSection("모던 키보드 조작", [
-        ["WASD / 방향키", "이동 및 근접 공격"],
-        ["Home / PgUp / End / PgDn", "대각선 이동"],
-        ["Space / Enter", "상황별 행동 실행 또는 대기"],
-        ["Tab", "행동 및 버튼 전환"],
-        ["Q / /", "던전 행동 명령 팔레트"],
-        ["E", "가방 열기"],
-        ["F / R / .", "자동 탐험 / 주변 탐색 / 1턴 대기"],
-      ]);
-      addSection("마우스 및 터치", [
-        ["타일 클릭 / 탭", "이동, 공격, 문 열기"],
-        ["우클릭 / 길게 누르기", "타일 상황별 행동 메뉴"],
-        ["타일 위에 커서 올리기", "몬스터 체력·위험도·영문 원문 확인"],
-        ["- / + · 두 손가락 확대", "지도 확대 및 축소"],
-        ["터치 패드", "모바일 8방향 조작 패드 (설정)"],
-        ["클래식 키 모드", "전통 넷핵 hjkl 및 a~z 슬롯 단축키"],
-      ]);
-    } else {
-      addSection("Modern Controls", [
-        ["WASD / Arrows", "Move & melee attack"],
-        ["Home / PgUp / End / PgDn", "Move diagonally"],
-        ["Space / Enter", "Run context action or wait"],
-        ["Tab", "Switch actions & buttons"],
-        ["Q / /", "Command palette"],
-        ["E", "Visual Bag"],
-        ["F / R / .", "Auto-Explore / Search / Wait"],
-      ]);
+    addSection(t("guide.sec.modern", "Modern Controls"), [
+      [t("guide.row.wasd.k", "WASD / Arrows"), t("guide.row.wasd.v", "Move & melee attack")],
+      [t("guide.row.diag.k", "Home / PgUp / End / PgDn"), t("guide.row.diag.v", "Move diagonally")],
+      [t("guide.row.space.k", "Space / Enter"), t("guide.row.space.v", "Run context action or wait")],
+      [t("guide.row.tab.k", "Tab"), t("guide.row.tab.v", "Switch actions & buttons")],
+      [t("guide.row.palette.k", "Q / /"), t("guide.row.palette.v", "Command palette")],
+      [t("guide.row.bag.k", "E"), t("guide.row.bag.v", "Visual Bag")],
+      [t("guide.row.explore.k", "F / R / ."), t("guide.row.explore.v", "Auto-Explore / Search / Wait")],
+    ]);
 
-      addSection("Mouse & Touch", [
-        ["Click / Tap tile", "Walk, attack, or open door"],
-        ["Right-click / Long-press", "Tile context actions"],
-        ["Hover tile", "Inspect monster HP & loot"],
-        ["- / + · Pinch", "Zoom map"],
-        ["Pad button", "Mobile 8-way thumb D-pad"],
-        ["Keys: Classic", "Classic vi-keys & a–z slots"],
-      ]);
-    }
+    addSection(t("guide.sec.mouse", "Mouse & Touch"), [
+      [t("guide.row.click.k", "Click / Tap tile"), t("guide.row.click.v", "Walk, attack, or open door")],
+      [t("guide.row.rclick.k", "Right-click / Long-press"), t("guide.row.rclick.v", "Tile context actions")],
+      [t("guide.row.hover.k", "Hover tile"), t("guide.row.hover.v", "Inspect monster HP & loot")],
+      [t("guide.row.zoom.k", "- / + · Pinch"), t("guide.row.zoom.v", "Zoom map")],
+      [t("guide.row.pad.k", "Pad button"), t("guide.row.pad.v", "Mobile 8-way thumb D-pad")],
+      [t("guide.row.classic.k", "Keys: Classic"), t("guide.row.classic.v", "Classic vi-keys & a–z slots")],
+    ]);
 
     el.appendChild(grid);
 
     const actions = document.createElement("div");
     actions.className = "modal-actions";
     const encBtn = document.createElement("button");
-    encBtn.textContent = isKorean() ? "기호 백과사전" : "Symbol Encyclopedia";
+    encBtn.textContent = t("guide.enc_btn", "Symbol Encyclopedia");
     encBtn.onclick = () => {
       hideModal();
       session.sendKey("/");
@@ -6322,13 +6256,14 @@ function showStartModal(notice?: string): void {
     showModal((el) => {
       const h = document.createElement("h3");
       h.className = "modal-title";
-      h.textContent = isKorean() ? "Cross-Origin 격리 헤더 필요" : "Cross-Origin Isolation Required";
+      h.textContent = t("error.coi_title", "Cross-Origin Isolation Required");
       el.appendChild(h);
       const p = document.createElement("p");
       p.className = "modal-subtitle";
-      p.textContent = isKorean()
-        ? "Cross-Origin-Opener-Policy 및 Cross-Origin-Embedder-Policy 헤더가 누락되어 SharedArrayBuffer를 사용할 수 없습니다."
-        : "SharedArrayBuffer is unavailable because Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy headers are missing.";
+      p.textContent = t(
+        "error.coi_body",
+        "SharedArrayBuffer is unavailable because Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy headers are missing."
+      );
       el.appendChild(p);
     });
     return;
@@ -6346,24 +6281,17 @@ function showStartModal(notice?: string): void {
     langBar.id = "start-lang-switcher";
     langBar.className = "lang-switcher";
     langBar.setAttribute("role", "group");
-    langBar.setAttribute("aria-label", isKorean() ? "언어 선택" : "Language");
-    const btnEn = document.createElement("button");
-    btnEn.id = "btn-start-lang-en";
-    btnEn.textContent = "EN";
-    btnEn.classList.toggle("active", getLocale() === "en");
-    btnEn.onclick = () => {
-      setLocale("en");
-      showStartModal(notice);
-    };
-    const btnKo = document.createElement("button");
-    btnKo.id = "btn-start-lang-ko";
-    btnKo.textContent = "한국어";
-    btnKo.classList.toggle("active", getLocale() === "ko");
-    btnKo.onclick = () => {
-      setLocale("ko");
-      showStartModal(notice);
-    };
-    langBar.append(btnEn, btnKo);
+    langBar.setAttribute("aria-label", t("start.lang_aria", "Language"));
+    for (const loc of getSupportedLocales()) {
+      const lb = document.createElement("button");
+      lb.id = `btn-start-lang-${loc.code}`;
+      lb.textContent = loc.shortLabel;
+      lb.classList.toggle("active", getLocale() === loc.code);
+      lb.onclick = () => {
+        void setLocale(loc.code).then(() => showStartModal(notice));
+      };
+      langBar.appendChild(lb);
+    }
     hdrRow.appendChild(langBar);
     el.appendChild(hdrRow);
 
@@ -6389,7 +6317,7 @@ function showStartModal(notice?: string): void {
     for (const r of STARTER_ROLES) {
       const btn = document.createElement("button");
       btn.className = "role-btn";
-      if (isKorean()) btn.title = `English: ${r.role} (${r.race} · ${r.tag})`;
+      if (isLocalized()) btn.title = enHintTitle(`${r.role} (${r.race} · ${r.tag})`);
       const roleTid = findTileIdByName(atlas, r.spriteLookup || r.role);
       if (roleTid !== null) {
         btn.appendChild(makeTileSpriteEl(roleTid, atlas));
@@ -6502,9 +6430,12 @@ function setMode(m: RenderMode): void {
 }
 
 function applyStaticLocaleChrome(): void {
-  const ko = isKorean();
-  document.documentElement.lang = getLocale();
-  document.body.classList.toggle("lang-ko", ko);
+  const loc = getLocale();
+  document.documentElement.lang = loc;
+  for (const cls of Array.from(document.body.classList)) {
+    if (cls.startsWith("lang-")) document.body.classList.remove(cls);
+  }
+  if (loc !== "en") document.body.classList.add(`lang-${loc}`);
   document.title = t("app.title", "NetHack 5.0.1 · WebGL2 Edition");
 
   const setText = (sel: string, text: string) => {
@@ -6513,7 +6444,7 @@ function applyStaticLocaleChrome(): void {
   };
   setText("#btn-log-toggle > span:first-child", t("hud.log", "Log"));
   setText("#msg-panel .drawer-hdr > span", t("hud.chronicle", "Event Chronicle"));
-  setText("#btn-log-copy", isKorean() ? "복사" : "Copy");
+  setText("#btn-log-copy", t("hud.copy", "Copy"));
   setText("#btn-atlas", t("hud.atlas", "Atlas"));
   setText("#btn-mobile-atlas", t("hud.atlas", "Atlas"));
   setText("#inv-drawer .drawer-hdr > span", t("hud.inventory", "Inventory"));
@@ -6540,48 +6471,48 @@ function applyStaticLocaleChrome(): void {
     const el = document.querySelector(sel);
     if (el) el.setAttribute(attr, val);
   };
-  setAttr("#threat-strip", "aria-label", ko ? "시야 내 위협 몬스터" : "Visible Threats");
-  setAttr("#btn-log-toggle", "title", ko ? "사건 연대기 열기" : "Open Event Chronicle");
-  setAttr("#btn-log-copy", "title", ko ? "사건 연대기 복사" : "Copy Event Chronicle");
-  setAttr("#minimap-canvas", "title", ko ? "클릭하여 던전 지도 및 보관함 열기" : "Click to open Dungeon Atlas & Stash Ledger");
-  setAttr("#btn-atlas", "title", ko ? "던전 지도 및 보관함 검색" : "Dungeon Branch Atlas & Stash Search");
-  setAttr("#btn-mobile-atlas", "title", ko ? "던전 지도 및 보관함 검색" : "Dungeon Branch Atlas & Stash Search");
-  setAttr(".zoom-pill", "aria-label", ko ? "지도 확대/축소" : "Map Zoom");
-  setAttr("#btn-zoom-out", "title", ko ? "지도 축소 (-)" : "Zoom Out Map (-)");
-  setAttr("#btn-zoom-in", "title", ko ? "지도 확대 (+)" : "Zoom In Map (+)");
-  setAttr("#coop-hud", "aria-label", ko ? "AI 협동 브리지" : "AI Co-op Bridge");
-  setAttr(".coop-modes", "aria-label", ko ? "협동 권한 모드" : "Co-op Permission Mode");
-  setAttr('button[data-coop-mode="observe"]', "title", ko ? "읽기 전용 전술 조언 모드" : "Read-only tactical advisor");
+  setAttr("#threat-strip", "aria-label", t("chrome.threat_aria", "Visible Threats"));
+  setAttr("#btn-log-toggle", "title", t("chrome.log_open", "Open Event Chronicle"));
+  setAttr("#btn-log-copy", "title", t("chrome.log_copy", "Copy Event Chronicle"));
+  setAttr("#minimap-canvas", "title", t("chrome.minimap_tip", "Click to open Dungeon Atlas & Stash Ledger"));
+  setAttr("#btn-atlas", "title", t("chrome.atlas_tip", "Dungeon Branch Atlas & Stash Search"));
+  setAttr("#btn-mobile-atlas", "title", t("chrome.atlas_tip", "Dungeon Branch Atlas & Stash Search"));
+  setAttr(".zoom-pill", "aria-label", t("chrome.zoom_aria", "Map Zoom"));
+  setAttr("#btn-zoom-out", "title", t("chrome.zoom_out", "Zoom Out Map (-)"));
+  setAttr("#btn-zoom-in", "title", t("chrome.zoom_in", "Zoom In Map (+)"));
+  setAttr("#coop-hud", "aria-label", t("chrome.coop_aria", "AI Co-op Bridge"));
+  setAttr(".coop-modes", "aria-label", t("chrome.coop_modes_aria", "Co-op Permission Mode"));
+  setAttr('button[data-coop-mode="observe"]', "title", t("chrome.coop_observe_tip", "Read-only tactical advisor"));
   setAttr(
     'button[data-coop-mode="suggest"]',
     "title",
-    ko ? "AI가 경로와 행동을 제안하면 직접 수락하거나 닫습니다" : "AI highlights routes/actions for you to Accept or Dismiss"
+    t("chrome.coop_suggest_tip", "AI highlights routes/actions for you to Accept or Dismiss")
   );
   setAttr(
     'button[data-coop-mode="coplay"]',
     "title",
-    ko ? "공동 조작 모드 · 키 입력이나 클릭 시 즉시 제어권이 돌아옵니다" : "Shared relay; any keypress or click immediately returns control to you"
+    t("chrome.coop_coplay_tip", "Shared relay; any keypress or click immediately returns control to you")
   );
-  setAttr("#btn-coop-off", "title", ko ? "AI 협동 브리지 연결 해제" : "Disconnect AI Co-op Bridge");
-  setAttr("#hero-title", "title", ko ? "장착 장비 및 고유 특성 열기" : "Toggle Equipped Gear & Intrinsics");
-  setAttr("#btn-hero-sheet", "title", ko ? "장착 장비 및 고유 특성" : "Equipped Gear & Intrinsics");
-  setAttr("#touch-dpad", "aria-label", ko ? "터치 이동 패드" : "Touch Movement Pad");
-  const dpadTips: Array<[string, string, string]> = [
-    ["y", "북서쪽 이동", "Move NW"],
-    ["k", "북쪽 이동", "Move N"],
-    ["u", "북동쪽 이동", "Move NE"],
-    ["h", "서쪽 이동", "Move W"],
-    [".", "상호작용 / 대기", "Interact / Wait"],
-    ["l", "동쪽 이동", "Move E"],
-    ["b", "남서쪽 이동", "Move SW"],
-    ["j", "남쪽 이동", "Move S"],
-    ["n", "남동쪽 이동", "Move SE"],
+  setAttr("#btn-coop-off", "title", t("chrome.coop_off_tip", "Disconnect AI Co-op Bridge"));
+  setAttr("#hero-title", "title", t("chrome.hero_title_tip", "Toggle Equipped Gear & Intrinsics"));
+  setAttr("#btn-hero-sheet", "title", t("chrome.hero_sheet_tip", "Equipped Gear & Intrinsics"));
+  setAttr("#touch-dpad", "aria-label", t("chrome.dpad_aria", "Touch Movement Pad"));
+  const dpadTips: Array<[string, string]> = [
+    ["y", "Move NW"],
+    ["k", "Move N"],
+    ["u", "Move NE"],
+    ["h", "Move W"],
+    [".", "Interact / Wait"],
+    ["l", "Move E"],
+    ["b", "Move SW"],
+    ["j", "Move S"],
+    ["n", "Move SE"],
   ];
-  for (const [k, koTip, enTip] of dpadTips) {
-    setAttr(`#touch-dpad button[data-dir="${k}"]`, "title", ko ? koTip : enTip);
+  for (const [k, enTip] of dpadTips) {
+    setAttr(`#touch-dpad button[data-dir="${k}"]`, "title", t(`chrome.dpad.${k}`, enTip));
   }
-  setAttr("#btn-save", "title", ko ? "저장 및 내보내기 (.nhsav)" : "Save & Export (.nhsav)");
-  setAttr("#btn-settings", "title", ko ? "화면, 조작, 효과음 및 터치 설정" : "Display, Controls, Audio & Touch Settings");
+  setAttr("#btn-save", "title", t("chrome.save_tip", "Save & Export (.nhsav)"));
+  setAttr("#btn-settings", "title", t("chrome.settings_tip", "Display, Controls, Audio & Touch Settings"));
   applyControlMode(controlMode);
 
   if (!session.running) {
@@ -6649,12 +6580,17 @@ function showSettingsModal(): void {
     };
 
     makeRow(
-      t("settings.language", "Language · 언어"),
-      t("settings.language_desc", "Switch UI, prompts, and combat log between English and Korean (?lang=ko)."),
-      [
-        { text: "English", id: "btn-lang-en", active: getLocale() === "en", onClick: () => setLocale("en") },
-        { text: "한국어", id: "btn-lang-ko", active: getLocale() === "ko", onClick: () => setLocale("ko") },
-      ]
+      t("settings.language", "Language"),
+      t("settings.language_desc", "Switch UI, prompts, and combat log language (?lang=ko)."),
+      getSupportedLocales().map((loc) => ({
+        text: loc.nativeLabel,
+        id: `btn-lang-${loc.code}`,
+        active: getLocale() === loc.code,
+        navigates: true,
+        onClick: () => {
+          void setLocale(loc.code).then(() => renderBody(el));
+        },
+      }))
     );
 
     makeRow(
@@ -6707,9 +6643,14 @@ function showSettingsModal(): void {
 
     makeRow(
       t("settings.replay", "Replay & Video Export"),
-      isKorean()
-        ? `최근 ${replayRecorder.frames.length.toLocaleString("en-US")}턴 저장됨 (최대 ${replayRecorder.maxFrames.toLocaleString("en-US")}턴) · MP4 시청 및 다운로드`
-        : `${replayRecorder.frames.length.toLocaleString("en-US")} turns in rolling buffer (up to ${replayRecorder.maxFrames.toLocaleString("en-US")}) · Watch or download client-side MP4.`,
+      tf(
+        "settings.replay_desc",
+        "{count} turns in rolling buffer (up to {max}) · Watch or download client-side MP4.",
+        {
+          count: replayRecorder.frames.length.toLocaleString("en-US"),
+          max: replayRecorder.maxFrames.toLocaleString("en-US"),
+        }
+      ),
       [
         {
           text: t("settings.replay_btn", "Replay Studio"),
@@ -6723,9 +6664,11 @@ function showSettingsModal(): void {
 
     makeRow(
       t("settings.coop", "AI Co-op Bridge"),
-      isKorean()
-        ? `이 브라우저 탭을 MCP 에이전트와 공유합니다 (task mcp:coop). 상태: ${tCoopStatus(coopClient.lastStatusText)}.`
-        : `Share this live tab with an MCP agent (task mcp:coop). Status: ${coopClient.lastStatusText}.`,
+      tf(
+        "settings.coop_desc",
+        "Share this live tab with an MCP agent (task mcp:coop). Status: {status}.",
+        { status: tCoopStatus(coopClient.lastStatusText) }
+      ),
       [
         { text: t("settings.coop_off", "Off"), id: "btn-coop-mode-off", active: coopClient.mode === "off", onClick: () => coopClient.setMode("off") },
         { text: t("settings.coop_observe", "Observe"), id: "btn-coop-mode-observe", active: coopClient.mode === "observe", onClick: () => coopClient.setMode("observe") },
@@ -6739,9 +6682,10 @@ function showSettingsModal(): void {
     coopUrlInput.type = "text";
     coopUrlInput.value = coopClient.url;
     coopUrlInput.placeholder = "ws://127.0.0.1:4176/coop";
-    coopUrlInput.title = isKorean()
-      ? "agent/coop-mcp-server.mjs가 여는 로컬 WebSocket 주소"
-      : "Localhost WebSocket URL served by agent/coop-mcp-server.mjs";
+    coopUrlInput.title = t(
+      "settings.coop_url_tip",
+      "Localhost WebSocket URL served by agent/coop-mcp-server.mjs"
+    );
     coopUrlInput.onchange = () => coopClient.setUrl(coopUrlInput.value);
     list.lastElementChild?.querySelector(".settings-meta")?.appendChild(coopUrlInput);
 
@@ -6795,19 +6739,27 @@ function showReplayModal(returnTo?: () => void): void {
 
     const h = document.createElement("h3");
     h.className = "modal-title";
-    h.textContent = isKorean() ? "리플레이 스튜디오 및 영상 내보내기" : "Replay Studio & Video Export";
+    h.textContent = t("replay.title", "Replay Studio & Video Export");
     el.appendChild(h);
 
     const summary = document.createElement("p");
     summary.className = "modal-subtitle";
     summary.textContent =
       frames.length > 0
-        ? isKorean()
-          ? `${replayRecorder.heroName}의 연속 ${frames.length}턴 기록됨 · 예상 영상 길이 ${plan.durationSec}초 (${plan.totalVideoFrames}프레임 @ 30fps)`
-          : `${frames.length} continuous turns recorded for ${replayRecorder.heroName} · Estimated ${plan.durationSec}s video (${plan.totalVideoFrames} frames @ 30 fps).`
-        : isKorean()
-        ? "아직 기록된 턴이 없습니다. 몇 턴 플레이하거나 .nhrep 리플레이 파일을 불러와 영상을 시청·내보내기 하세요."
-        : "No turns recorded yet in this session. Play a few turns or load a .nhrep file to watch or export an MP4 video.";
+        ? tf(
+            "replay.summary_has",
+            "{turns} continuous turns recorded for {hero} · Estimated {sec}s video ({frames} frames @ 30 fps).",
+            {
+              hero: replayRecorder.heroName,
+              turns: frames.length,
+              sec: plan.durationSec,
+              frames: plan.totalVideoFrames,
+            }
+          )
+        : t(
+            "replay.summary_empty",
+            "No turns recorded yet in this session. Play a few turns or load a .nhrep file to watch or export an MP4 video."
+          );
     el.appendChild(summary);
 
     const previewWrap = document.createElement("div");
@@ -6828,9 +6780,7 @@ function showReplayModal(returnTo?: () => void): void {
         pCtx.font = "14px sans-serif";
         pCtx.textAlign = "center";
         pCtx.fillText(
-          isKorean()
-            ? ".nhrep 파일을 불러오거나 게임을 플레이해 WebGL2 리플레이를 미리 보세요"
-            : "Load a .nhrep file or play turns to preview continuous WebGL2 replay",
+          t("replay.preview_empty", "Load a .nhrep file or play turns to preview continuous WebGL2 replay"),
           320,
           205
         );
@@ -6884,8 +6834,8 @@ function showReplayModal(returnTo?: () => void): void {
 
     const playBtn = document.createElement("button");
     playBtn.id = "btn-replay-play";
-    const lblPlay = () => (isKorean() ? "재생" : "Play");
-    const lblPause = () => (isKorean() ? "일시정지" : "Pause");
+    const lblPlay = () => t("replay.play", "Play");
+    const lblPause = () => t("replay.pause", "Pause");
     playBtn.textContent = lblPlay();
     playBtn.disabled = frames.length === 0;
 
@@ -6909,9 +6859,12 @@ function showReplayModal(returnTo?: () => void): void {
     const updateBadge = () => {
       const f = frames[curIdx];
       frameBadge.textContent = f
-        ? isKorean()
-          ? `${f.turn}턴 · ${formatDisplayLevel(f.dlvl)} (${curIdx + 1}/${frames.length})`
-          : `T${f.turn} · ${f.dlvl} (${curIdx + 1}/${frames.length})`
+        ? tf("replay.frame_badge", "T{turn} · {dlvl} ({cur}/{total})", {
+            turn: f.turn,
+            dlvl: formatDisplayLevel(f.dlvl),
+            cur: curIdx + 1,
+            total: frames.length,
+          })
         : "0/0";
       slider.value = String(curIdx);
     };
@@ -6960,20 +6913,21 @@ function showReplayModal(returnTo?: () => void): void {
     pMeta.className = "settings-meta";
     const pLabel = document.createElement("div");
     pLabel.className = "settings-label";
-    pLabel.textContent = isKorean() ? "영상 재생 속도" : "Video Pacing";
+    pLabel.textContent = t("replay.pacing_title", "Video Pacing");
     const pDesc = document.createElement("div");
     pDesc.className = "settings-desc";
-    pDesc.textContent = isKorean()
-      ? "스마트 배속은 반복 휴식을 압축하고 보스전·유물·위기 순간을 강조합니다."
-      : "Smart Pacing collapses rest spam and holds on bosses, artifacts, and low-HP moments.";
+    pDesc.textContent = t(
+      "replay.pacing_desc",
+      "Smart Pacing collapses rest spam and holds on bosses, artifacts, and low-HP moments."
+    );
     pMeta.append(pLabel, pDesc);
 
     const pSeg = document.createElement("div");
     pSeg.className = "settings-seg";
     const modes: Array<{ id: ReplayPacingMode; label: string }> = [
-      { id: "smart", label: isKorean() ? "스마트 배속" : "Smart Pacing" },
-      { id: "realtime", label: isKorean() ? "실시간" : "Real-Time" },
-      { id: "timelapse", label: isKorean() ? "고속 타임랩스" : "Fast Timelapse" },
+      { id: "smart", label: t("replay.pacing.smart", "Smart Pacing") },
+      { id: "realtime", label: t("replay.pacing.realtime", "Real-Time") },
+      { id: "timelapse", label: t("replay.pacing.timelapse", "Fast Timelapse") },
     ];
     for (const m of modes) {
       const b = document.createElement("button");
@@ -7018,9 +6972,7 @@ function showReplayModal(returnTo?: () => void): void {
       } catch (err) {
         statusBox.classList.remove("hidden");
         const errMsg = formatDisplayReplayError(err instanceof Error ? err.message : String(err));
-        statusText.textContent = isKorean()
-          ? `리플레이를 불러올 수 없습니다: ${errMsg}`
-          : `Could not load replay: ${String(err)}`;
+        statusText.textContent = tf("replay.load_err", "Could not load replay: {err}", { err: errMsg });
       }
     };
 
@@ -7029,12 +6981,12 @@ function showReplayModal(returnTo?: () => void): void {
     actions.className = "modal-actions";
 
     const loadBtn = document.createElement("button");
-    loadBtn.textContent = isKorean() ? ".nhrep 불러오기" : "Load .nhrep";
+    loadBtn.textContent = t("replay.load_btn", "Load .nhrep");
     loadBtn.onclick = () => loadInput.click();
 
     const saveLogBtn = document.createElement("button");
     saveLogBtn.id = "btn-save-nhrep";
-    saveLogBtn.textContent = isKorean() ? ".nhrep 저장" : "Save .nhrep";
+    saveLogBtn.textContent = t("replay.save_btn", "Save .nhrep");
     saveLogBtn.disabled = frames.length === 0;
     saveLogBtn.onclick = async () => {
       const { blob, ext } = await encodeReplayBlob(replayRecorder.toReplayFile());
@@ -7045,7 +6997,7 @@ function showReplayModal(returnTo?: () => void): void {
     const exportBtn = document.createElement("button");
     exportBtn.id = "btn-export-mp4";
     exportBtn.className = "active";
-    exportBtn.textContent = isKorean() ? "MP4 영상 다운로드" : "Download MP4 Video";
+    exportBtn.textContent = t("replay.export_btn", "Download MP4 Video");
     exportBtn.disabled = frames.length === 0;
     exportBtn.onclick = async () => {
       if (exporting) return;
@@ -7055,9 +7007,7 @@ function showReplayModal(returnTo?: () => void): void {
       abortCtrl = new AbortController();
       exportBtn.disabled = true;
       statusBox.classList.remove("hidden");
-      statusText.textContent = isKorean()
-        ? "클라이언트 H.264 인코더 초기화 중…"
-        : "Initializing client-side H.264 encoder…";
+      statusText.textContent = t("replay.init_encoder", "Initializing client-side H.264 encoder…");
       progFill.style.width = "2%";
       try {
         const res = await exportReplayVideo(frames, renderer, glCanvas, hudCanvas, {
@@ -7074,14 +7024,14 @@ function showReplayModal(returnTo?: () => void): void {
         const fname = `${slug}-${lastDlvl}-replay.${res.ext}`;
         triggerBlobDownload(res.blob, fname);
         const mb = (res.blob.size / (1024 * 1024)).toFixed(2);
-        statusText.textContent = isKorean()
-          ? `다운로드 완료: ${fname} (${res.width}×${res.height}, ${res.durationSec}초, ${mb} MB, ${res.codec})`
-          : `Downloaded ${fname} (${res.width}×${res.height}, ${res.durationSec}s, ${mb} MB, ${res.codec})`;
+        statusText.textContent = tf(
+          "replay.downloaded",
+          "Downloaded {fname} ({w}×{h}, {sec}s, {mb} MB, {codec})",
+          { fname, w: res.width, h: res.height, sec: res.durationSec, mb, codec: res.codec }
+        );
       } catch (err) {
         const errMsg = formatDisplayReplayError(err instanceof Error ? err.message : String(err));
-        statusText.textContent = isKorean()
-          ? `영상 내보내기 실패: ${errMsg}`
-          : `Video export failed: ${err instanceof Error ? err.message : String(err)}`;
+        statusText.textContent = tf("replay.export_err", "Video export failed: {err}", { err: errMsg });
       } finally {
         exporting = false;
         replayPlaybackActive = false;
@@ -7263,9 +7213,9 @@ if (btnLogCopyEl) {
     if (!text) return;
     navigator.clipboard?.writeText(text).catch(() => {});
     const prev = btnLogCopyEl.textContent;
-    btnLogCopyEl.textContent = isKorean() ? "복사됨!" : "Copied!";
+    btnLogCopyEl.textContent = t("hud.copied", "Copied!");
     window.setTimeout(() => {
-      btnLogCopyEl.textContent = isKorean() ? "복사" : prev || "Copy";
+      btnLogCopyEl.textContent = t("hud.copy", prev || "Copy");
     }, 1200);
   };
 }
@@ -8038,8 +7988,8 @@ function scheduleTooltipAutoHide(ms: number): void {
 let lastHoverPathKey = "";
 
 glCanvas.addEventListener("mousemove", (e) => {
-  const t = renderer.screenToTile(e.clientX, e.clientY);
-  const cell = session.getCell(t.x, t.y);
+  const tile = renderer.screenToTile(e.clientX, e.clientY);
+  const cell = session.getCell(tile.x, tile.y);
   if (!cell || !cell.seen) {
     renderer.hoverTile = null;
     renderer.hoverPath = [];
@@ -8048,13 +7998,13 @@ glCanvas.addEventListener("mousemove", (e) => {
     hideTileTooltip();
     return;
   }
-  renderer.hoverTile = t;
+  renderer.hoverTile = tile;
 
   if (directionPromptActive) {
     renderer.hoverPath = [];
     lastHoverPathKey = "";
-    const dx = Math.sign(t.x - session.heroX);
-    const dy = Math.sign(t.y - session.heroY);
+    const dx = Math.sign(tile.x - session.heroX);
+    const dy = Math.sign(tile.y - session.heroY);
     if (dx !== 0 || dy !== 0) {
       const promptStr = session.currentReq?.str0 || "";
       const allowBounce = !/throw|shoot|fire|kick|open|close|force|untrap/i.test(promptStr);
@@ -8077,40 +8027,34 @@ glCanvas.addEventListener("mousemove", (e) => {
       !actionsDeckEl.classList.contains("hidden") ||
       !invDrawerEl.classList.contains("hidden") ||
       tileTargetMode;
-    if (overlayOpen || !session.running || (t.x === session.heroX && t.y === session.heroY)) {
+    if (overlayOpen || !session.running || (tile.x === session.heroX && tile.y === session.heroY)) {
       renderer.hoverPath = [];
       lastHoverPathKey = "";
     } else {
-      const pKey = `${session.levelEpoch}:${session.heroX},${session.heroY}->${t.x},${t.y}`;
+      const pKey = `${session.levelEpoch}:${session.heroX},${session.heroY}->${tile.x},${tile.y}`;
       if (pKey !== lastHoverPathKey) {
         lastHoverPathKey = pKey;
         renderer.hoverPath = buildHoverPathPreview(
           session.cells,
           { x: session.heroX, y: session.heroY },
-          { x: t.x, y: t.y },
+          { x: tile.x, y: tile.y },
           renderer.getAtlasMeta(),
           28
         );
       }
     }
   }
-  const rawMon = session.getMonsterAt(t.x, t.y);
+  const rawMon = session.getMonsterAt(tile.x, tile.y);
   const mon = rawMon && isTelemetryMonsterRevealed(cell) ? rawMon : null;
   if (mon) {
     const isPet = (mon.flags & WEB_MON.TAME) !== 0;
     const isPeaceful = (mon.flags & WEB_MON.PEACEFUL) !== 0;
     const attCls = isPet ? "pill-equipped" : isPeaceful ? "pill-enchant" : "pill-cursed";
-    const attLbl = isKorean()
-      ? isPet
-        ? "동료"
-        : isPeaceful
-        ? "우호"
-        : "적대"
-      : isPet
-      ? "Pet"
+    const attLbl = isPet
+      ? t("inspect.pet", "Pet")
       : isPeaceful
-      ? "Peaceful"
-      : "Hostile";
+      ? t("inspect.peaceful", "Peaceful")
+      : t("inspect.hostile", "Hostile");
     const barColor = isPet ? "#4cd964" : isPeaceful ? "#ffbe55" : "#f24b62";
     const pct = Math.max(0, Math.min(100, (mon.hp / Math.max(1, mon.hpmax)) * 100));
     const enName = mon.name
@@ -8121,19 +8065,19 @@ glCanvas.addEventListener("mousemove", (e) => {
     const enSubHtml = dispMon.hoverEn ? `<div class="inspect-en-sub">EN: ${dispMon.hoverEn}</div>` : "";
 
     const statuses: string[] = [];
-    if ((mon.flags & WEB_MON.SLEEPING) !== 0) statuses.push(isKorean() ? "수면" : "Sleeping");
-    if ((mon.flags & WEB_MON.CONFUSED) !== 0) statuses.push(isKorean() ? "혼란" : "Confused");
-    if ((mon.flags & WEB_MON.STUNNED) !== 0) statuses.push(isKorean() ? "기절" : "Stunned");
-    if ((mon.flags & WEB_MON.FLEEING) !== 0) statuses.push(isKorean() ? "도주" : "Fleeing");
-    if ((mon.flags & WEB_MON.BLIND) !== 0) statuses.push(isKorean() ? "실명" : "Blind");
+    if ((mon.flags & WEB_MON.SLEEPING) !== 0) statuses.push(t("inspect.status.sleeping", "Sleeping"));
+    if ((mon.flags & WEB_MON.CONFUSED) !== 0) statuses.push(t("inspect.status.confused", "Confused"));
+    if ((mon.flags & WEB_MON.STUNNED) !== 0) statuses.push(t("inspect.status.stunned", "Stunned"));
+    if ((mon.flags & WEB_MON.FLEEING) !== 0) statuses.push(t("inspect.status.fleeing", "Fleeing"));
+    if ((mon.flags & WEB_MON.BLIND) !== 0) statuses.push(t("inspect.status.blind", "Blind"));
 
     const dist = Math.max(Math.abs(mon.x - session.heroX), Math.abs(mon.y - session.heroY));
     const threat = getMonsterThreatProfile(mon.name);
-    const koThreat = threat && isKorean() ? translateThreatProfileKo(threat.headline, threat.tip) : threat;
-    const threatHtml = threat && koThreat
+    const dispThreat = threat ? formatDisplayThreatProfile(threat.headline, threat.tip) : null;
+    const threatHtml = threat && dispThreat
       ? `<div class="inspect-threat sev-${threat.severity}">` +
-        `<div class="inspect-threat-hdr">${koThreat.headline}</div>` +
-        `<div class="inspect-threat-tip">${koThreat.tip}</div>` +
+        `<div class="inspect-threat-hdr">${dispThreat.headline}</div>` +
+        `<div class="inspect-threat-tip">${dispThreat.tip}</div>` +
         `</div>`
       : "";
 
@@ -8142,11 +8086,11 @@ glCanvas.addEventListener("mousemove", (e) => {
       `<div class="inspect-hdr"><span class="inspect-name">${dispMon.text}</span>` +
       `<span class="pill ${attCls}">${attLbl} · Lv ${mon.level}</span></div>` +
       enSubHtml +
-      `<div class="inspect-hp-row"><span>HP ${mon.hp}/${mon.hpmax} · ${isKorean() ? `거리 ${dist}칸` : `Dist ${dist}`}</span>` +
+      `<div class="inspect-hp-row"><span>HP ${mon.hp}/${mon.hpmax} · ${tf("inspect.dist", "Dist {dist}", { dist })}</span>` +
       `<div class="inspect-hp-track"><div class="inspect-hp-fill" style="width:${pct}%;background:${barColor}"></div></div></div>` +
       (statuses.length ? `<div class="item-badges">${statuses.map((s) => `<span class="pill pill-enchant">${s}</span>`).join("")}</div>` : "") +
       threatHtml +
-      `<div class="inspect-hint">${isKorean() ? "클릭: 행동 · 우클릭: 상세 메뉴" : "Click to interact · Right-click for actions"}</div>` +
+      `<div class="inspect-hint">${t("inspect.mon_hint", "Click to interact · Right-click for actions")}</div>` +
       `</div>`;
     tooltipEl.style.left = `${Math.min(window.innerWidth - 260, e.clientX + 14)}px`;
     tooltipEl.style.top = `${Math.min(window.innerHeight - (threat ? 165 : 115), e.clientY + 14)}px`;
@@ -8160,17 +8104,11 @@ glCanvas.addEventListener("mousemove", (e) => {
   const tileMeta = displayFg !== WEB_TILE_NONE ? meta?.tiles[displayFg] : null;
   if (tileMeta) {
     const clean = formatTileDisplayName(tileMeta.name, tileMeta.id);
-    const dispTile = isKorean()
-      ? formatDisplayTerrain(clean).hoverEn
-        ? formatDisplayTerrain(clean)
-        : formatDisplayItem(clean).hoverEn
-        ? formatDisplayItem(clean)
-        : formatDisplayMonster(clean)
-      : { text: clean };
-    const petTag = (cell.mgFlags & MG_FLAGS.PET) !== 0 ? (isKorean() ? " · 동료" : " · Pet") : "";
-    const statueTag = (cell.mgFlags & MG_FLAGS.STATUE) !== 0 ? (isKorean() ? " · 석상" : " · Statue") : "";
+    const dispTile = formatDisplayEntity(clean, ["terrain", "item", "monster"]);
+    const petTag = (cell.mgFlags & MG_FLAGS.PET) !== 0 ? t("inspect.pet_tag", " · Pet") : "";
+    const statueTag = (cell.mgFlags & MG_FLAGS.STATUE) !== 0 ? t("inspect.statue_tag", " · Statue") : "";
     const enSub = dispTile.hoverEn ? `<div class="inspect-en-sub">EN: ${dispTile.hoverEn}</div>` : "";
-    tooltipEl.innerHTML = `<div class="inspect-name">${dispTile.text}${petTag}${statueTag}</div>${enSub}<div class="inspect-hint">${isKorean() ? "우클릭: 행동 메뉴" : "Right-click for actions"}</div>`;
+    tooltipEl.innerHTML = `<div class="inspect-name">${dispTile.text}${petTag}${statueTag}</div>${enSub}<div class="inspect-hint">${t("inspect.tile_hint", "Right-click for actions")}</div>`;
     tooltipEl.style.left = `${Math.min(window.innerWidth - 200, e.clientX + 14)}px`;
     tooltipEl.style.top = `${Math.min(window.innerHeight - 70, e.clientY + 14)}px`;
     tooltipEl.classList.remove("hidden");
@@ -8293,6 +8231,7 @@ async function boot(): Promise<void> {
       forbidDiag: shouldForbidDiagonalSqueeze(renderer.getAtlasMeta()),
     };
   };
+  await initLocale();
   applyControlMode(controlMode);
   applyStaticLocaleChrome();
   buildActionsDeck();
@@ -8314,8 +8253,6 @@ window.addEventListener("beforeunload", () => session.stop());
 boot().catch((err) => {
   const errMsg = formatDisplayReplayError(err instanceof Error ? err.message : String(err));
   showStartModal(
-    isKorean()
-      ? `WebGL2 클라이언트 초기화 실패: ${errMsg}`
-      : `Failed to initialize WebGL2 client: ${String(err)}`
+    tf("error.webgl_init", "Failed to initialize WebGL2 client: {msg}", { msg: errMsg })
   );
 });

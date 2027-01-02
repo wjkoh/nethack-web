@@ -14,10 +14,14 @@ import {
   formatDisplayReplayError,
   formatDisplayReplayProgress,
   formatDisplayStashSpot,
+  getSupportedLocales,
+  isLocalized,
   localizeGetlinAssist,
+  registerLocalePack,
   resolveInitialLocale,
   setLocale,
   t,
+  tf,
   tActionLabel,
   tAlignmentLabel,
   tAtlasFeature,
@@ -37,24 +41,26 @@ import {
   tSpellSchool,
   tStatAbbrev,
   tVerbLabel,
-  translateConductLineKo,
-  translateOverviewBranchKo,
-  translateOverviewLevelKo,
-  translateOverviewNoteKo,
-  translatePrologueKo,
-  translateSpellNameKo,
 } from "../src/i18n/index.ts";
 import {
+  koLocalePack,
+  translateConductLineKo,
   translateDeathCauseKo,
   translateEngineMessageKo,
   translateEnginePromptKo,
   translateItemNameKo,
   translateLevelDescKo,
   translateMonsterNameKo,
+  translateOverviewBranchKo,
+  translateOverviewLevelKo,
+  translateOverviewNoteKo,
+  translatePrologueKo,
+  translateSpellNameKo,
   translateTerrainNameKo,
   translateThreatProfileKo,
   withJosa,
-} from "../src/i18n/koEngine.ts";
+} from "../src/i18n/locales/ko/index.ts";
+registerLocalePack(koLocalePack);
 import { buildCoopVisibleSnapshot, canCoopExecute, canCoopSuggest } from "../src/ui/coopClient.ts";
 import { buildDirectorTimeline, classifyReplayBeat } from "../src/replay/director.ts";
 import { computeExportVideoSize } from "../src/replay/exporter.ts";
@@ -4168,10 +4174,21 @@ assert.ok(
     "Start modal must expose a standalone Hall of Fame button when local runs exist"
   );
   assert.ok(
-    cinSrc.includes("const enM = !koM ? dispName.match(/^(.+?)\\s+(the\\s+.+)$/i) : null;") &&
-      cinSrc.includes("const koM = isKorean() ? dispName.match(/^(.+?)\\s*·\\s*(.+)$/) : null;"),
-    "Ascension crest shield must split hero name and rank subtitle in both EN and KO to prevent edge overflow"
+    cinSrc.includes("splitDisplayHeroTitle("),
+    "Ascension crest shield must delegate hero/rank splitting to language-agnostic splitDisplayHeroTitle"
   );
+  const enCrest = formatAscensionCrestLines({ name: "Astrid the Striker", gold: 1200, turns: 15000, year: "2026" });
+  assert.equal(enCrest.heroLine, "Astrid");
+  assert.equal(enCrest.rankLine, "the Striker");
+  setLocale("ko", { syncUrl: false });
+  try {
+    const koCrest = formatAscensionCrestLines({ name: "Astrid the Striker", gold: 1200, turns: 15000, year: "2026" });
+    assert.equal(koCrest.heroLine, "Astrid");
+    assert.ok(koCrest.rankLine.length > 0, "Korean Ascension crest must split rank subtitle cleanly");
+    assert.ok(koCrest.metaLine.includes("턴"), "Korean Ascension crest must localize turn count");
+  } finally {
+    setLocale("en", { syncUrl: false });
+  }
 }
 
 // 190. Complete endgame disclosure classification & parsing matrix (SELECT_MENU + WAIT_DISPLAY + Genocided or extinct + Vanquished inline counts)
@@ -4713,7 +4730,12 @@ assert.ok(
   }
   const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
   assert.ok(mainSrc.includes('langBar.id = "start-lang-switcher"'), "Start Modal must include header language switcher");
-  assert.ok(mainSrc.includes('id: "btn-lang-ko"') && mainSrc.includes('id: "btn-lang-en"'), "Settings modal must include Language switcher");
+  assert.ok(
+    mainSrc.includes("getSupportedLocales()") && mainSrc.includes("`btn-lang-${loc.code}`"),
+    "Settings modal must build Language switcher buttons dynamically from getSupportedLocales()"
+  );
+  const codes = getSupportedLocales().map((l) => l.code);
+  assert.ok(codes.includes("en") && codes.includes("ko"), "SUPPORTED_LOCALES must register en and ko");
 }
 
 // 210. Korean Prologue, Hero Rank Titles, Tutorial Choice, Gear Sheet, Atlas, and Context Bubble translations
@@ -5428,6 +5450,83 @@ assert.ok(
   assert.ok(
     translateEngineMessageKo('You read: "Pick up items with Space (or click Pick Up below your hero)"').includes("아이템을 주우세요")
   );
+}
+
+// 219. Wall of lava / wall of water terrain regression + LocalePack multi-language architecture guardrails
+{
+  // Terrain: "wall of lava" & "wall of water" must NEVER collapse to "석벽"
+  assert.equal(translateTerrainNameKo("wall of lava"), "용암벽");
+  assert.equal(translateTerrainNameKo("wall of water"), "물벽");
+  assert.equal(translateTerrainNameKo("limitless water"), "끝없는 물");
+  assert.equal(translateTerrainNameKo("shallow sea"), "얕은 바다");
+  assert.equal(translateTerrainNameKo("wall vertical"), "석벽");
+  assert.equal(
+    translateEngineMessageKo("You avoid stepping into the wall of lava."),
+    "용암벽에 빠지지 않도록 발걸음을 피했습니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("You avoid stepping into the wall of water."),
+    "물벽에 빠지지 않도록 발걸음을 피했습니다."
+  );
+
+  // Parameterized tf() interpolation in EN and KO
+  assert.equal(tf("item.slot", "Slot {slot}", { slot: "a" }), "Slot a");
+  setLocale("ko", { syncUrl: false });
+  try {
+    assert.equal(tf("item.slot", "Slot {slot}", { slot: "a" }), "슬롯 a");
+    assert.equal(tf("inspect.dist", "Dist {dist}", { dist: 3 }), "거리 3칸");
+  } finally {
+    setLocale("en", { syncUrl: false });
+  }
+
+  // Plug-in 3rd language LocalePack works without touching main.ts or cinematics.ts
+  registerLocalePack(
+    {
+      code: "ja",
+      ui: {
+        "hud.inventory": "持ち物",
+        "item.slot": "スロット {slot}",
+      },
+      translateItemName: (raw) => (raw === "long sword" ? "ロングソード" : raw),
+    },
+    { code: "ja", shortLabel: "日本語", nativeLabel: "日本語", bcp47: "ja", aliases: ["ja", "jp", "japanese"] }
+  );
+  setLocale("ja", { syncUrl: false });
+  try {
+    assert.equal(isLocalized(), true);
+    assert.equal(t("hud.inventory", "Inventory"), "持ち物");
+    assert.equal(tf("item.slot", "Slot {slot}", { slot: "b" }), "スロット b");
+    assert.deepEqual(formatDisplayItem("long sword"), { text: "ロングソード", hoverEn: "long sword" });
+    assert.equal(buildLocalizedUrl("https://example.com/", "ja"), "/?lang=ja");
+  } finally {
+    setLocale("en", { syncUrl: false });
+  }
+
+  // Static architecture guardrails: zero inline isKorean() calls & zero Hangul literals outside locales/ko/
+  const walkTs = (dir: string, out: string[] = []): string[] => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = nodePath.join(dir, ent.name);
+      if (ent.isDirectory()) walkTs(full, out);
+      else if (ent.name.endsWith(".ts")) out.push(full);
+    }
+    return out;
+  };
+  const allSrcTs = walkTs(nodePath.resolve("web/src"));
+  for (const file of allSrcTs) {
+    const rel = nodePath.relative(nodePath.resolve("web/src"), file);
+    const src = fs.readFileSync(file, "utf8");
+    if (rel !== "i18n/index.ts") {
+      assert.ok(!/\bisKorean\s*\(/.test(src), `Inline isKorean() call found in web/src/${rel}`);
+    }
+    if (!rel.startsWith("i18n/locales/ko/") && rel !== "i18n/types.ts") {
+      assert.ok(!/[\uAC00-\uD7A3]/.test(src), `Hardcoded Hangul found outside locales/ko in web/src/${rel}`);
+    }
+  }
+
+  // Lazy-loading guardrail: i18n/index.ts must only dynamically import locales/ko, never statically
+  const routerSrc = fs.readFileSync(nodePath.resolve("web/src/i18n/index.ts"), "utf8");
+  assert.ok(!/from\s+["']\.\/(?:koEngine|locales\/ko)/.test(routerSrc), "i18n/index.ts must not statically import Korean pack");
+  assert.ok(routerSrc.includes('import("./locales/ko/index")'), "i18n/index.ts must lazy-load Korean pack via dynamic import()");
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

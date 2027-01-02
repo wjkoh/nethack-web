@@ -4,8 +4,8 @@ import {
   formatDisplayHeroTitle,
   formatDisplayLevel,
   formatDisplayMessage,
-  isKorean,
   t,
+  tf,
 } from "../i18n/index";
 import { buildDirectorTimeline } from "./director";
 import { Mp4VideoMuxer } from "./mp4Muxer";
@@ -131,7 +131,10 @@ export function drawReplayCinemaOverlay(
   // 2. Top-right depth & turn badge
   const badgeFontPx = Math.round(14 * s);
   const dlvlDisplay = formatDisplayLevel(frame.dlvl || "Dlvl:1");
-  const badgeText = isKorean() ? `${dlvlDisplay}  ·  ${frame.turn}턴` : `${dlvlDisplay}  ·  Turn ${frame.turn}`;
+  const badgeText = tf("replay.hud_badge", "{dlvl}  ·  Turn {turn}", {
+    dlvl: dlvlDisplay,
+    turn: frame.turn,
+  });
   ctx.font = `700 ${badgeFontPx}px "JetBrains Mono", "SF Mono", Menlo, monospace`;
   const badgeH = Math.round(32 * s);
   const badgePadX = Math.round(14 * s);
@@ -197,9 +200,7 @@ export function drawReplayCinemaOverlay(
   ctx.textBaseline = "top";
   const heroLine = frame.heroTitle
     ? formatDisplayHeroTitle(frame.heroTitle)
-    : isKorean()
-      ? "모험가"
-      : "Adventurer";
+    : t("replay.adventurer", "Adventurer");
   ctx.fillText(heroLine.slice(0, 38), innerX, cardY + Math.round(10 * s));
 
   // HP bar

@@ -3,7 +3,16 @@
  * and bespoke carved granite SVG Tombstone Memorial replacing 1985 ASCII RIP art.
  */
 
-import { formatDisplayDeathCause, formatDisplayHeroTitle, formatDisplayLevel, isKorean, t, translatePrologueKo } from "../i18n/index";
+import {
+  formatDisplayAscensionLines,
+  formatDisplayDeathCause,
+  formatDisplayHeroTitle,
+  formatDisplayLevel,
+  formatDisplayPrologue,
+  splitDisplayHeroTitle,
+  t,
+  tf,
+} from "../i18n/index";
 
 export interface TombstoneInfo {
   name: string;
@@ -118,7 +127,7 @@ export function buildCarvedTombstoneSvg(info: TombstoneInfo): HTMLElement {
   art.className = "tombstone-pixel-art";
   art.src = "/assets/tombstone-pixel.png";
   const localizedName = formatDisplayHeroTitle(info.name);
-  art.alt = isKorean() ? `${localizedName}의 묘비` : `Tombstone of ${info.name}`;
+  art.alt = tf("cinematics.tombstone_alt", "Tombstone of {name}", { name: localizedName });
   wrap.appendChild(art);
 
   const plaque = document.createElement("div");
@@ -172,10 +181,9 @@ export function formatAscensionCrestLines(info: {
   year: string;
 }): AscensionCrestLines {
   const dispName = formatDisplayHeroTitle(info.name).trim();
-  const koM = isKorean() ? dispName.match(/^(.+?)\s*·\s*(.+)$/) : null;
-  const enM = !koM ? dispName.match(/^(.+?)\s+(the\s+.+)$/i) : null;
-  const heroShort = (koM ? koM[1] : enM ? enM[1] : dispName).trim();
-  const rankSub = koM ? koM[2].trim() : enM ? enM[2].trim() : "";
+  const split = splitDisplayHeroTitle(dispName);
+  const heroShort = (split ? split.hero : dispName).trim();
+  const rankSub = split ? split.rank.trim() : "";
   const heroLine = heroShort.length > 16 ? heroShort.slice(0, 15) + "…" : heroShort;
   const heroFontSize = heroLine.length > 12 ? 12.5 : 15;
   const rankLine = rankSub.length > 20 ? rankSub.slice(0, 19) + "…" : rankSub;
@@ -185,7 +193,10 @@ export function formatAscensionCrestLines(info: {
     heroLine,
     heroFontSize,
     rankLine,
-    metaLine: isKorean() ? `${goldLabel} Au · ${turnsLabel}턴` : `${goldLabel} Au · ${turnsLabel} Turns`,
+    metaLine: tf("cinematics.crest_meta", "{gold} Au · {turns} Turns", {
+      gold: goldLabel,
+      turns: turnsLabel,
+    }),
     yearLine: info.year,
   };
 }
@@ -200,11 +211,11 @@ export function buildAscensionCrestSvg(info: {
   const wrap = document.createElement("div");
   wrap.className = "tombstone-wrap";
   const lines = formatAscensionCrestLines(info);
-  const ariaLabel = isKorean()
-    ? `${formatDisplayHeroTitle(info.name)}의 승천 문장`
-    : `Ascension Crest of ${info.name}`;
-  const crestTitle = isKorean() ? "승천 달성" : "ASCENDED";
-  const crestSub = isKorean() ? "불멸의 반신 등극" : "Granted Immortality";
+  const ariaLabel = tf("cinematics.crest_aria", "Ascension Crest of {name}", {
+    name: formatDisplayHeroTitle(info.name),
+  });
+  const crestTitle = t("cinematics.crest_title", "ASCENDED");
+  const crestSub = t("cinematics.crest_sub", "Granted Immortality");
 
   wrap.innerHTML = `
   <svg class="tombstone-svg" viewBox="0 0 320 330" width="260" height="268" role="img" aria-label="${escapeXml(ariaLabel)}">
@@ -290,20 +301,10 @@ export function renderCinematicPrologue(
   const wrap = document.createElement("div");
   wrap.className = "prologue-stage";
 
-  let kickerText: string;
-  let mainTitle: string;
-  let bodyParas: ReadonlyArray<string>;
-  if (isKorean()) {
-    const ko = translatePrologueKo(rawTitle, paragraphs);
-    kickerText = ko.kicker;
-    mainTitle = ko.title;
-    bodyParas = ko.paragraphs;
-  } else {
-    const m = rawTitle.match(/^It is written in\s+(.+)$/i);
-    kickerText = m ? "It is written in" : "Chronicle of Descent";
-    mainTitle = (m ? m[1] : rawTitle).replace(/:$/, "");
-    bodyParas = paragraphs;
-  }
+  const { kicker: kickerText, title: mainTitle, paragraphs: bodyParas } = formatDisplayPrologue(
+    rawTitle,
+    paragraphs
+  );
 
   const emblemRow = document.createElement("div");
   emblemRow.className = "prologue-emblem-row";
@@ -377,44 +378,28 @@ export function renderCinematicAscension(
 
   const kicker = document.createElement("div");
   kicker.className = "prologue-kicker";
-  kicker.textContent = isKorean() ? "아스트랄 차원 · 대제단" : "The Astral Plane · High Altar";
+  kicker.textContent = t("cinematics.ascension_kicker", "The Astral Plane · High Altar");
   wrap.appendChild(kicker);
 
   const h = document.createElement("h1");
   h.className = "prologue-title";
-  h.textContent = isKorean() ? "불멸의 경지에 오르다" : "Ascended to Immortality";
+  h.textContent = t("cinematics.ascension_title", "Ascended to Immortality");
   wrap.appendChild(h);
 
   const sacredLines = rawLines.filter((l) =>
     /offer the amulet|invisible choir|voice of|mortal|immortality|ascend|demigod|reward/i.test(l)
   );
-  const shown = sacredLines.length > 0 ? sacredLines : rawLines.slice(-4);
+  const shown = formatDisplayAscensionLines(sacredLines.length > 0 ? sacredLines : rawLines.slice(-4));
 
   const body = document.createElement("div");
   body.className = "prologue-body";
-  if (isKorean()) {
-    const koLines = [
-      "당신은 옌도르의 아뮬렛을 대제단에 바쳤습니다.",
-      "보이지 않는 천상의 합창이 울려 퍼지며 신의 목소리가 들려옵니다.",
-      "\"필멸의 영웅이여, 그대의 헌신에 보답하여 불멸의 영광을 내리노라!\"",
-      "당신은 반신의 경지에 올라 영원한 전설이 되었습니다!",
-    ];
-    koLines.forEach((line, idx) => {
-      const p = document.createElement("p");
-      p.style.animationDelay = `${100 + idx * 120}ms`;
-      if (idx === koLines.length - 1) p.classList.add("prologue-lead");
-      p.textContent = line;
-      body.appendChild(p);
-    });
-  } else {
-    shown.forEach((line, idx) => {
-      const p = document.createElement("p");
-      p.style.animationDelay = `${100 + idx * 120}ms`;
-      if (idx === shown.length - 1) p.classList.add("prologue-lead");
-      p.textContent = line.trim();
-      body.appendChild(p);
-    });
-  }
+  shown.forEach((line, idx) => {
+    const p = document.createElement("p");
+    p.style.animationDelay = `${100 + idx * 120}ms`;
+    if (idx === shown.length - 1) p.classList.add("prologue-lead");
+    p.textContent = line.trim();
+    body.appendChild(p);
+  });
   wrap.appendChild(body);
 
   const btn = document.createElement("button");
