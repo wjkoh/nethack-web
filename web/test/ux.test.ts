@@ -4929,6 +4929,12 @@ assert.ok(
     translateEngineMessageKo("This jackal corpse is tough."),
     "자칼 시체는 꽤 질깁니다."
   );
+  assert.equal(
+    translateEngineMessageKo("You miss Shadowhawk's ghost."),
+    "Shadowhawk의 유령 공격이 빗나갔습니다."
+  );
+  assert.equal(translateMonsterNameKo("Izchak the shopkeeper"), "상점 주인 Izchak");
+  assert.equal(translateEngineMessageKo("The little dog drops a tin."), "강아지가 통조림을 내려놓습니다.");
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");

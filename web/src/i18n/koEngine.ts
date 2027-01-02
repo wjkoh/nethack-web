@@ -1341,6 +1341,18 @@ export function translateMonsterNameKo(raw: string): string {
   };
   if (pronounMap[lower]) return pronounMap[lower];
   if (MONSTER_KO[lower]) return MONSTER_KO[lower];
+  // Handle possessive named undead & corpses ("Shadowhawk's ghost" -> "Shadowhawk의 유령")
+  const possM = core.match(/^(.+?)'s\s+(ghost|zombie|mummy|skeleton|shade|corpse)$/i);
+  if (possM) {
+    const nounKo = possM[2].toLowerCase() === "corpse" ? "시체" : translateMonsterNameKo(possM[2]);
+    return `${possM[1]}의 ${nounKo}`;
+  }
+  // Handle named monsters/NPCs ("Izchak the shopkeeper", "Fido the little dog")
+  const namedTheM = core.match(/^(.+?)\s+the\s+(.+)$/i);
+  if (namedTheM) {
+    const roleKo = MONSTER_KO[namedTheM[2].trim().toLowerCase()];
+    if (roleKo) return `${roleKo} ${namedTheM[1].trim()}`;
+  }
   const sing = singularizeSimple(lower);
   if (MONSTER_KO[sing]) return MONSTER_KO[sing];
   // Handle "baby X" -> "어린 X"
