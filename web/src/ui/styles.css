@@ -1981,8 +1981,9 @@ button.kbd-focus {
 }
 
 #modal-card {
+  position: relative;
   width: min(640px, 100%);
-  max-height: 86vh;
+  max-height: 86dvh;
   overflow-y: auto;
   padding: 18px 20px;
   border-color: var(--panel-border-hi);
@@ -3214,4 +3215,26 @@ body.lang-ko {
   color: #8fa6c8;
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   margin-top: 2px;
+}
+
+.misclick-inline-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(8, 11, 18, 0.86);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  border-radius: inherit;
+}
+
+.misclick-inline-card {
+  width: min(420px, 100%);
+  padding: 16px 18px;
+  border-radius: 8px;
+  background: #151b2a;
+  border: 1px solid rgba(255, 190, 85, 0.45);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
 }

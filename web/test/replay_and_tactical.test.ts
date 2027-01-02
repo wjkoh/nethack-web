@@ -1097,8 +1097,8 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
       "pagehide must terminate blocked WASM worker cleanly",
     );
     assert.ok(
-      mainSrc.includes('window.addEventListener("beforeunload", () => session.stop())'),
-      "beforeunload must terminate blocked WASM worker cleanly",
+      !mainSrc.includes('window.addEventListener("beforeunload", () => session.stop())'),
+      "beforeunload must NOT kill the worker before the user confirms leaving",
     );
     assert.ok(
       mainSrc.includes('(controlMode === "classic" || key === "-")'),

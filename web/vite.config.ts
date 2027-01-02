@@ -9,10 +9,12 @@ const isolationHeaders = {
 export default defineConfig({
   server: {
     port: 5173,
+    allowedHosts: [".ts.net"],
     headers: isolationHeaders,
   },
   preview: {
     port: 4173,
+    allowedHosts: [".ts.net"],
     headers: isolationHeaders,
   },
   build: {

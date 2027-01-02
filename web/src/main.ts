@@ -282,10 +282,15 @@ let replayRecorderPromise: Promise<ReplayRecorder> | null = null;
 function ensureReplayRecorder(): Promise<ReplayRecorder> {
   if (replayRecorder) return Promise.resolve(replayRecorder);
   if (!replayRecorderPromise) {
-    replayRecorderPromise = import("./replay/recorder").then(({ ReplayRecorder: Ctor }) => {
-      replayRecorder = new Ctor();
-      return replayRecorder;
-    });
+    replayRecorderPromise = import("./replay/recorder")
+      .then(({ ReplayRecorder: Ctor }) => {
+        replayRecorder = new Ctor();
+        return replayRecorder;
+      })
+      .catch((err) => {
+        replayRecorderPromise = null;
+        throw err;
+      });
   }
   return replayRecorderPromise;
 }
@@ -296,6 +301,7 @@ let lastAtlasSaveSig = "";
 let atlasActiveTab: "branches" | "stash" = "branches";
 
 let cachedDeckActions: typeof import("./ui/deckActions").DECK_ACTIONS | null = null;
+let deckActionsPromise: Promise<typeof import("./ui/deckActions").DECK_ACTIONS> | null = null;
 let selectedDeckCategory: DeckCategory = "Combat";
 
 type ControlMode = "modern" | "classic";
@@ -379,6 +385,16 @@ function cycleContainerFocus(container: HTMLElement, delta: number): HTMLButtonE
   const nextIdx = cur === -1 ? (delta > 0 ? 0 : btns.length - 1) : (cur + delta + btns.length) % btns.length;
   const nextBtn = btns[nextIdx];
   setContainerFocusedButton(container, nextBtn, true);
+  const active = document.activeElement as HTMLElement | null;
+  const keepInputFocus =
+    active && container.contains(active) && (active.tagName === "INPUT" || active.tagName === "TEXTAREA");
+  if (!keepInputFocus) {
+    try {
+      nextBtn.focus({ preventScroll: true });
+    } catch {
+      /* ignore */
+    }
+  }
   return nextBtn;
 }
 
@@ -394,10 +410,13 @@ function trapModalTabFocus(container: HTMLElement, backwards: boolean): void {
   const focusables = getModalFocusables(container);
   if (focusables.length === 0) return;
   const active = document.activeElement as HTMLElement | null;
+  const kbdBtn = container.querySelector<HTMLElement>("button.kbd-focus");
   let idx = active ? focusables.indexOf(active) : -1;
-  if (idx === -1) {
-    const kbdBtn = container.querySelector<HTMLElement>("button.kbd-focus");
-    idx = kbdBtn ? focusables.indexOf(kbdBtn) : -1;
+  if (kbdBtn && active !== kbdBtn && active?.tagName !== "INPUT" && active?.tagName !== "TEXTAREA") {
+    const kbdIdx = focusables.indexOf(kbdBtn);
+    if (kbdIdx !== -1) idx = kbdIdx;
+  } else if (idx === -1 && kbdBtn) {
+    idx = focusables.indexOf(kbdBtn);
   }
   const nextIdx =
     idx === -1
@@ -426,6 +445,16 @@ function initDialogKeyboardFocus(container: HTMLElement): void {
     btns.find((b) => b.classList.contains("prologue-cta")) ||
     btns[0];
   setContainerFocusedButton(container, preferred, false);
+  const active = document.activeElement as HTMLElement | null;
+  const hasInputFocus =
+    active && container.contains(active) && (active.tagName === "INPUT" || active.tagName === "TEXTAREA");
+  if (!hasInputFocus) {
+    try {
+      preferred.focus({ preventScroll: true });
+    } catch {
+      /* ignore */
+    }
+  }
   container.scrollTop = 0;
 }
 
@@ -453,6 +482,7 @@ function shouldForbidDiagonalSqueeze(meta: ReturnType<typeof renderer.getAtlasMe
 function resetContextHints(): void {
   knownLockedDoors.clear();
   knownLockedContainers.clear();
+  knownFloorShopPrices.clear();
   strictDiagonalEpochs.clear();
   overloadedDiagonalEpochs.clear();
   recentShopDebtAlert = false;
@@ -462,6 +492,38 @@ function resetContextHints(): void {
   deadEndSearchPos = null;
   lastTileWasDark = false;
   offerExtinguishPos = null;
+}
+
+function resetRunUiState(): void {
+  clearActionQueue();
+  clearAllWorldBubbles();
+  resetContextHints();
+  hideContextBubble();
+  hideDirectionPad();
+  clearCoopSuggestion();
+  coopRelayActive = false;
+  directionPromptActive = false;
+  tileTargetMode = false;
+  glCanvas.classList.remove("target-mode");
+  floorActionsList = [];
+  lastFloorSignature = "";
+  floorActionIndex = 0;
+  lastInteractedTile = null;
+  lastObservedHeroPose = "";
+  selectedInvCategory = "All";
+  expandedInvSlot = null;
+  activeSearchBurstDiscovered = false;
+  unreadLogCount = 0;
+  logUnreadEl.classList.add("hidden");
+  floorBarEl.classList.add("hidden");
+  lowHpVignetteEl.classList.add("hidden");
+  espVignetteEl.classList.add("hidden");
+  threatStripEl.classList.add("hidden");
+  threatStripEl.replaceChildren();
+  invDrawerEl.classList.add("hidden");
+  actionsDeckEl.classList.add("hidden");
+  heroSheetEl.classList.add("hidden");
+  btnHeroSheetEl.classList.remove("active");
 }
 
 function recordStuckBoulderNearHero(): void {
@@ -502,8 +564,10 @@ function recordStuckBoulderNearHero(): void {
 function isTileClosedDoor(x: number, y: number): boolean {
   const cell = session.getCell(x, y);
   const meta = renderer.getAtlasMeta();
-  if (!cell || cell.fgTile === WEB_TILE_NONE) return false;
-  return meta?.tiles[cell.fgTile]?.name.toLowerCase().includes("closed door") ?? false;
+  if (!cell) return false;
+  const tid = cell.fgTile < 1272 && cell.bgTile !== WEB_TILE_NONE ? cell.bgTile : cell.fgTile;
+  if (tid === WEB_TILE_NONE) return false;
+  return meta?.tiles[tid]?.name.toLowerCase().includes("closed door") ?? false;
 }
 
 function recordDiscoveredLockedDoor(): void {
@@ -732,6 +796,7 @@ let pendingExtCmdName: string | null = null;
 let pendingYnAuto: { match: RegExp; key: string; repeat?: boolean } | null = null;
 let pendingElberethMacro = false;
 let queueTimer: number | null = null;
+let searchBurstTimer: number | null = null;
 let hpAtQueueStart = 999;
 let activeSearchBurstDiscovered = false;
 
@@ -764,6 +829,10 @@ function clearActionQueue(): void {
   if (queueTimer !== null) {
     window.clearTimeout(queueTimer);
     queueTimer = null;
+  }
+  if (searchBurstTimer !== null) {
+    window.clearTimeout(searchBurstTimer);
+    searchBurstTimer = null;
   }
 }
 
@@ -805,15 +874,18 @@ function refreshHoverPathForCurrentHero(): void {
     lastHoverPathKey = "";
     return;
   }
-  const pKey = `${session.levelEpoch}:${session.heroX},${session.heroY}->${tile.x},${tile.y}`;
+  const meta = renderer.getAtlasMeta();
+  const forbidDiag = shouldForbidDiagonalSqueeze(meta);
+  const pKey = `${session.levelEpoch}:${forbidDiag ? 1 : 0}:${session.heroX},${session.heroY}->${tile.x},${tile.y}`;
   if (pKey !== lastHoverPathKey) {
     lastHoverPathKey = pKey;
     renderer.hoverPath = buildHoverPathPreview(
       session.cells,
       { x: session.heroX, y: session.heroY },
       { x: tile.x, y: tile.y },
-      renderer.getAtlasMeta(),
+      meta,
       28,
+      forbidDiag,
     );
   }
 }
@@ -850,26 +922,35 @@ const session = new NetHackBrowserSession({
       }
       if (dismissedRestore) syncWorldBubbles(performance.now());
     }
-    // Contextual layered SFX triggered by dungeon events
+    // Independent state-tracking updates (decoupled from mutually exclusive SFX cascade)
     const lowSfx = text.toLowerCase();
-    if (/\b(crash|shatter|splinter|breaks down)\b/.test(lowSfx)) {
-      audio.playDoor(true);
-      renderer.triggerShake(0.16, 160);
+    const isReadingText = lowSfx.startsWith("you read:");
+    let floorContextDirty = false;
+    const tileKey = `${session.levelEpoch}:${session.heroX},${session.heroY}`;
+
+    // Door unlocked / opened / broken (includes credit card & lock pick "succeed in picking the lock",
+    // wand of opening / knock "the door unlocks", and credit card on already-unlocked door)
+    const doorBrokenOrCrashed = /\b(crash|shatter|splinter|breaks down|door breaks open)\b/.test(lowSfx);
+    const doorUnlockedOrOpened =
+      !lowSfx.includes("still locked") &&
+      (lowSfx === "the door opens." ||
+        /\b(the door unlocks|unlock the door|succeed in unlocking the door|succeed in picking the lock|door crashes open|door opens|door shatters|door breaks open|can't lock a door with a credit card)\b/.test(
+          lowSfx,
+        ));
+    if (doorBrokenOrCrashed || doorUnlockedOrOpened) {
       stuckDoor = null;
       clearResolvedLockedDoorsNearHero();
-      renderFloorContextBar();
-    } else if (
-      lowSfx === "the door opens." ||
-      lowSfx === "the door closes." ||
-      /\b(unlock the door|succeed in unlocking)\b/.test(lowSfx)
+      floorContextDirty = true;
+    }
+    if (
+      (/\bdoor is locked\b/.test(lowSfx) || /\bsucceed in locking the door\b/.test(lowSfx)) &&
+      !isReadingText
     ) {
-      audio.playDoor(false);
-      if (!lowSfx.includes("closes")) {
-        stuckDoor = null;
-        clearResolvedLockedDoorsNearHero();
-        renderFloorContextBar();
-      }
-    } else if (/\bthe door resists\b/.test(lowSfx)) {
+      stuckDoor = null;
+      recordDiscoveredLockedDoor();
+      floorContextDirty = true;
+    }
+    if (/\bthe door resists\b/.test(lowSfx)) {
       if (
         lastInteractedTile &&
         Math.max(Math.abs(lastInteractedTile.x - session.heroX), Math.abs(lastInteractedTile.y - session.heroY)) ===
@@ -877,9 +958,10 @@ const session = new NetHackBrowserSession({
         isTileClosedDoor(lastInteractedTile.x, lastInteractedTile.y)
       ) {
         stuckDoor = { levelEpoch: session.levelEpoch, x: lastInteractedTile.x, y: lastInteractedTile.y };
-        renderFloorContextBar();
+        floorContextDirty = true;
       }
-    } else if (
+    }
+    if (
       /\b(find a hidden|secret door|secret corridor|hidden passage|door crashes open|door opens|door shatters|door breaks open)\b/.test(
         lowSfx,
       )
@@ -891,70 +973,102 @@ const session = new NetHackBrowserSession({
           clearActionQueue();
         }
       }
-      renderFloorContextBar();
-    } else if (/\bdoor is locked\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
-      stuckDoor = null;
-      recordDiscoveredLockedDoor();
-      renderFloorContextBar();
-    } else if (/\b(chest|box|it)\s+(is|turns out to be)\s+locked\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
-      knownLockedContainers.add(`${session.levelEpoch}:${session.heroX},${session.heroY}`);
-      renderFloorContextBar();
-    } else if (
-      /\b(unlock the (chest|box)|succeed in (forcing|unlocking|picking)|lock is already broken|already unlocked|lid flies open|breaks the lock|contents of)\b/.test(
+      floorContextDirty = true;
+    }
+
+    // Container (chest / box) locked / unlocked state tracking
+    if (
+      (/\b(chest|box|it)\s+(is|turns out to be)\s+locked\b/.test(lowSfx) ||
+        /\bsucceed in locking the (chest|box)\b/.test(lowSfx)) &&
+      !isReadingText
+    ) {
+      knownLockedContainers.add(tileKey);
+      floorContextDirty = true;
+    }
+    if (
+      !lowSfx.includes("still locked") &&
+      /\b(unlock the (chest|box)|succeed in (forcing|unlocking the (chest|box)|picking)|lock is already broken|already unlocked|lid flies open|breaks the lock|contents of|is still unlocked|can't do that with a credit card|there is nothing in the (chest|box)|the (chest|box) is empty)\b/.test(
         lowSfx,
       )
     ) {
-      knownLockedContainers.delete(`${session.levelEpoch}:${session.heroX},${session.heroY}`);
-      renderFloorContextBar();
-    } else if (/\b(unpaid items|you owe|please pay)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
+      if (knownLockedContainers.delete(tileKey)) {
+        floorContextDirty = true;
+      } else if (/\b(succeed in (forcing|unlocking|picking)|lid flies open|breaks the lock)\b/.test(lowSfx)) {
+        floorContextDirty = true;
+      }
+    }
+
+    if (/\b(unpaid items|you owe|please pay)\b/.test(lowSfx) && !isReadingText) {
       recentShopDebtAlert = true;
-      renderFloorContextBar();
-    } else if (/^you see here .+\(for sale,\s*\d+\s*zorkmid/i.test(lowSfx)) {
+      floorContextDirty = true;
+    }
+    if (/^you see here .+\(for sale,\s*\d+\s*zorkmid/i.test(lowSfx)) {
       const parsedSale = parseShopFloorSaleMessage(text);
       if (parsedSale) {
-        knownFloorShopPrices.set(`${session.levelEpoch}:${session.heroX},${session.heroY}`, parsedSale);
-        renderFloorContextBar();
+        knownFloorShopPrices.set(tileKey, parsedSale);
+        floorContextDirty = true;
       }
-    } else if (/^you (?:drop|sold)\b|\(no charge\)/i.test(lowSfx)) {
-      knownFloorShopPrices.delete(`${session.levelEpoch}:${session.heroX},${session.heroY}`);
-      renderFloorContextBar();
-    } else if (updateFaceDirtyFromMessage(faceDirty, lowSfx) !== faceDirty) {
-      faceDirty = updateFaceDirtyFromMessage(faceDirty, lowSfx);
-      renderFloorContextBar();
-    } else if (/\bmove the boulder, but in vain\b/.test(lowSfx)) {
+    }
+    if (/^you (?:drop|sold)\b|\(no charge\)/i.test(lowSfx)) {
+      if (knownFloorShopPrices.delete(tileKey)) {
+        floorContextDirty = true;
+      }
+    }
+    const nextFaceDirty = updateFaceDirtyFromMessage(faceDirty, lowSfx);
+    if (nextFaceDirty !== faceDirty) {
+      faceDirty = nextFaceDirty;
+      floorContextDirty = true;
+    }
+    if (/\bmove the boulder, but in vain\b/.test(lowSfx)) {
       recordStuckBoulderNearHero();
-      renderFloorContextBar();
-    } else if (actionQueue.some((st) => st.type === "key" && st.stopOnDanger) && isRestHazardMessage(lowSfx)) {
+      floorContextDirty = true;
+    }
+    if (/\bboulder (shatters|breaks|crumbles|disintegrates)\b/.test(lowSfx)) {
+      stuckBoulder = null;
+      floorContextDirty = true;
+    }
+    if (actionQueue.some((st) => st.type === "key" && st.stopOnDanger) && isRestHazardMessage(lowSfx)) {
       clearActionQueue();
-    } else if (classifyTravelBlockMessage(lowSfx)) {
-      const blockKind = classifyTravelBlockMessage(lowSfx);
+    }
+    const blockKind = classifyTravelBlockMessage(lowSfx);
+    if (blockKind) {
       if (blockKind === "strict_diag") {
         strictDiagonalEpochs.add(session.levelEpoch);
       } else if (blockKind === "abort") {
         overloadedDiagonalEpochs.add(session.levelEpoch);
       }
       clearActionQueue();
-    } else if (/^you (?:drop|put .* into|eat|finish eating|drink|quaff|throw)\b/.test(lowSfx)) {
+    }
+    if (/^you (?:drop|put .* into|eat|finish eating|drink|quaff|throw)\b/.test(lowSfx)) {
       overloadedDiagonalEpochs.delete(session.levelEpoch);
-    } else if (/\bboulder (shatters|breaks|crumbles|disintegrates)\b/.test(lowSfx)) {
-      stuckBoulder = null;
+    }
+    if (floorContextDirty) {
       renderFloorContextBar();
-    } else if (/\b(fountain|water|splash|sink)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
+    }
+
+    // Contextual layered SFX triggered by dungeon events
+    if (doorBrokenOrCrashed) {
+      audio.playDoor(true);
+      renderer.triggerShake(0.16, 160);
+    } else if (
+      lowSfx === "the door opens." ||
+      lowSfx === "the door closes." ||
+      /\b(the door unlocks|unlock the door|succeed in unlocking|succeed in picking the lock)\b/.test(lowSfx)
+    ) {
+      audio.playDoor(false);
+    } else if (/\b(fountain|water|splash|sink)\b/.test(lowSfx) && !isReadingText) {
       audio.playFountain();
-    } else if (/\b(tastes |drink|quaff)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
+    } else if (/\b(tastes |drink|quaff)\b/.test(lowSfx) && !isReadingText) {
       audio.playPotion();
     } else if (/\b(as you read the scroll|scroll vanishes|scroll turns)\b/.test(lowSfx)) {
       audio.playScroll();
-    } else if (
-      /\b(pray|altar|pleased|reconciled|smiles upon|sacrifice)\b/.test(lowSfx) &&
-      !lowSfx.startsWith("you read:")
-    ) {
+    } else if (/\b(pray|altar|pleased|reconciled|smiles upon|sacrifice)\b/.test(lowSfx) && !isReadingText) {
       audio.playAltar();
     } else if (
       /\b(bear trap|trap\s*door|trapdoor|opens up under you|fall through|falling rock|pit|dart|arrow hits|land mine|trap closes)\b/.test(
         lowSfx,
       ) &&
-      !lowSfx.startsWith("you read:")
+      !isReadingText
     ) {
       audio.playTrap();
       renderer.triggerShake(0.18, 170);
@@ -1129,13 +1243,7 @@ const session = new NetHackBrowserSession({
   },
   onExit(code, savedFiles) {
     if (replayRecorder) void replayRecorder.persistToIndexedDb();
-    clearActionQueue();
-    clearAllWorldBubbles();
-    resetContextHints();
-    hideContextBubble();
-    hideDirectionPad();
-    floorBarEl.classList.add("hidden");
-    lowHpVignetteEl.classList.add("hidden");
+    resetRunUiState();
     const keys = Object.keys(savedFiles);
     const recentMsgs = session.messages.filter((m) => !isEngineNoiseMessage(m)).slice(-14);
     const endedInSave = recentMsgs.some((m) => /^(saving\.\.\.|be seeing you)/i.test(m.trim()));
@@ -1153,7 +1261,7 @@ const session = new NetHackBrowserSession({
     }
   },
   onError(msg) {
-    clearActionQueue();
+    resetRunUiState();
     const localized = formatDisplayReplayError(msg);
     showStartModal(tf("error.engine", "Engine error: {msg}", { msg: localized }));
   },
@@ -1324,7 +1432,11 @@ function handlePromptState(req: InputRequest | null): void {
     const match = menu?.items.find((it) => it.id !== 0 && it.accel === wantedAccel);
     if (match) {
       actionQueue.shift();
-      pendingYnAuto = null;
+      // Preserve post-selection one-shot ynAuto (e.g. "Unlock it?" after selecting key/card/pick),
+      // while clearing pre-selection repeat floor-skippers or exhausted queues.
+      if (pendingYnAuto?.repeat || actionQueue.length === 0) {
+        pendingYnAuto = null;
+      }
       pendingElberethMacro = false;
       session.sendMenuSelection([{ id: match.id, qty: -1 }]);
       return;
@@ -1381,6 +1493,12 @@ function handlePromptState(req: InputRequest | null): void {
     }
   }
 
+  // If NetHack asks "Lock it?" (not "Unlock it?"), the adjacent door is already unlocked!
+  if (req.reqType === WEB_REQ.YN && /^lock it\b/i.test((req.str0 || "").trim())) {
+    clearResolvedLockedDoorsNearHero();
+    renderFloorContextBar();
+  }
+
   // Auto-answer explicit 1-click prompts (e.g. Fountain "Drink" -> 'y', Container "Untrap" -> "Check it for traps?" = 'y',
   // or Quick-Belt/Bag inventory Eat/Drink declining floor corpses/fountains so the chosen pack slot is used directly!)
   if (req.reqType === WEB_REQ.YN && pendingYnAuto) {
@@ -1434,8 +1552,8 @@ function handlePromptState(req: InputRequest | null): void {
     return;
   }
 
-  // Any interactive modal interrupts auto-travel cleanly
-  if (actionQueue.length > 0 && actionQueue[0].type === "path") {
+  // Any unexpected interactive modal interrupts queued travel or compound macros cleanly
+  if (actionQueue.length > 0) {
     clearActionQueue();
   }
   renderPromptModal(req);
@@ -1484,8 +1602,17 @@ function pumpActionQueue(): void {
     session.sendKey(head.key);
     if (head.searchBurstLast) {
       const msgCountBefore = session.messages.length;
-      window.setTimeout(() => {
-        if (!activeSearchBurstDiscovered && session.messages.length === msgCountBefore) {
+      const startEpoch = session.levelEpoch;
+      if (searchBurstTimer !== null) window.clearTimeout(searchBurstTimer);
+      searchBurstTimer = window.setTimeout(() => {
+        searchBurstTimer = null;
+        if (
+          session.running &&
+          session.levelEpoch === startEpoch &&
+          !tileTargetMode &&
+          !activeSearchBurstDiscovered &&
+          session.messages.length === msgCountBefore
+        ) {
           pushSyntheticHeroBubble("Searched nearby walls (5×) — nothing hidden found.", "lore");
         }
       }, 90);
@@ -1558,12 +1685,7 @@ function pumpActionQueue(): void {
           renderFloorContextBar();
           return;
         }
-        const nextCell = session.getCell(nextTarget.x, nextTarget.y);
-        const isClosedDoor =
-          nextCell &&
-          nextCell.fgTile !== WEB_TILE_NONE &&
-          (meta?.tiles[nextCell.fgTile]?.name.toLowerCase().includes("closed door") ?? false);
-        if (isClosedDoor) {
+        if (isTileClosedDoor(nextTarget.x, nextTarget.y)) {
           executeContextAction({
             id: "open_explore",
             label: "Open Door",
@@ -1705,7 +1827,7 @@ function executeContextAction(act: ContextAction): void {
         pts.push({ type: "key", key: seq[0], stopOnDanger: i > 0, searchPulse: i > 0 });
         pts.push({ type: "key", key: seq[1], atomic: true, searchBurstLast: isLast });
       } else {
-        pts.push({ type: "key", key: "s", stopOnDanger: true, searchPulse: i > 0, searchBurstLast: isLast });
+        pts.push({ type: "key", key: "s", stopOnDanger: i > 0, searchPulse: i > 0, searchBurstLast: isLast });
       }
     }
     actionQueue.push(...pts);
@@ -1780,14 +1902,7 @@ function executeContextAction(act: ContextAction): void {
       renderFloorContextBar();
       return;
     }
-    const cell = session.getCell(target.x, target.y);
-    const meta = renderer.getAtlasMeta();
-    const isClosedDoor =
-      cell &&
-      cell.fgTile !== WEB_TILE_NONE &&
-      (meta?.tiles[cell.fgTile]?.name.toLowerCase().includes("closed door") ?? false);
-
-    if (isClosedDoor) {
+    if (isTileClosedDoor(target.x, target.y)) {
       executeContextAction({
         id: "open_explore",
         label: "Open Door",
@@ -1799,6 +1914,7 @@ function executeContextAction(act: ContextAction): void {
       });
       return;
     }
+    const meta = renderer.getAtlasMeta();
     const path = findPathAStar(
       session.cells,
       { x: session.heroX, y: session.heroY },
@@ -2521,10 +2637,22 @@ function buildActionsDeck(): void {
 
   actionsGridEl.replaceChildren();
   if (!cachedDeckActions) {
-    void import("./ui/deckActions").then(({ DECK_ACTIONS }) => {
-      cachedDeckActions = DECK_ACTIONS;
-      buildActionsDeck();
-    });
+    if (!deckActionsPromise) {
+      deckActionsPromise = import("./ui/deckActions")
+        .then(({ DECK_ACTIONS }) => {
+          cachedDeckActions = DECK_ACTIONS;
+          return DECK_ACTIONS;
+        })
+        .catch((err) => {
+          deckActionsPromise = null;
+          throw err;
+        });
+    }
+    void deckActionsPromise
+      .then(() => {
+        if (!actionsDeckEl.classList.contains("hidden")) buildActionsDeck();
+      })
+      .catch(() => {});
     return;
   }
   const rows = filter
@@ -2684,6 +2812,11 @@ function ensureCoopBridge(): Promise<CoopBridgeClient> {
         onExecuteKeys: (keys, reason) => {
           clearCoopSuggestion();
           if (!session.running || !keys) return;
+          clearActionQueue();
+          clearPersistentBubbles();
+          hideContextBubble();
+          closeActionsDeck();
+          hpAtQueueStart = session.getHP()[0];
           coopRelayActive = true;
           if (coopLabelEl) {
             coopLabelEl.textContent = reason ? `AI: ${reason.slice(0, 26)}` : t("coop.ai_acting", "Co-op · AI Acting");
@@ -2741,7 +2874,12 @@ const coopClient = {
       coopBridgeImpl.setMode(mode);
     } else if (mode !== "off") {
       renderCoopHud();
-      void ensureCoopBridge().then((c) => c.setMode(coopPendingMode));
+      void ensureCoopBridge()
+        .then((c) => c.setMode(coopPendingMode))
+        .catch(() => {
+          coopPendingMode = "off";
+          renderCoopHud();
+        });
     } else {
       renderCoopHud();
     }
@@ -2782,6 +2920,11 @@ if (btnCoopAcceptEl) {
     const s = activeCoopSuggestion;
     clearCoopSuggestion();
     if (!s || !s.keys || !session.running) return;
+    clearActionQueue();
+    clearPersistentBubbles();
+    hideContextBubble();
+    closeActionsDeck();
+    hpAtQueueStart = session.getHP()[0];
     for (const ch of s.keys) {
       actionQueue.push({ type: "key", key: ch });
     }
@@ -3352,7 +3495,7 @@ function renderFloorContextBar(): void {
               icon: "a",
               kind: "keys",
               keys: `a${unlockTool.slot}.`,
-              ynAuto: { match: /unlock it/i, key: "y" },
+              ynAuto: { match: /unlock it|pick its lock/i, key: "y" },
             },
           });
         }
@@ -3469,7 +3612,7 @@ function renderFloorContextBar(): void {
         chip.title = dispFloor.hoverEn
           ? `${tFloorLabel(itemClickEntry.label)} · English: ${fi.name}`
           : tFloorLabel(itemClickEntry.label);
-        chip.onclick = () => executeContextAction(itemClickEntry.act);
+        chip.onclick = () => executeFloorAction(itemClickEntry.act);
       } else if (levitating) {
         chip.title = tf("floor.levitating_tip", "Floating above floor — remove Levitation to reach", {
           name: fi.name,
@@ -3551,7 +3694,7 @@ function renderFloorContextBar(): void {
         : tf("floor.more", "+{count} more", { count: extraCnt });
       if (itemClickEntry) {
         more.title = tFloorLabel(itemClickEntry.label);
-        more.onclick = () => executeContextAction(itemClickEntry.act);
+        more.onclick = () => executeFloorAction(itemClickEntry.act);
       }
       strip.appendChild(more);
     }
@@ -3571,24 +3714,7 @@ function renderFloorContextBar(): void {
     if (isSelected) btn.className = "primary-btn kbd-focus";
     btn.textContent = tFloorLabel(entry.label);
     if (isLocalized()) btn.title = enHintTitle(entry.label);
-    btn.onclick = () => {
-      const bareHandedPetrify =
-        (entry.act.id === "floor_pick" || entry.act.id === "floor_eat") &&
-        items.some((fi) => isPetrifyingCorpseName(fi.name)) &&
-        !isHeroWearingGloves(invItems);
-      if (bareHandedPetrify) {
-        showMisclickConfirmModal(
-          {
-            title: "Touch Petrifying Corpse Bare-Handed?",
-            body: "Handling or eating a cockatrice corpse without gloves causes instant petrification.",
-            confirmLabel: "Proceed Anyway",
-          },
-          () => executeContextAction(entry.act),
-        );
-        return;
-      }
-      executeContextAction(entry.act);
-    };
+    btn.onclick = () => executeFloorAction(entry.act);
     actions.appendChild(btn);
   });
 
@@ -3625,9 +3751,11 @@ function renderHud(): void {
   const dlvlDisp = formatDisplayLevel(dlvl);
   dlvlBadgeEl.textContent = dlvlDisp;
   if (isLocalized() && dlvlDisp !== dlvl) dlvlBadgeEl.title = enHintTitle(dlvl);
+  else dlvlBadgeEl.removeAttribute("title");
   if (mobileDlvlBadgeEl) {
     mobileDlvlBadgeEl.textContent = dlvlDisp;
     if (isLocalized() && dlvlDisp !== dlvl) mobileDlvlBadgeEl.title = enHintTitle(dlvl);
+    else mobileDlvlBadgeEl.removeAttribute("title");
   }
 
   const [rawHp, hpMax] = session.getHP();
@@ -3845,26 +3973,50 @@ function toggleHeroSheet(): void {
   renderFloorContextBar();
 }
 
-function showDungeonAtlasModal(): void {
-  void import("./ui/modals/atlasModal").then(({ openDungeonAtlasModal }) => {
-    openDungeonAtlasModal({
-      session,
-      dungeonAtlas,
-      heroSheetEl,
-      btnHeroSheetEl,
-      modalBackdropEl,
-      getActiveTab: () => atlasActiveTab,
-      setActiveTab: (tab) => {
-        atlasActiveTab = tab;
+function executeFloorAction(act: ContextAction): void {
+  const bareHandedPetrify =
+    (act.id === "floor_pick" || act.id === "floor_eat") &&
+    session.floorItems.some((fi) => isPetrifyingCorpseName(fi.name)) &&
+    !isHeroWearingGloves(parseInventoryItems(session.inventory));
+  if (bareHandedPetrify) {
+    showMisclickConfirmModal(
+      {
+        title: "Touch Petrifying Corpse Bare-Handed?",
+        body: "Handling or eating a cockatrice corpse without gloves causes instant petrification.",
+        confirmLabel: "Proceed Anyway",
       },
-      syncDungeonAtlasState,
-      hideContextBubble,
-      closeActionsDeck,
-      showModal,
-      hideModal,
-      executeContextAction,
-    });
-  });
+      () => executeContextAction(act),
+    );
+    return;
+  }
+  executeContextAction(act);
+}
+
+function showDungeonAtlasModal(): void {
+  const seq = ++modalOpenSeq;
+  void import("./ui/modals/atlasModal")
+    .then(({ openDungeonAtlasModal }) => {
+      if (seq !== modalOpenSeq) return;
+      if (session.currentReq && session.currentReq.reqType !== WEB_REQ.POSKEY) return;
+      openDungeonAtlasModal({
+        session,
+        dungeonAtlas,
+        heroSheetEl,
+        btnHeroSheetEl,
+        modalBackdropEl,
+        getActiveTab: () => atlasActiveTab,
+        setActiveTab: (tab) => {
+          atlasActiveTab = tab;
+        },
+        syncDungeonAtlasState,
+        hideContextBubble,
+        closeActionsDeck,
+        showModal,
+        hideModal,
+        executeContextAction,
+      });
+    })
+    .catch(() => {});
 }
 
 function renderMinimap(): void {
@@ -3902,12 +4054,26 @@ function renderMinimap(): void {
 }
 
 let modalReturnFocusEl: HTMLElement | null = null;
+let modalOpenSeq = 0;
+let misclickOverlayEl: HTMLElement | null = null;
+
+function dismissInlineMisclickOverlay(): void {
+  if (!misclickOverlayEl) return;
+  misclickOverlayEl.remove();
+  misclickOverlayEl = null;
+  initDialogKeyboardFocus(modalCardEl);
+}
 
 function showModal(contentFn: (el: HTMLElement) => void, frameless = false): void {
+  modalOpenSeq++;
+  misclickOverlayEl = null;
   closeDockLangMenu();
+  const active = document.activeElement;
   if (modalBackdropEl.classList.contains("hidden")) {
-    const active = document.activeElement;
     modalReturnFocusEl = active instanceof HTMLElement && !modalBackdropEl.contains(active) ? active : null;
+  }
+  if (active instanceof HTMLElement && !modalBackdropEl.contains(active)) {
+    active.blur();
   }
   modalCardEl.replaceChildren();
   modalBackdropEl.classList.toggle("cinematic", frameless);
@@ -3919,6 +4085,8 @@ function showModal(contentFn: (el: HTMLElement) => void, frameless = false): voi
 }
 
 function hideModal(): void {
+  modalOpenSeq++;
+  misclickOverlayEl = null;
   modalBackdropEl.classList.add("hidden");
   modalBackdropEl.classList.remove("cinematic");
   modalCardEl.classList.remove("frameless");
@@ -4241,7 +4409,7 @@ function renderPromptModal(req: InputRequest): void {
     void import("./ui/getlinAssist").then(({ buildGetlinAssist, searchAllEntities, searchAllMonsters }) => {
       if (session.currentReq !== req) return;
       const heroContext = `${activeHeroRaceRole} ${session.getStatusStr(BL_FIELD.TITLE, "")}`;
-      const rawAssist = buildGetlinAssist(req.str0 || "Enter value", heroContext);
+      const rawAssist = buildGetlinAssist(req.str0 || "Enter value", heroContext, activeHeroName);
       const assist = localizeGetlinAssist(rawAssist);
       const atlas = renderer.getAtlasMeta();
 
@@ -4266,6 +4434,7 @@ function renderPromptModal(req: InputRequest): void {
         const submitLine = (rawVal: string) => {
           session.sendLine(isCallOrNamePrompt ? clampUtf8Bytes(rawVal, 62) : rawVal);
         };
+        (el as HTMLElement & { __submitLine?: (rawVal: string) => void }).__submitLine = submitLine;
 
         if (isCallOrNamePrompt) {
           const recentLines = session.messages.filter((l) => !isEngineNoiseMessage(l)).slice(-4);
@@ -4578,6 +4747,7 @@ function renderPromptModal(req: InputRequest): void {
           const sp = parseSpellMenuRow(it.text);
           const btn = document.createElement("button");
           btn.className = sp ? "menu-item-btn spell-card-btn" : "menu-item-btn";
+          btn.dataset.menuId = String(it.id);
           if (it.accel) {
             btn.appendChild(makeKeycapEl(String.fromCharCode(it.accel), "slot-keycap classic-only"));
           }
@@ -4689,6 +4859,7 @@ function renderPromptModal(req: InputRequest): void {
         const makeActionRow = (entry: (typeof ranked)[number], highlight: boolean) => {
           const btn = document.createElement("button");
           btn.className = highlight ? "menu-item-btn action-primary-row" : "menu-item-btn";
+          btn.dataset.menuId = String(entry.it.id);
           if (entry.it.accel) {
             btn.appendChild(makeKeycapEl(String.fromCharCode(entry.it.accel), "slot-keycap classic-only"));
           }
@@ -5136,98 +5307,122 @@ function recordHallOfFame(entry: HallOfFameEntry): HallOfFameEntry[] {
 }
 
 function showHallOfFameModal(onBack: () => void): void {
+  const seq = ++modalOpenSeq;
   const hof = loadHallOfFame();
-  void import("./ui/modals/metaModals").then(({ openHallOfFameModal }) => {
-    openHallOfFameModal(hof, showModal, onBack);
-  });
+  void import("./ui/modals/metaModals")
+    .then(({ openHallOfFameModal }) => {
+      if (seq !== modalOpenSeq) return;
+      openHallOfFameModal(hof, showModal, onBack);
+    })
+    .catch(() => {});
 }
 
 function showDeathSummaryModal(_exitCode: number): void {
-  void import("./ui/modals/morgueModal").then(({ openDeathSummaryModal }) => {
-    openDeathSummaryModal({
-      session,
-      renderer,
-      activeHeroName,
-      recordHallOfFame,
-      clearCaptureFlags: () => {
-        awaitingPossessionCapture = false;
-        collectingIdentifiedMorgue = false;
-      },
-      makeTileSpriteEl,
-      renderParsedItemBlock,
-      showModal,
-      showReplayModal,
-      showStartModal,
-    });
-  });
+  const seq = ++modalOpenSeq;
+  void import("./ui/modals/morgueModal")
+    .then(({ openDeathSummaryModal }) => {
+      if (seq !== modalOpenSeq) return;
+      openDeathSummaryModal({
+        session,
+        renderer,
+        activeHeroName,
+        recordHallOfFame,
+        clearCaptureFlags: () => {
+          awaitingPossessionCapture = false;
+          collectingIdentifiedMorgue = false;
+        },
+        makeTileSpriteEl,
+        renderParsedItemBlock,
+        showModal,
+        showReplayModal,
+        showStartModal,
+      });
+    })
+    .catch(() => {});
 }
 
 function showSaveExportModal(savedFiles: Record<string, Uint8Array>): void {
-  void Promise.all([import("./ui/modals/metaModals"), ensureReplayRecorder()]).then(
-    ([{ openSaveExportModal }, rec]) => {
+  const seq = ++modalOpenSeq;
+  void Promise.all([import("./ui/modals/metaModals"), ensureReplayRecorder()])
+    .then(([{ openSaveExportModal }, rec]) => {
+      if (seq !== modalOpenSeq) return;
       openSaveExportModal({
         savedFiles,
         activeHeroName,
         session,
         replayRecorder: rec,
-      resetEndgameFlags: () => {
-        skipEndgameMessagePause = false;
-        awaitingPossessionCapture = false;
-        collectingIdentifiedMorgue = false;
-      },
-      showModal,
-      hideModal,
-      showStartModal,
-      showReplayModal,
-    });
-  });
-}
-
-function showControlsGuideModal(): void {
-  void import("./ui/modals/metaModals").then(({ openControlsGuideModal }) => {
-    openControlsGuideModal(session, showModal, hideModal);
-  });
-}
-
-function showStartModal(notice?: string): void {
-  void Promise.all([import("./ui/modals/startModal"), ensureReplayRecorder()]).then(
-    ([{ openStartModal }, rec]) => {
-      openStartModal(
-        {
-          session,
-          renderer,
-          replayRecorder: rec,
-        floorBarEl,
-        lowHpVignetteEl,
-        getActiveHeroName: () => activeHeroName,
-        setActiveHeroName: (name) => {
-          activeHeroName = name;
-        },
-        setActiveHeroRaceRole: (rr) => {
-          activeHeroRaceRole = rr;
-        },
-        consumePendingImportFiles: () => {
-          const files = pendingImportFiles;
-          pendingImportFiles = undefined;
-          return files;
-        },
         resetEndgameFlags: () => {
           skipEndgameMessagePause = false;
           awaitingPossessionCapture = false;
           collectingIdentifiedMorgue = false;
         },
-        clearAllWorldBubbles,
-        resetContextHints,
-        loadHallOfFame,
-        makeTileSpriteEl,
         showModal,
         hideModal,
+        showStartModal,
         showReplayModal,
-        showHallOfFameModal,
-      },
-      notice,
-    );
-  });
+      });
+    })
+    .catch(() => {});
+}
+
+function showControlsGuideModal(): void {
+  const seq = ++modalOpenSeq;
+  void import("./ui/modals/metaModals")
+    .then(({ openControlsGuideModal }) => {
+      if (seq !== modalOpenSeq) return;
+      if (session.currentReq && session.currentReq.reqType !== WEB_REQ.POSKEY) return;
+      openControlsGuideModal(session, showModal, hideModal);
+    })
+    .catch(() => {});
+}
+
+function showStartModal(notice?: string): void {
+  const seq = ++modalOpenSeq;
+  void Promise.all([import("./ui/modals/startModal"), ensureReplayRecorder()])
+    .then(([{ openStartModal }, rec]) => {
+      if (seq !== modalOpenSeq) return;
+      openStartModal(
+        {
+          session,
+          renderer,
+          replayRecorder: rec,
+          floorBarEl,
+          lowHpVignetteEl,
+          getActiveHeroName: () => activeHeroName,
+          setActiveHeroName: (name) => {
+            activeHeroName = name;
+          },
+          setActiveHeroRaceRole: (rr) => {
+            activeHeroRaceRole = rr;
+          },
+          consumePendingImportFiles: () => {
+            const files = pendingImportFiles;
+            pendingImportFiles = undefined;
+            return files;
+          },
+          resetEndgameFlags: () => {
+            skipEndgameMessagePause = false;
+            awaitingPossessionCapture = false;
+            collectingIdentifiedMorgue = false;
+          },
+          resetDungeonAtlas: (heroName) => {
+            dungeonAtlas = createEmptyAtlas(heroName);
+            lastAtlasSaveSig = "";
+            saveAtlasToStorage(dungeonAtlas);
+          },
+          clearAllWorldBubbles,
+          resetContextHints: resetRunUiState,
+          loadHallOfFame,
+          makeTileSpriteEl,
+          showModal,
+          hideModal,
+          showReplayModal,
+          showHallOfFameModal,
+        },
+        notice,
+      );
+    })
+    .catch(() => {});
 }
 
 // =========================================================================
@@ -5287,7 +5482,7 @@ function applyStaticLocaleChrome(): void {
   setAttr("#threat-strip", "aria-label", t("chrome.threat_aria", "Visible Threats"));
   setAttr("#btn-log-toggle", "title", t("chrome.log_open", "Open Event Chronicle"));
   setAttr("#btn-log-copy", "title", t("chrome.log_copy", "Copy Event Chronicle"));
-  setAttr("#minimap-canvas", "title", t("chrome.minimap_tip", "Click to open Dungeon Atlas & Stash Ledger"));
+  setAttr("#minimap-canvas", "title", t("chrome.minimap_tip", "Click to auto-walk to a room"));
   setAttr("#btn-atlas", "title", t("chrome.atlas_tip", "Dungeon Branch Atlas & Stash Search"));
   setAttr("#btn-mobile-atlas", "title", t("chrome.atlas_tip", "Dungeon Branch Atlas & Stash Search"));
   setAttr("#btn-recenter-cam", "title", t("chrome.recenter_tip", "Center Camera on Hero"));
@@ -5349,55 +5544,63 @@ onLocaleChange(() => {
 });
 
 function showSettingsModal(): void {
-  void Promise.all([import("./ui/modals/settingsModal"), ensureReplayRecorder()]).then(
-    ([{ openSettingsModal }, rec]) => {
+  const seq = ++modalOpenSeq;
+  void Promise.all([import("./ui/modals/settingsModal"), ensureReplayRecorder()])
+    .then(([{ openSettingsModal }, rec]) => {
+      if (seq !== modalOpenSeq) return;
+      if (session.currentReq && session.currentReq.reqType !== WEB_REQ.POSKEY) return;
       openSettingsModal({
         session,
         renderer,
         audio,
         replayRecorder: rec,
-      coopClient,
-      modalBackdropEl,
-      getControlMode: () => controlMode,
-      applyControlMode,
-      setMode,
-      hideContextBubble,
-      closeActionsDeck,
-      showModal,
-      hideModal,
-      showStartModal,
-      showReplayModal,
-    });
-  });
-}
-
-function showReplayModal(returnTo?: () => void): void {
-  void Promise.all([import("./ui/modals/replayModal"), ensureReplayRecorder()]).then(
-    ([{ openReplayStudioModal }, rec]) => {
-      openReplayStudioModal(
-        {
-          replayRecorder: rec,
-        renderer,
-        glCanvas,
-        hudCanvas,
+        coopClient,
         modalBackdropEl,
-        session,
-        getReplayPacingMode: () => replayPacingMode,
-        setReplayPacingMode: (m) => {
-          replayPacingMode = m;
-        },
-        setReplayPlaybackActive: (active) => {
-          replayPlaybackActive = active;
-        },
+        getControlMode: () => controlMode,
+        applyControlMode,
+        setMode,
         hideContextBubble,
         closeActionsDeck,
         showModal,
         hideModal,
         showStartModal,
-      },
-      returnTo,
-    );
-  });
+        showReplayModal,
+      });
+    })
+    .catch(() => {});
+}
+
+function showReplayModal(returnTo?: () => void): void {
+  const seq = ++modalOpenSeq;
+  void Promise.all([import("./ui/modals/replayModal"), ensureReplayRecorder()])
+    .then(([{ openReplayStudioModal }, rec]) => {
+      if (seq !== modalOpenSeq) return;
+      if (session.currentReq && session.currentReq.reqType !== WEB_REQ.POSKEY) return;
+      openReplayStudioModal(
+        {
+          replayRecorder: rec,
+          renderer,
+          glCanvas,
+          hudCanvas,
+          modalBackdropEl,
+          session,
+          getReplayPacingMode: () => replayPacingMode,
+          setReplayPacingMode: (m) => {
+            replayPacingMode = m;
+          },
+          setReplayPlaybackActive: (active) => {
+            replayPlaybackActive = active;
+          },
+          hideContextBubble,
+          closeActionsDeck,
+          showModal,
+          hideModal,
+          showStartModal,
+        },
+        returnTo,
+      );
+    })
+    .catch(() => {});
 }
 
 const btnLangEl = document.getElementById("btn-lang") as HTMLButtonElement | null;
@@ -5482,7 +5685,6 @@ if (btnRecenterCamEl) {
     btnRecenterCamEl.blur();
   };
 }
-minimapCanvas.onclick = () => showDungeonAtlasModal();
 document.getElementById("btn-actions")!.onclick = () => toggleActionsDeck();
 document.getElementById("btn-actions-close")!.onclick = () => closeActionsDeck();
 // Blur HUD / dock buttons immediately after mouse click so Space/Enter never re-triggers them
@@ -5569,7 +5771,7 @@ touchDpadEl?.addEventListener("click", (e) => {
   }
   if (dir === "." && session.currentReq.reqType === WEB_REQ.POSKEY && floorActionsList.length > 0) {
     const chosen = floorActionsList[floorActionIndex] || floorActionsList[0];
-    executeContextAction(chosen.act);
+    executeFloorAction(chosen.act);
     return;
   }
   clearPersistentBubbles();
@@ -5622,6 +5824,7 @@ document.getElementById("btn-log-close")!.onclick = () => {
   btnLogToggleEl.classList.remove("hidden");
 };
 const btnLogCopyEl = document.getElementById("btn-log-copy");
+let logCopyTimer: number | null = null;
 if (btnLogCopyEl) {
   btnLogCopyEl.onclick = () => {
     const lines = Array.from(msgLogEl.querySelectorAll<HTMLElement>(".msg-line"))
@@ -5630,10 +5833,11 @@ if (btnLogCopyEl) {
     const text = lines.join("\n");
     if (!text) return;
     navigator.clipboard?.writeText(text).catch(() => {});
-    const prev = btnLogCopyEl.textContent;
     btnLogCopyEl.textContent = t("hud.copied", "Copied!");
-    window.setTimeout(() => {
-      btnLogCopyEl.textContent = t("hud.copy", prev || "Copy");
+    if (logCopyTimer !== null) window.clearTimeout(logCopyTimer);
+    logCopyTimer = window.setTimeout(() => {
+      logCopyTimer = null;
+      btnLogCopyEl.textContent = t("hud.copy", "Copy");
     }, 1200);
   };
 }
@@ -5661,6 +5865,7 @@ btnQuickEatEl.onclick = () => {
 
 // Click on minimap to auto-walk to that room!
 minimapCanvas.addEventListener("click", (e) => {
+  if (!session.running || replayPlaybackActive || session.currentReq?.reqType !== WEB_REQ.POSKEY) return;
   const rect = minimapCanvas.getBoundingClientRect();
   const tx = Math.floor(((e.clientX - rect.left) / rect.width) * MAP_COLS);
   const ty = Math.floor(((e.clientY - rect.top) / rect.height) * MAP_ROWS);
@@ -5676,6 +5881,10 @@ minimapCanvas.addEventListener("click", (e) => {
   });
 });
 
+// Unlock Web Audio cleanly on first user gesture (required by iOS/macOS Safari)
+window.addEventListener("pointerdown", () => audio.unlock(), { capture: true, passive: true });
+window.addEventListener("keydown", () => audio.unlock(), { capture: true, passive: true });
+
 // =========================================================================
 // Classic Keyboard + Mouse + Mobile Touch (Pinch-Zoom + Long-Press)
 // =========================================================================
@@ -5683,7 +5892,38 @@ minimapCanvas.addEventListener("click", (e) => {
 let lastUnboundKeyBubbleAt = 0;
 
 window.addEventListener("keydown", (e) => {
-  const inInput = (e.target as HTMLElement)?.tagName === "INPUT";
+  // Inline misclick confirmation overlay stacked over an active SELECT_MENU captures all modal keys first
+  if (misclickOverlayEl && misclickOverlayEl.isConnected) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      dismissInlineMisclickOverlay();
+      return;
+    }
+    if (e.key === "Tab") {
+      e.preventDefault();
+      trapModalTabFocus(misclickOverlayEl, e.shiftKey);
+      return;
+    }
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      const delta = e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 1;
+      cycleContainerFocus(misclickOverlayEl, delta);
+      return;
+    }
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      const focused =
+        misclickOverlayEl.querySelector<HTMLButtonElement>("button.kbd-focus") ||
+        getFocusableButtons(misclickOverlayEl)[0];
+      focused?.click();
+      return;
+    }
+    return;
+  }
+
+  const targetEl = e.target as HTMLElement | null;
+  const inInput = targetEl?.tagName === "INPUT" || targetEl?.tagName === "TEXTAREA";
   if (!inInput) {
     interruptCoopOnHumanInput();
   }
@@ -5692,11 +5932,16 @@ window.addEventListener("keydown", (e) => {
     // Allow Escape / Tab / Arrow cycling inside standalone UI modals (Start, Dungeon Atlas Stash Search, etc.)
     const modalVisible = !modalBackdropEl.classList.contains("hidden");
     const standaloneModal = modalVisible && (!session.currentReq || session.currentReq.reqType === WEB_REQ.POSKEY);
+    const isRangeInput = targetEl instanceof HTMLInputElement && targetEl.type === "range";
     if (standaloneModal && e.key === "Escape") {
       e.preventDefault();
       const replayDone = modalCardEl.querySelector<HTMLButtonElement>("#btn-replay-done");
       if (replayDone) replayDone.click();
       else if (session.running) hideModal();
+      else {
+        const backBtn = modalCardEl.querySelector<HTMLButtonElement>(".modal-actions button");
+        if (backBtn && !modalCardEl.querySelector("#start-lang-switcher")) backBtn.click();
+      }
       return;
     }
     if (modalVisible && e.key === "Tab") {
@@ -5704,12 +5949,12 @@ window.addEventListener("keydown", (e) => {
       trapModalTabFocus(modalCardEl, e.shiftKey);
       return;
     }
-    if (modalVisible && !session.currentReq && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    if (standaloneModal && !isRangeInput && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
       e.preventDefault();
-      (e.target as HTMLInputElement).blur();
+      targetEl.blur();
       const delta = e.key === "ArrowUp" ? -1 : 1;
       cycleContainerFocus(modalCardEl, delta);
-    } else if (modalVisible && !session.currentReq && e.key === "Enter") {
+    } else if (standaloneModal && !isRangeInput && e.key === "Enter") {
       e.preventDefault();
       const focused = modalCardEl.querySelector<HTMLButtonElement>("button.kbd-focus");
       focused?.click();
@@ -5729,6 +5974,9 @@ window.addEventListener("keydown", (e) => {
         replayDone.click();
       } else if (session.running) {
         hideModal();
+      } else if (!modalCardEl.querySelector("#start-lang-switcher")) {
+        const closeOrBack = modalCardEl.querySelector<HTMLButtonElement>(".modal-actions button:last-of-type");
+        closeOrBack?.click();
       }
       return;
     }
@@ -5808,9 +6056,29 @@ window.addEventListener("keydown", (e) => {
       session.sendLine("\x1b");
       return;
     }
+    if (e.key === "Tab") {
+      e.preventDefault();
+      trapModalTabFocus(modalCardEl, e.shiftKey);
+      return;
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      cycleContainerFocus(modalCardEl, e.key === "ArrowUp" ? -1 : 1);
+      return;
+    }
     if (e.key === "Enter") {
       e.preventDefault();
-      session.sendLine(inp ? inp.value : "");
+      const activeBtn =
+        document.activeElement instanceof HTMLButtonElement && modalCardEl.contains(document.activeElement)
+          ? document.activeElement
+          : modalCardEl.querySelector<HTMLButtonElement>("button.kbd-focus");
+      if (activeBtn) {
+        activeBtn.click();
+        return;
+      }
+      const submitFn = (modalCardEl as HTMLElement & { __submitLine?: (rawVal: string) => void }).__submitLine;
+      if (submitFn) submitFn(inp ? inp.value : "");
+      else session.sendLine(inp ? inp.value : "");
       return;
     }
     if (inp && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -5891,16 +6159,14 @@ window.addEventListener("keydown", (e) => {
       return;
     }
     const menu = session.menus.get(req.arg0);
-    if ((controlMode === "classic" || key === "-") && menu && key.length === 1) {
+    if (req.arg1 !== 0 && (controlMode === "classic" || key === "-") && menu && key.length === 1) {
       const match = menu.items.find((it) => it.id !== 0 && it.accel === key.charCodeAt(0));
       if (match) {
         e.preventDefault();
-        if (req.arg1 === 2) {
-          const rowBtn = modalCardEl.querySelector<HTMLButtonElement>(`button[data-menu-id="${match.id}"]`);
-          if (rowBtn) {
-            rowBtn.click();
-            return;
-          }
+        const rowBtn = modalCardEl.querySelector<HTMLButtonElement>(`button[data-menu-id="${match.id}"]`);
+        if (rowBtn) {
+          rowBtn.click();
+          return;
         }
         if (/^zap\b/i.test(match.text.trim())) markZapAttempt();
         session.sendMenuSelection([{ id: match.id, qty: -1 }]);
@@ -5982,12 +6248,16 @@ window.addEventListener("keydown", (e) => {
         }
         e.preventDefault();
         if (isEndgameDisclosurePrompt(req.str0 || "")) {
+          const isAscendedDisclosure =
+            isAscensionNarration(session.messages) ||
+            /ascended|demigod|immortality/i.test(session.exitBanner || "");
           const isPossessionsPrompt = /possessions identified|what you had when you (?:died|quit)/i.test(
             req.str0 || "",
           );
           if (isPossessionsPrompt && k === "q") {
             awaitingPossessionCapture = true;
             collectingIdentifiedMorgue = true;
+            if (!isAscendedDisclosure) skipEndgameMessagePause = true;
             session.sendKey("y");
             return;
           }
@@ -5996,6 +6266,9 @@ window.addEventListener("keydown", (e) => {
             collectingIdentifiedMorgue = false;
             session.sendKey("y");
             return;
+          }
+          if (k === "q" && !isAscendedDisclosure) {
+            skipEndgameMessagePause = true;
           }
         }
         if (/\bzap\b/i.test(req.str0 || "")) markZapAttempt();
@@ -6085,7 +6358,7 @@ window.addEventListener("keydown", (e) => {
     }
     if (req.reqType === WEB_REQ.POSKEY && !tileTargetMode && !directionPromptActive && floorActionsList.length > 0) {
       const chosen = floorActionsList[floorActionIndex] || floorActionsList[0];
-      executeContextAction(chosen.act);
+      executeFloorAction(chosen.act);
       return;
     }
     session.sendKey("\r");
@@ -6356,6 +6629,51 @@ function handleSmartTileClick(tx: number, ty: number): void {
 
 function showMisclickConfirmModal(warn: MisclickWarning, onConfirm: () => void): void {
   const dispWarn = formatDisplayMisclickWarning(warn);
+
+  // If an engine SELECT_MENU modal is currently open, render an inline confirmation overlay inside
+  // modalCardEl instead of calling showModal() / replaceChildren() (which would destroy the pending
+  // menu DOM and deadlock the WASM worker waiting on WEB_REQ.SELECT_MENU).
+  if (
+    session.currentReq?.reqType === WEB_REQ.SELECT_MENU &&
+    !modalBackdropEl.classList.contains("hidden")
+  ) {
+    dismissInlineMisclickOverlay();
+    const overlay = document.createElement("div");
+    overlay.className = "misclick-inline-overlay";
+    overlay.setAttribute("role", "alertdialog");
+    overlay.setAttribute("aria-modal", "true");
+
+    const card = document.createElement("div");
+    card.className = "misclick-inline-card";
+    const h = document.createElement("h3");
+    h.className = "modal-title";
+    h.textContent = dispWarn.title;
+    const p = document.createElement("p");
+    p.className = "modal-subtitle";
+    p.textContent = dispWarn.body;
+    const actions = document.createElement("div");
+    actions.className = "modal-actions";
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "active";
+    cancelBtn.textContent = t("modal.cancel", "Cancel");
+    cancelBtn.onclick = () => dismissInlineMisclickOverlay();
+    const goBtn = document.createElement("button");
+    goBtn.type = "button";
+    goBtn.textContent = dispWarn.confirmLabel;
+    goBtn.onclick = () => {
+      dismissInlineMisclickOverlay();
+      onConfirm();
+    };
+    actions.append(cancelBtn, goBtn);
+    card.append(h, p, actions);
+    overlay.appendChild(card);
+    modalCardEl.appendChild(overlay);
+    misclickOverlayEl = overlay;
+    initDialogKeyboardFocus(overlay);
+    return;
+  }
+
   showModal((el) => {
     const h = document.createElement("h3");
     h.className = "modal-title";
@@ -6370,10 +6688,12 @@ function showMisclickConfirmModal(warn: MisclickWarning, onConfirm: () => void):
     const actions = document.createElement("div");
     actions.className = "modal-actions";
     const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
     cancelBtn.className = "active";
     cancelBtn.textContent = t("modal.cancel", "Cancel");
     cancelBtn.onclick = () => hideModal();
     const goBtn = document.createElement("button");
+    goBtn.type = "button";
     goBtn.textContent = dispWarn.confirmLabel;
     goBtn.onclick = () => {
       hideModal();
@@ -6385,6 +6705,15 @@ function showMisclickConfirmModal(warn: MisclickWarning, onConfirm: () => void):
 }
 
 function handleContextTileRequest(clientX: number, clientY: number): void {
+  if (
+    !session.running ||
+    replayPlaybackActive ||
+    directionPromptActive ||
+    tileTargetMode ||
+    session.currentReq?.reqType !== WEB_REQ.POSKEY
+  ) {
+    return;
+  }
   const t = renderer.screenToTile(clientX, clientY);
   const cell = session.getCell(t.x, t.y);
   if (!cell || !cell.seen) return;
@@ -6466,15 +6795,18 @@ glCanvas.addEventListener("mousemove", (e) => {
       renderer.hoverPath = [];
       lastHoverPathKey = "";
     } else {
-      const pKey = `${session.levelEpoch}:${session.heroX},${session.heroY}->${tile.x},${tile.y}`;
+      const hoverMeta = renderer.getAtlasMeta();
+      const forbidDiag = shouldForbidDiagonalSqueeze(hoverMeta);
+      const pKey = `${session.levelEpoch}:${forbidDiag ? 1 : 0}:${session.heroX},${session.heroY}->${tile.x},${tile.y}`;
       if (pKey !== lastHoverPathKey) {
         lastHoverPathKey = pKey;
         renderer.hoverPath = buildHoverPathPreview(
           session.cells,
           { x: session.heroX, y: session.heroY },
           { x: tile.x, y: tile.y },
-          renderer.getAtlasMeta(),
+          hoverMeta,
           28,
+          forbidDiag,
         );
       }
     }
@@ -6583,7 +6915,7 @@ glCanvas.addEventListener("mouseleave", () => {
 });
 
 glCanvas.addEventListener("click", (e) => {
-  if (performance.now() < suppressClickUntil) {
+  if (replayPlaybackActive || performance.now() < suppressClickUntil) {
     return;
   }
   interruptCoopOnHumanInput();
@@ -6647,7 +6979,7 @@ window.addEventListener("keyup", (e) => {
   }
   if (floorActionsList.length > 0) {
     const chosen = floorActionsList[floorActionIndex] || floorActionsList[0];
-    executeContextAction(chosen.act);
+    executeFloorAction(chosen.act);
   } else {
     triggerWaitTurn();
   }
@@ -6702,7 +7034,6 @@ async function boot(): Promise<void> {
 }
 
 window.addEventListener("pagehide", () => session.stop());
-window.addEventListener("beforeunload", () => session.stop());
 
 boot().catch((err) => {
   const errMsg = formatDisplayReplayError(err instanceof Error ? err.message : String(err));
