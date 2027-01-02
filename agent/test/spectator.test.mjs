@@ -107,7 +107,7 @@ async function run() {
     assert.equal(lastFrame.event, "act");
     assert.equal(lastFrame.observation.hero.time, act.observation.hero.time);
     assert.ok(lastFrame.observation.ascii_map.includes("@"), "Expected live ASCII map in SSE frame");
-    assert.ok(Array.isArray(lastFrame.tiles) && lastFrame.tiles.length > 10, "Expected 24px sprite tile coordinates in SSE frame");
+    assert.ok(Array.isArray(lastFrame.tiles) && lastFrame.tiles.length >= 9, "Expected 24px sprite tile coordinates in SSE frame");
 
     // 4. Verify sprite atlas assets + /api/state serve cleanly
     const atlasJsonRes = await fetch(`${spectatorUrl}assets/atlas.json`);

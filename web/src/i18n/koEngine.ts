@@ -661,6 +661,7 @@ export const ITEM_BASE_KO: Record<string, string> = {
   "amulet of restful sleep": "숙면의 아뮬렛",
   "amulet of strangulation": "교살의 아뮬렛",
   "amulet versus poison": "해독의 아뮬렛",
+  "amulet of versus poison": "해독의 아뮬렛",
   "ring of conflict": "분쟁의 반지",
   "ring of levitation": "부유의 반지",
   "ring of free action": "자유 행동의 반지",
@@ -1085,6 +1086,7 @@ export const ITEM_BASE_KO: Record<string, string> = {
   "spellbook of teleport away": "순간이동 방출의 마법서",
   "spellbook of turn undead": "언데드 퇴치의 마법서",
   "spellbook of wizard lock": "마법 잠금의 마법서",
+  "spellbook of magic lock": "마법 잠금의 마법서",
 };
 
 const APPEARANCE_ADJ_KO: Record<string, string> = {
@@ -1322,6 +1324,7 @@ export const TERRAIN_KO: Record<string, string> = {
   "floor of a room": "방 바닥",
   "corridor": "복도",
   "doorway": "문틀",
+  "no door": "빈 문틀",
   "open doorway": "열린 문틀",
   "closed doorway": "닫힌 문틀",
   "stone wall": "석벽",
@@ -1405,6 +1408,30 @@ function lookupWithPlural(dict: Record<string, string>, low: string): string | u
         if (dict[s4]) return dict[s4];
       }
     }
+    if (stem.endsWith("ices") && stem.length > 5) {
+      const s5 = stem.slice(0, -4) + "ex";
+      if (dict[s5]) return dict[s5];
+    }
+    if (stem.endsWith("i") && stem.length > 3) {
+      const s6 = stem.slice(0, -1) + "us";
+      if (dict[s6]) return dict[s6];
+    }
+    if (stem.endsWith("ae") && stem.length > 4) {
+      const s7 = stem.slice(0, -1);
+      if (dict[s7]) return dict[s7];
+    }
+    if (stem.endsWith("men") && stem.length > 4) {
+      const s8 = stem.slice(0, -3) + "man";
+      if (dict[s8]) return dict[s8];
+    }
+    const irregularMap: Record<string, string> = {
+      "lurkers above": "lurker above",
+      "mumakil": "mumak",
+      "baluchitheria": "baluchitherium",
+      "erinyes": "erinys",
+      "djinn": "djinni",
+    };
+    if (irregularMap[stem] && dict[irregularMap[stem]]) return dict[irregularMap[stem]];
     return undefined;
   };
   const direct = tryStem(low);
@@ -1619,6 +1646,23 @@ export function translateItemNameKo(raw: string): string {
     const pm = s.match(/\s*\(([^()]+)\)\s*$/);
     if (!pm) break;
     const inner = pm[1].trim();
+    const beforeParen = s.slice(0, pm.index).trim();
+    const baseTailM = beforeParen.match(/\b(scrolls?|potions?|wands?|rings?|amulets?|spellbooks?)$/i);
+    if (baseTailM) {
+      const clsLow = baseTailM[1].toLowerCase().replace(/s$/, "");
+      const probe = `${clsLow} of ${inner.toLowerCase()}`;
+      const probeAlt = `${clsLow} ${inner.toLowerCase()}`;
+      const matchedItem = ITEM_BASE_KO[probe] || ITEM_BASE_KO[probeAlt];
+      if (matchedItem) {
+        const shortLabel = matchedItem
+          .replace(/\s*(두루마리|물약|마법봉|반지|아뮬렛|마법서)$/, "")
+          .replace(/의$/, "")
+          .trim();
+        suffixes.unshift(shortLabel || matchedItem);
+        s = beforeParen;
+        continue;
+      }
+    }
     const candleM = inner.match(/^(\d+)\s+of\s+(\d+)\s+candles?\s+attached$/i);
     if (candleM) {
       suffixes.unshift(`양초 ${candleM[1]}/${candleM[2]}개 장착`);
@@ -1801,6 +1845,8 @@ export function translateLevelDescKo(raw: string): string {
   if (!s) return s;
   const dlvlM = s.match(/^Dlvl:(\d+)$/i);
   if (dlvlM) return `지하 ${dlvlM[1]}층`;
+  const tutM = s.match(/^Tutorial:(\d+)$/i);
+  if (tutM) return `튜토리얼 ${tutM[1]}구역`;
   const homeM = s.match(/^Home\s+(\d+)$/i);
   if (homeM) return `퀘스트 본부 ${homeM[1]}층`;
   const map: Record<string, string> = {
@@ -1819,6 +1865,10 @@ export function translateLevelDescKo(raw: string): string {
     "plane of air": "바람의 차원",
     "plane of fire": "불의 차원",
     "plane of water": "물의 차원",
+    "earth": "대지의 차원",
+    "air": "바람의 차원",
+    "fire": "불의 차원",
+    "water": "물의 차원",
     "astral plane": "아스트랄 차원",
     "endgame": "아스트랄 차원",
     "home 1": "퀘스트 본부 1층",
@@ -1850,6 +1900,8 @@ export function translateEnginePromptKo(raw: string): string {
     "what do you want to put on?": "어떤 장신구를 착용하시겠습니까?",
     "what do you want to remove?": "어떤 장신구를 해제하시겠습니까?",
     "what do you want to drop?": "무엇을 버리시겠습니까?",
+    "what would you like to drop?": "무엇을 버리시겠습니까?",
+    "what do you want to tip?": "어떤 상자·가방을 비우시겠습니까?",
     "what do you want to pick up?": "무엇을 주우시겠습니까?",
     "what do you want to use or apply?": "무엇을 사용하시겠습니까?",
     "what do you want to throw?": "무엇을 던지시겠습니까?",
@@ -1871,6 +1923,18 @@ export function translateEnginePromptKo(raw: string): string {
     "dungeon chronicle": "던전 연대기",
     "vanquished creatures": "처치한 몬스터",
     "known spells": "배운 주문",
+    "cast which spell?": "어떤 주문을 시전하시겠습니까?",
+    "pick a skill to advance:": "강화할 숙련도를 선택하세요:",
+    "loot which containers?": "어떤 상자·가방을 여시겠습니까?",
+    "tip which container?": "어떤 상자·가방을 비우시겠습니까?",
+    "inventory letters used:": "사용 중인 아이템 슬롯 문자:",
+    "what type of objects do you want to drop?": "어떤 종류의 아이템을 버리시겠습니까?",
+    "what type of objects do you want to put in?": "어떤 종류의 아이템을 넣으시겠습니까?",
+    "what type of objects do you want to take out?": "어떤 종류의 아이템을 꺼내시겠습니까?",
+    "select one item:": "아이템을 하나 선택하세요:",
+    "open a portal to which dungeon?": "어느 던전으로 포털을 여시겠습니까?",
+    "aim for what?": "무엇을 겨냥하시겠습니까?",
+    "reroll this character?": "이 캐릭터를 다시 생성하시겠습니까?",
     "game history": "모험 기록",
     "for what do you wish?": "무엇을 소원하시겠습니까?",
     "drink from the fountain?": "분수의 물을 마시시겠습니까?",
@@ -1980,6 +2044,12 @@ export function translateEnginePromptKo(raw: string): string {
         ? "잠그시겠습니까?"
         : "자물쇠를 따시겠습니까?";
     return `이곳에 ${withJosa(translateItemNameKo(m[1]), "이/가")} 있습니다. ${act}`;
+  }
+  if ((m = clean.match(/^There is (.+?) here,?\s*tip it\?$/i))) {
+    return `이곳에 ${withJosa(translateItemNameKo(m[1]), "이/가")} 있습니다. 내용물을 쏟으시겠습니까?`;
+  }
+  if ((m = clean.match(/^Where to tip the contents of (?:the |a |an |your )?(.+?):?$/i))) {
+    return `${translateItemNameKo(m[1])}의 내용물을 어디에 쏟으시겠습니까?`;
   }
   if ((m = clean.match(/^For (\d+) zorkmids?, buy (.+)\?$/i))) {
     return `${m[1]} 조크미드로 ${withJosa(translateItemNameKo(m[2]), "을/를")} 구매하시겠습니까?`;
@@ -2203,6 +2273,13 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "there is a spider web here.": "이곳에 거미줄이 쳐져 있습니다.",
     "you hear the roaring of a confused bear!": "혼란스러워하는 곰의 포효 소리가 들립니다!",
     "you hear the roaring of an angry bear!": "성난 곰의 포효 소리가 들립니다!",
+    "(ignored unless some other choices are also picked)": "(다른 항목을 함께 선택하지 않으면 무시됩니다)",
+    "(if no other choices are picked, 'a' is implied)": "(다른 항목을 선택하지 않으면 'a'가 자동 적용됩니다)",
+    "(skill(s) flagged by \"*\" may be enhanced when you're more experienced.)": "(\"*\" 표시 숙련도는 경험치가 더 쌓이면 강화할 수 있습니다.)",
+    "(skills flagged by \"*\" may be enhanced when you're more experienced.)": "(\"*\" 표시 숙련도는 경험치가 더 쌓이면 강화할 수 있습니다.)",
+    "(skill(s) flagged by \"#\" cannot be enhanced any further.)": "(\"#\" 표시 숙련도는 더 이상 강화할 수 없습니다.)",
+    "(skills flagged by \"#\" cannot be enhanced any further.)": "(\"#\" 표시 숙련도는 더 이상 강화할 수 없습니다.)",
+    "no creatures have been vanquished.": "아직 처치한 몬스터가 없습니다.",
     "you free yourself from the bear trap.": "곰 덫에서 빠져나왔습니다.",
     "you are stuck in a web!": "거미줄에 걸렸습니다!",
     "you break free of the web.": "거미줄을 뚫고 빠져나왔습니다.",
@@ -4441,6 +4518,7 @@ export function translateAttrSectionTitleKo(raw: string): string {
     "characteristics": "특성 및 저항",
     "intrinsics": "고유 특성",
     "traits": "특성",
+    "miscellaneous": "기타 정보",
   };
   return map[s.toLowerCase()] || s;
 }
@@ -4473,8 +4551,9 @@ export function translateAttributeLineKo(raw: string): string {
   if (/^You are fast\.$/i.test(s)) return "특수 상태: 가속";
   if (/^You are very fast\.$/i.test(s)) return "특수 상태: 초가속";
   if (/^You are levitating\.$/i.test(s)) return "특수 상태: 부유 중";
+  if (/^You have just started your adventure\.$/i.test(s)) return "막 모험을 시작했습니다.";
 
-  if ((m = s.match(/^You are (?:a|an) ([^,]+), a level (\d+) (\w+) (\w+)\.$/i))) {
+  if ((m = s.match(/^You are (?:a|an) ([^,]+), a level (\d+) (?:(male|female)\s+)?(\w+) (\w+)\.$/i))) {
     const rankKo = RANK_KO[m[1].trim().toLowerCase()] || m[1].trim();
     const raceMap: Record<string, string> = {
       dwarven: "드워프",
@@ -4500,9 +4579,12 @@ export function translateAttributeLineKo(raw: string): string {
       cavewoman: "원시인",
       tourist: "관광객",
     };
-    const raceKo = raceMap[m[3].toLowerCase()] || m[3];
-    const roleKo = roleMap[m[4].toLowerCase()] || m[4];
+    const raceKo = raceMap[m[4].toLowerCase()] || m[4];
+    const roleKo = roleMap[m[5].toLowerCase()] || m[5];
     return `레벨 ${m[2]} ${raceKo} ${roleKo} · 칭호: ${rankKo}`;
+  }
+  if ((m = s.match(/^You are in (?:the )?([^,]+), on level (\d+)\.$/i))) {
+    return `현재 위치: ${translateOverviewBranchKo(m[1])} 지하 ${m[2]}층`;
   }
   if ((m = s.match(/^You are (lawful|neutral|chaotic), on a mission for ([^.,]+)\.?$/i))) {
     const alignKo = m[1].toLowerCase() === "lawful" ? "질서" : m[1].toLowerCase() === "neutral" ? "중립" : "혼돈";
@@ -4674,7 +4756,9 @@ export function translateConductLineKo(raw: string): string {
     "you have never polymorphed an object.": "아이템을 변이시킨 적이 없습니다 (물체 변이 금지).",
     "you have never changed form.": "몸을 변신시킨 적이 없습니다 (자가 변이 금지).",
     "you have used no wishes.": "소원을 한 번도 사용하지 않았습니다 (무소원).",
+    "you have attempted no wishes.": "소원을 한 번도 시도하지 않았습니다 (무소원).",
     "you have not made any wishes.": "소원을 한 번도 사용하지 않았습니다 (무소원).",
+    "character rerolling was not enabled.": "캐릭터 다시 굴리기를 사용하지 않았습니다.",
     "you have not wished for any artifacts.": "유물을 소원으로 빌지 않았습니다 (유물 소원 금지).",
     "you have never genocided any monsters.": "몬스터를 멸종시킨 적이 없습니다 (무멸종).",
     "you have not genocided any monsters.": "몬스터를 멸종시킨 적이 없습니다 (무멸종).",
@@ -4703,11 +4787,23 @@ export function translateConductLineKo(raw: string): string {
   if ((m = s.match(/^You have been polymorphed (\d+) times?\.$/i))) {
     return `${m[1]}회 변신했습니다.`;
   }
+  if ((m = s.match(/^You have violated the special Sokoban rules (\d+) times?\.$/i))) {
+    return `소코반 특수 규칙을 ${m[1]}회 위반했습니다.`;
+  }
   return translateAttributeLineKo(s);
 }
 
 export function translateOverviewBranchKo(raw: string): string {
-  const s = (raw || "").trim();
+  const s = (raw || "").trim().replace(/\.+$/, "");
+  const rangeM = s.match(/^(.+?):\s*levels?\s+(\d+)\s+(up\s+)?to\s+(\d+)$/i);
+  if (rangeM) {
+    const dir = rangeM[3] ? "에서 위로 " : "~";
+    return `${translateOverviewBranchKo(rangeM[1])}: 지하 ${rangeM[2]}층${dir}${rangeM[4]}층`;
+  }
+  const lvInBranchM = s.match(/^(.+?),\s*level\s+(\d+)$/i);
+  if (lvInBranchM) {
+    return `${translateOverviewBranchKo(lvInBranchM[1])} ${lvInBranchM[2]}층`;
+  }
   const map: Record<string, string> = {
     "the dungeons of doom": "운명의 던전",
     "dungeons of doom": "운명의 던전",
@@ -4736,20 +4832,54 @@ export function translateOverviewLevelKo(raw: string): string {
   return translateLevelDescKo(s);
 }
 
-export function translateOverviewNoteKo(raw: string): string {
-  const s = (raw || "").trim();
-  if (!s) return s;
+function translateOverviewClauseKo(rawClause: string): string {
+  const s = (rawClause || "").trim().replace(/\.+$/, "").trim();
+  if (!s) return "";
   const low = s.toLowerCase();
   const exact: Record<string, string> = {
     "you are here": "현재 위치",
+    "<- you are here": "← 현재 위치",
+    "solved": "퍼즐 완료",
+    "the castle": "성채",
+    "oracle of delphi": "델파이의 신탁",
+    "a primitive area": "원시 구역",
+    "a fountain": "분수",
     "fountain": "분수",
+    "some fountains": "분수 여러 곳",
+    "many fountains": "분수 다수",
     "fountains": "분수 여러 곳",
+    "a sink": "세면대",
     "sink": "세면대",
+    "some sinks": "세면대 여러 곳",
+    "a throne": "왕좌",
     "throne": "왕좌",
+    "a grave": "무덤",
     "grave": "무덤",
+    "some graves": "무덤 여러 곳",
+    "many graves": "무덤 다수",
+    "a tree": "나무",
+    "some trees": "나무 여러 그루",
+    "many trees": "숲 지대",
+    "a temple": "신전",
     "temple": "신전",
+    "a temple and an altar": "신전 및 제단",
+    "a shop": "상점",
     "shop": "상점",
+    "some shops": "상점 여러 곳",
+    "many shops": "상점 다수",
+    "a general store": "잡화점",
     "general store": "잡화점",
+    "a scroll shop": "두루마리 상점",
+    "a potion shop": "물약 상점",
+    "a weapon shop": "무기 상점",
+    "an armor shop": "방어구 상점",
+    "a tool shop": "도구 상점",
+    "a food shop": "식료품점",
+    "a book shop": "마법서점",
+    "a gem shop": "보석상",
+    "a candle shop": "양초 상점",
+    "a lighting shop": "조명 도구점",
+    "a hardware store": "철물점",
     "used armor dealership": "중고 방어구점",
     "second-hand bookstore": "고서점",
     "liquor emporium": "주류 상점",
@@ -4767,18 +4897,41 @@ export function translateOverviewNoteKo(raw: string): string {
   };
   if (exact[low]) return exact[low];
   let m: RegExpMatchArray | null;
+  if ((m = s.match(/^an? altar to (.+)$/i))) {
+    const deity = DEITY_KO[m[1].trim().toLowerCase()] || m[1].trim();
+    return `${deity}의 제단`;
+  }
   if ((m = s.match(/^altar\s*\((lawful|neutral|chaotic|unaligned)\)$/i))) {
     const aMap: Record<string, string> = { lawful: "질서", neutral: "중립", chaotic: "혼돈", unaligned: "무소속" };
     return `${aMap[m[1].toLowerCase()]}의 제단`;
   }
   if ((m = s.match(/^stairs (up|down) to (.+)$/i))) {
     const dir = m[1].toLowerCase() === "up" ? "올라가는 계단" : "내려가는 계단";
-    return `${translateOverviewBranchKo(m[2])}(으)로 ${dir}`;
+    return `${translateOverviewBranchKo(m[2])} 방면 ${dir}`;
   }
-  if ((m = s.match(/^magic portal to (.+)$/i))) {
-    return `${translateOverviewBranchKo(m[1])}(으)로 이어지는 마법 포털`;
+  if ((m = s.match(/^(?:magic )?portal to (.+)$/i))) {
+    return `${translateOverviewBranchKo(m[1])} 방면 포털`;
   }
-  if ((m = s.match(/^(\d+)\s+(fountains|sinks|altars|shops|thrones|graves)$/i))) {
+  if ((m = s.match(/^summoned by (?:the )?(.+)$/i))) {
+    const leaderMap: Record<string, string> = {
+      norn: "노른",
+      "lord carnarvon": "카나본 경",
+      pelias: "펠리아스",
+      "shaman karnov": "주술사 카르노프",
+      hippocrates: "히포크라테스",
+      "king arthur": "아서 왕",
+      "grand master": "그랜드 마스터",
+      "arch priest": "대사제",
+      orion: "오리온",
+      "master of thieves": "도적 길드장",
+      "lord sato": "사토 영주",
+      "twoflower": "투플라워",
+      "neferet the green": "녹색의 네페레트",
+    };
+    const ldr = leaderMap[m[1].trim().toLowerCase()] || m[1].trim();
+    return `${ldr}의 소환을 받음`;
+  }
+  if ((m = s.match(/^(\d+)\s+(fountains|sinks|altars|shops|thrones|graves|trees)$/i))) {
     const nMap: Record<string, string> = {
       fountains: "분수",
       sinks: "세면대",
@@ -4786,8 +4939,20 @@ export function translateOverviewNoteKo(raw: string): string {
       shops: "상점",
       thrones: "왕좌",
       graves: "무덤",
+      trees: "나무",
     };
     return `${nMap[m[2].toLowerCase()]} ${m[1]}곳`;
   }
   return translateTerrainNameKo(s);
+}
+
+export function translateOverviewNoteKo(raw: string): string {
+  const s = (raw || "").trim();
+  if (!s) return s;
+  // Don't split "Stairs up to Sokoban, level 7." on the comma inside branch+level!
+  if (/^stairs (?:up|down) to /i.test(s) || /^(?:magic )?portal to /i.test(s)) {
+    return translateOverviewClauseKo(s);
+  }
+  const parts = s.split(/,\s*/).map(translateOverviewClauseKo).filter(Boolean);
+  return parts.join(", ");
 }

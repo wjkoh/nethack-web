@@ -5318,6 +5318,42 @@ assert.ok(
   );
   assert.equal(translateItemNameKo("your fingertip"), "손가락 끝");
   assert.equal(translateItemNameKo("bare hands"), "맨손");
+  // Residual audit + exhaustive interactive Chrome playtest regression matrix
+  assert.equal(translateTerrainNameKo("No Door"), "빈 문틀");
+  assert.equal(translateItemNameKo("Scroll (Scare Monster)"), "두루마리 · 몬스터 공포");
+  assert.equal(translateLevelDescKo("Earth"), "대지의 차원");
+  assert.equal(translateLevelDescKo("Tutorial:1"), "튜토리얼 1구역");
+  assert.equal(translateEnginePromptKo("What would you like to drop?"), "무엇을 버리시겠습니까?");
+  assert.equal(translateEnginePromptKo("Pick a skill to advance:"), "강화할 숙련도를 선택하세요:");
+  assert.equal(
+    translateEnginePromptKo("There is an empty unlocked chest here, tip it?"),
+    "이곳에 빈 열린 상자가 있습니다. 내용물을 쏟으시겠습니까?"
+  );
+  assert.equal(translateOverviewBranchKo("The Dungeons of Doom: levels 1 to 25"), "운명의 던전: 지하 1층~25층");
+  assert.equal(translateOverviewNoteKo("A general store, an altar to Tyr."), "잡화점, 티르의 제단");
+  assert.equal(translateOverviewNoteKo("<- You are here."), "← 현재 위치");
+  assert.equal(translateOverviewNoteKo("Summoned by the Norn."), "노른의 소환을 받음");
+  assert.equal(translateMonsterNameKo("lurkers above"), "천장 매복자");
+  assert.equal(translateMonsterNameKo("energy vortices"), "에너지 소용돌이");
+  assert.equal(translateMonsterNameKo("violet fungi"), "보라빛 버섯");
+  assert.equal(translateMonsterNameKo("homunculi"), "호문쿨루스");
+  assert.equal(translateMonsterNameKo("mumakil"), "무마크");
+  setLocale("ko");
+  try {
+    assert.equal(tMenuOptionLabel("bare handed combat [Unskilled]").label, "맨손 격투 [미숙]");
+    assert.equal(tMenuOptionLabel("# long sword [Expert]").label, "# 장검 [전문가]");
+    assert.equal(tMenuOptionLabel("by level, low to high").label, "레벨 낮은 순");
+    assert.equal(tMenuOptionLabel("a monster").label, "몬스터에게 이름 붙이기");
+    assert.equal(tContextActionLabel("Hit yourself with this cream pie"), "자신에게 크림 파이 던지기");
+    assert.equal(tItemStatusTag("In Quiver Pouch"), "화살통 주머니");
+    assert.equal(tItemStatusTag("Wielded in Right Hand"), "오른손 장착");
+  } finally {
+    setLocale("en");
+  }
+  assert.ok(
+    mainSrc.includes('#touch-dpad button[data-dir="${k}"]') && !mainSrc.includes('#touch-dpad button[data-key="${k}"]'),
+    "Touch D-pad tooltips must target data-dir attributes matching web/index.html"
+  );
   // Regression test: Auto-Explore must abort when blind and never oscillate between two visited frontiers
   assert.equal(
     getPathAbortReason({

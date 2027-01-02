@@ -1249,17 +1249,22 @@ export function classifyDoWhatOption(
   // Container loot menu (pickup.c in_or_out_menu)
   const isContainerMenu =
     low.includes("take something out") ||
+    low.includes("take something else out") ||
     low.includes("put something in") ||
+    low.includes("put something else in") ||
     low.includes("both; take out") ||
     low.includes("both reversed") ||
     low.includes("reverse; put in") ||
     low.includes("stash ") ||
     low.includes("look inside") ||
     low === "do nothing" ||
-    low === "next container";
+    low === "next container" ||
+    low === "loot next container";
 
   if (isContainerMenu) {
+    if (low.includes("take something else out")) return { label: "Take Out", tier: "primary", rank: 1 };
     if (low.includes("take something out")) return { label: "Take Out", tier: "primary", rank: 1 };
+    if (low.includes("put something else in")) return { label: "Put In", tier: "primary", rank: 2 };
     if (low.includes("put something in")) return { label: "Put In", tier: "primary", rank: 2 };
     if (low.includes("look inside")) return { label: "Look Inside", tier: "secondary", rank: 3 };
     if (low === "do nothing" || low === "help") return { label: stripped, tier: "hide", rank: 99 };
@@ -1415,7 +1420,7 @@ export function classifyDoWhatOption(
 }
 
 export function isSpellMenuPrompt(prompt: string): boolean {
-  return /choose which spell to cast|currently known spells|reordering spells/i.test(prompt.trim());
+  return /choose which spell to cast|cast which spell|currently known spells|reordering spells/i.test(prompt.trim());
 }
 
 /**

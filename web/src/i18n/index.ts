@@ -358,6 +358,12 @@ const KO_UI: Record<string, string> = {
   "inv.Items": "아이템",
   "inv.Special": "특수 아이템",
   "inv.Unique Items Or Relics": "고유 유물 및 성물",
+  "inv.Miscellaneous": "기타",
+  "inv.In use": "사용 중",
+  "inv.Inventory in use": "사용 중인 장비",
+  "inv.Fighting Skills": "전투 숙련",
+  "inv.Weapon Skills": "무기 숙련",
+  "inv.Spellcasting Skills": "마법 숙련",
   "inv.Other": "기타",
   "inv.empty": "가방이 비어 있습니다.",
   "verb.Equip": "장착",
@@ -482,7 +488,7 @@ const KO_UI: Record<string, string> = {
   "atlas.title": "던전 지도 및 보관함",
   "atlas.branches": "탐험한 분기",
   "atlas.stash": "층별 보관함 검색",
-  "atlas.search_placeholder": "보관한 아이템 검색 (예: altar, potion, 물약)...",
+  "atlas.search_placeholder": "보관한 아이템 검색 (예: 제단, 물약, 반지)...",
   "sheet.title": "착용 장비 및 확인된 특성",
   "sheet.equip": "장비 슬롯",
   "sheet.intrinsics": "확인된 특성",
@@ -790,6 +796,18 @@ export function tContextActionLabel(enLabel: string): string {
   if (/^do nothing\b/.test(low)) return "아무것도 안 하기";
   if (/^already wearing\b/.test(low)) return "이미 착용 중";
   if (/^already wielding\b/.test(low)) return "이미 장착 중";
+  if (/^both ring (?:fingers|claws|tentacles) in use$/i.test(low)) return "양손 반지 슬롯이 모두 사용 중";
+  if (/^hit yourself with this cream pie$/i.test(low)) return "자신에게 크림 파이 던지기";
+  if (/^attach (?:this|these) to your candelabrum/i.test(low)) return "촛대에 장착 또는 점화/끄기";
+  if (/^clean yourself/i.test(low)) return "수건으로 얼굴·몸 닦기";
+  if (/^wipe the floor with this towel$/i.test(low)) return "수건으로 바닥 닦기";
+  if (/^scribble graffiti on the floor$/i.test(low)) return "바닥에 낙서하기";
+  if (/^re-call or un-call/i.test(low)) return "종류 별칭 변경·삭제";
+  if (/^look at the pattern on the shirt$/i.test(low)) return "셔츠 무늬 살펴보기";
+  if (/^examine this tome$/i.test(low)) return "고서 살펴보기";
+  if (/^wield the tin opener/i.test(low)) return "통조림 따개 장착";
+  if (/^toggle two-weapon combat on$/i.test(low)) return "쌍수 전투 켜기";
+  if (/^toggle two-weapon combat off$/i.test(low)) return "쌍수 전투 끄기";
   if (/^ring\b/.test(low)) return "종 울리기";
   if (/^untrap\b/.test(low)) return "함정 해제";
   if (/^force\b/.test(low)) return "자물쇠 부수기";
@@ -941,7 +959,163 @@ export function tMenuOptionLabel(enLabel: string, enSub?: string): { label: stri
       sublabel: "무기나 도구 없이 맨손을 사용합니다.",
     };
   }
+  const low = enLabel.trim().toLowerCase();
+  const specialMenuMap: Record<string, string> = {
+    // Hands / fingertip / quiver xtra_choice rows
+    "your fingertip": "손가락 끝",
+    "your fingers": "손가락",
+    "your bare hands": "맨손",
+    "your gloved hands": "장갑 낀 손",
+    "your bare hands (wielded)": "맨손 (장착 중)",
+    "bare hands (no weapon)": "맨손 (무기 없음)",
+    "gloved hands (no weapon)": "장갑 낀 손 (무기 없음)",
+    "your hands": "양손",
+    "empty quiver": "빈 화살통",
+    "empty quiver (nothing readied)": "빈 화살통 (준비된 탄약 없음)",
+    "on the floor": "바닥에 쏟기",
+    "on the ground": "땅에 쏟기",
+    // Drop / category filter rows
+    "auto-select every relevant item": "해당하는 모든 아이템 자동 선택",
+    "auto-select every item being worn or wielded": "착용·장착 중인 모든 아이템 자동 선택",
+    "all worn and wielded types": "착용·장착 중인 모든 종류",
+    "unpaid items already used up": "이미 사용한 미결제 아이템",
+    "items known to be blessed": "축복으로 확인된 아이템",
+    "items known to be cursed": "저주로 확인된 아이템",
+    "items known to be uncursed": "일반(비저주)으로 확인된 아이템",
+    "items of unknown bless/curse status": "축복·저주 미확인 아이템",
+    "items you just picked up": "방금 주운 아이템",
+    // Spell sort menu (all 9 rows)
+    "by casting letter": "주문 단축키순",
+    "alphabetically": "이름순",
+    "by level, low to high": "레벨 낮은 순",
+    "by level, high to low": "레벨 높은 순",
+    "by skill group, alphabetized within each group": "계열별 (계열 내 이름순)",
+    "by skill group, low to high level within group": "계열별 (레벨 낮은 순)",
+    "by skill group, high to low level within group": "계열별 (레벨 높은 순)",
+    "maintain current ordering": "현재 순서 유지",
+    "reassign casting letters to retain current order": "현재 순서에 맞춰 단축키 재할당",
+    // Name / Call menu (all 6 rows)
+    "a monster": "몬스터에게 이름 붙이기",
+    "a particular object in inventory": "가방 속 특정 아이템에 이름 붙이기",
+    "the type of an object in inventory": "가방 속 아이템 종류에 별칭 붙이기",
+    "the type of an object upon the floor": "바닥 아이템 종류에 별칭 붙이기",
+    "the type of an object on discoveries list": "발견 목록의 아이템 종류에 별칭 붙이기",
+    "record an annotation for the current level": "현재 층에 메모 기록하기",
+    // Encyclopedia / What-is menu (all 11 rows)
+    "something on the map": "지도 위의 대상 살펴보기",
+    "something you're carrying": "소지 중인 아이템 살펴보기",
+    "something else (by symbol or name)": "기호나 이름으로 백과사전 검색",
+    "nearby monsters": "주변 몬스터 목록",
+    "all monsters shown on map": "지도에 보이는 모든 몬스터",
+    "nearby objects": "주변 아이템 목록",
+    "all objects shown on map": "지도에 보이는 모든 아이템",
+    "nearby traps": "주변 함정 목록",
+    "all seen or remembered traps": "발견한 모든 함정",
+    "nearby engravings": "주변 바닥 글씨 목록",
+    "all seen or remembered engravings": "발견한 모든 바닥 글씨",
+    // Terrain view menu
+    "known map without monsters, objects, and traps": "몬스터·아이템·함정 제외 지도 보기",
+    "known map without monsters and objects": "몬스터·아이템 제외 지도 보기",
+    "known map without monsters": "몬스터 제외 지도 보기",
+  };
+  if (specialMenuMap[low]) {
+    return { label: specialMenuMap[low], sublabel: enSub ? translateEngineMessageKo(enSub) : enSub };
+  }
+  // "Just picked up: <item>"
+  const justPickedM = enLabel.trim().match(/^Just picked up:\s*(.+)$/i);
+  if (justPickedM) {
+    return { label: `방금 주운 물건: ${translateItemNameKo(justPickedM[1])}`, sublabel: enSub };
+  }
+  // Skill Enhancement menu rows: "[#*] <skill> [Unskilled|Basic|Skilled|Expert|Master|Grand Master]"
+  const skillM = enLabel
+    .trim()
+    .match(/^([*#]\s+)?(.+?)\s+\[(Unskilled|Basic|Skilled|Expert|Master|Grand Master)\](\s*[*#])?$/i);
+  if (skillM) {
+    const rankMap: Record<string, string> = {
+      unskilled: "미숙",
+      basic: "초급",
+      skilled: "숙련",
+      expert: "전문가",
+      master: "달인",
+      "grand master": "그랜드 마스터",
+    };
+    const skillMap: Record<string, string> = {
+      "bare handed combat": "맨손 격투",
+      "martial arts": "무술",
+      "two weapon combat": "쌍수 전투",
+      "riding": "기승술",
+      "attack spells": "공격 마법",
+      "healing spells": "치유 마법",
+      "divination spells": "예지 마법",
+      "enchantment spells": "강화 마법",
+      "clerical spells": "성직 마법",
+      "escape spells": "도주 마법",
+      "matter spells": "물질 마법",
+      "dagger": "단검",
+      "knife": "나이프",
+      "axe": "도끼",
+      "pick-axe": "곡괭이",
+      "short sword": "단검류 (숏소드)",
+      "broad sword": "브로드소드",
+      "broadsword": "브로드소드",
+      "long sword": "장검",
+      "two-handed sword": "양손검",
+      "scimitar": "시미터",
+      "saber": "세이버",
+      "club": "곤봉",
+      "mace": "철퇴",
+      "morning star": "모닝스타",
+      "flail": "도리깨",
+      "hammer": "전투 망치",
+      "quarterstaff": "육척봉",
+      "polearms": "장병기",
+      "spear": "창",
+      "javelin": "투창",
+      "trident": "삼지창",
+      "lance": "랜스",
+      "bow": "활",
+      "sling": "새총",
+      "crossbow": "석궁",
+      "dart": "다트",
+      "shuriken": "표창",
+      "boomerang": "부메랑",
+      "whip": "채찍",
+      "unicorn horn": "유니콘의 뿔",
+    };
+    const leadMark = skillM[1] ? `${skillM[1].trim()} ` : "";
+    const skName = skillMap[skillM[2].trim().toLowerCase()] || translateItemNameKo(skillM[2].trim());
+    const rk = rankMap[skillM[3].toLowerCase()] || skillM[3];
+    const trailMark = skillM[4] ? ` ${skillM[4].trim()}` : "";
+    return { label: `${leadMark}${skName} [${rk}]${trailMark}`, sublabel: enSub };
+  }
   return { label: tContextActionLabel(enLabel), sublabel: enSub ? translateEngineMessageKo(enSub) : enSub };
+}
+
+export function formatDisplayCustomLabel(itemBaseName: string, customLabel: string): string {
+  if (currentLocale !== "ko") return customLabel;
+  const raw = customLabel.trim();
+  if (!raw) return raw;
+  const low = raw.toLowerCase();
+  const direct = translateItemNameKo(raw);
+  if (direct.toLowerCase() !== low) return direct;
+  // Handle called unidentified items like "a scroll called scare monster" -> "몬스터 공포"
+  const baseLow = itemBaseName.toLowerCase();
+  const prefixes: string[] = [];
+  if (baseLow.includes("scroll")) prefixes.push("scroll of ");
+  else if (baseLow.includes("potion")) prefixes.push("potion of ");
+  else if (baseLow.includes("wand")) prefixes.push("wand of ");
+  else if (baseLow.includes("ring")) prefixes.push("ring of ");
+  else if (baseLow.includes("amulet")) prefixes.push("amulet of ", "amulet ");
+  else if (baseLow.includes("spellbook")) prefixes.push("spellbook of ");
+  else prefixes.push("scroll of ", "potion of ", "wand of ", "ring of ", "amulet of ", "spellbook of ");
+  for (const pref of prefixes) {
+    const probe = `${pref}${low}`;
+    const ko = translateItemNameKo(probe);
+    if (ko.toLowerCase() !== probe) {
+      return ko.replace(/\s*(두루마리|물약|마법봉|반지|아뮬렛|마법서)$/, "").replace(/의$/, "").trim() || ko;
+    }
+  }
+  return raw;
 }
 
 export function formatDisplayChargeBadge(label: string, title: string): { label: string; title: string } {
@@ -983,18 +1157,26 @@ export function tItemStatusTag(rawTag: string): string {
     "weapon in hand": "장착 중",
     "weapon in right hand": "오른손 장착",
     "weapon in left hand": "왼손 장착",
+    "wielded in right hand": "오른손 장착",
+    "wielded in left hand": "왼손 장착",
     "wielded": "장착 중",
     "equipped": "장착 중",
     "worn": "착용 중",
     "being worn": "착용 중",
+    "being donned": "착용 중",
+    "being doffed": "벗는 중",
+    "embedded in your skin": "피부에 박힘",
     "offhand": "보조 무기",
     "quiver": "화살통",
     "in quiver": "화살통",
+    "in quiver pouch": "화살통 주머니",
     "at the ready": "화살통 준비",
     "lit": "점화됨",
     "free": "무료",
     "empty": "비어 있음",
     "tethered": "묶여 있음",
+    "tethered to right hand": "오른손에 묶임",
+    "tethered to left hand": "왼손에 묶임",
     "locked": "잠김",
     "unlocked": "열림",
     "broken": "부서짐",

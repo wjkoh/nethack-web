@@ -63,6 +63,7 @@ import {
 import type { ReplayPacingMode } from "./replay/types";
 import {
   formatDisplayChargeBadge,
+  formatDisplayCustomLabel,
   formatDisplayDeathCause,
   formatDisplayHeroTitle,
   formatDisplayIntrinsicSource,
@@ -2205,7 +2206,7 @@ function renderParsedItemBlock(item: ParsedItem, duplicateSlot?: string | null):
     );
   }
   if (item.customLabel) {
-    const dispLabel = isKorean() ? formatDisplayItem(item.customLabel).text : item.customLabel;
+    const dispLabel = formatDisplayCustomLabel(item.name, item.customLabel);
     addPill(
       dispLabel,
       "pill-named",
@@ -3493,7 +3494,7 @@ function renderFloorContextBar(): void {
       if (parsed.customLabel) {
         const nm = document.createElement("span");
         nm.className = "pill pill-named";
-        nm.textContent = isKorean() ? formatDisplayItem(parsed.customLabel).text : parsed.customLabel;
+        nm.textContent = formatDisplayCustomLabel(parsed.name, parsed.customLabel);
         chip.appendChild(nm);
       }
       if (isPetrifyingCorpseName(fi.name)) {
@@ -4344,6 +4345,42 @@ function renderNativeInfoSheet(
     el.appendChild(tree);
     return true;
   }
+  if (rawLines.some((l) => /^\s*(?:Vanquished creatures:|\d+\s+creatures?\s+vanquished\.?)\s*$/i.test(l))) {
+    const vanq = parseVanquishedWindow(rawLines);
+    h.textContent = isKorean()
+      ? `처치한 몬스터 (${vanq.total})`
+      : `Vanquished Creatures (${vanq.total})`;
+    if (vanq.entries.length === 0) {
+      const p = document.createElement("p");
+      p.className = "modal-subtitle";
+      p.textContent = isKorean()
+        ? "아직 처치한 몬스터가 없습니다."
+        : "No creatures have been vanquished.";
+      el.appendChild(p);
+    } else {
+      const vBox = document.createElement("div");
+      vBox.className = "morgue-inv-grid";
+      for (const v of vanq.entries) {
+        const row = document.createElement("div");
+        row.className = "morgue-vanq-row";
+        const nm = document.createElement("span");
+        const dispV = formatDisplayMonster(v.name);
+        nm.textContent = dispV.text;
+        if (dispV.hoverEn) nm.title = `English: ${dispV.hoverEn}`;
+        if (shouldShowVanquishedCountBadge(v)) {
+          const cnt = document.createElement("span");
+          cnt.className = "pill pill-enchant";
+          cnt.textContent = `×${v.count}`;
+          row.append(nm, cnt);
+        } else {
+          row.appendChild(nm);
+        }
+        vBox.appendChild(row);
+      }
+      el.appendChild(vBox);
+    }
+    return true;
+  }
   return false;
 }
 
@@ -5144,9 +5181,10 @@ function renderPromptModal(req: InputRequest): void {
 
       // Pre-compute duplicate slots across selectable item rows so identical-looking items
       // in Centered Bag (E), Zap, Drop, Loot, and Put-In menus show persistent Slot badges!
+      const isSkillEnhanceMenu = /pick a skill to advance|current skills/i.test(promptTitle);
       const menuItemRowsForDups: Array<{ slot: string; name: string; customLabel?: string | null }> = [];
       for (const it of menu?.items || []) {
-        if (it.id === 0 || how === 0 || !it.accel) continue;
+        if (it.id === 0 || how === 0 || !it.accel || isSkillEnhanceMenu) continue;
         const hasExp = it.tileId !== WEB_TILE_NONE;
         const tid = hasExp ? it.tileId : resolveItemTileId(meta, it.text);
         const opt = cleanMenuOption(it.text, hasExp || (tid !== null && looksLikeItemLine(it.text)));
@@ -5167,7 +5205,9 @@ function renderPromptModal(req: InputRequest): void {
           const row = document.createElement("div");
           const isHeading = it.attr !== 0 || it.text.trim().endsWith(":");
           const fallbackTid =
-            it.tileId !== WEB_TILE_NONE
+            isSkillEnhanceMenu
+              ? null
+              : it.tileId !== WEB_TILE_NONE
               ? it.tileId
               : !isHeading && looksLikeItemLine(it.text)
               ? resolveItemTileId(meta, it.text)
@@ -5180,7 +5220,11 @@ function renderPromptModal(req: InputRequest): void {
             row.className = how === 0 && !isHeading ? "menu-info-line" : "menu-item-hdr";
             const rawHdr = stripKeyPrefix(it.text).trim();
             const hdrKey = rawHdr.replace(/:$/, "").trim();
-            const koHdr = isKorean() ? t(`inv.${hdrKey}`, formatDisplayMessage(rawHdr)) : rawHdr;
+            const koHdr = isKorean()
+              ? isSkillEnhanceMenu
+                ? t(`inv.${hdrKey}`, tMenuOptionLabel(rawHdr).label !== rawHdr ? tMenuOptionLabel(rawHdr).label : formatDisplayMessage(rawHdr))
+                : t(`inv.${hdrKey}`, formatDisplayMessage(rawHdr))
+              : rawHdr;
             row.textContent = koHdr;
             if (isKorean() && koHdr !== rawHdr) row.title = `English: ${rawHdr}`;
           }
@@ -5198,15 +5242,19 @@ function renderPromptModal(req: InputRequest): void {
           if (it.accel) {
             btn.appendChild(makeKeycapEl(String.fromCharCode(it.accel), "slot-keycap classic-only"));
           }
-          const resolvedTid =
-            it.tileId !== WEB_TILE_NONE
-              ? it.tileId
-              : resolveItemTileId(meta, it.text);
-          const hasExplicitTile = it.tileId !== WEB_TILE_NONE;
+          const resolvedTid = isSkillEnhanceMenu
+            ? null
+            : it.tileId !== WEB_TILE_NONE
+            ? it.tileId
+            : resolveItemTileId(meta, it.text);
+          const hasExplicitTile = !isSkillEnhanceMenu && it.tileId !== WEB_TILE_NONE;
           if (resolvedTid !== null) {
             btn.appendChild(makeTileSpriteEl(resolvedTid, meta));
           }
-          const opt = cleanMenuOption(it.text, hasExplicitTile || (resolvedTid !== null && looksLikeItemLine(it.text)));
+          const opt = cleanMenuOption(
+            it.text,
+            !isSkillEnhanceMenu && (hasExplicitTile || (resolvedTid !== null && looksLikeItemLine(it.text)))
+          );
           if (opt.parsedItem) {
             const slotCh = it.accel ? String.fromCharCode(it.accel) : "";
             btn.appendChild(
@@ -6530,7 +6578,7 @@ function applyStaticLocaleChrome(): void {
     ["n", "남동쪽 이동", "Move SE"],
   ];
   for (const [k, koTip, enTip] of dpadTips) {
-    setAttr(`#touch-dpad button[data-key="${k}"]`, "title", ko ? koTip : enTip);
+    setAttr(`#touch-dpad button[data-dir="${k}"]`, "title", ko ? koTip : enTip);
   }
   setAttr("#btn-save", "title", ko ? "저장 및 내보내기 (.nhsav)" : "Save & Export (.nhsav)");
   setAttr("#btn-settings", "title", ko ? "화면, 조작, 효과음 및 터치 설정" : "Display, Controls, Audio & Touch Settings");
