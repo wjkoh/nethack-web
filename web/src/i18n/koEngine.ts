@@ -1843,6 +1843,8 @@ export function translateEnginePromptKo(raw: string): string {
     "kick it?": "발로 차시겠습니까?",
     "kick your steed?": "탈것을 발로 차시겠습니까?",
     "refresh your memory anyway?": "그래도 주문 기억을 되살리시겠습니까?",
+    "this spellbook is difficult to comprehend. continue?": "이 마법서는 이해하기 어렵습니다. 계속 읽으시겠습니까?",
+    "this spellbook is very difficult to comprehend. continue?": "이 마법서는 이해하기 매우 어렵습니다. 계속 읽으시겠습니까?",
     "there is a level teleporter here. trigger it?": "이곳에 층 이동 함정이 있습니다. 작동시키시겠습니까?",
     "itemized billing?": "상세 영수증을 확인하시겠습니까?",
     "do you want an account of creatures vanquished?": "처치한 몬스터 목록을 확인하시겠습니까?",
@@ -2111,6 +2113,16 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "a board beneath you vibrates.": "발밑의 널빤지가 진동했습니다.",
     "you repair the squeaky board.": "삐걱이는 널빤지를 수리했습니다.",
     "the squeaky board is muffled.": "삐걱이는 널빤지 소리가 잠잠해졌습니다.",
+    "the book was coated with contact poison!": "마법서에 접촉 독이 발려 있었습니다!",
+    "the spellbook crumbles to dust!": "마법서가 가루가 되어 부서졌습니다!",
+    "these runes were just too much to comprehend.": "이 룬 문자는 이해하기에 너무 어렵습니다.",
+    "you feel threatened.": "어딘가 불길한 위협이 느껴집니다.",
+    "you feel a wrenching sensation.": "몸이 뒤틀리는 듯한 감각이 느껴집니다.",
+    "being confused you have difficulties in controlling your actions.": "혼란스러워 몸을 제대로 가누기 어렵습니다.",
+    "you accidentally tear the spellbook to pieces.": "실수로 마법서를 갈기갈기 찢어 버렸습니다.",
+    "you find yourself reading the first line over and over again.": "첫 줄만 계속 반복해서 읽고 있습니다.",
+    "you find yourself reading the next line over and over again.": "같은 줄만 계속 반복해서 읽고 있습니다.",
+    "you turn the pages of the book of the dead...": "사자의 서 페이지를 넘깁니다...",
     "you free yourself from the bear trap.": "곰 덫에서 빠져나왔습니다.",
     "you are stuck in a web!": "거미줄에 걸렸습니다!",
     "you break free of the web.": "거미줄을 뚫고 빠져나왔습니다.",
@@ -3125,6 +3137,15 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+stops momentarily and appears to cringe\.$/i))) {
     return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 잠시 멈춰 서서 움찔합니다.`;
+  }
+  if (/^The book explodes(?:\s+in a shower of sparks)?, but you are unharmed!$/i.test(s)) {
+    return "마법서가 폭발했지만 당신은 다치지 않았습니다!";
+  }
+  if (/^As you read the book, it explodes(?:\s+in a shower of sparks)? in your .+?!/i.test(s)) {
+    return "마법서를 읽는 순간 눈앞에서 폭발했습니다!";
+  }
+  if ((m = s.match(/^You know "([^"]+)" quite well already\.$/i))) {
+    return `"${translateSpellNameKo(m[1])}" 주문은 이미 충분히 잘 알고 있습니다.`;
   }
   if ((m = s.match(/^Standing on (.+)$/i))) {
     return `${translateTerrainNameKo(m[1])} 위에 서 있음`;

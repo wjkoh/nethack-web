@@ -5273,6 +5273,18 @@ assert.ok(
     translateEnginePromptKo("There is a large box here; unlock it?"),
     "이곳에 큰 상자가 있습니다. 잠금을 해제하시겠습니까?"
   );
+  assert.equal(
+    translateEngineMessageKo("The book was coated with contact poison!"),
+    "마법서에 접촉 독이 발려 있었습니다!"
+  );
+  assert.equal(
+    translateEngineMessageKo("The spellbook crumbles to dust!"),
+    "마법서가 가루가 되어 부서졌습니다!"
+  );
+  assert.equal(
+    translateEngineMessageKo('You know "force bolt" quite well already.'),
+    '"역장 화살" 주문은 이미 충분히 잘 알고 있습니다.'
+  );
   // Regression test: Auto-Explore must abort when blind and never oscillate between two visited frontiers
   assert.equal(
     getPathAbortReason({
