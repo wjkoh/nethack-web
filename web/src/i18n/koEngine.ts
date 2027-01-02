@@ -1671,7 +1671,36 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "you start to float in the air!": "몸이 공중으로 떠오르기 시작합니다!",
     "you float gently to the ground.": "바닥으로 부드럽게 내려앉았습니다.",
     "you hear someone counting money.": "어디선가 동전 세는 소리가 들립니다.",
+    "you hear someone counting gold coins.": "어디선가 금화 세는 소리가 들립니다.",
+    "you hear someone searching.": "어디선가 누군가 무언가를 찾는 소리가 들립니다.",
+    "you hear the footsteps of a guard on patrol.": "순찰 도는 경비병의 발소리가 들립니다.",
+    "you hear someone cursing shoplifters.": "어디선가 좀도둑을 욕하는 소리가 들립니다.",
+    "you hear the chime of a cash register.": "금전 등록기 종소리가 들립니다.",
+    "you hear bubbling water.": "물 끓어오르는 소리가 들립니다.",
+    "you hear water falling on coins.": "동전 위로 물 떨어지는 소리가 들립니다.",
     "you hear the splashing of a naiad.": "물보라 치는 소리가 들립니다.",
+    "you hear a slow drip.": "어디선가 물방울이 천천히 떨어지는 소리가 들립니다.",
+    "you hear a gurgling noise.": "배수구 물 빠지는 소리가 들립니다.",
+    "you hear blades being honed.": "칼날 가는 소리가 들립니다.",
+    "you hear loud snoring.": "요란하게 코 고는 소리가 들립니다.",
+    "you hear dice being thrown.": "주사위 굴리는 소리가 들립니다.",
+    "you hear a low buzzing.": "낮게 윙윙거리는 소리가 들립니다.",
+    "you hear an angry drone.": "성난 벌 떼의 웅웅거리는 소리가 들립니다.",
+    "you suddenly realize it is unnaturally quiet.": "갑자기 섬뜩할 정도로 고요해졌음을 깨닫습니다.",
+    "the hair on the back of your neck stands up.": "뒷목의 털이 쭈뼛 곤두섭니다.",
+    "you hear a sound reminiscent of an elephant stepping on a peanut.": "코끼리가 땅콩을 밟는 듯한 기묘한 소리가 들립니다.",
+    "you hear a sound reminiscent of a seal barking.": "물개가 짖는 듯한 소리가 들립니다.",
+    "you hear mosquitoes!": "모기 떼가 윙윙거리는 소리가 들립니다!",
+    "you smell marsh gas!": "늪지대 가스 냄새가 풍겨옵니다!",
+    "you hear an animal carcass being offered in sacrifice.": "제단에 제물을 바치는 소리가 들립니다.",
+    "you hear a strident plea for donations.": "헌금을 강하게 요구하는 목소리가 들립니다.",
+    "you hear a strange wind.": "기이한 바람 소리가 들립니다.",
+    "you hear convulsive ravings.": "격렬하게 신탁을 읊조리는 소리가 들립니다.",
+    "you hear snoring snakes.": "뱀들이 코 고는 소리가 들립니다.",
+    "you hear the tones of courtly conversation.": "궁정에서 나누는 대화 소리가 들립니다.",
+    "you hear a sceptre pounded in judgment.": "심판의 홀을 내리치는 소리가 들립니다.",
+    "someone shouts \"off with his head!\"": "누군가 \"저 자의 목을 쳐라!\"고 외칩니다.",
+    "someone shouts \"off with her head!\"": "누군가 \"저 자의 목을 쳐라!\"고 외칩니다.",
     "you hear a bubbling sound.": "물 끓는 소리가 들립니다.",
     "you hear a distant snarl.": "멀리서 으르렁거리는 소리가 들립니다.",
     "you hear a faint clicking sound.": "어디선가 딸깍거리는 소리가 들립니다.",
@@ -2060,6 +2089,11 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^You swap places with (?:your |the )?(.+?)\.$/i))) {
     return `${withJosa(translateMonsterNameKo(m[1]), "와/과")} 자리를 바꿨습니다.`;
+  }
+  if ((m = s.match(/^You hear someone (praising|beseeching) (.+?)\.$/i))) {
+    const deity = DEITY_KO[m[2].trim().toLowerCase()] || m[2].trim();
+    const verb = m[1].toLowerCase() === "praising" ? "찬양하는" : "간구하는";
+    return `어디선가 ${withJosa(deity, "을/를")} ${verb} 소리가 들립니다.`;
   }
   if ((m = s.match(/^You hear (?:a |an )?(.+?)\.$/i))) {
     const soundMap: Record<string, string> = {

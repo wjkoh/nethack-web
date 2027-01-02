@@ -4807,6 +4807,18 @@ assert.ok(
   assert.equal(translateEngineMessageKo("Hit Balrog! ×2"), "발록 명중! ×2");
   assert.equal(translateEngineMessageKo("Grid Bug missed"), "그리드 버그 공격 빗나감");
   assert.equal(translateEngineMessageKo("Door is locked"), "문이 잠겨 있습니다");
+  assert.equal(
+    translateEngineMessageKo("You hear someone counting gold coins."),
+    "어디선가 금화 세는 소리가 들립니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("You hear the chime of a cash register."),
+    "금전 등록기 종소리가 들립니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("You hear someone praising Tyr."),
+    "어디선가 티르를 찬양하는 소리가 들립니다."
+  );
   assert.equal(translateEngineMessageKo("Reflected off your shield!"), "방패에서 튕겨 나갔습니다!");
   assert.equal(
     translateEngineMessageKo("Overloaded — drop items before you can move!"),
