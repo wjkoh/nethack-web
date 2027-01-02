@@ -4726,6 +4726,13 @@ assert.ok(
       "이 문에 함정이 있는지 확인하시겠습니까?"
     );
     assert.equal(
+      translateEnginePromptKo("Which ring-finger, Right or Left?"),
+      "어느 손에 반지를 끼시겠습니까?"
+    );
+    assert.equal(tContextActionLabel("Right Hand"), "오른손");
+    assert.equal(tContextActionLabel("Left Hand"), "왼손");
+    assert.equal(tContextActionLabel("Put On this ring"), "착용하기");
+    assert.equal(
       translateEnginePromptKo("The chest is empty.  Do what with it?"),
       "상자가 비어 있습니다. 무엇을 하시겠습니까?"
     );

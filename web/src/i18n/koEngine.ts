@@ -1392,6 +1392,8 @@ export function translateEnginePromptKo(raw: string): string {
     "what command?": "어떤 명령을 실행하시겠습니까?",
     "what do you look for?": "무엇을 찾으시겠습니까?",
     "hide [h] or spin a web [s]?": "숨기 또는 거미줄 치기를 선택하세요.",
+    "which ring-finger, right or left?": "어느 손에 반지를 끼시겠습니까?",
+    "which finger, right or left?": "어느 손에 반지를 끼시겠습니까?",
     "go to nowhere. are you sure?": "아무것도 없는 곳으로 이동합니다. 계속하시겠습니까?",
   };
 
@@ -1605,6 +1607,10 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "you can't wear that while wearing": "이미 착용 중인 장비 때문에 입을 수 없습니다.",
     "you cannot remove it; it is cursed!": "저주에 걸려 벗을 수 없습니다!",
     "it is welded to your hand!": "저주에 걸려 손에 들러붙었습니다!",
+    "there are no more ring-fingers to fill.": "이미 양손에 반지를 모두 착용하고 있습니다.",
+    "you cannot remove your gloves to put on the ring.": "저주받은 장갑을 벗을 수 없어 반지를 낄 수 없습니다.",
+    "you cannot free your weapon hand to put on the ring.": "무기를 든 손을 놓을 수 없어 반지를 낄 수 없습니다.",
+    "you cannot free your weapon hands to put on the ring.": "무기를 든 양손을 놓을 수 없어 반지를 낄 수 없습니다.",
     "you feel a strange sense of loss.": "알 수 없는 상실감이 밀려옵니다.",
     "you hear a distant rumble.": "멀리서 묵직한 울림이 들려옵니다.",
     "you hear the roaring of a great fire.": "거대한 화염이 타오르는 굉음이 들립니다.",
@@ -1987,6 +1993,18 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^You are now wearing (.+)\.$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "을/를")} 착용했습니다.`;
+  }
+  if ((m = s.match(/^You are already wearing (.+)\.$/i))) {
+    return `이미 ${withJosa(translateItemNameKo(m[1]), "을/를")} 착용하고 있습니다.`;
+  }
+  if ((m = s.match(/^You were wearing (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 해제했습니다.`;
+  }
+  if ((m = s.match(/^You finish putting on (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 착용했습니다.`;
+  }
+  if ((m = s.match(/^You finish removing (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 해제했습니다.`;
   }
   if ((m = s.match(/^You finish taking off (.+)\.$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "을/를")} 벗었습니다.`;
