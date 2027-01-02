@@ -13,7 +13,7 @@ export function isPrologueWindow(title: string): boolean {
 
 export function isTombstoneWindow(lines: ReadonlyArray<string>): boolean {
   const joined = lines.join("\n");
-  return /\bREST\b/i.test(joined) && /IN\s+PEACE/i.test(joined);
+  return /\bREST\b/i.test(joined) && /\bIN\b/i.test(joined) && /\bPEACE\b/i.test(joined) && /[|/\\]/.test(joined);
 }
 
 export function isAscensionNarration(lines: ReadonlyArray<string>): boolean {
@@ -52,7 +52,7 @@ export function parseTombstoneData(
     const m = line.match(/\|\s*([^|]+?)\s*\|/);
     if (!m) continue;
     const t = m[1].trim();
-    if (!t || /^[-_*.\s]+$/.test(t) || /^REST$/i.test(t) || /^IN\s+PEACE$/i.test(t)) continue;
+    if (!t || /^[-_*.\s]+$/.test(t) || /^(?:REST|IN|PEACE|IN\s+PEACE)$/i.test(t)) continue;
     inner.push(t);
   }
 

@@ -804,9 +804,11 @@ export function extractDeathCause(messages: ReadonlyArray<string>, exitBanner = 
   const isBoilerplate = (m: string): boolean => {
     const t = m.trim();
     return (
-      /^(velkommen|welcome to nethack|since you were in (wizard|explore) mode|the score list will not be checked|be seeing you|goodbye|farwell|farewell|you may wish to|press space|continue|you made the top ten list|no\s+points\s+name\b)/i.test(
+      /^(velkommen|welcome to nethack|since you were in (wizard|explore) mode|the score list will not be checked|be seeing you|goodbye|farwell|farewell|you may wish to|press space|continue|you made the top ten list|no\s+points\s+name\b|do not pass go\b|on level \d+\b)/i.test(
         t
-      ) || /^\d+\s+\d+\s+\S+-[A-Za-z]{3}-[A-Za-z]{3}-/.test(t)
+      ) ||
+      /^\d+\s+(?:\d+\s+)?\S+-[A-Za-z]{3}-[A-Za-z]{3}-/.test(t) ||
+      /\s+-\s+\[\d+\]\s*$/.test(t)
     );
   };
   const recent = messages

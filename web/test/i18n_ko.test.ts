@@ -1287,6 +1287,36 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
     assertKo("You succeed in opening the tin.");
     assertKo("To what level do you want to teleport?", translateEnginePromptKo);
     assertKo("In what direction do you want to chop?", translateEnginePromptKo);
+
+    // 225. Death dialogs, 3-line NetHack 5.0.1 tombstone detection, and Morgue death-cause translations
+    assertKo("Farvel Astrid the Valkyrie...", translateEnginePromptKo);
+    assertKo("Goodbye Sam the Samurai...", translateEngineMessageKo);
+    assertKo("Do you want to see what you had when you died?", translateEnginePromptKo);
+    assertKo("Do you want to see what you had when you quit?", translateEnginePromptKo);
+    assertKo("shot herself with a death ray", translateDeathCauseKo);
+    assertKo("petrified by tasting cockatrice meat", translateDeathCauseKo);
+    assertKo("killed by a falling rock", translateDeathCauseKo);
+    assertKo("killed by a poisoned dart", translateDeathCauseKo);
+    assertKo("killed by kicking a wall", translateDeathCauseKo);
+    assertKo("killed by the wrath of Tyr", translateDeathCauseKo);
+    assertKo("The goblin hits! You die...", translateDeathCauseKo);
+    assertKo("You irradiate yourself with pure energy! You die.", translateDeathCauseKo);
+    assertKo("You turn to stone.", translateDeathCauseKo);
+    assert.ok(
+      !/[A-Za-z]{4,}/.test(translateDeathCauseKo("killed by a falling rock")),
+      "Death cause must have no leftover English words",
+    );
+    assert.ok(
+      !/[A-Za-z]{4,}/.test(translateDeathCauseKo("shot herself with a death ray")),
+      "Self-kill death cause must have no leftover English words",
+    );
+    assert.ok(
+      !/[A-Za-z]{4,}/.test(translateDeathCauseKo("petrified by tasting cockatrice meat")),
+      "Cockatrice petrification death cause must have no leftover English words",
+    );
+    assertKo("<- You were here.", translateOverviewNoteKo);
+    assertKo("Final resting place for", translateOverviewNoteKo);
+    assertKo("you, shot yourself with a death ray.", translateOverviewNoteKo);
   }
 
   // Lazy-loading guardrail: i18n/index.ts must only dynamically import locales/ko, never statically

@@ -412,6 +412,23 @@ test("Core UX, Pathfinding, Bubbles, Inventory & Text Parser (1-50)", () => {
     "      |      2026      |",
   ];
   assert.equal(isTombstoneWindow(ripLines), true);
+  // NetHack 5.0.1 splits REST / IN / PEACE across three slanted tombstone lines
+  const rip501Lines = [
+    "          ----------",
+    "         /          \\",
+    "        /    REST    \\",
+    "       /      IN      \\",
+    "      /     PEACE      \\",
+    "     /                  \\",
+    "     |      Astrid      |",
+    "     |      120 Au      |",
+    "     |   shot herself   |",
+    "     | with a death ray |",
+    "     |       2027       |",
+  ];
+  assert.equal(isTombstoneWindow(rip501Lines), true, "Must detect 3-line NetHack 5.0.1 REST / IN / PEACE tombstone");
+  const parsed501 = parseTombstoneData(rip501Lines, "Astrid", 0, "died", "Dlvl:1");
+  assert.equal(parsed501.causeLines.join(" "), "shot herself with a death ray");
   const parsedStone = parseTombstoneData(ripLines, "Astrid", 0, "died", "Dlvl:3");
   assert.equal(parsedStone.name, "Astrid");
   assert.equal(parsedStone.gold, "42 Au");

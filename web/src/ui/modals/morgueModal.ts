@@ -83,21 +83,34 @@ export function openDeathSummaryModal(deps: MorgueModalDeps): void {
     `Ch:${session.getStatusStr(BL_FIELD.CH, "-")}`,
   ].join(" ");
 
-  const ripBlock = session.capturedDisclosures.find((d) => d.includes("REST") || d.includes("IN PEACE"));
+  const ripBlock = session.capturedDisclosures.find(
+    (d) => /\bREST\b/i.test(d) && (/\bPEACE\b/i.test(d) || d.includes("IN PEACE")),
+  );
   const recentMsgs = session.messages.filter((m) => !isEngineNoiseMessage(m)).slice(-20);
   const finalScore = extractFinalScore(session.messages);
-  const deathMsg = extractDeathCause(recentMsgs, session.exitBanner);
+  const rawDeathMsg = extractDeathCause(recentMsgs, session.exitBanner);
   const ascended =
     isAscensionNarration(recentMsgs) ||
-    /ascend to the status|demigod|gift of immortality|went to your reward/i.test(deathMsg);
+    /ascend to the status|demigod|gift of immortality|went to your reward/i.test(rawDeathMsg);
   const escaped =
     !ascended &&
-    /escaped the dungeon|permits you to live|gains dominion/i.test(deathMsg);
+    /escaped the dungeon|permits you to live|gains dominion/i.test(rawDeathMsg);
 
   const stoneInfo =
     !ascended && !escaped
-      ? parseTombstoneData(ripBlock ? ripBlock.split("\n") : [], title, gold, deathMsg, dlvl)
+      ? parseTombstoneData(ripBlock ? ripBlock.split("\n") : [], title, gold, rawDeathMsg, dlvl)
       : null;
+  const stoneCause = ripBlock && stoneInfo ? stoneInfo.causeLines.join(" ").trim() : "";
+  const deathMsg =
+    stoneCause &&
+    !/^(?:died|perished in the dungeons of doom)\.?$/i.test(stoneCause) &&
+    (/^(?:you die\.{0,3}|you turn(?:ed)? to stone\.?|perished in the dungeons of doom\.?)$/i.test(rawDeathMsg) ||
+      /^\d+\s+(?:\d+\s+)?\S+-[A-Za-z]{3}-/.test(rawDeathMsg) ||
+      !/killed by|shot |petrified|choked|drowned|burned|starv|poison|crushed|slime|fell |zapped|strangled|dissolved/i.test(
+        rawDeathMsg,
+      ))
+      ? stoneCause
+      : rawDeathMsg;
   const totalGold = resolveMorgueGold(gold, stoneInfo?.gold);
 
   const hof = recordHallOfFame({
