@@ -143,7 +143,7 @@ export function isExploreInterestingCell(
     n.includes("staircase") ||
     n.includes("ladder") ||
     n === "fountain" ||
-    n === "altar" ||
+    n.includes("altar") ||
     n === "sink" ||
     n.includes("throne") ||
     n === "grave" ||
@@ -197,17 +197,18 @@ export function isCellWalkable(
     }
     // Avoid walking across known traps, portals, level teleporters, or gas/vapor clouds during auto-travel unless explicitly clicked as goal
     if (
-      (tMeta.sheet === "other" && n.includes("trap")) ||
-      n === "level teleporter" ||
-      n === "magic portal" ||
-      n === "anti-magic field" ||
-      n === "pit" ||
-      n === "spiked pit" ||
-      n === "hole" ||
-      n === "web" ||
-      n === "land mine" ||
-      n === "squeaky board" ||
-      n.includes("cloud")
+      tMeta.sheet === "other" &&
+      (n.includes("trap") ||
+        n === "level teleporter" ||
+        n === "magic portal" ||
+        n === "anti-magic field" ||
+        n === "pit" ||
+        n === "spiked pit" ||
+        n === "hole" ||
+        n === "web" ||
+        n === "land mine" ||
+        n === "squeaky board" ||
+        n.includes("cloud"))
     ) {
       return allowGoal;
     }
@@ -241,8 +242,11 @@ export function isDoorCell(
       tid = c.bgTile;
     }
   }
-  const name = tid !== WEB_TILE_NONE ? meta?.tiles[tid]?.name.toLowerCase() || "" : "";
-  if (name.includes("door")) return true;
+  const tMeta = tid !== WEB_TILE_NONE ? meta?.tiles[tid] : null;
+  const name = tMeta ? tMeta.name.toLowerCase() : "";
+  if (tMeta?.sheet === "other" && (name.includes("open door") || name.includes("closed door") || name === "trapped door")) {
+    return true;
+  }
   // If an item or monster sits inside an open doorway with placeholder bgTile, infer doorway from flanking walls
   if (c.fgTile < 1272) {
     const isWallAt = (wx: number, wy: number): boolean => {
@@ -349,7 +353,7 @@ export function findPathAStar(
   const inBounds = (x: number, y: number) =>
     x >= 1 && x < MAP_COLS && y >= 0 && y < MAP_ROWS;
 
-  if (!inBounds(goal.x, goal.y)) return [];
+  if (!inBounds(start.x, start.y) || !inBounds(goal.x, goal.y)) return [];
 
   const isDoor = (x: number, y: number): boolean => isDoorCell(cells, x, y, meta);
 
@@ -509,6 +513,7 @@ export function findAutoExploreTarget(
   const idx = (x: number, y: number) => y * MAP_COLS + x;
   const inBounds = (x: number, y: number) =>
     x >= 1 && x < MAP_COLS && y >= 0 && y < MAP_ROWS;
+  if (!inBounds(start.x, start.y)) return null;
   const isDoor = (x: number, y: number): boolean => isDoorCell(cells, x, y, meta);
 
   const visited = new Uint8Array(MAP_COLS * MAP_ROWS);
@@ -574,7 +579,7 @@ export function findNearestSeenFeature(
   const matches = (name: string): boolean => {
     if (kind === "stairs_down") return name.includes("staircase down") || name.includes("ladder down");
     if (kind === "stairs_up") return name.includes("staircase up") || name.includes("ladder up");
-    if (kind === "altar") return name === "altar";
+    if (kind === "altar") return name.includes("altar");
     if (kind === "fountain") return name === "fountain";
     if (kind === "magic_portal") return name.includes("magic portal");
     return false;
@@ -598,8 +603,8 @@ export function findNearestSeenFeature(
 
 /**
  * Find the nearest explored dungeon feature that is actually reachable via A*
- * from `start`. Prevents Dead End bars from offering `Go to Stairs Down` when
- * the discovered stairs sit behind an unbreached wall or unreachable barrier.
+ * from `start`. Checks all matching seen features in ascending Manhattan distance
+ * order so an unreachable branch stair/altar doesn't mask a reachable one.
  */
 export function findReachableSeenFeature(
   cells: ReadonlyArray<MapCell>,
@@ -608,11 +613,30 @@ export function findReachableSeenFeature(
   kind: NotableFeatureKind,
   forbidDiagonalSqueeze = false
 ): GridPoint | null {
-  const target = findNearestSeenFeature(cells, start, meta, kind);
-  if (!target) return null;
-  if (target.x === start.x && target.y === start.y) return target;
-  const path = findPathAStar(cells, start, target, meta, false, forbidDiagonalSqueeze);
-  return path.length > 0 ? target : null;
+  const matches = (name: string): boolean => {
+    if (kind === "stairs_down") return name.includes("staircase down") || name.includes("ladder down");
+    if (kind === "stairs_up") return name.includes("staircase up") || name.includes("ladder up");
+    if (kind === "altar") return name.includes("altar");
+    if (kind === "fountain") return name === "fountain";
+    if (kind === "magic_portal") return name.includes("magic portal");
+    return false;
+  };
+  const candidates: Array<{ x: number; y: number; dist: number }> = [];
+  for (const c of cells) {
+    if (!c.seen) continue;
+    const bg = c.bgTile !== WEB_TILE_NONE ? meta?.tiles[c.bgTile]?.name.toLowerCase() || "" : "";
+    const fg = c.fgTile !== WEB_TILE_NONE ? meta?.tiles[c.fgTile]?.name.toLowerCase() || "" : "";
+    if (matches(bg) || matches(fg)) {
+      candidates.push({ x: c.x, y: c.y, dist: Math.abs(c.x - start.x) + Math.abs(c.y - start.y) });
+    }
+  }
+  candidates.sort((a, b) => a.dist - b.dist);
+  for (const cand of candidates) {
+    if (cand.x === start.x && cand.y === start.y) return { x: cand.x, y: cand.y };
+    const path = findPathAStar(cells, start, cand, meta, false, forbidDiagonalSqueeze);
+    if (path.length > 0) return { x: cand.x, y: cand.y };
+  }
+  return null;
 }
 
 /**
@@ -880,15 +904,16 @@ export function buildVisibleScreenSnapshot(
       (heroTerrain.typ === TERRAIN_TYP.STAIRS || heroTerrain.typ === TERRAIN_TYP.LADDER);
     const isBoulder = fgName === "boulder";
     const isTrap =
-      (tMeta?.sheet === "other" && n.includes("trap")) ||
-      n === "level teleporter" ||
-      n === "anti-magic field" ||
-      n === "pit" ||
-      n === "spiked pit" ||
-      n === "hole" ||
-      n === "web" ||
-      n === "land mine" ||
-      n === "squeaky board";
+      tMeta?.sheet === "other" &&
+      (n.includes("trap") ||
+        n === "level teleporter" ||
+        n === "anti-magic field" ||
+        n === "pit" ||
+        n === "spiked pit" ||
+        n === "hole" ||
+        n === "web" ||
+        n === "land mine" ||
+        n === "squeaky board");
     const hasItem =
       (c.fgTile >= 789 && c.fgTile < 1272 && !isBoulder) ||
       (c.mgFlags & (MG_FLAGS.OBJPILE | MG_FLAGS.CORPSE)) !== 0;
@@ -919,7 +944,7 @@ export function buildVisibleScreenSnapshot(
       closedDoor: n.includes("closed door"),
       stairsDown,
       stairsUp,
-      altar: n === "altar" || bgName === "altar" || (isHeroTile && heroTerrain?.typ === TERRAIN_TYP.ALTAR),
+      altar: n.includes("altar") || bgName.includes("altar") || (isHeroTile && heroTerrain?.typ === TERRAIN_TYP.ALTAR),
       fountain: n === "fountain" || bgName === "fountain" || (isHeroTile && heroTerrain?.typ === TERRAIN_TYP.FOUNTAIN),
       magicPortal: n.includes("magic portal") || bgName.includes("magic portal"),
       vibrating: n.includes("vibrating square") || bgName.includes("vibrating square"),

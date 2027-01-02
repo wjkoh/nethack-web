@@ -298,15 +298,28 @@ export function decodeCommandBatch(bytes: Uint8Array): WebEvent[] {
     const flags = view.getUint8(off + 1);
     const payloadLen = view.getUint16(off + 2, true);
     const bodyOff = off + 4;
-    if (bodyOff + payloadLen > bytes.byteLength) {
+    const recordEnd = bodyOff + payloadLen;
+    if (recordEnd > bytes.byteLength) {
       throw new Error(`Truncated record opcode=0x${opcode.toString(16)}`);
     }
+    const requireLen = (minLen: number) => {
+      if (payloadLen < minLen) {
+        throw new Error(`Short payload opcode=0x${opcode.toString(16)} need=${minLen} got=${payloadLen}`);
+      }
+    };
+    const decodeBounded = (start: number, len: number): string => {
+      if (start + len > recordEnd) {
+        throw new Error(`Truncated string opcode=0x${opcode.toString(16)} end=${start + len} limit=${recordEnd}`);
+      }
+      return utf8Decoder.decode(bytes.subarray(start, start + len));
+    };
 
     switch (opcode) {
       case WEB_OP.INIT:
         events.push({ op: WEB_OP.INIT });
         break;
       case WEB_OP.CREATE_WIN:
+        requireLen(4);
         events.push({
           op: WEB_OP.CREATE_WIN,
           winid: view.getUint16(bodyOff, true),
@@ -314,12 +327,15 @@ export function decodeCommandBatch(bytes: Uint8Array): WebEvent[] {
         });
         break;
       case WEB_OP.CLEAR_WIN:
+        requireLen(2);
         events.push({ op: WEB_OP.CLEAR_WIN, winid: view.getUint16(bodyOff, true) });
         break;
       case WEB_OP.DESTROY_WIN:
+        requireLen(2);
         events.push({ op: WEB_OP.DESTROY_WIN, winid: view.getUint16(bodyOff, true) });
         break;
       case WEB_OP.DISPLAY_WIN:
+        requireLen(2);
         events.push({
           op: WEB_OP.DISPLAY_WIN,
           winid: view.getUint16(bodyOff, true),
@@ -327,6 +343,7 @@ export function decodeCommandBatch(bytes: Uint8Array): WebEvent[] {
         });
         break;
       case WEB_OP.CURS:
+        requireLen(4);
         events.push({
           op: WEB_OP.CURS,
           winid: view.getUint16(bodyOff, true),
@@ -335,6 +352,7 @@ export function decodeCommandBatch(bytes: Uint8Array): WebEvent[] {
         });
         break;
       case WEB_OP.PRINT_GLYPH:
+        requireLen(16);
         events.push({
           op: WEB_OP.PRINT_GLYPH,
           x: view.getUint8(bodyOff + 0),
@@ -348,28 +366,32 @@ export function decodeCommandBatch(bytes: Uint8Array): WebEvent[] {
         });
         break;
       case WEB_OP.PUTSTR: {
+        requireLen(4);
         const winid = view.getUint16(bodyOff, true);
         const len = view.getUint16(bodyOff + 2, true);
-        const text = utf8Decoder.decode(bytes.subarray(bodyOff + 4, bodyOff + 4 + len));
+        const text = decodeBounded(bodyOff + 4, len);
         events.push({ op: WEB_OP.PUTSTR, winid, attr: flags, text });
         break;
       }
       case WEB_OP.STATUS_FIELD: {
+        requireLen(8);
         const fldIdx = view.getUint16(bodyOff, true);
         const chg = view.getInt16(bodyOff + 2, true);
         const pct = view.getInt16(bodyOff + 4, true);
         const len = view.getUint16(bodyOff + 6, true);
-        const value = utf8Decoder.decode(bytes.subarray(bodyOff + 8, bodyOff + 8 + len));
+        const value = decodeBounded(bodyOff + 8, len);
         events.push({ op: WEB_OP.STATUS_FIELD, fldIdx, chg, pct, color: flags, value });
         break;
       }
       case WEB_OP.STATUS_COND:
+        requireLen(4);
         events.push({ op: WEB_OP.STATUS_COND, mask: view.getUint32(bodyOff, true) });
         break;
       case WEB_OP.STATUS_FLUSH:
         events.push({ op: WEB_OP.STATUS_FLUSH, reset: flags !== 0 });
         break;
       case WEB_OP.MENU_START:
+        requireLen(8);
         events.push({
           op: WEB_OP.MENU_START,
           winid: view.getUint16(bodyOff, true),
@@ -377,6 +399,7 @@ export function decodeCommandBatch(bytes: Uint8Array): WebEvent[] {
         });
         break;
       case WEB_OP.MENU_ITEM: {
+        requireLen(16);
         const winid = view.getUint16(bodyOff, true);
         const tileId = view.getUint16(bodyOff + 2, true);
         const id = view.getUint32(bodyOff + 4, true);
@@ -386,7 +409,7 @@ export function decodeCommandBatch(bytes: Uint8Array): WebEvent[] {
         const color = view.getUint8(bodyOff + 11);
         const itemFlags = view.getUint16(bodyOff + 12, true);
         const len = view.getUint16(bodyOff + 14, true);
-        const text = utf8Decoder.decode(bytes.subarray(bodyOff + 16, bodyOff + 16 + len));
+        const text = decodeBounded(bodyOff + 16, len);
         events.push({
           op: WEB_OP.MENU_ITEM,
           winid,
@@ -402,9 +425,10 @@ export function decodeCommandBatch(bytes: Uint8Array): WebEvent[] {
         break;
       }
       case WEB_OP.MENU_END: {
+        requireLen(4);
         const winid = view.getUint16(bodyOff, true);
         const len = view.getUint16(bodyOff + 2, true);
-        const prompt = utf8Decoder.decode(bytes.subarray(bodyOff + 4, bodyOff + 4 + len));
+        const prompt = decodeBounded(bodyOff + 4, len);
         events.push({ op: WEB_OP.MENU_END, winid, prompt });
         break;
       }
@@ -412,14 +436,16 @@ export function decodeCommandBatch(bytes: Uint8Array): WebEvent[] {
         events.push({ op: WEB_OP.BELL });
         break;
       case WEB_OP.DELAY:
+        requireLen(2);
         events.push({ op: WEB_OP.DELAY, ms: view.getUint16(bodyOff, true) });
         break;
       case WEB_OP.EXIT: {
-        const text = utf8Decoder.decode(bytes.subarray(bodyOff, bodyOff + payloadLen));
+        const text = decodeBounded(bodyOff, payloadLen);
         events.push({ op: WEB_OP.EXIT, text });
         break;
       }
       case WEB_OP.CLIPAROUND:
+        requireLen(4);
         events.push({
           op: WEB_OP.CLIPAROUND,
           x: view.getUint16(bodyOff, true),
@@ -430,6 +456,7 @@ export function decodeCommandBatch(bytes: Uint8Array): WebEvent[] {
         events.push({ op: WEB_OP.SYNC_FS, reason: flags });
         break;
       case WEB_OP.HERO_TELEM:
+        requireLen(28);
         events.push({
           op: WEB_OP.HERO_TELEM,
           ux: view.getUint8(bodyOff + 0),
@@ -450,10 +477,11 @@ export function decodeCommandBatch(bytes: Uint8Array): WebEvent[] {
         });
         break;
       case WEB_OP.MON_LIST: {
+        requireLen(4);
         const count = view.getUint16(bodyOff, true);
         const monsters: MonsterTelem[] = [];
         let moff = bodyOff + 4;
-        for (let i = 0; i < count && moff + 16 <= bodyOff + payloadLen; i++) {
+        for (let i = 0; i < count && moff + 16 <= recordEnd; i++) {
           const m_id = view.getUint32(moff + 0, true);
           const x = view.getUint8(moff + 4);
           const y = view.getUint8(moff + 5);
@@ -462,7 +490,7 @@ export function decodeCommandBatch(bytes: Uint8Array): WebEvent[] {
           const hp = view.getInt16(moff + 8, true);
           const hpmax = view.getInt16(moff + 10, true);
           const nameLen = view.getUint16(moff + 12, true);
-          const name = utf8Decoder.decode(bytes.subarray(moff + 16, moff + 16 + nameLen));
+          const name = decodeBounded(moff + 16, nameLen);
           monsters.push({ m_id, x, y, level, flags: mflags, hp, hpmax, name });
           moff += 16 + ((nameLen + 3) & ~3);
         }
@@ -470,17 +498,18 @@ export function decodeCommandBatch(bytes: Uint8Array): WebEvent[] {
         break;
       }
       case WEB_OP.FLOOR_ITEMS: {
+        requireLen(4);
         const count = view.getUint16(bodyOff, true);
         const items: FloorItemTelem[] = [];
         let ioff = bodyOff + 4;
-        for (let i = 0; i < count && ioff + 12 <= bodyOff + payloadLen; i++) {
+        for (let i = 0; i < count && ioff + 12 <= recordEnd; i++) {
           const tileId = view.getUint16(ioff + 0, true);
           const oclass = view.getUint8(ioff + 2);
           const oflags = view.getUint8(ioff + 3);
           const quan = view.getUint32(ioff + 4, true);
           const spe = view.getInt16(ioff + 8, true);
           const nameLen = view.getUint16(ioff + 10, true);
-          const name = utf8Decoder.decode(bytes.subarray(ioff + 12, ioff + 12 + nameLen));
+          const name = decodeBounded(ioff + 12, nameLen);
           items.push({ tileId, oclass, flags: oflags, quan, spe, name });
           ioff += 12 + ((nameLen + 3) & ~3);
         }

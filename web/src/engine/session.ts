@@ -319,7 +319,9 @@ export class NetHackBrowserSession {
   private sabU8: Uint8Array;
   private mapWinId: number | null = null;
   private invWinId: number | null = null;
+  private invWinBound = false;
   private identifyReplyActive = false;
+  private lastCalloutHp: number | null = null;
   private calloutId = 1;
   private zapEffectSeq = 0;
   private batchTransientCoords = new Map<string, number>();
@@ -381,6 +383,15 @@ export class NetHackBrowserSession {
     this.condMask = 0;
     this.mapWinId = null;
     this.invWinId = null;
+    this.invWinBound = false;
+    this.identifyReplyActive = false;
+    this.lastCalloutHp = null;
+    this.heroX = 40;
+    this.heroY = 10;
+    this.prevHeroX = 40;
+    this.prevHeroY = 10;
+    this.heroStepAt = 0;
+    this.levelJustCleared = true;
     this.levelEpoch = 0;
     this.currentReq = null;
     this.running = true;
@@ -389,17 +400,24 @@ export class NetHackBrowserSession {
     this.sabI32 = new Int32Array(this.sab);
     this.sabU8 = new Uint8Array(this.sab);
 
-    this.worker = new Worker(new URL("./nethack.worker.ts", import.meta.url), {
+    const worker = new Worker(new URL("./nethack.worker.ts", import.meta.url), {
       type: "module",
     });
+    this.worker = worker;
 
-    this.worker.onmessage = (ev: MessageEvent) => {
+    worker.onmessage = (ev: MessageEvent) => {
+      if (worker !== this.worker) return;
       const msg = ev.data;
       if (msg.type === "flush") {
-        const events = decodeCommandBatch(msg.bytes as Uint8Array);
-        this.applyEvents(events);
-        this.renderRev++;
-        this.cb.onUpdate();
+        try {
+          const events = decodeCommandBatch(msg.bytes as Uint8Array);
+          this.applyEvents(events);
+          this.renderRev++;
+          this.cb.onUpdate();
+        } catch (err) {
+          this.stop();
+          this.cb.onError(err instanceof Error ? err.message : String(err));
+        }
       } else if (msg.type === "input_req") {
         this.currentReq = {
           reqType: msg.reqType,
@@ -417,26 +435,36 @@ export class NetHackBrowserSession {
       } else if (msg.type === "error") {
         this.running = false;
         this.currentReq = null;
+        this.cb.onPrompt(null);
         this.cb.onError(msg.message);
       }
     };
 
-    this.worker.onerror = (err) => {
+    worker.onerror = (err) => {
+      if (worker !== this.worker) return;
       this.running = false;
+      this.currentReq = null;
+      this.cb.onPrompt(null);
       this.cb.onError(err.message || "Worker crashed");
     };
 
-    this.worker.postMessage({ type: "boot", sab: this.sab, argv, importedFiles });
+    worker.postMessage({ type: "boot", sab: this.sab, argv, importedFiles });
   }
 
   public stop(): void {
+    const hadReq = this.currentReq !== null;
+    this.currentReq = null;
     if (this.worker) {
+      const w = this.worker;
+      this.worker = null;
+      w.onmessage = null;
+      w.onerror = null;
       Atomics.store(this.sabI32, SAB_STATE_IDX, SAB_STATE.ABORT);
       Atomics.notify(this.sabI32, SAB_STATE_IDX, 1);
-      this.worker.terminate();
-      this.worker = null;
+      w.terminate();
     }
     this.running = false;
+    if (hadReq) this.cb.onPrompt(null);
   }
 
   private updateHeroPosition(nx: number, ny: number, forceSnap = false): void {
@@ -469,8 +497,11 @@ export class NetHackBrowserSession {
     // Pre-sync authoritative C u.ux/u.uy from HERO_TELEM before processing PUTSTR / STATUS_COND
     // so bubbles and callouts anchor to the hero's NEW tile even when invisible, blind, or hidden!
     let latestHeroTelem: HeroTelemEvent | null = null;
+    let effectiveMapWinId = this.mapWinId;
     for (const ev of events) {
-      if (ev.op === WEB_OP.CLEAR_WIN && ev.winid === this.mapWinId) {
+      if (ev.op === WEB_OP.CREATE_WIN && ev.type === 3) {
+        effectiveMapWinId = ev.winid;
+      } else if (ev.op === WEB_OP.CLEAR_WIN && ev.winid === effectiveMapWinId) {
         this.levelJustCleared = true;
       } else if (ev.op === WEB_OP.HERO_TELEM) {
         latestHeroTelem = ev;
@@ -483,9 +514,13 @@ export class NetHackBrowserSession {
     for (const ev of events) {
       switch (ev.op) {
         case WEB_OP.CREATE_WIN:
-          if (ev.type === 3) this.mapWinId = ev.winid;
-          if (ev.type === 4 && this.mapWinId !== null && this.invWinId === null) {
+          if (ev.type === 3) {
+            this.mapWinId = ev.winid;
+            this.invWinBound = false;
+          }
+          if (ev.type === 4 && this.mapWinId !== null && this.invWinId === null && !this.invWinBound) {
             this.invWinId = ev.winid;
+            this.invWinBound = true;
           }
           // Both NHW_TEXT (5) and non-inventory NHW_MENU (4) can receive putstr() text (e.g. RIP tombstone, attributes, topten)
           if (ev.type === 5 || (ev.type === 4 && ev.winid !== this.invWinId)) {
@@ -495,7 +530,10 @@ export class NetHackBrowserSession {
         case WEB_OP.CLEAR_WIN:
           if (ev.winid === this.mapWinId) {
             this.resetGrid();
-            this.levelJustCleared = true;
+            this.monsters.clear();
+            this.monstersByPos.clear();
+            this.floorItems = [];
+            if (!latestHeroTelem) this.levelJustCleared = true;
             this.levelEpoch++;
           } else {
             const tw = this.textWindows.get(ev.winid);
@@ -511,6 +549,8 @@ export class NetHackBrowserSession {
               if (this.capturedDisclosures.length > 8) this.capturedDisclosures.shift();
             }
           }
+          if (ev.winid === this.invWinId) this.invWinId = null;
+          if (ev.winid === this.mapWinId) this.mapWinId = null;
           this.menus.delete(ev.winid);
           this.textWindows.delete(ev.winid);
           break;
@@ -583,11 +623,12 @@ export class NetHackBrowserSession {
           break;
         }
         case WEB_OP.HERO_TELEM: {
-          const prev = this.heroTelem;
+          const prevHp = this.lastCalloutHp;
           this.heroTelem = ev;
+          this.lastCalloutHp = ev.hp;
           this.updateHeroPosition(ev.ux, ev.uy);
-          if (prev) {
-            const hpDelta = ev.hp - prev.hp;
+          if (prevHp !== null) {
+            const hpDelta = ev.hp - prevHp;
             if (hpDelta < 0) {
               this.cb.onCallout({
                 id: this.calloutId++,
@@ -729,17 +770,21 @@ export class NetHackBrowserSession {
 
   private sendRawReply(bytes: Uint8Array): void {
     if (!this.currentReq) return;
+    const maxPayload = Math.max(0, this.sabU8.byteLength - SAB_PAYLOAD_BYTE_OFFSET);
+    const payload = bytes.byteLength > maxPayload ? bytes.subarray(0, maxPayload) : bytes;
+    this.sabU8.set(payload, SAB_PAYLOAD_BYTE_OFFSET);
     this.currentReq = null;
     this.cb.onPrompt(null);
-    this.sabU8.set(bytes, SAB_PAYLOAD_BYTE_OFFSET);
-    Atomics.store(this.sabI32, SAB_LEN_IDX, bytes.byteLength);
+    Atomics.store(this.sabI32, SAB_LEN_IDX, payload.byteLength);
     Atomics.store(this.sabI32, SAB_STATE_IDX, SAB_STATE.READY);
     Atomics.notify(this.sabI32, SAB_STATE_IDX, 1);
   }
 
   public sendKey(codeOrChar: number | string): void {
-    this.identifyReplyActive = false;
+    if (!this.currentReq) return;
     const code = typeof codeOrChar === "string" ? codeOrChar.charCodeAt(0) : codeOrChar;
+    if (!Number.isFinite(code) || code === 0) return;
+    this.identifyReplyActive = false;
     const buf = new ArrayBuffer(4);
     new DataView(buf).setInt32(0, code, true);
     this.sendRawReply(new Uint8Array(buf));
@@ -758,13 +803,15 @@ export class NetHackBrowserSession {
   }
 
   public sendLine(text: string): void {
+    if (!this.currentReq) return;
     this.identifyReplyActive = false;
     this.sendRawReply(new TextEncoder().encode(text));
   }
 
   public sendMenuSelection(items: Array<{ id: number; qty?: number }>): void {
+    if (!this.currentReq) return;
     const prompt =
-      this.currentReq?.reqType === WEB_REQ.SELECT_MENU
+      this.currentReq.reqType === WEB_REQ.SELECT_MENU
         ? this.menus.get(this.currentReq.arg0)?.prompt || ""
         : "";
     this.identifyReplyActive = items.length > 0 && /\bidentify\b/i.test(prompt);
@@ -774,10 +821,12 @@ export class NetHackBrowserSession {
       this.sendRawReply(new Uint8Array(buf));
       return;
     }
-    const buf = new ArrayBuffer(4 + items.length * 8);
+    const maxItems = Math.max(0, Math.floor((this.sabU8.byteLength - SAB_PAYLOAD_BYTE_OFFSET - 4) / 8));
+    const count = Math.min(items.length, maxItems);
+    const buf = new ArrayBuffer(4 + count * 8);
     const dv = new DataView(buf);
-    dv.setInt32(0, items.length, true);
-    for (let i = 0; i < items.length; i++) {
+    dv.setInt32(0, count, true);
+    for (let i = 0; i < count; i++) {
       dv.setUint32(4 + i * 8, items[i].id >>> 0, true);
       dv.setInt32(8 + i * 8, items[i].qty ?? -1, true);
     }
@@ -785,6 +834,7 @@ export class NetHackBrowserSession {
   }
 
   public sendMenuCancel(): void {
+    if (!this.currentReq) return;
     this.identifyReplyActive = false;
     const buf = new ArrayBuffer(4);
     new DataView(buf).setInt32(0, -1, true);
@@ -793,7 +843,9 @@ export class NetHackBrowserSession {
 
   public getStatusNum(field: number, fallback = 0): number {
     const v = this.status.get(field);
-    return v ? Number(v) || fallback : fallback;
+    if (v === undefined || v === "") return fallback;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : fallback;
   }
 
   public getStatusStr(field: number, fallback = ""): string {

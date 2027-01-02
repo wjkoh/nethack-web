@@ -45,18 +45,28 @@ function extractHeroFromArgv(argv: string[]): string | null {
   return null;
 }
 
+function normalizeHeroSaveName(heroName: string): string {
+  // Match NetHack's regularize() in sys/unix/unixunix.c (PL_NSIZ - 1 = 31 chars)
+  return heroName.slice(0, 31).replace(/[. /]/g, "_").toLowerCase();
+}
+
+function isSafeSaveImportPath(filepath: string): boolean {
+  if (!/^\/save\/[^/\\]+$/.test(filepath)) return false;
+  const base = filepath.slice("/save/".length);
+  return base !== "." && base !== "..";
+}
+
 function collectSaveFiles(
   mod: EmscriptenModule,
   heroName: string | null,
   preRunSnapshot: Map<string, string>
 ): Record<string, Uint8Array> {
   const out: Record<string, Uint8Array> = {};
-  const heroLow = heroName ? heroName.toLowerCase() : null;
+  const heroNorm = heroName ? normalizeHeroSaveName(heroName) : null;
 
   try {
     for (const name of mod.FS.readdir("/save")) {
       if (name === "." || name === "..") continue;
-      if (heroLow && !name.toLowerCase().includes(heroLow)) continue;
       const full = `/save/${name}`;
       const st = mod.FS.stat(full);
       if (!mod.FS.isFile(st.mode)) continue;
@@ -66,6 +76,13 @@ function collectSaveFiles(
       const prevSig = preRunSnapshot.get(full);
       // Skip untouched pre-existing save files from previous sessions
       if (prevSig !== undefined && prevSig === sig) continue;
+      // Match regularized hero name (ignoring leading uid digits / compression suffix),
+      // or include brand-new files created during this run if heroName is absent.
+      if (heroNorm) {
+        const lower = name.toLowerCase();
+        const stripped = lower.replace(/^\d+/, "").replace(/\.(gz|z|bz2|xz)$/i, "");
+        if (stripped !== heroNorm && !lower.includes(heroNorm)) continue;
+      }
       out[full] = data;
     }
   } catch {
@@ -99,7 +116,11 @@ self.onmessage = async (ev: MessageEvent<BootMsg>) => {
       replyPtr: number,
       replyCap: number
     ): number {
-      Atomics.store(sabI32, SAB_STATE_IDX, SAB_STATE.WAITING);
+      const prevState = Atomics.compareExchange(sabI32, SAB_STATE_IDX, SAB_STATE.IDLE, SAB_STATE.WAITING);
+      if (prevState === SAB_STATE.ABORT) return -1;
+      if (prevState !== SAB_STATE.IDLE && prevState !== SAB_STATE.WAITING) {
+        Atomics.store(sabI32, SAB_STATE_IDX, SAB_STATE.WAITING);
+      }
       self.postMessage({ type: "input_req", reqType, arg0, arg1, str0, str1 });
 
       while (true) {
@@ -110,7 +131,8 @@ self.onmessage = async (ev: MessageEvent<BootMsg>) => {
       }
 
       const nbytes = Atomics.load(sabI32, SAB_LEN_IDX);
-      const clamped = Math.min(Math.max(nbytes, 0), replyCap);
+      const maxSabPayload = Math.max(0, sabU8.byteLength - SAB_PAYLOAD_BYTE_OFFSET);
+      const clamped = Math.min(Math.max(nbytes, 0), replyCap, maxSabPayload);
       if (clamped > 0 && mod) {
         mod.HEAPU8.set(
           sabU8.subarray(SAB_PAYLOAD_BYTE_OFFSET, SAB_PAYLOAD_BYTE_OFFSET + clamped),
@@ -122,6 +144,8 @@ self.onmessage = async (ev: MessageEvent<BootMsg>) => {
     },
   };
 
+  const heroName = extractHeroFromArgv(argv);
+  const preRunSnapshot = new Map<string, string>();
   try {
     // Dynamic runtime import from /wasm/nethack.js in public/
     const factoryUrl = new URL("/wasm/nethack.js", self.location.origin).href;
@@ -149,13 +173,12 @@ self.onmessage = async (ev: MessageEvent<BootMsg>) => {
 
     if (importedFiles) {
       for (const [filepath, data] of Object.entries(importedFiles)) {
+        if (!isSafeSaveImportPath(filepath)) continue;
         mod.FS.writeFile(filepath, data);
       }
       await syncFs(mod, false);
     }
 
-    const heroName = extractHeroFromArgv(argv);
-    const preRunSnapshot = new Map<string, string>();
     try {
       for (const name of mod.FS.readdir("/save")) {
         if (name === "." || name === "..") continue;
@@ -176,11 +199,10 @@ self.onmessage = async (ev: MessageEvent<BootMsg>) => {
     const savedFiles = collectSaveFiles(mod, heroName, preRunSnapshot);
     self.postMessage({ type: "exit", code: rc, savedFiles });
   } catch (err: unknown) {
-    const heroName = extractHeroFromArgv(argv);
-    const savedFiles = mod ? collectSaveFiles(mod, heroName, new Map()) : {};
     if (mod) {
       await syncFs(mod, false).catch(() => {});
     }
+    const savedFiles = mod ? collectSaveFiles(mod, heroName, preRunSnapshot) : {};
     const e = err as { name?: string; status?: number; message?: string; stack?: string };
     if (e && e.name === "ExitStatus") {
       self.postMessage({ type: "exit", code: e.status ?? 0, savedFiles });
