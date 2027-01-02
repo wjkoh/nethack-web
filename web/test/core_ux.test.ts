@@ -1,0 +1,1515 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import nodePath from "node:path";
+import { ALTAR_FLAG, WEB_MON, WEB_OP, WEB_TILE_NONE } from "../src/engine/protocol.ts";
+import { registerLocalePack } from "../src/i18n/index.ts";
+import { koLocalePack } from "../src/i18n/locales/ko/index.ts";
+registerLocalePack(koLocalePack);
+import {
+  classifyZapTile,
+  diffConditionMask,
+  diffMonsterTelemetry,
+  MAP_COLS,
+  MAP_ROWS,
+  NetHackBrowserSession,
+  type MapCell,
+} from "../src/engine/session.ts";
+import {
+  buildWaitOrSearchKeys,
+  findPathAStar,
+  findAutoExploreTarget,
+  findNearestSeenFeature,
+  getRestAbortReason,
+  hasNearbyLiveHostile,
+  isCellWalkable,
+  isDoorCell,
+  isExploreInterestingCell,
+  isMonsterHostileAt,
+  pickStruggleDirectionKey,
+  snapToNearestWalkable,
+} from "../src/engine/pathfinding.ts";
+import {
+  buildTileContextActions,
+  classifyFloorContainers,
+  describeAltar,
+  findAdjacentDisarmableTrap,
+  findAdjacentKnownLockedDoor,
+  findAdjacentStuckBoulder,
+  findBoulderBreakerSlot,
+  findLightSourceSlot,
+  findStashBagSlot,
+  findStatusCureAction,
+  findUnlockToolSlot,
+  hasNearbyShopkeeper,
+  summarizeUnpaidItems,
+} from "../src/ui/contextBubble.ts";
+import { buildVerbsForItem, classifyItemCategory, isEdibleItemName, parseInventoryItems } from "../src/ui/inventory.ts";
+import {
+  classifyMessageToWorldBubble,
+  describeMovementRestriction,
+  describeSilentZapOutcome,
+  resolveBubbleCollisions,
+} from "../src/ui/worldBubbles.ts";
+import {
+  classifyDoWhatOption,
+  cleanMenuOption,
+  extractDeathCause,
+  formatBubbleText,
+  formatLogLine,
+  isAttributesWindow,
+  isAutoFloorListWindow,
+  isConductsWindow,
+  isDiscoveriesWindow,
+  isDoWhatMenuPrompt,
+  isDungeonOverviewWindow,
+  isEndgameDisclosurePrompt,
+  isEngineNoiseMessage,
+  isItemListWindowTitle,
+  isSpellMenuPrompt,
+  looksLikeItemLine,
+  parseAttributesWindow,
+  parseConductsWindow,
+  parseDiscoveriesLines,
+  parseDungeonOverviewWindow,
+  parseItemDescription,
+  parseSpellMenuRow,
+  parseTextWindowContent,
+  parseYnPromptMeta,
+  shouldHideTerminalHint,
+  stripKeyPrefix,
+  translateModernTutorialText,
+  ynChoiceLabel,
+} from "../src/ui/textParser.ts";
+import { buildGetlinAssist, findTileIdByName, resolveItemTileId, searchAllMonsters } from "../src/ui/getlinAssist.ts";
+import { isAscensionNarration, isPrologueWindow, isTombstoneWindow, parseTombstoneData } from "../src/ui/cinematics.ts";
+import type { AtlasMeta } from "../src/render/webgl2.ts";
+
+import {
+  FLOOR_ID,
+  WALL_ID,
+  OPEN_DOOR_ID,
+  CLOSED_DOOR_ID,
+  BOULDER_ID,
+  CHEST_ID,
+  POTION_ID,
+  FOOD_ID,
+  KOBOLD_ID,
+  makeGrid,
+  fakeMeta,
+} from "./helpers.ts";
+
+test("Core UX, Pathfinding, Bubbles, Inventory & Text Parser (1-50)", () => {
+  // 1. A* pathfinding respects walls AND NetHack's no-diagonal doorway rule!
+  const cells = makeGrid();
+  const setTile = (x: number, y: number, fgTile: number, mgFlags = 0) => {
+    const c = cells[y * MAP_COLS + x];
+    c.fgTile = fgTile;
+    c.bgTile = FLOOR_ID;
+    c.seen = true;
+    c.mgFlags = mgFlags;
+  };
+
+  // Small 5x3 room with an open doorway at (12, 5)
+  for (let y = 4; y <= 6; y++) {
+    for (let x = 9; x <= 14; x++) {
+      setTile(x, y, FLOOR_ID);
+    }
+  }
+  // Wall column at x=12 except open doorway at (12, 5)
+  setTile(12, 4, WALL_ID);
+  setTile(12, 5, OPEN_DOOR_ID);
+  setTile(12, 6, WALL_ID);
+
+  const path = findPathAStar(cells, { x: 11, y: 4 }, { x: 13, y: 6 }, fakeMeta, false);
+  assert.ok(path.length >= 4, `Expected orthogonal doorway path, got length ${path.length}`);
+  // Must step orthogonally into (12, 5) via (11, 5) and exit orthogonally via (13, 5)
+  const doorStepIdx = path.findIndex((p) => p.x === 12 && p.y === 5);
+  assert.ok(doorStepIdx > 0, "Path must pass through open doorway (12,5)");
+  const beforeDoor = path[doorStepIdx - 1];
+  assert.equal(beforeDoor.y, 5, "Must enter doorway orthogonally (no diagonal squeeze)");
+
+  // 2. Auto-explore detects closed door frontier
+  setTile(14, 5, CLOSED_DOOR_ID);
+  const frontier = findAutoExploreTarget(cells, { x: 10, y: 5 }, fakeMeta);
+  assert.ok(frontier, "Expected auto-explore frontier target");
+
+  // 3. Context-aware tile bubbles
+  const closedDoorMenu = buildTileContextActions(cells[5 * MAP_COLS + 14], 13, 5, fakeMeta);
+  assert.equal(closedDoorMenu.title, "Closed Door");
+  assert.ok(
+    closedDoorMenu.actions.some((a) => a.id === "open" && a.primary),
+    "Closed door should offer Open as primary",
+  );
+  assert.ok(
+    closedDoorMenu.actions.some((a) => a.id === "kick"),
+    "Closed door should offer Kick",
+  );
+
+  setTile(11, 5, KOBOLD_ID);
+  const koboldMenu = buildTileContextActions(cells[5 * MAP_COLS + 11], 10, 5, fakeMeta);
+  assert.equal(koboldMenu.title, "kobold");
+  assert.ok(
+    koboldMenu.actions.some((a) => a.id === "attack" && a.primary),
+    "Adjacent kobold should offer Attack as primary",
+  );
+
+  // 4. Visual inventory categorization + valid verbs
+  const parsedInv = parseInventoryItems([
+    {
+      op: 0x0d,
+      winid: 3,
+      tileId: WEB_TILE_NONE,
+      id: 0,
+      accel: 0,
+      groupAcc: 0,
+      attr: 0,
+      color: 0,
+      itemFlags: 0,
+      text: "Weapons",
+    },
+    {
+      op: 0x0d,
+      winid: 3,
+      tileId: 805,
+      id: 97,
+      accel: 97,
+      groupAcc: 0,
+      attr: 0,
+      color: 0,
+      itemFlags: 0,
+      text: "a +1 dwarvish spear (weapon in right hand)",
+    },
+    {
+      op: 0x0d,
+      winid: 3,
+      tileId: WEB_TILE_NONE,
+      id: 0,
+      accel: 0,
+      groupAcc: 0,
+      attr: 0,
+      color: 0,
+      itemFlags: 0,
+      text: "Potions",
+    },
+    {
+      op: 0x0d,
+      winid: 3,
+      tileId: 1088,
+      id: 98,
+      accel: 98,
+      groupAcc: 0,
+      attr: 0,
+      color: 0,
+      itemFlags: 0,
+      text: "a ruby potion",
+    },
+  ]);
+  assert.equal(parsedInv.length, 2);
+  assert.equal(parsedInv[0].category, "Weapons");
+  assert.equal(parsedInv[0].equipped, true);
+  assert.ok(parsedInv[0].verbs.some((v) => v.label === "Throw" && v.keys === "ta"));
+  assert.equal(parsedInv[1].category, "Potions");
+  assert.ok(parsedInv[1].verbs.some((v) => v.label === "Drink" && v.keys === "qb" && v.primary));
+
+  // 5. World-anchored message bubble pins boulder push failure directly over the boulder tile!
+  setTile(10, 6, BOULDER_ID);
+  const fakeSession = {
+    heroX: 10,
+    heroY: 5,
+    cells,
+    getCell: (x: number, y: number) => cells[y * MAP_COLS + x] || null,
+  } as unknown as import("../src/engine/session.ts").NetHackBrowserSession;
+  const boulderBubble = classifyMessageToWorldBubble(
+    "You try to move the boulder, but in vain.",
+    fakeSession,
+    1000,
+    fakeMeta,
+    { x: 10, y: 6 },
+  );
+  assert.ok(boulderBubble, "Expected world bubble for failed boulder push");
+  assert.equal(boulderBubble.wx, 10);
+  assert.equal(boulderBubble.wy, 6, "Bubble should anchor directly over the boulder tile (10,6)");
+  assert.equal(boulderBubble.tone, "alert");
+
+  // 6. Routine pet-swap message stays in log (no bubble clutter during combat)
+  const swapBubble = classifyMessageToWorldBubble("You displaced your little dog.", fakeSession, 1000, fakeMeta, null);
+  assert.equal(swapBubble, null, "Routine pet displacement should stay in log instead of overlapping combat");
+
+  // 7. 2D AABB collision resolver separates overlapping bubbles cleanly
+  const resolved = resolveBubbleCollisions([
+    { id: 1, x: 400, y: 300, w: 200, h: 36, priority: 3, bornAt: 1000 },
+    { id: 2, x: 420, y: 295, w: 200, h: 36, priority: 1, bornAt: 900 },
+  ]);
+  const p1 = resolved.get(1)!;
+  const p2 = resolved.get(2)!;
+  assert.equal(p1.y, 300, "Highest-priority combat bubble keeps exact tile anchor");
+  assert.ok(p2.y <= p1.y - 36 - 6, `Lower-priority bubble must shift cleanly above (p1.y=${p1.y}, p2.y=${p2.y})`);
+
+  // 8. Hunger fainting alert gets Priority 3 alert tone (never dropped by lower-priority messages)
+  const faintBubble = classifyMessageToWorldBubble("You faint from lack of food.", fakeSession, 1000, fakeMeta, null);
+  assert.ok(faintBubble, "Expected world bubble for hunger fainting");
+  assert.equal(faintBubble.priority, 3);
+  assert.equal(faintBubble.tone, "alert");
+  assert.equal(faintBubble.text, "Fainted — starving!");
+
+  // 9. Structured item & menu parser removes key prefixes and extracts BUC/enchant/charges/equipped
+  assert.equal(stripKeyPrefix("y - Yes, do a tutorial"), "Yes, do a tutorial");
+  assert.equal(shouldHideTerminalHint('Put "OPTIONS=!tutorial" in .nethackrc to skip this query.'), true);
+  const spear = parseItemDescription("a - a +1 dwarvish spear (weapon in right hand)");
+  assert.equal(spear.name, "Dwarvish Spear");
+  assert.equal(spear.enchant, "+1");
+  assert.equal(spear.statusTag, "Wielded");
+  assert.equal(spear.isEquipped, true);
+  const wand = parseItemDescription("c - an uncursed wand of striking (0:5)");
+  assert.equal(wand.name, "Wand of Striking");
+  assert.equal(wand.buc, "uncursed");
+  assert.equal(wand.charges, "0:5");
+  const tutOpt = cleanMenuOption("y - Yes, do a tutorial", false);
+  assert.equal(tutOpt.label, "Interactive Tutorial");
+  assert.equal(ynChoiceLabel("y", "Really save?"), "Save & Exit");
+  assert.equal(formatBubbleText("You try to move the boulder, but in vain."), "Boulder won't budge");
+
+  // 10. Direct C struct monster HP diffing emits exact numeric damage callouts
+  const prevMons = new Map([
+    [101, { m_id: 101, x: 11, y: 5, level: 1, flags: 0, hp: 10, hpmax: 10, name: "kobold" }],
+    [102, { m_id: 102, x: 9, y: 5, level: 2, flags: WEB_MON.TAME, hp: 12, hpmax: 12, name: "little dog" }],
+  ]);
+  const callouts = diffMonsterTelemetry(prevMons, [
+    { m_id: 101, x: 11, y: 5, level: 1, flags: 0, hp: 4, hpmax: 10, name: "kobold" },
+    { m_id: 102, x: 9, y: 5, level: 2, flags: WEB_MON.TAME, hp: 9, hpmax: 12, name: "little dog" },
+  ]);
+  assert.equal(callouts.length, 2);
+  assert.equal(callouts[0].text, "-6");
+  assert.equal(callouts[0].color, "#ff5a6e");
+  assert.equal(callouts[1].text, "-3");
+  assert.equal(callouts[1].color, "#ff9c42");
+
+  // 11. YN item-slot & force_invmenu option parsing (never falls back to bogus Yes/No!)
+  const dipPrompt = parseYnPromptMeta("What do you want to dip? [a-ce or ?*]", "");
+  assert.equal(dipPrompt.kind, "item");
+  assert.equal(dipPrompt.title, "What do you want to dip?");
+  assert.ok(
+    dipPrompt.allowedSlots?.has("a") &&
+      dipPrompt.allowedSlots?.has("b") &&
+      dipPrompt.allowedSlots?.has("c") &&
+      dipPrompt.allowedSlots?.has("e"),
+  );
+  assert.equal(dipPrompt.allowAll, true);
+  const qtyPrompt = parseYnPromptMeta("Split off how many?", "");
+  assert.equal(qtyPrompt.kind, "number");
+  const listAllOpt = cleanMenuOption("(list everything)", false);
+  assert.equal(listAllOpt.label, "Show All Items in Pack");
+
+  // 12. Direction prompts via WEB_REQ_YN, engine sysconf noise filtering, and RPG lore reflow
+  assert.equal(parseYnPromptMeta("In what direction?", "").kind, "direction");
+  assert.equal(parseYnPromptMeta("Loot in what direction?", "").kind, "direction");
+  assert.equal(isEngineNoiseMessage("MAXPLAYERS are set in sysconf file."), true);
+  const lore = parseTextWindowContent([
+    "It is written in the Book of Tyr:",
+    "    After the Creation, the cruel god Moloch rebelled",
+    "    against the authority of Marduk the Creator.",
+    "Your god Tyr seeks to possess the Amulet.",
+  ]);
+  assert.equal(lore.title, "It is written in the Book of Tyr");
+  assert.equal(lore.mode, "prose");
+  assert.equal(lore.paragraphs.length, 2);
+
+  // 13. Genocide class/species & Wish visual assist pickers + dwarf self-genocide safety warning
+  const classGeno = buildGetlinAssist(
+    "What class of monsters do you want to genocide? (or 'none' / '?' to see previous genocides)",
+    "dwarf Valkyrie",
+  );
+  assert.equal(classGeno.kind, "genocide_class");
+  const lichOpt = classGeno.options.find((o) => o.value === "L");
+  assert.ok(lichOpt && lichOpt.label === "Liches", "Blessed genocide must offer Liches (L) with sprite assist");
+  const hOpt = classGeno.options.find((o) => o.value === "h");
+  assert.ok(hOpt && hOpt.danger, "Class 'h' must warn dwarven heroes against fatal self-genocide");
+
+  const speciesGeno = buildGetlinAssist("What type of monster do you want to genocide?", "dwarf Valkyrie");
+  assert.equal(speciesGeno.kind, "genocide_species");
+  assert.ok(speciesGeno.options.some((o) => o.value === "master mind flayer"));
+  assert.ok(speciesGeno.options.some((o) => o.value === "arch-lich"));
+  assert.ok(speciesGeno.options.some((o) => o.value === "nurse"));
+  assert.ok(searchAllMonsters(fakeMeta, "kobold").some((m) => m.value === "kobold"));
+
+  const wishAssist = buildGetlinAssist("For what do you wish?", "dwarf Valkyrie");
+  assert.equal(wishAssist.kind, "wish");
+  assert.ok(wishAssist.options.some((o) => o.value.includes("silver dragon scale mail")));
+
+  // 14. Post-death disclosure banner & cause-of-death extraction
+  assert.equal(isEndgameDisclosurePrompt("Do you want your possessions identified?"), true);
+  assert.equal(isEndgameDisclosurePrompt("Do you want to see your attributes?"), true);
+  assert.equal(ynChoiceLabel("q", "Do you want your possessions identified?"), "Open Full Morgue");
+  assert.equal(extractDeathCause(["You feel dead inside.", "You die..."]), "You feel dead inside. You die...");
+
+  // 15. Complete audit coverage: ESC-hidden YN stripping, container/ring/class labels, polymorph/music/write/vault/teleport/encyclopedia
+  const bagPrompt = parseYnPromptMeta("What do you want to do with the sack?", ":oibrs nq or ?\x1bx");
+  assert.equal(bagPrompt.kind, "choices");
+  assert.ok(!bagPrompt.choices.includes("x"), "Must strip hidden disabled keys after ESC (\\x1b)");
+  assert.ok(!bagPrompt.choices.includes(" "), "Must strip whitespace separators");
+  assert.equal(ynChoiceLabel("o", "What do you want to do with the sack?"), "Take Out");
+  assert.equal(ynChoiceLabel("i", "What do you want to do with the sack?"), "Put In");
+  assert.equal(ynChoiceLabel("r", "Which ring-finger, Right or Left?"), "Right Hand");
+  assert.equal(ynChoiceLabel("l", "Which ring-finger, Right or Left?"), "Left Hand");
+  assert.equal(ynChoiceLabel(")", "What type of object do you want to drop?"), "Weapons");
+  assert.equal(ynChoiceLabel("!", "What type of object do you want to drop?"), "Potions");
+  assert.equal(buildGetlinAssist("What tune are you playing? [5 notes, A-G]").kind, "music_tune");
+  assert.equal(buildGetlinAssist("Become what kind of monster? [type the name]").kind, "polyself");
+  assert.equal(buildGetlinAssist("What type of scroll do you want to write?").kind, "write_scroll");
+  assert.equal(buildGetlinAssist("To what level do you want to teleport?").kind, "level_teleport");
+  assert.equal(buildGetlinAssist('"Hello stranger, who are you?" -', "dwarf Valkyrie").kind, "vault_guard");
+  assert.equal(buildGetlinAssist("Specify what? (type the word)").kind, "encyclopedia");
+
+  // 16. Prayer feedback bubbles & prinv pickup prefix stripping ("f - a large box." -> "Picked up Large Box")
+  assert.equal(formatBubbleText("f - a large box."), "Picked up Large Box");
+  assert.equal(formatLogLine("f - a large box."), "Picked up Large Box");
+  const prayB = classifyMessageToWorldBubble("You feel that Tyr is pleased.", fakeSession, 1000, fakeMeta, null);
+  assert.ok(prayB && prayB.priority === 3 && prayB.tone === "lore", "Prayer blessing must show Priority 3 lore bubble");
+  const wrathB = classifyMessageToWorldBubble("Tyr is angry with you!", fakeSession, 1000, fakeMeta, null);
+  assert.ok(
+    wrathB && wrathB.priority === 3 && wrathB.tone === "alert",
+    "Divine wrath must show Priority 3 alert bubble",
+  );
+  const pickB = classifyMessageToWorldBubble("f - a large box.", fakeSession, 1000, fakeMeta, null);
+  assert.ok(pickB && pickB.text === "Picked up Large Box", "Pickup bubble must strip slot prefix cleanly");
+  const rustB = classifyMessageToWorldBubble("Your dwarvish spear rusts!", fakeSession, 1000, fakeMeta, null);
+  assert.ok(
+    rustB && rustB.priority === 3 && rustB.tone === "alert",
+    "Weapon rusting must show Priority 3 alert bubble",
+  );
+  assert.equal(isAutoFloorListWindow(["Things that are here:", "a food ration", "a dagger"]), true);
+  assert.equal(isAutoFloorListWindow(["Other things that are here:", "a key"]), true);
+  assert.equal(isAutoFloorListWindow(["It is written in the Book of Tyr:"]), false);
+
+  // 17. Chest / Large Box context menu offers Open / Loot, Check / Untrap, Force Lock, and Unlock!
+  setTile(12, 5, CHEST_ID);
+  const boxMenu = buildTileContextActions(cells[5 * MAP_COLS + 12], 10, 5, fakeMeta);
+  assert.equal(boxMenu.title, "Large Box");
+  assert.ok(boxMenu.actions.some((a) => a.id === "open_container" && a.primary && a.onArrive?.extcmd === "loot"));
+  assert.ok(boxMenu.actions.some((a) => a.id === "untrap_container"));
+  assert.ok(boxMenu.actions.some((a) => a.id === "force_container"));
+  assert.ok(boxMenu.actions.some((a) => a.id === "unlock_container"));
+
+  // 18. Container contents ("Contents of the large box:") & glyphless menu items resolve 24x24 sprites!
+  assert.equal(isItemListWindowTitle("Contents of the large box"), true);
+  assert.equal(looksLikeItemLine("an uncursed potion of healing"), true);
+  assert.equal(resolveItemTileId(fakeMeta, "an uncursed potion of healing"), POTION_ID);
+  assert.equal(resolveItemTileId(fakeMeta, "3 blessed food rations"), FOOD_ID);
+  assert.equal(resolveItemTileId(fakeMeta, "a large box"), CHEST_ID);
+
+  // 19. Frameless Cinematic Prologue & Carved Tombstone RIP parser
+  assert.equal(isPrologueWindow("It is written in the Book of Tyr"), true);
+  const ripLines = [
+    "          ----------",
+    "         /          \\",
+    "        /    REST    \\",
+    "       /   IN PEACE   \\",
+    "      |     Astrid     |",
+    "      |      42 Au     |",
+    "      |   killed by a  |",
+    "      |     kobold     |",
+    "      |      2026      |",
+  ];
+  assert.equal(isTombstoneWindow(ripLines), true);
+  const parsedStone = parseTombstoneData(ripLines, "Astrid", 0, "died", "Dlvl:3");
+  assert.equal(parsedStone.name, "Astrid");
+  assert.equal(parsedStone.gold, "42 Au");
+  assert.ok(parsedStone.causeLines.join(" ").includes("killed by a kobold"));
+
+  // 20. Pit, traps, movement restrictions, damage, and status-change alerts + BL_CONDITION bitmask diffing
+  for (const hazardMsg of [
+    "You fall into a pit!",
+    "You land on a set of sharp iron spikes!",
+    "You are still in a pit.",
+    "You crawl to the edge of the pit.",
+    "A bear trap closes on your foot!",
+    "You stumble into a spider web!",
+    "A cloud of gas puts you to sleep!",
+    "A trap door opens up under you!",
+    "A rock falls on your head!",
+    "You are grabbed by the gelatinous cube!",
+    "You feel your life force draining away!",
+  ]) {
+    const b = classifyMessageToWorldBubble(hazardMsg, fakeSession, 1000, fakeMeta, null);
+    assert.ok(
+      b && b.priority === 3 && b.tone === "alert",
+      `Hazard/restriction must show Priority 3 alert bubble: ${hazardMsg}`,
+    );
+  }
+  const condAlerts = diffConditionMask(0, 0x04000000 | 0x00000080, 10, 5);
+  assert.ok(
+    condAlerts.some((c) => c.text === "TRAPPED!"),
+    "BL_CONDITION Trapped bit must fire TRAPPED! callout",
+  );
+  assert.ok(
+    condAlerts.some((c) => c.text === "FOOD POISON!"),
+    "BL_CONDITION FoodPois bit must fire FOOD POISON! callout",
+  );
+
+  // 21. Invisible / blind / hidden hero tracking via HERO_TELEM (no MG_FLAGS.HERO glyph!) + pre-PUTSTR sync
+  let bubbleHeroX = -1;
+  const testSess = new NetHackBrowserSession({
+    onUpdate() {},
+    onMessage() {
+      bubbleHeroX = testSess.heroX;
+    },
+    onPrompt() {},
+    onCallout() {},
+    onHeroStep() {},
+    onExit() {},
+    onError() {},
+  });
+  // First move via HERO_TELEM without any MG_FLAGS.HERO glyph (simulates invisible hero!)
+  testSess.applyEvents([
+    { op: WEB_OP.PUTSTR, winid: 1, attr: 0, text: "You bump into a wall." },
+    {
+      op: WEB_OP.HERO_TELEM,
+      ux: 25,
+      uy: 11,
+      uhs: 1,
+      cap: 0,
+      hp: 18,
+      hpmax: 18,
+      pw: 2,
+      pwmax: 2,
+      ac: 6,
+      ulevel: 1,
+      uhunger: 880,
+      terrainTyp: 25,
+      terrainFlags: 0,
+      gold: 0,
+      moves: 4,
+    },
+  ]);
+  assert.equal(testSess.heroX, 25, "Invisible hero X must update from HERO_TELEM even without MG_FLAGS.HERO");
+  assert.equal(testSess.heroY, 11, "Invisible hero Y must update from HERO_TELEM even without MG_FLAGS.HERO");
+  assert.equal(bubbleHeroX, 25, "PUTSTR bubble in the same flush must see updated heroX (25), not stale position");
+  // Teleport jump > 2 tiles snaps prevHeroX cleanly (no cross-map sliding)
+  assert.equal(testSess.prevHeroX, 25, "Large jump must snap prevHeroX to prevent sliding across map");
+
+  // 22. Stairs/level-transition bubbles dynamically follow hero onto the new floor!
+  const stairsB = classifyMessageToWorldBubble("You descend the stairs.", fakeSession, 1000, fakeMeta, null);
+  assert.ok(stairsB && stairsB.followHero === true, "Stair descent bubble must follow hero onto new floor coordinates");
+  const boulderStay = classifyMessageToWorldBubble(
+    "You try to move the boulder, but in vain.",
+    fakeSession,
+    1000,
+    fakeMeta,
+    { x: 10, y: 6 },
+  );
+  assert.ok(boulderStay && !boulderStay.followHero, "World-object bubbles stay pinned to the object tile");
+
+  // 23. Beginning-to-Ascension QA regressions: altar alignment, item category word boundaries, assist sprites, Ascension narration
+  assert.equal(describeAltar(ALTAR_FLAG.LAWFUL | ALTAR_FLAG.SANCTUM), "Lawful High Altar");
+  assert.equal(describeAltar(ALTAR_FLAG.NEUTRAL | ALTAR_FLAG.SANCTUM), "Neutral High Altar");
+  assert.equal(describeAltar(ALTAR_FLAG.CHAOTIC), "Chaotic Altar");
+  assert.equal(classifyItemCategory("Wands", "a platinum wand"), "Wands", "platinum wand must never match food 'tin'");
+  assert.equal(classifyItemCategory("", "a platinum wand"), "Wands", "headerless platinum wand must classify as Wands");
+  assert.equal(classifyItemCategory("Weapons", "a +1 dwarvish spear"), "Weapons");
+  assert.equal(isAscensionNarration(["You ascend to the status of Demigoddess..."]), true);
+  assert.equal(isAscensionNarration(["Saving...", "Be seeing you..."]), false);
+  assert.equal(isAscensionNarration(["It is written in the Book of Tyr: your god seeks the Amulet."]), false);
+
+  // 24. Fountain direct drinking & persistent post-action message bubbles (e.g. rubbing a brass lantern)
+  assert.equal(ynChoiceLabel("y", "Drink from the fountain?"), "Drink from Fountain");
+  assert.equal(ynChoiceLabel("n", "Drink from the fountain?"), "Drink a Potion Instead");
+  const realAtlasPath = nodePath.resolve(process.cwd(), "web/public/assets/atlas.json");
+  const realAtlas = JSON.parse(fs.readFileSync(realAtlasPath, "utf8")) as AtlasMeta;
+  const realFountainTile = realAtlas.tiles.find((t) => t.name.toLowerCase() === "fountain");
+  assert.ok(realFountainTile, "atlas.json must contain fountain tile");
+  const fntCell = { ...cells[5 * MAP_COLS + 12], fgTile: realFountainTile.id, seen: true };
+  const fntMenu = buildTileContextActions(fntCell, 10, 5, realAtlas);
+  const fntDrink = fntMenu.actions.find((a) => a.id === "drink_fountain");
+  assert.ok(
+    fntDrink && fntDrink.primary && fntDrink.onArrive?.ynAuto?.key === "y",
+    "Fountain menu must offer 1-click Drink from Fountain that auto-confirms drinking from the fountain",
+  );
+  const rubBubble = classifyMessageToWorldBubble("Nothing happens.", fakeSession, 1000, fakeMeta, null);
+  assert.ok(
+    rubBubble && rubBubble.persistent === true,
+    "Post-action feedback like 'Nothing happens.' after rubbing a lantern must persist until dismissed or next move",
+  );
+  const petAmbient = classifyMessageToWorldBubble("Your kitten mews.", fakeSession, 1000, fakeMeta, null);
+  assert.ok(petAmbient && petAmbient.persistent === false, "Ambient pet barks remain non-persistent");
+
+  // 25. Simplified "Do what with ...?" item & container action menus (primary verbs first, TTY noise hidden, rare actions collapsed)
+  assert.equal(isDoWhatMenuPrompt("Do what with the scroll labeled KIRJE?"), true);
+  assert.equal(isDoWhatMenuPrompt("The large box is empty.  Do what with it?"), true);
+  assert.equal(classifyDoWhatOption("Read this scroll", "r", "Do what with the scroll?").tier, "primary");
+  assert.equal(
+    classifyDoWhatOption("Quaff (drink) this potion", "q", "Do what with the potion?").label,
+    "Drink Potion",
+  );
+  assert.equal(
+    classifyDoWhatOption("Adjust inventory by assigning new letter", "i", "Do what with the scroll?").tier,
+    "hide",
+  );
+  assert.equal(classifyDoWhatOption("Wield this item in your hands", "w", "Do what with the scroll?").tier, "more");
+  assert.equal(classifyDoWhatOption("Take something out", "o", "Do what with the large box?").tier, "primary");
+  assert.equal(classifyDoWhatOption("Both; take out, then put in", "b", "Do what with the large box?").tier, "more");
+  assert.equal(classifyDoWhatOption("Do nothing", "q", "Do what with the large box?").tier, "hide");
+
+  // 26. Visual Discoveries Codex parser & Bag 1-click Call/Name identification verb
+  const discoSample = [
+    "Discoveries, by order of discovery within each class",
+    "Weapons",
+    "  * elven arrow (runed arrow)",
+    "Scrolls",
+    "  scroll of light (JUYED AWK YACC)",
+    "Potions",
+    "  potion of speed (black)",
+  ];
+  assert.equal(isDiscoveriesWindow("Discoveries, by order of discovery within each class", discoSample), true);
+  const parsedDisco = parseDiscoveriesLines(discoSample);
+  assert.equal(parsedDisco.length, 3);
+  assert.equal(parsedDisco[0].roleKnown, true);
+  assert.equal(parsedDisco[1].category, "Scrolls");
+  assert.equal(parsedDisco[1].name, "Scroll of Light");
+  assert.equal(parsedDisco[1].appearance, "JUYED AWK YACC");
+  assert.equal(parsedDisco[1].roleKnown, false);
+  const potionBag = parseInventoryItems([
+    {
+      op: WEB_OP.MENU_ITEM,
+      winid: 2,
+      tileId: 0xffff,
+      id: 0,
+      accel: 0,
+      groupAcc: 0,
+      attr: 0,
+      color: 0,
+      itemFlags: 0,
+      text: "Potions",
+    },
+    {
+      op: WEB_OP.MENU_ITEM,
+      winid: 2,
+      tileId: POTION_ID,
+      id: 9,
+      accel: "g".charCodeAt(0),
+      groupAcc: 0,
+      attr: 0,
+      color: 0,
+      itemFlags: 0,
+      text: "a black potion",
+    },
+  ]);
+  assert.ok(potionBag[0].verbs.some((v) => v.label === "Call / Name" && v.keys === "Cog"));
+  assert.equal(
+    buildGetlinAssist("What do you want to burn into the stairs here?").kind,
+    "engrave",
+    "Wand of Fire 'burn into' prompt must show Elbereth & wand-ID engraving presets",
+  );
+
+  // 27. Repeated blocked-movement explanation when Norep() silences bear trap / web / pit / overloaded messages
+  const bearTrapSession = {
+    ...fakeSession,
+    condMask: 0x04000000,
+    messages: ["A bear trap closes on your foot!", "You are caught in a bear trap."],
+    heroTelem: { cap: 0 },
+  } as unknown as NetHackBrowserSession;
+  const bearReason = describeMovementRestriction(bearTrapSession, fakeMeta);
+  assert.ok(bearReason && /bear trap/i.test(bearReason), "Blocked move in bear trap must explain why every time");
+
+  const overloadedSession = {
+    ...fakeSession,
+    condMask: 0,
+    messages: [],
+    heroTelem: { cap: 5 },
+  } as unknown as NetHackBrowserSession;
+  const overReason = describeMovementRestriction(overloadedSession, fakeMeta);
+  assert.ok(overReason && /overloaded/i.test(overReason), "Overloaded hero must explain why movement failed");
+
+  // 28. Modern-mode tutorial floor engraving translation (tut-1.lua / tut-2.lua)
+  assert.equal(
+    translateModernTutorialText('You read: "Move around with h j k l".'),
+    'You read: "Move around with WASD, Arrow keys, or click any tile".',
+  );
+  assert.equal(
+    translateModernTutorialText("You read: \"Pick up items with ','\"."),
+    'You read: "Pick up items with Space (or click Pick Up below your hero)".',
+  );
+  assert.equal(
+    translateModernTutorialText("You read: \"Use '>' to go down the stairs\"."),
+    'You read: "Stand on Stairs Down and press Space (Descend)".',
+  );
+  assert.equal(
+    translateModernTutorialText("You read: \"You loot containers with '#loot'\"."),
+    'You read: "Stand on a box or chest and press Space (Open / Loot)".',
+  );
+
+  for (const q of [
+    "For what do you wish?",
+    "What class of monsters do you want to genocide?",
+    "What type of monster do you want to genocide?",
+    "Become what kind of monster?",
+    "What type of scroll do you want to write?",
+    "What type of spellbook do you want to write?",
+    "To what level do you want to teleport?",
+    '"Hello stranger, who are you?" -',
+  ]) {
+    const assist = buildGetlinAssist(q, "dwarf Valkyrie");
+    for (const opt of assist.options) {
+      assert.notEqual(
+        findTileIdByName(realAtlas, opt.spriteLookup),
+        null,
+        `Assist option "${opt.label}" spriteLookup "${opt.spriteLookup}" must resolve in atlas.json`,
+      );
+    }
+  }
+
+  assert.equal(
+    translateModernTutorialText("You read: \"Use 's' to search for secret doors\"."),
+    'You read: "Press R (or click Search) a few times to search for secret doors".',
+  );
+
+  // 29. Wand zap feedback: action sounds unblocked, ambient chatter filtered, zap tiles & silent outcomes classified
+  const clickBubble = classifyMessageToWorldBubble("You hear a click.", fakeSession, 1000, fakeMeta);
+  assert.ok(
+    clickBubble && /click/i.test(clickBubble.text),
+    "Wand of opening/locking 'You hear a click.' must render a bubble",
+  );
+  const crumbleBubble = classifyMessageToWorldBubble("You hear a crumbling sound.", fakeSession, 1000, fakeMeta);
+  assert.ok(
+    crumbleBubble && /crumbling/i.test(crumbleBubble.text),
+    "Wand of striking 'You hear a crumbling sound.' must render a bubble",
+  );
+  const crackleBubble = classifyMessageToWorldBubble("You hear a crackling sound.", fakeSession, 1000, fakeMeta);
+  assert.ok(
+    crackleBubble && /crackling/i.test(crackleBubble.text),
+    "Elemental wand 'You hear a crackling sound.' must render a bubble",
+  );
+  assert.equal(
+    classifyMessageToWorldBubble("You hear someone counting money.", fakeSession, 1000, fakeMeta),
+    null,
+    "Repetitive ambient dungeon chatter must stay out of floating bubbles",
+  );
+
+  assert.equal(classifyZapTile(1354)?.label, "bolt of fire");
+  assert.equal(classifyZapTile(1358)?.label, "bolt of cold");
+  assert.equal(classifyZapTile(1382)?.label, "digging beam");
+  assert.equal(classifyZapTile(1386)?.kind, "shield");
+  assert.equal(classifyZapTile(1445)?.kind, "explosion");
+  assert.equal(classifyZapTile(10), null);
+
+  const emptyMonMap = new Map();
+  assert.match(
+    describeSilentZapOutcome(
+      { dirKey: "l", hadBeam: false, beamLabel: null, heroX: 10, heroY: 10, levelEpoch: 1, monIdsBefore: new Set() },
+      { heroX: 10, heroY: 10, levelEpoch: 1, monsters: emptyMonMap },
+    ).text,
+    /nothing obvious happens/i,
+  );
+  assert.match(
+    describeSilentZapOutcome(
+      {
+        dirKey: "l",
+        hadBeam: true,
+        beamLabel: "bolt of fire",
+        heroX: 10,
+        heroY: 10,
+        levelEpoch: 1,
+        monIdsBefore: new Set(),
+      },
+      { heroX: 10, heroY: 10, levelEpoch: 1, monsters: emptyMonMap },
+    ).text,
+    /bolt of fire streaks out and fades/i,
+  );
+  assert.match(
+    describeSilentZapOutcome(
+      { dirKey: null, hadBeam: false, beamLabel: null, heroX: 10, heroY: 10, levelEpoch: 1, monIdsBefore: new Set() },
+      {
+        heroX: 10,
+        heroY: 10,
+        levelEpoch: 1,
+        monsters: new Map([[42, { m_id: 42, x: 11, y: 10, level: 1, flags: 0, hp: 5, hpmax: 5, name: "newt" }]]),
+      },
+    ).text,
+    /A newt suddenly appears!/i,
+  );
+  assert.match(
+    describeSilentZapOutcome(
+      { dirKey: ".", hadBeam: false, beamLabel: null, heroX: 10, heroY: 10, levelEpoch: 1, monIdsBefore: new Set() },
+      { heroX: 40, heroY: 12, levelEpoch: 1, monsters: emptyMonMap },
+    ).text,
+    /teleport/i,
+  );
+
+  // 30. Tutorial Kick Door & all floor engravings must NEVER truncate or misroute as object alerts
+  const classicKickEngr = "You read: \"This door is locked. Kick it with 'Ctrl-D'\".";
+  const classicKickBubble = classifyMessageToWorldBubble(classicKickEngr, fakeSession, 1000, fakeMeta);
+  assert.ok(classicKickBubble, "Classic kick-door engraving must produce a bubble");
+  assert.equal(classicKickBubble.tone, "lore", "Kick-door engraving must stay lore tone, not door alert");
+  assert.equal(
+    classicKickBubble.text,
+    classicKickEngr,
+    "formatBubbleText must not truncate kick-door engraving to 'Door is locked'",
+  );
+
+  const modernKickEngr = translateModernTutorialText(classicKickEngr);
+  const modernKickBubble = classifyMessageToWorldBubble(modernKickEngr, fakeSession, 1000, fakeMeta);
+  assert.ok(modernKickBubble, "Modern kick-door engraving must produce a bubble");
+  assert.equal(modernKickBubble.tone, "lore");
+  assert.match(
+    modernKickBubble.text,
+    /This door is locked\. Try opening it, then press Space \(Kick Door\) or right-click it/,
+  );
+
+  const burnedEngrBubble = classifyMessageToWorldBubble(
+    "Some text has been burned into the floor here.",
+    fakeSession,
+    1000,
+    fakeMeta,
+  );
+  assert.equal(burnedEngrBubble?.tone, "lore", "Burned floor engraving preamble must be lore, not fire alert");
+
+  // 31. Native Spell Cards, Unpaid Shop Tags, Attributes, Conducts, and Dungeon Overview parsers
+  assert.equal(isSpellMenuPrompt("Choose which spell to cast"), true);
+  assert.equal(isSpellMenuPrompt("Currently known spells"), true);
+  const spForce = parseSpellMenuRow("a - force bolt            1   attack         0%     100%");
+  assert.ok(spForce);
+  assert.equal(spForce.name, "Force Bolt");
+  assert.equal(spForce.level, 1);
+  assert.equal(spForce.energyCost, 5);
+  assert.equal(spForce.category, "Attack");
+  assert.equal(spForce.failPct, 0);
+  assert.equal(spForce.retentionPct, 100);
+  const spForgot = parseSpellMenuRow("b - healing               1   healing       25%  Forgotten");
+  assert.ok(spForgot);
+  assert.equal(spForgot.retentionPct, 0);
+  assert.equal(spForgot.retentionLabel, "Forgotten");
+
+  const unpaidPotion = parseItemDescription("a ruby potion (unpaid, 150 zorkmids)");
+  assert.equal(unpaidPotion.name, "Ruby Potion");
+  assert.equal(unpaidPotion.unpaid, true);
+  assert.equal(unpaidPotion.price, 150);
+
+  const forSaleScroll = parseItemDescription("a scroll labeled ZELGO MER (for sale, 80 zorkmids)");
+  assert.equal(forSaleScroll.unpaid, false);
+  assert.equal(forSaleScroll.price, 80);
+
+  const attrLines = ["Base Attributes:", "You are piously aligned.", "You are fire resistant.", "You are stealthy."];
+  assert.equal(isAttributesWindow(attrLines), true);
+  assert.equal(parseAttributesWindow(attrLines).sections[0].items.length, 3);
+
+  const conductLines = ["Voluntary challenges:", "You have never eaten anything.", "You have been an atheist."];
+  assert.equal(isConductsWindow(conductLines), true);
+  assert.equal(parseConductsWindow(conductLines).length, 2);
+
+  const overviewLines = [
+    "The Dungeons of Doom",
+    "  Level 1:  stairs up, general store",
+    "  Level 2:  altar (lawful), fountain",
+    "The Gnomish Mines",
+    "  Level 5:  Minetown",
+  ];
+  assert.equal(isDungeonOverviewWindow(overviewLines), true);
+  const parsedOv = parseDungeonOverviewWindow(overviewLines);
+  assert.equal(parsedOv.length, 2);
+  assert.equal(parsedOv[0].levels.length, 2);
+
+  assert.match(
+    describeSilentZapOutcome(
+      {
+        source: "spell",
+        dirKey: "l",
+        hadBeam: false,
+        beamLabel: null,
+        heroX: 10,
+        heroY: 10,
+        levelEpoch: 1,
+        monIdsBefore: new Set(),
+      },
+      { heroX: 10, heroY: 10, levelEpoch: 1, monsters: emptyMonMap },
+    ).text,
+    /You cast the spell: nothing obvious happens/i,
+  );
+
+  // 32. Exhaustive audit of EVERY floor engraving in upstream/nethack/dat/tut-1.lua & tut-2.lua
+  const tutDir = nodePath.resolve(process.cwd(), "upstream/nethack/dat");
+  const tutFiles = ["tut-1.lua", "tut-2.lua"].map((f) => fs.readFileSync(nodePath.join(tutDir, f), "utf8"));
+  const sampleKeyForCmd: Record<string, string> = {
+    jump: "#jump",
+    close: "c",
+    kick: "Ctrl-D",
+    glance: ";",
+    search: "s",
+    untrap: "#untrap",
+    pickup: ",",
+    wear: "W",
+    wield: "w",
+    takeoff: "T",
+    read: "r",
+    drop: "d",
+    droptype: "D",
+    throw: "t",
+    fire: "f",
+    quiver: "Q",
+    wait: ".",
+    loot: "#loot",
+    tip: "#tip",
+    zap: "z",
+    run: "g",
+    travel: "_",
+    eat: "e",
+    twoweapon: "#twoweapon",
+    swap: "x",
+    puton: "P",
+    remove: "R",
+    down: ">",
+    up: "<",
+    showspells: "+",
+    cast: "Z",
+    quaff: "q",
+  };
+  const extractedEngravings: string[] = [];
+  for (const src of tutFiles) {
+    for (const m of src.matchAll(/des\.engraving\(\{[\s\S]*?text\s*=\s*([^\n]+?),\s*degrade/g)) {
+      let expr = m[1].trim();
+      expr = expr
+        .replace(/"\s*\.\.\s*movekeys/g, 'h j k l"')
+        .replace(/"\s*\.\.\s*diagmovekeys/g, 'y u b n"')
+        .replace(/"\s*\.\.\s*(?:tut_key|nh\.eckey)\("([^"]+)"\)\s*\.\.\s*"/g, (_, k) => sampleKeyForCmd[k] || k)
+        .replace(/"\s*\.\.\s*tut_ctrl_key\s*\.\.\s*"/g, "D")
+        .replace(/\\"/g, '"');
+      if (expr.startsWith('"') && expr.endsWith('"')) expr = expr.slice(1, -1);
+      if (expr.length >= 3) extractedEngravings.push(expr);
+    }
+  }
+  assert.ok(
+    extractedEngravings.length >= 40,
+    `Expected >=40 upstream tutorial engravings, found ${extractedEngravings.length}`,
+  );
+  for (const rawEngr of extractedEngravings) {
+    const fullLine = `You read: "${rawEngr}".`;
+    const modern = translateModernTutorialText(fullLine);
+    const bubble = classifyMessageToWorldBubble(modern, fakeSession, 1000, fakeMeta);
+    assert.ok(bubble, `Tutorial engraving dropped: ${modern}`);
+    assert.equal(bubble.tone, "lore", `Tutorial engraving misrouted as ${bubble.tone}: ${modern}`);
+    assert.equal(bubble.text, modern, `Tutorial engraving was unexpectedly truncated: ${modern} -> ${bubble.text}`);
+    assert.doesNotMatch(
+      modern,
+      /'(?:Ctrl-D|\^D|,|#loot|#tip|#untrap|#jump|#twoweapon|h j k l|[cswWrtdDfQzg_exPR><+Zq])'/,
+      `Modern tutorial engraving leaked raw TTY keystroke: ${modern}`,
+    );
+  }
+
+  // 33. Context-aware locked door detection, unlocking tool priority, and auto-pruning
+  assert.equal(
+    findUnlockToolSlot([
+      { slot: "a", name: "a +1 long sword" },
+      { slot: "d", name: "a credit card" },
+      { slot: "f", name: "a skeleton key" },
+    ])?.slot,
+    "f",
+    "Skeleton key must take priority over credit card",
+  );
+  assert.equal(
+    findUnlockToolSlot([
+      { slot: "a", name: "a lock pick" },
+      { slot: "b", name: "a credit card" },
+    ])?.slot,
+    "a",
+    "Lock pick must take priority over credit card",
+  );
+  assert.equal(findUnlockToolSlot([{ slot: "a", name: "a food ration" }]), null);
+
+  setTile(14, 5, CLOSED_DOOR_ID);
+  const lockedSet = new Set<string>(["1:14,5"]);
+  const foundLocked = findAdjacentKnownLockedDoor(
+    13,
+    5,
+    1,
+    lockedSet,
+    (x, y) => cells[y * MAP_COLS + x] || null,
+    fakeMeta,
+  );
+  assert.ok(foundLocked, "Adjacent known locked door must be detected");
+  assert.equal(foundLocked.dirKey, "l");
+  assert.equal(foundLocked.x, 14);
+  assert.equal(foundLocked.y, 5);
+
+  const lockedDoorMenuNoKey = buildTileContextActions(
+    cells[5 * MAP_COLS + 14],
+    13,
+    5,
+    fakeMeta,
+    undefined,
+    0,
+    true,
+    null,
+  );
+  assert.equal(lockedDoorMenuNoKey.title, "Locked Door");
+  assert.equal(lockedDoorMenuNoKey.actions[0].id, "kick", "Known locked door without key must promote Kick Door first");
+  assert.equal(lockedDoorMenuNoKey.actions[0].primary, true);
+
+  const lockedDoorMenuWithKey = buildTileContextActions(cells[5 * MAP_COLS + 14], 13, 5, fakeMeta, undefined, 0, true, {
+    slot: "f",
+    name: "skeleton key",
+  });
+  assert.equal(
+    lockedDoorMenuWithKey.actions[0].id,
+    "unlock_door",
+    "Known locked door with key must promote Unlock Door first",
+  );
+  assert.equal(lockedDoorMenuWithKey.actions[0].keys, "af");
+  assert.equal(lockedDoorMenuWithKey.actions[1].id, "kick");
+
+  // Once door opens/breaks down, findAdjacentKnownLockedDoor auto-prunes it
+  setTile(14, 5, FLOOR_ID);
+  assert.equal(
+    findAdjacentKnownLockedDoor(13, 5, 1, lockedSet, (x, y) => cells[y * MAP_COLS + x] || null, fakeMeta),
+    null,
+  );
+  assert.equal(lockedSet.size, 0, "Resolved locked door must be pruned automatically");
+
+  // 34. All eight context-aware hero actions unit tests
+  // 34.1 Shopkeeper Pay Bill
+  const unpaidSum = summarizeUnpaidItems([
+    { parsed: { unpaid: true, price: 150 }, text: "a ruby potion (unpaid, 150 zorkmids)" },
+    { parsed: { unpaid: true, price: 80 }, text: "a scroll labeled ZELGO MER (unpaid, 80 zorkmids)" },
+    { parsed: { unpaid: false, price: null }, text: "a food ration" },
+  ]);
+  assert.equal(unpaidSum.count, 2);
+  assert.equal(unpaidSum.totalGold, 230);
+  assert.equal(hasNearbyShopkeeper(10, 10, [{ x: 12, y: 11, name: "shopkeeper Izchak" }]), true);
+  assert.equal(hasNearbyShopkeeper(10, 10, [{ x: 25, y: 10, name: "shopkeeper Izchak" }]), false);
+
+  // 34.2 & 34.3 Smart Containers & Altar Corpse Detection
+  const sackInfo = classifyFloorContainers([{ name: "an uncursed sack" }]);
+  assert.equal(sackInfo.hasSoftBag, true);
+  assert.equal(sackInfo.hasRigidContainer, false);
+  const chestCorpseInfo = classifyFloorContainers([{ name: "a large box" }, { name: "a kobold corpse" }]);
+  assert.equal(chestCorpseInfo.hasRigidContainer, true);
+  assert.equal(chestCorpseInfo.hasCorpse, true);
+
+  // 34.4 Unlit Room Lamp Toggle
+  assert.equal(
+    findLightSourceSlot([
+      { slot: "c", text: "c - an oil lamp" },
+      { slot: "d", text: "d - a brass lantern" },
+    ])?.slot,
+    "d",
+    "Brass lantern should take priority over oil lamp when unlit",
+  );
+  assert.equal(
+    findLightSourceSlot([
+      { slot: "c", text: "c - an oil lamp (lit)" },
+      { slot: "d", text: "d - a magic lamp" },
+    ])?.lit,
+    true,
+    "Already lit lamp should be returned first",
+  );
+  assert.equal(findLightSourceSlot([{ slot: "c", text: "c - a cursed oil lamp" }]), null);
+
+  // 34.5 Status Cure Shortcut (Wipe Face & Unicorn Horn)
+  assert.equal(findStatusCureAction(0x00000002, true, [])?.id, "wipe_face");
+  assert.equal(
+    findStatusCureAction(0x00000008, false, [{ slot: "h", text: "h - an uncursed unicorn horn" }])?.id,
+    "apply_unihorn",
+  );
+  assert.equal(
+    findStatusCureAction(0x00000008, false, [{ slot: "h", text: "h - a cursed unicorn horn" }]),
+    null,
+    "Must never auto-suggest applying a cursed unicorn horn",
+  );
+  assert.equal(findStatusCureAction(0, false, [{ slot: "h", text: "h - a blessed unicorn horn" }]), null);
+
+  // 34.6 Stuck Boulder Breaker
+  assert.equal(findBoulderBreakerSlot([{ slot: "p", text: "p - a +0 pick-axe" }])?.commandKey, "a");
+  assert.equal(findBoulderBreakerSlot([{ slot: "z", text: "z - a wand of striking (0:5)" }])?.commandKey, "z");
+  assert.equal(
+    findBoulderBreakerSlot([{ slot: "z", text: "z - a wand of striking (0:0)" }]),
+    null,
+    "Empty wand of striking must not be suggested",
+  );
+  const DART_TRAP_ID = 1351;
+  fakeMeta.tiles[DART_TRAP_ID] = { id: DART_TRAP_ID, x: 0, y: 0, sheet: "other", name: "dart trap", light: null };
+  setTile(12, 5, BOULDER_ID);
+  const stuckB = findAdjacentStuckBoulder(
+    13,
+    5,
+    1,
+    { levelEpoch: 1, x: 12, y: 5 },
+    (x, y) => cells[y * MAP_COLS + x] || null,
+    fakeMeta,
+  );
+  assert.ok(stuckB && stuckB.dirKey === "h");
+  setTile(12, 5, FLOOR_ID);
+  assert.equal(
+    findAdjacentStuckBoulder(
+      13,
+      5,
+      1,
+      { levelEpoch: 1, x: 12, y: 5 },
+      (x, y) => cells[y * MAP_COLS + x] || null,
+      fakeMeta,
+    ),
+    null,
+  );
+
+  // 34.7 Adjacent Disarmable Trap
+  setTile(13, 4, DART_TRAP_ID);
+  const adjTrap = findAdjacentDisarmableTrap(13, 5, (x, y) => cells[y * MAP_COLS + x] || null, fakeMeta);
+  assert.ok(adjTrap && adjTrap.dirKey === "k" && /dart trap/i.test(adjTrap.name));
+  setTile(13, 4, FLOOR_ID);
+
+  // 34.8 Encumbrance Relief Bag Priority
+  assert.equal(
+    findStashBagSlot([
+      { slot: "b", text: "b - a sack" },
+      { slot: "c", text: "c - an uncursed bag of holding" },
+    ])?.slot,
+    "c",
+    "Bag of holding must take priority over plain sack",
+  );
+  assert.equal(findStashBagSlot([{ slot: "b", text: "b - a cursed bag of holding" }]), null);
+
+  // 35. Regression tests for full Tutorial 1/2 & 13-Class Ascension QA findings
+  // 35.1 Spider web must trigger adjacent disarmable trap Untrap
+  const WEB_TRAP_ID = 1352;
+  fakeMeta.tiles[WEB_TRAP_ID] = { id: WEB_TRAP_ID, x: 0, y: 0, sheet: "other", name: "web", light: null };
+  setTile(13, 6, WEB_TRAP_ID);
+  const adjWeb = findAdjacentDisarmableTrap(13, 5, (x, y) => cells[y * MAP_COLS + x] || null, fakeMeta);
+  assert.ok(adjWeb && adjWeb.dirKey === "j" && /web/i.test(adjWeb.name), "Spider web must surface pre-aimed Untrap");
+  setTile(13, 6, FLOOR_ID);
+
+  // 35.2 extractDeathCause must filter wizard-mode score boilerplate & capture Ascension / Astral survival
+  assert.equal(
+    extractDeathCause([
+      "You offer the Amulet of Yendor to Anhur...",
+      "You ascend to the status of Demigod...",
+      "Since you were in wizard mode, the score list will not be checked.",
+    ]),
+    "You ascend to the status of Demigod...",
+  );
+  assert.match(
+    extractDeathCause([
+      "Manannan Mac Lir accepts your gift, and gains dominion over Lugh...",
+      "Fortunately, Manannan Mac Lir permits you to live...",
+      "Since you were in wizard mode, the score list will not be checked.",
+    ]),
+    /permits you to live/i,
+  );
+
+  // 35.3 Container menu raw NetHack strings cleaned
+  assert.equal(
+    classifyDoWhatOption("r - both reversed; put in, then take out", "r", "Do what with the large box?").label,
+    "Put In, Then Take Out",
+  );
+  assert.equal(
+    classifyDoWhatOption("s - stash one item into the large box", "s", "Do what with the large box?").label,
+    "Stash One Item",
+  );
+
+  // 35.4 Spellbook verb & missile Quiver verb in Bag
+  const bookVerbs = buildVerbsForItem("Spellbooks", "a spellbook of light", "c");
+  assert.equal(bookVerbs[0].label, "Read Spellbook");
+  const arrowVerbs = buildVerbsForItem("Weapons", "12 +0 arrows", "d");
+  assert.ok(
+    arrowVerbs.some((v) => v.label === "Quiver" && v.keys === "Qd"),
+    "Missiles must offer Quiver verb",
+  );
+  const rockVerbs = buildVerbsForItem("Other", "15 rocks", "e");
+  assert.ok(
+    rockVerbs.some((v) => v.label === "Quiver" && v.keys === "Qe"),
+    "Rocks must offer Quiver verb",
+  );
+
+  // 36. Continuous Auto-Explore, boulder safety, and peaceful-monster awareness
+  setTile(11, 5, BOULDER_ID);
+  assert.equal(
+    isCellWalkable(cells[5 * MAP_COLS + 11], fakeMeta, false),
+    false,
+    "Auto-travel must not walk into boulders",
+  );
+  assert.equal(
+    isCellWalkable(cells[5 * MAP_COLS + 11], fakeMeta, true),
+    true,
+    "Explicit click on boulder may target it",
+  );
+  setTile(11, 5, FLOOR_ID);
+
+  const monsterCell = cells[5 * MAP_COLS + 12];
+  monsterCell.seen = true;
+  monsterCell.fgTile = 120;
+  monsterCell.mgFlags = 0;
+  assert.equal(isMonsterHostileAt(monsterCell, []), true, "Unknown monster defaults to hostile");
+  assert.equal(
+    isMonsterHostileAt(monsterCell, [{ x: 12, y: 5, flags: WEB_MON.PEACEFUL }]),
+    false,
+    "Peaceful dwarf or shopkeeper must not block auto-explore",
+  );
+  assert.equal(
+    isMonsterHostileAt(monsterCell, [{ x: 12, y: 5, flags: WEB_MON.TAME }]),
+    false,
+    "Tame pet must not block auto-explore",
+  );
+  monsterCell.fgTile = FLOOR_ID;
+
+  const ALTAR_ID = 1353;
+  fakeMeta.tiles[ALTAR_ID] = { id: ALTAR_ID, x: 0, y: 0, sheet: "other", name: "altar", light: null };
+  setTile(12, 5, ALTAR_ID);
+  assert.equal(
+    isExploreInterestingCell(cells[5 * MAP_COLS + 12], fakeMeta, 0),
+    true,
+    "Continuous explore pauses on altar",
+  );
+  setTile(12, 5, FLOOR_ID);
+  assert.equal(
+    isExploreInterestingCell(cells[5 * MAP_COLS + 12], fakeMeta, 0),
+    false,
+    "Continuous explore continues across plain floor",
+  );
+  assert.equal(
+    isExploreInterestingCell(cells[5 * MAP_COLS + 12], fakeMeta, 1),
+    true,
+    "Continuous explore pauses on floor loot",
+  );
+
+  // 37. Locked chest detection via item name and one-click self Untrap
+  const lockedChestInfo = classifyFloorContainers([{ name: "a locked chest" }]);
+  assert.equal(lockedChestInfo.hasRigidContainer, true);
+  assert.equal(
+    lockedChestInfo.hasLockedRigidContainer,
+    true,
+    "Locked chest name must trigger Unlock / Force Lock even across save reloads",
+  );
+  const unlockedChestInfo = classifyFloorContainers([{ name: "a chest" }]);
+  assert.equal(unlockedChestInfo.hasLockedRigidContainer, false);
+
+  const CHEST_TILE_ID = 1090;
+  fakeMeta.tiles[CHEST_TILE_ID] = { id: CHEST_TILE_ID, x: 0, y: 0, sheet: "objects", name: "chest", light: null };
+  setTile(14, 5, CHEST_TILE_ID);
+  const chestTileMenu = buildTileContextActions(cells[5 * MAP_COLS + 14], 13, 5, fakeMeta);
+  const untrapAct = chestTileMenu.actions.find((a) => a.id === "untrap_container");
+  assert.equal(untrapAct?.onArrive?.dirKey, ".", "Container Untrap must pre-aim self '.' without opening compass");
+  assert.ok(
+    untrapAct?.onArrive?.ynAuto?.match.test("There is a chest here.  Check it for traps?"),
+    "Container Untrap must auto-confirm trap check",
+  );
+  setTile(14, 5, FLOOR_ID);
+
+  // 38. Nearest seen feature travel (Stairs Down / Up) and minimap click snapping
+  const STAIRS_DOWN_ID = 1354;
+  fakeMeta.tiles[STAIRS_DOWN_ID] = {
+    id: STAIRS_DOWN_ID,
+    x: 0,
+    y: 0,
+    sheet: "other",
+    name: "staircase down",
+    light: null,
+  };
+  setTile(15, 5, STAIRS_DOWN_ID);
+  const foundStairs = findNearestSeenFeature(cells, { x: 10, y: 5 }, fakeMeta, "stairs_down");
+  assert.deepEqual(foundStairs, { x: 15, y: 5 }, "Must locate explored staircase down");
+  setTile(15, 5, FLOOR_ID);
+
+  // Clicking a wall next to seen floor on the compact minimap snaps to the nearest walkable floor
+  setTile(16, 5, WALL_ID);
+  setTile(15, 5, FLOOR_ID);
+  const snappedClick = snapToNearestWalkable(cells, { x: 16, y: 5 }, fakeMeta, 2);
+  assert.ok(
+    snappedClick && snappedClick.x === 15 && snappedClick.y === 5,
+    "Minimap click on wall must snap to adjacent floor",
+  );
+
+  // 39. findAutoExploreTarget respects doorway diagonal rules consistently with findPathAStar
+  const dCells: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) => ({
+    x: i % MAP_COLS,
+    y: Math.floor(i / MAP_COLS),
+    seen: false,
+    fgTile: WEB_TILE_NONE,
+    bgTile: WEB_TILE_NONE,
+    mgFlags: 0,
+    ttyChar: 32,
+    color: 7,
+    visible: true,
+  }));
+  const setD = (x: number, y: number, tile: number) => {
+    const c = dCells[y * MAP_COLS + x];
+    c.seen = true;
+    c.fgTile = tile;
+    c.bgTile = tile;
+  };
+  setD(10, 5, OPEN_DOOR_ID);
+  setD(11, 5, FLOOR_ID);
+  setD(11, 4, FLOOR_ID); // diagonally adjacent to doorway (10,5), only reachable orthogonally via (11,5)
+  const expTarget = findAutoExploreTarget(dCells, { x: 10, y: 5 }, fakeMeta);
+  assert.ok(expTarget, "Must find reachable frontier through doorway");
+  const expPath = findPathAStar(dCells, { x: 10, y: 5 }, expTarget, fakeMeta, false);
+  assert.ok(expPath.length > 0, "Auto-Explore target from doorway must always have a valid A* path");
+
+  // 40. Floor items sitting on placeholder stone/unexplored bgTile must remain walkable for Auto-Explore & A*
+  const SHURIKEN_ID = 820;
+  const STONE_ID = 1469;
+  fakeMeta.tiles[SHURIKEN_ID] = { id: SHURIKEN_ID, x: 0, y: 0, sheet: "objects", name: "shuriken", light: null };
+  fakeMeta.tiles[STONE_ID] = { id: STONE_ID, x: 0, y: 0, sheet: "other", name: "stone", light: null };
+  const itemCorridorCell: MapCell = {
+    x: 12,
+    y: 5,
+    seen: true,
+    fgTile: SHURIKEN_ID,
+    bgTile: STONE_ID,
+    mgFlags: 0,
+    ttyChar: 41,
+    color: 7,
+    visible: true,
+  };
+  assert.equal(
+    isCellWalkable(itemCorridorCell, fakeMeta, false),
+    true,
+    "An item on placeholder stone bgTile must never block corridors for Auto-Explore or A*",
+  );
+
+  // 41. Item sitting inside an open doorway (flanked by walls) is still detected as a doorway so A* enters orthogonally
+  const doorGrid: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) => ({
+    x: i % MAP_COLS,
+    y: Math.floor(i / MAP_COLS),
+    seen: false,
+    fgTile: WEB_TILE_NONE,
+    bgTile: WEB_TILE_NONE,
+    mgFlags: 0,
+    ttyChar: 32,
+    color: 7,
+    visible: true,
+  }));
+  const setDG = (x: number, y: number, fg: number, bg = fg) => {
+    const c = doorGrid[y * MAP_COLS + x];
+    c.seen = true;
+    c.fgTile = fg;
+    c.bgTile = bg;
+  };
+  setDG(10, 4, WALL_ID);
+  setDG(10, 6, WALL_ID);
+  setDG(9, 5, FLOOR_ID);
+  setDG(11, 5, FLOOR_ID);
+  setDG(11, 6, FLOOR_ID);
+  setDG(10, 5, SHURIKEN_ID, STONE_ID); // dagger/shuriken lying in the doorway
+  assert.equal(isDoorCell(doorGrid, 10, 5, fakeMeta), true, "Item flanked by N/S walls must be detected as a doorway");
+  const doorPath = findPathAStar(doorGrid, { x: 11, y: 6 }, { x: 9, y: 5 }, fakeMeta, false);
+  assert.ok(
+    doorPath.length === 3 && doorPath[0].x === 11 && doorPath[0].y === 5,
+    "A* must step orthogonally before entering item-covered doorway",
+  );
+
+  // 42. Out-of-LOS remembered peaceful monster cell must not trigger Auto-Explore hostile pause when live telemetry is active
+  const staleDwarfCell = cells[5 * MAP_COLS + 13];
+  staleDwarfCell.seen = true;
+  staleDwarfCell.fgTile = 120; // remembered dwarf behind a wall (absent from live MON_LIST)
+  staleDwarfCell.mgFlags = 0;
+  assert.equal(
+    hasNearbyLiveHostile({ x: 10, y: 5 }, [], 7, cells, true),
+    false,
+    "Out-of-LOS remembered peaceful dwarf must not block Auto-Explore when MON_LIST telemetry is active",
+  );
+  assert.equal(
+    hasNearbyLiveHostile({ x: 10, y: 5 }, [{ x: 13, y: 5, flags: WEB_MON.PEACEFUL }], 7, cells, true),
+    false,
+    "Visible peaceful monster must not block Auto-Explore",
+  );
+  assert.equal(
+    hasNearbyLiveHostile({ x: 10, y: 5 }, [{ x: 13, y: 5, flags: 0 }], 7, cells, true),
+    true,
+    "Live visible hostile monster within radius must pause Auto-Explore",
+  );
+  assert.equal(
+    hasNearbyLiveHostile({ x: 10, y: 5 }, [{ x: 25, y: 5, flags: 0 }], 7, cells, true),
+    false,
+    "Distant hostile beyond radius must not pause Auto-Explore",
+  );
+  staleDwarfCell.fgTile = FLOOR_ID;
+
+  // 43. Non-edible items containing "orange" or "tin" must never show Eat or classify as Food
+  assert.equal(isEdibleItemName("an orange gem"), false, "Orange gem is not edible");
+  assert.equal(isEdibleItemName("an orange potion"), false, "Orange potion is not edible");
+  assert.equal(isEdibleItemName("a tin whistle"), false, "Tin whistle is not edible");
+  assert.equal(isEdibleItemName("a tinning kit"), false, "Tinning kit is not edible");
+  assert.equal(isEdibleItemName("an orange"), true, "Actual orange fruit is edible");
+  assert.equal(isEdibleItemName("a tin of spinach"), true, "Tin of spinach is edible");
+  assert.equal(isEdibleItemName("a food ration"), true, "Food ration is edible");
+  assert.equal(isEdibleItemName("a stone giant corpse"), true, "Corpse containing 'stone' is still edible");
+  assert.equal(classifyItemCategory("", "an orange gem"), "Other", "Headerless orange gem must not classify as Food");
+  assert.equal(classifyItemCategory("", "a tin whistle"), "Tools", "Headerless tin whistle must classify as Tools");
+
+  // 44. Auto-Explore skips known locked doors and avoids gas/vapor clouds
+  const CLOUD_ID = 1390;
+  fakeMeta.tiles[CLOUD_ID] = { id: CLOUD_ID, x: 0, y: 0, sheet: "other", name: "cloud", light: null };
+  const cloudCell: MapCell = {
+    x: 12,
+    y: 6,
+    seen: true,
+    fgTile: CLOUD_ID,
+    bgTile: CLOUD_ID,
+    mgFlags: 0,
+    ttyChar: 35,
+    color: 7,
+    visible: true,
+  };
+  assert.equal(isCellWalkable(cloudCell, fakeMeta, false), false, "Auto-travel must avoid gas/vapor clouds");
+  assert.equal(isCellWalkable(cloudCell, fakeMeta, true), true, "Explicit click on cloud may still target it");
+
+  const lockGrid: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) => ({
+    x: i % MAP_COLS,
+    y: Math.floor(i / MAP_COLS),
+    seen: false,
+    fgTile: WEB_TILE_NONE,
+    bgTile: WEB_TILE_NONE,
+    mgFlags: 0,
+    ttyChar: 32,
+    color: 7,
+    visible: true,
+  }));
+  const setLG = (x: number, y: number, tile: number) => {
+    const c = lockGrid[y * MAP_COLS + x];
+    c.seen = true;
+    c.fgTile = tile;
+    c.bgTile = tile;
+  };
+  setLG(10, 5, FLOOR_ID);
+  setLG(11, 5, CLOSED_DOOR_ID); // known locked door east of hero
+  setLG(9, 5, FLOOR_ID);
+  const exploreWithDoor = findAutoExploreTarget(lockGrid, { x: 10, y: 5 }, fakeMeta);
+  assert.deepEqual(exploreWithDoor, { x: 11, y: 5 }, "Auto-Explore targets unknown closed door first");
+  const exploreSkippingLock = findAutoExploreTarget(lockGrid, { x: 10, y: 5 }, fakeMeta, new Set(["11,5"]));
+  assert.deepEqual(
+    exploreSkippingLock,
+    { x: 9, y: 5 },
+    "Auto-Explore must skip known locked doors and continue to unexplored frontier",
+  );
+
+  // 45. Shop billing menu rows ("16 zm, a brass lantern") parse price into badge instead of "16× Zm, ..."
+  const billRow = parseItemDescription("16 zm, a brass lantern");
+  assert.equal(billRow.qty, 1, "Shop bill price must not be parsed as item quantity");
+  assert.equal(billRow.name, "Brass Lantern", "Shop bill item name must strip leading price prefix");
+  assert.equal(billRow.price, 16, "Shop bill price must populate price badge");
+  assert.equal(billRow.unpaid, true, "Shop bill row must mark unpaid");
+  const multiBillRow = parseItemDescription("200 zorkmids, 2 scrolls of identify");
+  assert.equal(multiBillRow.qty, 2);
+  assert.equal(multiBillRow.price, 200);
+  assert.equal(multiBillRow.name, "Scrolls of Identify");
+
+  // 46. Reinforcing an existing engraving ("add to the writing in the dust") keeps Elbereth quick-assist
+  const reinforceEngrave = buildGetlinAssist("What do you want to add to the writing in the dust here?");
+  assert.equal(reinforceEngrave.kind, "engrave", "Adding to dust writing must trigger engrave assist");
+  assert.ok(
+    reinforceEngrave.options.some((o) => o.value === "Elbereth"),
+    "Elbereth quick-button must appear when reinforcing",
+  );
+
+  // 47. Wait and Search prefix 'm' when a hostile is adjacent (NetHack 5.0.1 Elbereth resting)
+  assert.equal(buildWaitOrSearchKeys(".", false), ".");
+  assert.equal(buildWaitOrSearchKeys(".", true), "m.");
+  assert.equal(buildWaitOrSearchKeys("s", false), "s");
+  assert.equal(buildWaitOrSearchKeys("s", true), "ms");
+
+  // 48. A* penalizes tight wall/boulder diagonal squeezes (rounding corners cleanly) while still crossing legal diagonal corridors unless forbidden (Sokoban)
+  const cornerGrid: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) => ({
+    x: i % MAP_COLS,
+    y: Math.floor(i / MAP_COLS),
+    seen: false,
+    fgTile: WEB_TILE_NONE,
+    bgTile: WEB_TILE_NONE,
+    mgFlags: 0,
+    ttyChar: 32,
+    color: 7,
+    visible: true,
+  }));
+  const setCG = (x: number, y: number, tile: number) => {
+    const c = cornerGrid[y * MAP_COLS + x];
+    c.seen = true;
+    c.fgTile = tile;
+    c.bgTile = tile;
+  };
+  // Layout:
+  //   (9,4)=floor  (10,4)=WALL
+  //   (9,5)=WALL   (10,5)=start
+  //   Detour south via (10,6)->(9,6)->(8,6)->(8,5)->(8,4)->(9,4)
+  setCG(10, 5, FLOOR_ID);
+  setCG(9, 4, FLOOR_ID);
+  setCG(9, 5, WALL_ID);
+  setCG(10, 4, WALL_ID);
+  assert.equal(
+    findPathAStar(cornerGrid, { x: 10, y: 5 }, { x: 9, y: 4 }, fakeMeta, false, true).length,
+    0,
+    "A* must strictly block diagonal squeezes when forbidDiagonalSqueeze is enabled (e.g. Sokoban)",
+  );
+  assert.equal(
+    findPathAStar(cornerGrid, { x: 10, y: 5 }, { x: 9, y: 4 }, fakeMeta).length,
+    1,
+    "A* may cross a sole legal diagonal corridor when no open detour exists",
+  );
+  setCG(10, 6, FLOOR_ID);
+  setCG(9, 6, FLOOR_ID);
+  setCG(8, 6, FLOOR_ID);
+  setCG(8, 5, FLOOR_ID);
+  setCG(8, 4, FLOOR_ID);
+  const detourPath = findPathAStar(cornerGrid, { x: 10, y: 5 }, { x: 9, y: 4 }, fakeMeta);
+  assert.equal(detourPath.length, 3, "A* must legally round the corner in 3 steps instead of squeezing diagonally");
+  assert.ok(
+    !(detourPath[0].x === 9 && detourPath[0].y === 4),
+    "First step must not jump diagonally across the blocked corner",
+  );
+
+  // 49. Struggle Free picks an open, monster-free walkable direction instead of hardcoding NW ('y')
+  const pitGrid: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) => ({
+    x: i % MAP_COLS,
+    y: Math.floor(i / MAP_COLS),
+    seen: false,
+    fgTile: WEB_TILE_NONE,
+    bgTile: WEB_TILE_NONE,
+    mgFlags: 0,
+    ttyChar: 32,
+    color: 7,
+    visible: true,
+  }));
+  const setPG = (x: number, y: number, tile: number) => {
+    const c = pitGrid[y * MAP_COLS + x];
+    c.seen = true;
+    c.fgTile = tile;
+    c.bgTile = tile;
+  };
+  setPG(10, 5, FLOOR_ID); // hero in pit
+  setPG(9, 4, WALL_ID); // NW wall (old hardcoded 'y' would bang into this forever!)
+  setPG(10, 4, WALL_ID); // N wall
+  setPG(11, 4, WALL_ID); // NE wall
+  setPG(9, 5, FLOOR_ID); // W open
+  setPG(11, 5, FLOOR_ID); // E open
+  setPG(9, 6, FLOOR_ID); // SW open ('b')
+  setPG(10, 6, FLOOR_ID); // S open
+  setPG(11, 6, FLOOR_ID); // SE open ('n')
+  assert.equal(
+    pickStruggleDirectionKey(pitGrid, { x: 10, y: 5 }, fakeMeta, []),
+    "b",
+    "Struggle Free must pick an open diagonal ('b') when NW ('y') is a wall",
+  );
+  assert.equal(
+    pickStruggleDirectionKey(pitGrid, { x: 10, y: 5 }, fakeMeta, [{ x: 9, y: 6, flags: WEB_MON.PEACEFUL }]),
+    "n",
+    "Struggle Free must avoid peaceful monsters when picking an escape tile",
+  );
+  setPG(9, 6, WALL_ID);
+  setPG(11, 6, WALL_ID);
+  assert.equal(
+    pickStruggleDirectionKey(pitGrid, { x: 10, y: 5 }, fakeMeta, []),
+    "h",
+    "Struggle Free must fall back to an open orthogonal direction when all diagonals are walled",
+  );
+
+  // 50. Rest 15 Turns must allow resting at low HP (e.g. 11/56) and only abort with a message on fresh damage, hostiles, or hunger
+  assert.equal(
+    getRestAbortReason({ hp: 11, peakHp: 11, uhs: 1, hostileNearby: false }),
+    null,
+    "Low starting HP must not block Rest 15 Turns",
+  );
+  assert.equal(
+    getRestAbortReason({ hp: 14, peakHp: 18, uhs: 1, hostileNearby: false }),
+    "Took damage — rest paused.",
+    "Fresh HP drop during rest must abort with a clear message",
+  );
+  assert.equal(
+    getRestAbortReason({ hp: 11, peakHp: 11, uhs: 1, hostileNearby: true }),
+    "Hostile monster nearby — rest paused.",
+  );
+  assert.equal(getRestAbortReason({ hp: 11, peakHp: 11, uhs: 3, hostileNearby: false }), "Too hungry to rest.");
+});

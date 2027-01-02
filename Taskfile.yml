@@ -67,7 +67,7 @@ tasks:
     cmds:
       - python3 scripts/audit_upstream.py --check
       - node engine/test/protocol.test.mjs
-      - bash -euo pipefail -c 'ESBUILD=$(echo web/node_modules/.pnpm/esbuild@*/node_modules/esbuild/bin/esbuild | awk "{print \$1}"); "$ESBUILD" web/test/ux.test.ts --bundle --platform=node --format=esm | node --input-type=module'
+      - node scripts/run_web_tests.mjs
       - node engine/test/integration.mjs
       - node agent/test/mcp.test.mjs
       - node agent/test/spectator.test.mjs
