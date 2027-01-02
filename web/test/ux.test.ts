@@ -4723,6 +4723,9 @@ assert.ok(
     translateEngineMessageKo("You stop. Your little dog is in the way!"),
     "발걸음을 멈췄습니다. 동료 강아지가 길을 막고 있습니다!"
   );
+  assert.equal(translateEngineMessageKo("Picked up 3 Gold Pieces"), "금화 3개를 주웠습니다.");
+  assert.equal(translateEngineMessageKo("The little dog misses the lichen."), "강아지가 이끼 괴물 공격에 빗나갔습니다.");
+  assert.equal(translateEngineMessageKo("The little dog bites the lichen."), "강아지가 이끼 괴물을 물었습니다.");
   assert.equal(translateEngineMessageKo("Picked up Food Ration"), "식량을 주웠습니다.");
   assert.equal(translateEngineMessageKo("Wielded +1 Dwarvish Spear"), "+1 드워프 창을 무기로 장착했습니다.");
   assert.ok(

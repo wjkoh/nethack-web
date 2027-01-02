@@ -1443,6 +1443,34 @@ export function translateEngineMessageKo(raw: string): string {
     return `${withJosa(translateMonsterNameKo(m[1]), "을/를")} 강타했습니다!`;
   }
 
+  // Combat: monster-vs-monster (pets & conflict) — must run before monster-vs-you catch-all!
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+(kills|destroys)\s+(?:the |a |an |your )?(.+?)([!.])$/i)) && !/^you$/i.test(m[3])) {
+    const subj = /^your\s/i.test(s) ? `동료 ${translateMonsterNameKo(m[1])}` : translateMonsterNameKo(m[1]);
+    const verb = m[2].toLowerCase() === "destroys" ? "파괴했습니다" : "처치했습니다";
+    return `${withJosa(subj, "이/가")} ${withJosa(translateMonsterNameKo(m[3]), "을/를")} ${verb}${m[4]}`;
+  }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+(just misses|barely misses|misses)\s+(?:the |a |an |your )?(.+?)\.$/i)) && !/^you$/i.test(m[3])) {
+    const subj = /^your\s/i.test(s) ? `동료 ${translateMonsterNameKo(m[1])}` : translateMonsterNameKo(m[1]);
+    const adv = /just|barely/i.test(m[2]) ? "아슬아슬하게 " : "";
+    return `${withJosa(subj, "이/가")} ${translateMonsterNameKo(m[3])} 공격에 ${adv}빗나갔습니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+(hits|bites|claws|stings|kicks|butts|touches|burns|freezes)\s+(?:the |a |an |your )?(.+?)([!.])$/i)) && !/^you$/i.test(m[3])) {
+    const subj = /^your\s/i.test(s) ? `동료 ${translateMonsterNameKo(m[1])}` : translateMonsterNameKo(m[1]);
+    const verbMap: Record<string, string> = {
+      hits: "가격했습니다",
+      bites: "물었습니다",
+      claws: "할퀴었습니다",
+      stings: "찔렀습니다",
+      kicks: "걷어찼습니다",
+      butts: "들이받았습니다",
+      touches: "건드렸습니다",
+      burns: "불태웠습니다",
+      freezes: "얼렸습니다",
+    };
+    const verb = verbMap[m[2].toLowerCase()] || "공격했습니다";
+    return `${withJosa(subj, "이/가")} ${withJosa(translateMonsterNameKo(m[3]), "을/를")} ${verb}${m[4]}`;
+  }
+
   // Combat: monster hits / bites / scratches / misses
   if ((m = s.match(/^(?:The |A |An )?(.+?)\s+hits(?:\s+you)?([!.])$/i))) {
     return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 당신을 가격했습니다${m[2]}`;
