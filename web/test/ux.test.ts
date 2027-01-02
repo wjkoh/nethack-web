@@ -4731,6 +4731,10 @@ assert.ok(
     );
     assert.equal(translateEnginePromptKo("Contents of the large box:"), "큰 상자 내용물");
     assert.equal(translateItemNameKo("Scroll · Scare Monster"), "몬스터 공포의 두루마리");
+    assert.equal(translateItemNameKo("Plain Spellbook"), "무지 마법서");
+    assert.equal(translateItemNameKo("dog eared spellbook"), "귀가 접힌 마법서");
+    assert.equal(translateItemNameKo("spellbook of force bolt"), "역장 화살의 마법서");
+    assert.equal(translateItemNameKo("plumed helmet"), "깃털 투구");
     assert.equal(translateItemNameKo("empty unlocked chest"), "빈 열린 상자");
     // Guardrail: SELECT_MENU must test canonical promptTitle, never translated h.textContent!
     const mainSrcCheck = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
