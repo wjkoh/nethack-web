@@ -1983,6 +1983,11 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "you cannot free your weapon hand to put on the ring.": "무기를 든 손을 놓을 수 없어 반지를 낄 수 없습니다.",
     "you cannot free your weapon hands to put on the ring.": "무기를 든 양손을 놓을 수 없어 반지를 낄 수 없습니다.",
     "you feel a strange sense of loss.": "알 수 없는 상실감이 밀려옵니다.",
+    "you feel a strange sensation.": "기이한 감각이 온몸을 스칩니다.",
+    "you have a strange feeling for a moment, then it passes.": "잠시 기묘한 기분이 들더니 이내 사라졌습니다.",
+    "you feel strange.": "왠지 기이한 기분이 듭니다.",
+    "you have a very strange feeling in your feet.": "발끝에서 매우 기이한 감각이 느껴집니다.",
+    "you have a very strange feeling in your hands.": "손끝에서 매우 기이한 감각이 느껴집니다.",
     "you hear a distant rumble.": "멀리서 묵직한 울림이 들려옵니다.",
     "you hear the roaring of a great fire.": "거대한 화염이 타오르는 굉음이 들립니다.",
     "you hear the splashing of water.": "물 첨벙거리는 소리가 들립니다.",
@@ -2694,18 +2699,22 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     return /less/i.test(s) ? "보호막이 약해지는 기분이 듭니다." : "보호받는 기분이 듭니다.";
   }
 
-  // Pet messages
-  if ((m = s.match(/^Your (.+?) (?:barks|yips|mews|whines|purrs)!?$/i))) {
-    return `동료 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} 울음소리를 냅니다.`;
+  // Pet & monster action messages
+  if ((m = s.match(/^(Your |The |A |An )?(.+?)\s+(?:barks|yips|mews|whines|purrs|hisses|growls|snarls|howls|squeaks|roars)!?\.?$/i))) {
+    const prefix = m[1] && /^your/i.test(m[1]) ? "동료 " : "";
+    return `${prefix}${withJosa(translateMonsterNameKo(m[2]), "이/가")} 울음소리를 냅니다.`;
   }
-  if ((m = s.match(/^Your (.+?) eats (.+)\.$/i))) {
-    return `동료 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${withJosa(translateItemNameKo(m[2]), "을/를")} 먹습니다.`;
+  if ((m = s.match(/^(Your |The |A |An )?(.+?)\s+eats (.+)\.$/i))) {
+    const prefix = m[1] && /^your/i.test(m[1]) ? "동료 " : "";
+    return `${prefix}${withJosa(translateMonsterNameKo(m[2]), "이/가")} ${withJosa(translateItemNameKo(m[3]), "을/를")} 먹습니다.`;
   }
-  if ((m = s.match(/^Your (.+?) picks up (.+)\.$/i))) {
-    return `동료 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${withJosa(translateItemNameKo(m[2]), "을/를")} 줍습니다.`;
+  if ((m = s.match(/^(Your |The |A |An )?(.+?)\s+picks up (.+)\.$/i))) {
+    const prefix = m[1] && /^your/i.test(m[1]) ? "동료 " : "";
+    return `${prefix}${withJosa(translateMonsterNameKo(m[2]), "이/가")} ${withJosa(translateItemNameKo(m[3]), "을/를")} 줍습니다.`;
   }
-  if ((m = s.match(/^Your (.+?) drops (.+)\.$/i))) {
-    return `동료 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${withJosa(translateItemNameKo(m[2]), "을/를")} 내려놓습니다.`;
+  if ((m = s.match(/^(Your |The |A |An )?(.+?)\s+drops (.+)\.$/i))) {
+    const prefix = m[1] && /^your/i.test(m[1]) ? "동료 " : "";
+    return `${prefix}${withJosa(translateMonsterNameKo(m[2]), "이/가")} ${withJosa(translateItemNameKo(m[3]), "을/를")} 내려놓습니다.`;
   }
   if ((m = s.match(/^You displace your (.+?)\.$/i))) {
     return `동료 ${withJosa(translateMonsterNameKo(m[1]), "와/과")} 자리를 바꿨습니다.`;

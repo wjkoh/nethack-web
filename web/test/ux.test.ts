@@ -4914,6 +4914,9 @@ assert.ok(
   );
   assert.equal(translateEngineMessageKo("But it disappears."), "하지만 이내 사라졌습니다.");
   assert.equal(translateEngineMessageKo("The fountain dries up!"), "분수가 말라 버렸습니다!");
+  assert.equal(translateEngineMessageKo("You feel a strange sensation."), "기이한 감각이 온몸을 스칩니다.");
+  assert.equal(translateEngineMessageKo("The kitten drops a gold piece."), "아기 고양이가 금화를 내려놓습니다.");
+  assert.equal(translateEngineMessageKo("The kitten mews!"), "아기 고양이가 울음소리를 냅니다.");
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");
