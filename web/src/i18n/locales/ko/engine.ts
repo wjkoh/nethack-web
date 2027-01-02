@@ -92,7 +92,7 @@ function lookupWithPlural(dict: Record<string, string>, low: string): string | u
   if (dict[low]) return dict[low];
   const tryStem = (stem: string): string | undefined => {
     if (dict[stem]) return dict[stem];
-    if (stem.endsWith("s") && !stem.endsWith("ss") && !stem.endsWith("us") && !stem.endsWith("is")) {
+    if (stem.endsWith("s") && !stem.endsWith("ss")) {
       const s1 = stem.slice(0, -1);
       if (dict[s1]) return dict[s1];
     }
@@ -172,9 +172,21 @@ function singularizeSimple(s: string): string {
 export function translateMonsterNameKo(raw: string): string {
   const trimmed = (raw || "").trim();
   if (!trimmed) return trimmed;
-  // Handle context bubble titles like "Little Dog (Pet)" or "Gargoyle · Statue"
+  // Handle context bubble titles like "Little Dog (Pet)", "Gargoyle · Statue",
+  // vanquished multi-kills like "Wizard of Yendor (5 Times)", and genocided/extinct tags like "erinyes (extinct)"
   const petM = trimmed.match(/^(.+?)\s*\(Pet\)$/i);
   if (petM) return `${translateMonsterNameKo(petM[1])} (동료)`;
+  const timesM = trimmed.match(/^(.+?)\s*\((\d+)\s+times?|twice|thrice\)$/i);
+  if (timesM) {
+    const countPart = trimmed.match(/\(([^)]+)\)$/)?.[1]?.toLowerCase() || "";
+    const nStr = countPart === "twice" ? "2" : countPart === "thrice" ? "3" : timesM[2] || "2";
+    return `${translateMonsterNameKo(timesM[1])} (${nStr}회)`;
+  }
+  const extinctM = trimmed.match(/^(.+?)\s*\((extinct|genocided)\)$/i);
+  if (extinctM) {
+    const tagKo = extinctM[2].toLowerCase() === "extinct" ? "절멸" : "멸종";
+    return `${translateMonsterNameKo(extinctM[1])} (${tagKo})`;
+  }
   const statueDotM = trimmed.match(/^(.+?)\s*·\s*Statue$/i);
   if (statueDotM) return `${translateMonsterNameKo(statueDotM[1])} 석상`;
   let core = trimmed.replace(/^(?:(?:the|a|an|your|peaceful|tame|hostile)\s+)+/i, "").trim();
@@ -1918,6 +1930,45 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     return "근처에 적이 있습니다. 적을 처리하거나 안전한 곳으로 이동한 뒤 휴식하세요.";
   }
 
+  if (/^Genocided or extinct species:?$/i.test(s)) return "멸종 및 절멸한 몬스터 종";
+  if (/^Genocided species:?$/i.test(s)) return "멸종시킨 몬스터 종";
+  if (/^Extinct species:?$/i.test(s)) return "절멸한 몬스터 종";
+  if ((m = s.match(/^(\d+)\s+species\s+genocided\.\s*(\d+)\s+species\s+extinct\.?$/i))) {
+    return `${m[1]}종 멸종 · ${m[2]}종 절멸.`;
+  }
+  if ((m = s.match(/^(\d+)\s+species\s+genocided\.?$/i))) return `${m[1]}종 멸종.`;
+  if ((m = s.match(/^(\d+)\s+species\s+extinct\.?$/i))) return `${m[1]}종 절멸.`;
+
+  // Ascension reward summary paragraph (end.c) & Top-10 scoreboard rows (topten.c)
+  if (
+    (m = s.match(
+      /^You went to your reward with (\d+) points,([\s\S]*?)and (\d+) pieces? of gold, after (\d+) moves\.\s*You were level (\d+) with a maximum of (\d+) hit points when you ascended\.?$/i,
+    ))
+  ) {
+    const pts = Number(m[1]).toLocaleString("ko-KR");
+    const gold = Number(m[3]).toLocaleString("ko-KR");
+    const moves = Number(m[4]).toLocaleString("ko-KR");
+    const artChunk = m[2] || "";
+    const arts: string[] = [];
+    const artRe = /([^,()]+?)\s*\(worth (\d+) zorkmids and (\d+) points\)/gi;
+    let am: RegExpExecArray | null;
+    while ((am = artRe.exec(artChunk)) !== null) {
+      const nm = translateItemNameKo(am[1].trim());
+      const z = Number(am[2]).toLocaleString("ko-KR");
+      const p = Number(am[3]).toLocaleString("ko-KR");
+      arts.push(`${nm} (금화 ${z}닢 · ${p}점)`);
+    }
+    const artTail = arts.length > 0 ? ` 보유 유물: ${arts.join(", ")}.` : "";
+    const hpCopula = withJosa(m[6], "이/가").endsWith("가") ? `${m[6]}였습니다` : `${m[6]}이었습니다`;
+    return `${pts}점과 금화 ${gold}닢을 얻어 ${moves}턴 만에 영원한 보상을 받았습니다. 승천 당시 레벨 ${m[5]}, 최대 체력 ${hpCopula}.${artTail}`;
+  }
+  if (/^No\s+Points\s+Name\s+Hp\s+\[max\]$/i.test(s)) {
+    return "순위  점수  이름  체력 [최대]";
+  }
+  if ((m = s.match(/^(\d+)\s+(\d+)\s+(\S+)\s+ascended to (demigod|demigoddess)-hood\.\s*(\d+)\s*\[(\d+)\]$/i))) {
+    return `${m[1]}위  ${Number(m[2]).toLocaleString("ko-KR")}점  ${m[3]}  반신으로 승천  체력 ${m[5]} [${m[6]}]`;
+  }
+
   // Inventory pickup / drop / wield / wear
   if ((m = s.match(/^([a-zA-Z])\s+-\s+(.+)\.$/))) {
     return `${m[1]} - ${translateItemNameKo(m[2])}`;
@@ -2903,6 +2954,10 @@ export function translateAttrSectionTitleKo(raw: string): string {
     "base attributes": "기본 능력치",
     "current attributes": "현재 능력치",
     "final attributes": "최종 능력치",
+    "final characteristics": "최종 특성 및 저항",
+    "final status": "최종 상태",
+    "final skills": "최종 숙련",
+    "final basics": "최종 기본 정보",
     "background": "배경 및 성향",
     "basics": "기본 정보",
     "status": "현재 상태",
@@ -3485,6 +3540,22 @@ export function translateAttributeLineKo(raw: string): string {
     return `소지품이 ${withJosa(elKo, "으로/로")}부터 ${sw}보호받고 있${past ? "었습니다" : "습니다"}.${formatAttrSourceTailKo(m[4])}`;
   }
 
+  // Divine protection defense bonus & bones level encounters (insight.c)
+  if (
+    (m = s.match(
+      /^You (have|had) (?:a )?(?:tiny|slight|small|medium|moderate|large|big|huge|great|tremendous|extraordinary|significant)\s+defense bonus\s*\(([+-]?\d+)\)\.$/i,
+    ))
+  ) {
+    const past = m[1].toLowerCase() === "had";
+    return `신성 보호 방어 보너스 (${m[2]})를 받${past ? "았습니다." : "고 있습니다."}`;
+  }
+  if (/^You (?:didn't|did not|have not|haven't) encounter(?:ed)? any bones levels\.$/i.test(s)) {
+    return "유골 층을 마주친 적이 없습니다.";
+  }
+  if ((m = s.match(/^You (?:have )?encountered (\d+) bones levels?\.$/i))) {
+    return `유골 층을 ${m[1]}회 마주쳤습니다.`;
+  }
+
   // Standalone verb intrinsics & luck/prayer/mortality lines
   if ((m = s.match(new RegExp(`^You (resist|resisted) hallucinations${ATTR_SRC_OPT}\\.$`, "i")))) {
     const past = m[1].toLowerCase() === "resisted";
@@ -3941,6 +4012,8 @@ export function translateConductLineKo(raw: string): string {
   }
 
   // Voluntary conducts (present + past tense)
+  if (/^Achievements:?$/i.test(s)) return "업적";
+  if (/^Voluntary (?:Conducts|Challenges):?$/i.test(s)) return "수행 기록";
   if (/^You (?:have been|were) blind from birth\.$/i.test(s)) return "태어날 때부터 실명 상태를 유지했습니다.";
   if (/^You (?:have been|were) deaf from birth\.$/i.test(s)) return "태어날 때부터 청각 상실 상태를 유지했습니다.";
   if ((m = s.match(/^You (are|started|started out) without possessions\.$/i))) {
@@ -4080,12 +4153,21 @@ export function translateOverviewBranchKo(raw: string): string {
 
 export function translateOverviewLevelKo(raw: string): string {
   const s = (raw || "").trim();
-  const m = s.match(/^Level\s+(\d+)(.*)$/i);
+  const planeHereM = s.match(/^(.+?):\s*<-\s*You (are|were) here\.?$/i);
+  if (planeHereM) {
+    const tag = planeHereM[2].toLowerCase() === "are" ? "현재 위치" : "마지막 위치";
+    return `${translateLevelDescKo(planeHereM[1].trim())} · ← ${tag}`;
+  }
+  const bare = s.endsWith(":") ? s.slice(0, -1).trim() : s;
+  const m = bare.match(/^Level\s+(\d+)(.*)$/i);
   if (m) {
     const rest = m[2].trim();
     return rest ? `지하 ${m[1]}층 (${translateLevelDescKo(rest.replace(/^\(|\)$/g, ""))})` : `지하 ${m[1]}층`;
   }
-  return translateLevelDescKo(s);
+  const lvKo = translateLevelDescKo(bare);
+  if (lvKo !== bare) return lvKo;
+  const noteKo = translateOverviewNoteKo(bare);
+  return noteKo !== bare ? noteKo : lvKo;
 }
 
 function translateOverviewClauseKo(rawClause: string): string {
@@ -4100,6 +4182,11 @@ function translateOverviewClauseKo(rawClause: string): string {
     "final resting place for": "마지막 안식처",
     "solved": "퍼즐 완료",
     "the castle": "성채",
+    "valley of the dead": "망자의 계곡",
+    "moloch's sanctum": "몰로크의 성소",
+    "an altar": "제단",
+    "a altar": "제단",
+    "altar": "제단",
     "oracle of delphi": "델파이의 신탁",
     "a primitive area": "원시 구역",
     "a fountain": "분수",
@@ -4156,6 +4243,10 @@ function translateOverviewClauseKo(rawClause: string): string {
   };
   if (exact[low]) return exact[low];
   let m: RegExpMatchArray | null;
+  if ((m = s.match(/^a temple and an altar to (.+)$/i))) {
+    const deity = DEITY_KO[m[1].trim().toLowerCase()] || m[1].trim();
+    return `${deity}의 신전 및 제단`;
+  }
   if ((m = s.match(/^an? altar to (.+)$/i))) {
     const deity = DEITY_KO[m[1].trim().toLowerCase()] || m[1].trim();
     return `${deity}의 제단`;
@@ -4164,14 +4255,21 @@ function translateOverviewClauseKo(rawClause: string): string {
     const aMap: Record<string, string> = { lawful: "질서", neutral: "중립", chaotic: "혼돈", unaligned: "무소속" };
     return `${aMap[m[1].toLowerCase()]}의 제단`;
   }
-  if ((m = s.match(/^stairs (up|down) to (.+)$/i))) {
-    const dir = m[1].toLowerCase() === "up" ? "올라가는 계단" : "내려가는 계단";
-    return `${translateOverviewBranchKo(m[2])} 방면 ${dir}`;
+  if ((m = s.match(/^(one way )?stairs (up|down) to (.+)$/i))) {
+    const oneWay = m[1] ? "일방통행 " : "";
+    const dir = m[2].toLowerCase() === "up" ? "올라가는 계단" : "내려가는 계단";
+    return `${translateOverviewBranchKo(m[3])} 방면 ${oneWay}${dir}`;
+  }
+  if ((m = s.match(/^connection to (.+)$/i))) {
+    return `${translateOverviewBranchKo(m[1])} 연결 통로`;
+  }
+  if ((m = s.match(/^the castle \(play notes "([^"]+)" to open or close drawbridge\)$/i))) {
+    return `성채 (도개교 선율: "${m[1]}")`;
   }
   if ((m = s.match(/^(?:magic )?portal to (.+)$/i))) {
     return `${translateOverviewBranchKo(m[1])} 방면 포털`;
   }
-  if ((m = s.match(/^summoned by (?:the )?(.+)$/i))) {
+  if ((m = s.match(/^(summoned|given quest) by (?:the )?(.+)$/i))) {
     const leaderMap: Record<string, string> = {
       norn: "노른",
       "lord carnarvon": "카나본 경",
@@ -4187,8 +4285,8 @@ function translateOverviewClauseKo(rawClause: string): string {
       "twoflower": "투플라워",
       "neferet the green": "녹색의 네페레트",
     };
-    const ldr = leaderMap[m[1].trim().toLowerCase()] || m[1].trim();
-    return `${ldr}의 소환을 받음`;
+    const ldr = leaderMap[m[2].trim().toLowerCase()] || m[2].trim();
+    return m[1].toLowerCase() === "given quest" ? `${ldr}에게 퀘스트를 부여받음` : `${ldr}의 소환을 받음`;
   }
   if ((m = s.match(/^(\d+)\s+(fountains|sinks|altars|shops|thrones|graves|trees)$/i))) {
     const nMap: Record<string, string> = {

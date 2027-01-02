@@ -3,6 +3,7 @@ import {
   formatDisplayAttrSectionTitle,
   formatDisplayAttributeLine,
   formatDisplayConductLine,
+  formatDisplayMessage,
   formatDisplayMonster,
   formatDisplayOverviewBranch,
   formatDisplayOverviewLevel,
@@ -12,12 +13,14 @@ import {
   tf,
 } from "../../i18n/index";
 import {
+  classifyEndgameDisclosureWindow,
   isAttributesWindow,
   isConductsWindow,
   isDungeonOverviewWindow,
   parseAttributesWindow,
   parseConductsWindow,
   parseDungeonOverviewWindow,
+  parseGenocidedWindow,
   parseVanquishedWindow,
   shouldShowVanquishedCountBadge,
 } from "../textParser";
@@ -157,6 +160,38 @@ export function renderNativeInfoSheetView(
         vBox.appendChild(row);
       }
       el.appendChild(vBox);
+    }
+    return true;
+  }
+  if (classifyEndgameDisclosureWindow(rawLines) === "genocided") {
+    const species = parseGenocidedWindow(rawLines);
+    const summaryLines = rawLines
+      .map((l) => l.trim())
+      .filter((l) => /^\d+\s+species\s+(?:genocided|extinct)\b/i.test(l));
+    h.textContent = t("info.genocided_title", "Genocided or Extinct Species");
+    if (species.length === 0) {
+      const p = document.createElement("p");
+      p.className = "modal-subtitle";
+      p.textContent = t("info.genocided_empty", "No species have been genocided or made extinct.");
+      el.appendChild(p);
+    } else {
+      const wrap = document.createElement("div");
+      wrap.className = "stat-trait-list";
+      for (const sp of species) {
+        const pill = document.createElement("span");
+        pill.className = /\(extinct\)/i.test(sp) ? "pill pill-enchant" : "pill pill-cursed";
+        const dispSp = formatDisplayMonster(sp);
+        pill.textContent = dispSp.text;
+        if (dispSp.hoverEn) pill.title = `English: ${dispSp.hoverEn}`;
+        wrap.appendChild(pill);
+      }
+      el.appendChild(wrap);
+    }
+    if (summaryLines.length > 0) {
+      const sum = document.createElement("p");
+      sum.className = "modal-subtitle";
+      sum.textContent = summaryLines.map((l) => formatDisplayMessage(l)).join(" · ");
+      el.appendChild(sum);
     }
     return true;
   }

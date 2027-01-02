@@ -4129,6 +4129,7 @@ function isNativeInfoSheetLines(rawLines: ReadonlyArray<string>): boolean {
     isAttributesWindow(rawLines) ||
     isConductsWindow(rawLines) ||
     isDungeonOverviewWindow(rawLines) ||
+    classifyEndgameDisclosureWindow(rawLines) === "genocided" ||
     rawLines.some((l) => /^\s*(?:Vanquished creatures:|\d+\s+creatures?\s+vanquished\.?)\s*$/i.test(l))
   );
 }

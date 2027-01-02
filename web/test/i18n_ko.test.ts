@@ -1431,5 +1431,32 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
     assert.equal(translateEngineMessageKo("You consume deep fried newt."), "바삭하게 튀긴 도롱뇽을 먹어 치웠습니다.");
     assert.equal(translateEngineMessageKo("This makes you feel like Popeye!"), "뽀빠이가 된 듯한 기분이 듭니다!");
     assert.equal(translateEngineMessageKo("It smells like chicken."), "닭고기 냄새가 납니다.");
+
+    // 229. Endgame ascension disclosures: Final headers, defense bonus, bones levels, multi-kill vanquished, plurals, genocided species, Achievements
+    assert.equal(translateMonsterNameKo("Wizard of Yendor (5 Times)"), "옌도르의 마법사 (5회)");
+    assert.equal(translateMonsterNameKo("Hezrous"), "헤즈로우");
+    assert.equal(translateMonsterNameKo("Yetis"), "예티");
+    assert.equal(translateMonsterNameKo("erinyes (extinct)"), "에리니에스 (절멸)");
+    assert.equal(translateMonsterNameKo("arch-liches"), "아크 리치");
+    assert.equal(translateAttributeLineKo("You had a small defense bonus (+4)."), "신성 보호 방어 보너스 (+4)를 받았습니다.");
+    assert.equal(translateAttributeLineKo("You didn't encounter any bones levels."), "유골 층을 마주친 적이 없습니다.");
+    assert.equal(translateConductLineKo("Achievements"), "업적");
+    assert.equal(translateEngineMessageKo("5 species genocided. 1 species extinct."), "5종 멸종 · 1종 절멸.");
+    assert.equal(translateOverviewLevelKo("Astral Plane: <- You are here."), "아스트랄 차원 · ← 현재 위치");
+    assert.equal(translateOverviewLevelKo("Plane of Water:"), "물의 차원");
+    assert.equal(translateOverviewLevelKo("A temple and an altar to Tyr."), "티르의 신전 및 제단");
+    assert.equal(translateOverviewNoteKo("A temple and an altar to Tyr."), "티르의 신전 및 제단");
+    assert.equal(translateOverviewNoteKo("One way stairs up to The Elemental Planes"), "원소의 차원 방면 일방통행 올라가는 계단");
+    assert.equal(translateOverviewNoteKo('The castle (play notes "AFEGG" to open or close drawbridge)'), '성채 (도개교 선율: "AFEGG")');
+    assert.equal(translateOverviewNoteKo("Given quest by the Norn"), "노른에게 퀘스트를 부여받음");
+    assert.equal(translateEngineMessageKo("No Points Name Hp [max]"), "순위  점수  이름  체력 [최대]");
+    assert.ok(
+      translateEngineMessageKo(
+        "You went to your reward with 3014748 points, Excalibur (worth 4000 zorkmids and 10000 points) and 7 pieces of gold, after 68546 moves. You were level 20 with a maximum of 216 hit points when you ascended.",
+      ).includes("3,014,748점") &&
+        translateEngineMessageKo(
+          "You went to your reward with 3014748 points, Excalibur (worth 4000 zorkmids and 10000 points) and 7 pieces of gold, after 68546 moves. You were level 20 with a maximum of 216 hit points when you ascended.",
+        ).includes("엑스칼리버"),
+    );
   }
 });

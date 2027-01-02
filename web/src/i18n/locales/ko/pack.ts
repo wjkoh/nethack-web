@@ -475,6 +475,8 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "info.vanquished_count": "처치한 몬스터 ({count})",
   "info.vanquished_empty": "아직 처치한 몬스터가 없습니다.",
   "info.vanquished_run_empty": "이번 모험에서 처치한 몬스터가 없습니다.",
+  "info.genocided_title": "멸종 및 절멸한 몬스터 종",
+  "info.genocided_empty": "멸종하거나 절멸한 몬스터 종이 없습니다.",
 
   // Prompts, Safety, Select Menus, Spells, Discoveries
   "safety.cursed_boh":
