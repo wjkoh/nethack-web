@@ -95,6 +95,25 @@ function createGlobeSvgIcon(): SVGSVGElement {
   return svg;
 }
 
+function createChevronSvgIcon(): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "lang-chevron-icon");
+  svg.setAttribute("viewBox", "0 0 12 12");
+  svg.setAttribute("width", "11");
+  svg.setAttribute("height", "11");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.6");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  const poly = document.createElementNS(ns, "polyline");
+  poly.setAttribute("points", "2.5 4.2 6 7.8 9.5 4.2");
+  svg.appendChild(poly);
+  return svg;
+}
+
 export function openStartModal(deps: StartModalDeps, notice?: string): void {
   const {
     session,
@@ -141,32 +160,79 @@ export function openStartModal(deps: StartModalDeps, notice?: string): void {
   showModal((el) => {
     const hdrRow = makeEl("div", "start-modal-hdr");
     hdrRow.appendChild(makeEl("h3", "modal-title", t("start.title", "NetHack 5.0.1 · WebGL2 Shader-Core Edition")));
-    el.appendChild(hdrRow);
 
-    const otherLocales = getSupportedLocales().filter((loc) => loc.code !== getLocale());
-    if (otherLocales.length > 0) {
-      const langBar = makeEl("div", "lang-callout-bar");
-      langBar.id = "start-lang-switcher";
-      langBar.setAttribute("role", "group");
-      langBar.setAttribute("aria-label", t("start.lang_aria", "Language"));
-      for (const loc of otherLocales) {
-        const lb = document.createElement("button");
-        lb.type = "button";
-        lb.id = `btn-start-lang-${loc.code}`;
-        lb.className = "lang-callout-link";
-        lb.setAttribute("lang", loc.bcp47);
-        lb.append(
-          createGlobeSvgIcon(),
-          makeEl("span", "lang-callout-text", loc.switchPrompt || loc.nativeLabel),
-          makeEl("span", "lang-callout-arrow", "→"),
-        );
-        lb.onclick = () => {
-          void setLocale(loc.code).then(() => openStartModal(deps, notice));
-        };
-        langBar.appendChild(lb);
+    const locales = getSupportedLocales();
+    const curCode = getLocale();
+    const curMeta = locales.find((l) => l.code === curCode) || locales[0];
+
+    const langBar = makeEl("div", "lang-dropdown");
+    langBar.id = "start-lang-switcher";
+
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "lang-dropdown-trigger";
+    trigger.setAttribute("aria-haspopup", "menu");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.setAttribute("aria-label", t("start.lang_aria", "Language"));
+    trigger.append(
+      createGlobeSvgIcon(),
+      makeEl("span", "lang-dropdown-label", curMeta.nativeLabel),
+      createChevronSvgIcon(),
+    );
+
+    const menu = makeEl("div", "lang-dropdown-menu hidden");
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", t("start.lang_aria", "Language"));
+
+    const setOpen = (open: boolean) => {
+      menu.classList.toggle("hidden", !open);
+      trigger.setAttribute("aria-expanded", String(open));
+      langBar.classList.toggle("open", open);
+    };
+
+    const onDocClick = (ev: MouseEvent) => {
+      if (!langBar.isConnected) {
+        document.removeEventListener("click", onDocClick);
+        return;
       }
-      el.appendChild(langBar);
+      if (!langBar.contains(ev.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("click", onDocClick);
+
+    trigger.onclick = (ev) => {
+      ev.stopPropagation();
+      setOpen(menu.classList.contains("hidden"));
+    };
+
+    for (const loc of locales) {
+      const isCurrent = loc.code === curCode;
+      const lb = document.createElement("button");
+      lb.type = "button";
+      lb.id = `btn-start-lang-${loc.code}`;
+      lb.className = isCurrent ? "lang-dropdown-item active" : "lang-dropdown-item";
+      lb.setAttribute("role", "menuitemradio");
+      lb.setAttribute("aria-checked", String(isCurrent));
+      lb.setAttribute("lang", loc.bcp47);
+      lb.append(
+        makeEl("span", undefined, loc.nativeLabel),
+        makeEl("span", "lang-dropdown-check", isCurrent ? "✓" : ""),
+      );
+      lb.onclick = (ev) => {
+        ev.stopPropagation();
+        setOpen(false);
+        document.removeEventListener("click", onDocClick);
+        if (loc.code !== getLocale()) {
+          void setLocale(loc.code).then(() => openStartModal(deps, notice));
+        }
+      };
+      menu.appendChild(lb);
     }
+
+    langBar.append(trigger, menu);
+    hdrRow.appendChild(langBar);
+    el.appendChild(hdrRow);
 
     el.appendChild(
       makeEl(

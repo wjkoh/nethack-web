@@ -417,6 +417,7 @@ function initDialogKeyboardFocus(container: HTMLElement): void {
   if (btns.length === 0) return;
   const preferred =
     btns.find((b) => b.classList.contains("action-primary-row")) ||
+    btns.find((b) => b.classList.contains("role-btn")) ||
     btns.find((b) => b.classList.contains("active")) ||
     btns.find((b) => b.classList.contains("primary-btn")) ||
     btns.find((b) => b.classList.contains("primary")) ||

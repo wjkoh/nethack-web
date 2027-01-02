@@ -51,7 +51,11 @@ export function normalizeLocale(raw: string | null | undefined): Locale | null {
   return null;
 }
 
-export function resolveInitialLocale(search?: string, stored?: string | null): Locale {
+export function resolveInitialLocale(
+  search?: string,
+  stored?: string | null,
+  browserLanguages?: readonly string[] | null
+): Locale {
   if (search) {
     try {
       const params = new URLSearchParams(search);
@@ -63,6 +67,12 @@ export function resolveInitialLocale(search?: string, stored?: string | null): L
   }
   const fromStorage = normalizeLocale(stored);
   if (fromStorage) return fromStorage;
+  if (browserLanguages) {
+    for (const candidate of browserLanguages) {
+      const matched = normalizeLocale(candidate);
+      if (matched) return matched;
+    }
+  }
   return "en";
 }
 
@@ -76,7 +86,15 @@ function detectInitialLocale(): Locale {
   } catch {
     stored = null;
   }
-  return resolveInitialLocale(search, stored);
+  const browserLangs =
+    typeof navigator !== "undefined"
+      ? navigator.languages && navigator.languages.length > 0
+        ? navigator.languages
+        : navigator.language
+          ? [navigator.language]
+          : null
+      : null;
+  return resolveInitialLocale(search, stored, browserLangs);
 }
 
 let currentLocale: Locale = detectInitialLocale();

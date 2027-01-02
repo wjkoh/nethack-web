@@ -8,7 +8,6 @@ export interface LocaleMeta {
   code: Locale;
   shortLabel: string;
   nativeLabel: string;
-  switchPrompt?: string;
   bcp47: string;
   aliases: readonly string[];
 }
@@ -18,7 +17,6 @@ export const SUPPORTED_LOCALES: readonly LocaleMeta[] = [
     code: "en",
     shortLabel: "EN",
     nativeLabel: "English",
-    switchPrompt: "Prefer English? Click here to switch to English",
     bcp47: "en",
     aliases: ["en", "english"],
   },
@@ -26,7 +24,6 @@ export const SUPPORTED_LOCALES: readonly LocaleMeta[] = [
     code: "ko",
     shortLabel: "한국어",
     nativeLabel: "한국어",
-    switchPrompt: "한국어로 플레이하시려면 여기를 눌러 전환하세요",
     bcp47: "ko",
     aliases: ["ko", "kr", "korean"],
   },

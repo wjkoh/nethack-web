@@ -89,6 +89,21 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
     assert.equal(resolveInitialLocale("?lang=ko", "en"), "ko", "Explicit ?lang=ko must override stored preference");
     assert.equal(resolveInitialLocale("?lang=en", "ko"), "en", "Explicit ?lang=en must override stored preference");
     assert.equal(
+      resolveInitialLocale("", null, ["ko-KR", "en-US"]),
+      "ko",
+      "Browser navigator.languages auto-detects Korean on first visit",
+    );
+    assert.equal(
+      resolveInitialLocale("", "en", ["ko-KR"]),
+      "en",
+      "Explicit stored localStorage choice overrides browser language",
+    );
+    assert.equal(
+      resolveInitialLocale("?lang=en", "ko", ["ko-KR"]),
+      "en",
+      "Explicit ?lang=en URL param overrides both stored and browser language",
+    );
+    assert.equal(
       resolveInitialLocale("", "ko"),
       "ko",
       "Stored Korean preference must apply when no query param is present",
