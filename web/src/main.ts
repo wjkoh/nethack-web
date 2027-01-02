@@ -4481,10 +4481,7 @@ function renderPromptModal(req: InputRequest): void {
         if (isDisclosure && ch === "q" && isAscendedDisclosure) {
           label = t("modal.view_ascension", "View Ascension Record");
         } else if (isKorean()) {
-          if (label === "Yes") label = t("modal.yes", "Yes");
-          else if (label === "No") label = t("modal.no", "No");
-          else if (label === "Cancel") label = t("modal.cancel", "Cancel");
-          else if (label === "Done") label = t("modal.done", "Done");
+          label = tContextActionLabel(label);
         }
         b.appendChild(document.createTextNode(label));
         b.appendChild(makeKeycapEl(ch, "classic-only"));

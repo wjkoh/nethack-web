@@ -538,6 +538,59 @@ export function formatDisplayHeroTitle(raw: string): string {
 export function tContextActionLabel(enLabel: string): string {
   if (currentLocale !== "ko") return enLabel;
   const map: Record<string, string> = {
+    // Container & YN choice labels
+    "Look Inside": "안 들여다보기",
+    "Take Out": "꺼내기",
+    "Put In": "넣기",
+    "Take Out & Put In": "꺼내고 넣기",
+    "Put In & Take Out": "넣고 꺼내기",
+    "Take Out, Then Put In": "꺼낸 뒤 넣기",
+    "Put In, Then Take Out": "넣은 뒤 꺼내기",
+    "Quick Stash": "빠른 보관",
+    "Quick Stash Matching Items": "같은 물건 빠른 보관",
+    "Stash One Item": "물건 하나 보관",
+    "Next Container": "다음 상자·가방",
+    "Empty Container": "내용물 비우기",
+    "Show Menu": "목록 보기",
+    "All Types": "전체 종류",
+    "Unpaid Items": "미결제 물건",
+    "Inspect": "살펴보기",
+    "Skip This": "건너뛰기",
+    "Open Full Morgue": "전체 모르그 보기",
+    "No (Wipe & Rewrite)": "아니오 (지우고 새로 쓰기)",
+    "Yes (Append)": "예 (덧붙이기)",
+    "Right Hand": "오른손",
+    "Left Hand": "왼손",
+    "Hide": "숨기",
+    "Spin Web": "거미줄 치기",
+    "Drink from Fountain": "분수 물 마시기",
+    "Drink from Sink": "세면대 물 마시기",
+    "Drink a Potion Instead": "대신 물약 마시기",
+    "Save & Exit": "저장하고 종료",
+    "Quit Run": "모험 포기",
+    "Buy": "구매",
+    "Sell": "판매",
+    "Pay": "결제",
+    "Yes": "예",
+    "No": "아니오",
+    "Cancel": "취소",
+    "Done": "완료",
+    "Help": "도움말",
+    // Do-what item menu labels
+    "Drink Potion": "물약 마시기",
+    "Read Scroll": "두루마리 읽기",
+    "Study Spellbook": "마법서 학습",
+    "Zap Wand": "마법봉 발사",
+    "Wear Armor": "방어구 착용",
+    "Take Off Armor": "방어구 벗기",
+    "Wield Weapon": "무기 장착",
+    "Unwield": "무기 해제",
+    "Offer Sacrifice": "제물 바치기",
+    "Buy Item": "아이템 구매",
+    "Invoke Power": "유물 힘 발동",
+    "Dip Item in Potion": "물약에 담그기",
+    "Fire / Shoot": "사격 / 발사",
+    // Tile context actions
     "Walk Here": "여기로 이동",
     "Attack": "공격하기",
     "Melee Attack": "근접 공격",
@@ -549,7 +602,6 @@ export function tContextActionLabel(enLabel: string): string {
     "Unlock Door": "문 잠금 해제",
     "Search": "주변 탐색",
     "Search Here": "주변 탐색",
-    "Inspect": "살펴보기",
     "Inspect Tile": "타일 살펴보기",
     "Pick Up": "줍기",
     "Eat": "먹기",
@@ -581,8 +633,13 @@ export function tContextActionLabel(enLabel: string): string {
     "Pay Bill": "계산하기",
     "Teleport Here": "여기로 순간이동",
     "Jump Here": "여기로 도약",
+    "Drop": "버리기",
+    "Throw": "던지기",
+    "Name / Call": "이름·별칭 붙이기",
   };
-  return map[enLabel] || tFloorLabel(enLabel);
+  if (map[enLabel]) return map[enLabel];
+  if (KO_UI[`inv.${enLabel}`]) return KO_UI[`inv.${enLabel}`];
+  return tFloorLabel(enLabel);
 }
 
 export function tGearSlot(enSlot: string): string {

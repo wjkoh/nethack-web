@@ -4703,6 +4703,10 @@ assert.ok(
     assert.equal(tGearSlot("Weapon"), "무기");
     assert.equal(tBranchName("Gnomish Mines"), "노움 광산");
     assert.equal(tContextActionLabel("Walk Here"), "여기로 이동");
+    assert.equal(tContextActionLabel("Look Inside"), "안 들여다보기");
+    assert.equal(tContextActionLabel("Put In"), "넣기");
+    assert.equal(tContextActionLabel("Take Out"), "꺼내기");
+    assert.equal(translateEnginePromptKo("Do what with the chest?"), "상자에 무엇을 하시겠습니까?");
     assert.equal(translateItemNameKo("Scroll · Scare Monster"), "몬스터 공포의 두루마리");
     assert.equal(translateItemNameKo("empty unlocked chest"), "빈 열린 상자");
   } finally {
