@@ -4113,8 +4113,8 @@ export function translateConductLineKo(raw: string): string {
   }
 
   // Voluntary conducts (present + past tense)
-  if (/^Achievements:?$/i.test(s)) return "업적";
-  if (/^Voluntary (?:Conducts|Challenges):?$/i.test(s)) return "수행 기록";
+  if (/^Achievements?:?$/i.test(s)) return "업적";
+  if (/^Voluntary (?:Conducts?|Challenges?):?$/i.test(s)) return "수행 기록";
   if (/^You (?:have been|were) blind from birth\.$/i.test(s)) return "태어날 때부터 실명 상태를 유지했습니다.";
   if (/^You (?:have been|were) deaf from birth\.$/i.test(s)) return "태어날 때부터 청각 상실 상태를 유지했습니다.";
   if ((m = s.match(/^You (are|started|started out) without possessions\.$/i))) {

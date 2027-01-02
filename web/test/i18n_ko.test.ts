@@ -1466,6 +1466,8 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
     );
     assert.equal(translateAttributeLineKo("You didn't encounter any bones levels."), "유골 층을 마주친 적이 없습니다.");
     assert.equal(translateConductLineKo("Achievements"), "업적");
+    assert.equal(translateConductLineKo("Achievement"), "업적");
+    assert.equal(translateConductLineKo("Voluntary Challenge:"), "수행 기록");
     assert.equal(translateEngineMessageKo("5 species genocided. 1 species extinct."), "5종 멸종 · 1종 절멸.");
     assert.equal(translateOverviewLevelKo("Astral Plane: <- You are here."), "아스트랄 차원 · ← 현재 위치");
     assert.equal(translateOverviewLevelKo("Plane of Water:"), "물의 차원");
