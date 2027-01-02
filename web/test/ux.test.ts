@@ -5482,6 +5482,10 @@ assert.ok(
   assert.equal(translateEngineMessageKo("You cannot pass through the bars."), "철창을 통과할 수 없습니다.");
   assert.equal(translateEngineMessageKo("That drawbridge is up!"), "도개교가 올라가 있습니다!");
   assert.equal(translateEngineMessageKo("It's solid stone."), "단단한 암벽입니다.");
+  assert.equal(translateEngineMessageKo("It's a tree."), "나무입니다.");
+  assert.equal(translateEngineMessageKo("A boulder blocks your path."), "바위가 길을 막고 있습니다.");
+  assert.equal(translateEngineMessageKo("You cannot pass that way."), "그 방향으로는 지나갈 수 없습니다.");
+  assert.equal(translateEngineMessageKo("Your body is too large to fit through."), "몸집이 너무 커서 지나갈 수 없습니다.");
   assert.equal(translateEngineMessageKo("The iron bars are dissolved!"), "철창이 녹아내렸습니다!");
   assert.equal(translateEngineMessageKo("You can't. It is cursed."), "해제할 수 없습니다. 저주에 걸려 있습니다.");
   assert.equal(translateEngineMessageKo("You can't.  They are cursed."), "해제할 수 없습니다. 저주에 걸려 있습니다.");
