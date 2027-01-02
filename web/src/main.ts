@@ -61,6 +61,27 @@ import {
 } from "./replay/exporter";
 import type { ReplayPacingMode } from "./replay/types";
 import {
+  formatDisplayDeathCause,
+  formatDisplayItem,
+  formatDisplayLevel,
+  formatDisplayMessage,
+  formatDisplayMonster,
+  formatDisplayPrompt,
+  formatDisplayTerrain,
+  getLocale,
+  isKorean,
+  onLocaleChange,
+  setLocale,
+  t,
+  tActionLabel,
+  tDangerTag,
+  tFloorLabel,
+  tRaceName,
+  tRoleName,
+  tRoleTag,
+  tVerbLabel,
+} from "./i18n/index";
+import {
   buildCoopVisibleSnapshot,
   CoopBridgeClient,
   type CoopMode,
@@ -1909,7 +1930,14 @@ function syncWorldBubbles(nowMs: number): void {
         bubbleDomMap.delete(b.id);
       };
       const span = document.createElement("span");
-      span.textContent = b.text;
+      const renderedBubble = b.text
+        .split("\n")
+        .map((ln) => formatDisplayMessage(ln))
+        .join("\n");
+      span.textContent = renderedBubble;
+      if (isKorean() && renderedBubble !== b.text) {
+        el.title = `EN: ${b.text}`;
+      }
       el.appendChild(span);
       if (b.quickAction) {
         const qa = b.quickAction;
@@ -2077,9 +2105,14 @@ function renderParsedItemBlock(item: ParsedItem, duplicateSlot?: string | null):
   const wrap = document.createElement("div");
   wrap.className = "inv-item-text";
 
+  const enStack = formatItemStackLabel(item);
+  const dispItem = formatDisplayItem(enStack);
   const titleRow = document.createElement("div");
   titleRow.className = "item-title-row";
-  titleRow.textContent = formatItemStackLabel(item);
+  titleRow.textContent = dispItem.text;
+  if (dispItem.hoverEn) {
+    wrap.title = `English: ${dispItem.hoverEn}`;
+  }
   wrap.appendChild(titleRow);
 
   const badges = document.createElement("div");
@@ -2094,17 +2127,31 @@ function renderParsedItemBlock(item: ParsedItem, duplicateSlot?: string | null):
 
   if (duplicateSlot && controlMode === "modern") {
     addPill(
-      `Slot ${duplicateSlot}`,
+      isKorean() ? `슬롯 ${duplicateSlot}` : `Slot ${duplicateSlot}`,
       "pill-slot",
-      `Inventory slot ${duplicateSlot} — stays pinned to this exact item across turns`
+      isKorean()
+        ? `가방 슬롯 ${duplicateSlot} — 턴이 지나도 이 아이템에 고정됩니다`
+        : `Inventory slot ${duplicateSlot} — stays pinned to this exact item across turns`
     );
   }
   if (item.customLabel) {
-    addPill(item.customLabel, "pill-named", `Named "${item.customLabel}"`);
+    addPill(item.customLabel, "pill-named", isKorean() ? `별칭: "${item.customLabel}"` : `Named "${item.customLabel}"`);
   }
-  if (item.statusTag) addPill(item.statusTag, item.isEquipped ? "pill-equipped" : "pill-uncursed");
+  if (item.statusTag) {
+    const stKo = isKorean()
+      ? item.statusTag
+          .replace(/^Weapon in hand$/i, "장착 중")
+          .replace(/^Wielded$/i, "장착 중")
+          .replace(/^Equipped$/i, "장착 중")
+          .replace(/^Worn$/i, "착용 중")
+          .replace(/^Quiver$/i, "화살통")
+          .replace(/^Lit$/i, "점화됨")
+      : item.statusTag;
+    addPill(stKo, item.isEquipped ? "pill-equipped" : "pill-uncursed");
+  }
   if (item.unpaid) {
-    addPill(item.price !== null ? `Unpaid · ${item.price} Au` : "Unpaid", "pill-shop");
+    const unpaidLbl = isKorean() ? "미결제" : "Unpaid";
+    addPill(item.price !== null ? `${unpaidLbl} · ${item.price} Au` : unpaidLbl, "pill-shop");
   } else if (item.price !== null) {
     addPill(`${item.price} Au`, "pill-shop");
   }
@@ -2119,12 +2166,21 @@ function renderParsedItemBlock(item: ParsedItem, duplicateSlot?: string | null):
     const cb = formatChargeBadge(item.charges);
     addPill(cb.label, cb.empty ? "pill-empty" : "pill-qty", cb.title);
   }
-  if (item.buc === "blessed") addPill("Blessed", "pill-blessed");
-  else if (item.buc === "cursed") addPill("Cursed", "pill-cursed");
-  else if (item.buc === "uncursed") addPill("Uncursed", "pill-uncursed");
+  if (item.buc === "blessed") addPill(isKorean() ? "축복" : "Blessed", "pill-blessed");
+  else if (item.buc === "cursed") addPill(isKorean() ? "저주" : "Cursed", "pill-cursed");
+  else if (item.buc === "uncursed") addPill(isKorean() ? "일반" : "Uncursed", "pill-uncursed");
   if (isPetrifyingCorpseName(item.name)) {
     const gloved = isHeroWearingGloves(parseInventoryItems(session.inventory));
-    addPill(gloved ? "Petrifies!" : "Petrifies · Need Gloves", "pill-cursed");
+    addPill(
+      isKorean()
+        ? gloved
+          ? "석화 주의!"
+          : "석화 · 장갑 필수"
+        : gloved
+        ? "Petrifies!"
+        : "Petrifies · Need Gloves",
+      "pill-cursed"
+    );
   }
 
   if (badges.childElementCount > 0) wrap.appendChild(badges);
@@ -2318,7 +2374,7 @@ function renderInventoryDrawer(): void {
   for (const cat of categories) {
     const btn = document.createElement("button");
     btn.className = cat === selectedInvCategory ? "inv-tab active" : "inv-tab";
-    btn.textContent = cat;
+    btn.textContent = t(`inv.${cat}`, cat);
     btn.onclick = () => {
       selectedInvCategory = cat;
       renderInventoryDrawer();
@@ -2335,7 +2391,7 @@ function renderInventoryDrawer(): void {
     const empty = document.createElement("div");
     empty.className = "modal-subtitle";
     empty.style.padding = "10px";
-    empty.textContent = "Your pack is empty.";
+    empty.textContent = t("inv.empty", "Your pack is empty.");
     invListEl.appendChild(empty);
     return;
   }
@@ -2367,7 +2423,8 @@ function renderInventoryDrawer(): void {
       for (const v of item.verbs) {
         const vb = document.createElement("button");
         if (v.primary) vb.classList.add("active");
-        vb.textContent = v.label;
+        vb.textContent = tVerbLabel(v.label);
+        if (isKorean()) vb.title = `English: ${v.label}`;
         vb.onclick = (e) => {
           e.stopPropagation();
           const runVerb = () => {
@@ -2435,29 +2492,33 @@ function buildActionsDeck(): void {
 
   actionsTabsEl.innerHTML = "";
   for (const cat of categories) {
-    const t = document.createElement("button");
-    t.className = cat === selectedDeckCategory && !filter ? "inv-tab active" : "inv-tab";
-    t.textContent = cat;
-    t.onclick = () => {
+    const btn = document.createElement("button");
+    btn.className = cat === selectedDeckCategory && !filter ? "inv-tab active" : "inv-tab";
+    btn.textContent = t(`cat.${cat}`, cat);
+    btn.onclick = () => {
       selectedDeckCategory = cat;
       actionsFilterEl.value = "";
       buildActionsDeck();
       actionsFilterEl.focus();
     };
-    actionsTabsEl.appendChild(t);
+    actionsTabsEl.appendChild(btn);
   }
 
   actionsGridEl.innerHTML = "";
   const rows = filter
     ? DECK_ACTIONS.filter(
-        (e) => e.label.toLowerCase().includes(filter) || e.category.toLowerCase().includes(filter)
+        (e) =>
+          e.label.toLowerCase().includes(filter) ||
+          tActionLabel(e.label).toLowerCase().includes(filter) ||
+          e.category.toLowerCase().includes(filter) ||
+          t(`cat.${e.category}`, e.category).toLowerCase().includes(filter)
       )
     : DECK_ACTIONS.filter((e) => e.category === selectedDeckCategory);
 
   if (rows.length === 0) {
     const empty = document.createElement("div");
     empty.className = "actions-empty";
-    empty.textContent = "No matching actions";
+    empty.textContent = isKorean() ? "일치하는 행동이 없습니다" : "No matching actions";
     actionsGridEl.appendChild(empty);
     return;
   }
@@ -2466,7 +2527,8 @@ function buildActionsDeck(): void {
   for (const entry of rows) {
     const b = document.createElement("button");
     b.className = "action-deck-btn";
-    b.textContent = entry.label;
+    b.textContent = tActionLabel(entry.label);
+    if (isKorean()) b.title = `English: ${entry.label}`;
     b.onclick = () => executeContextAction(entry.action);
     actionsGridEl.appendChild(b);
     if (!firstBtn) firstBtn = b;
@@ -2542,7 +2604,7 @@ function renderCoopHud(): void {
     coopDotEl.title = `${coopClient.lastStatusText} (${coopClient.url})`;
   }
   if (coopLabelEl) {
-    coopLabelEl.textContent = coopClient.connected ? "Co-op Live" : "Co-op Waiting";
+    coopLabelEl.textContent = coopClient.connected ? t("coop.live", "Co-op Live") : t("coop.waiting", "Co-op Waiting");
     coopLabelEl.title = `${coopClient.lastStatusText} (${coopClient.url})`;
   }
   coopHudEl.querySelectorAll<HTMLButtonElement>("button[data-coop-mode]").forEach((btn) => {
@@ -3285,12 +3347,14 @@ function renderFloorContextBar(): void {
   if (featureLabel) {
     const lbl = document.createElement("span");
     lbl.className = "floor-feature-title";
-    lbl.textContent = featureLabel;
+    const dispFeat = formatDisplayTerrain(featureLabel);
+    lbl.textContent = dispFeat.text;
+    if (dispFeat.hoverEn) lbl.title = `English: ${dispFeat.hoverEn}`;
     summary.appendChild(lbl);
   } else if (levitating && items.length > 0) {
     const lbl = document.createElement("span");
     lbl.className = "floor-feature-title";
-    lbl.textContent = "Floating Above";
+    lbl.textContent = formatDisplayTerrain("Floating Above").text;
     summary.appendChild(lbl);
   }
 
@@ -3309,16 +3373,22 @@ function renderFloorContextBar(): void {
     for (const fi of items.slice(0, maxPreview)) {
       const chip = document.createElement("div");
       chip.className = itemClickEntry ? "floor-chip clickable" : "floor-chip";
+      const parsed = parseItemDescription(fi.name);
+      const enStack = formatItemStackLabel(parsed);
+      const dispFloor = formatDisplayItem(enStack);
       if (itemClickEntry) {
-        chip.title = itemClickEntry.label;
+        chip.title = dispFloor.hoverEn
+          ? `${tFloorLabel(itemClickEntry.label)} · English: ${fi.name}`
+          : tFloorLabel(itemClickEntry.label);
         chip.onclick = () => executeContextAction(itemClickEntry.act);
       } else if (levitating) {
-        chip.title = "Floating above floor — remove Levitation to reach";
+        chip.title = isKorean()
+          ? `바닥 위로 떠 있습니다. 부유를 해제하세요 · English: ${fi.name}`
+          : "Floating above floor — remove Levitation to reach";
       }
       if (fi.tileId !== WEB_TILE_NONE) {
         chip.appendChild(makeTileSpriteEl(fi.tileId, meta));
       }
-      const parsed = parseItemDescription(fi.name);
       const tileShopPrice =
         items.length === 1
           ? matchCachedShopFloorPrice(
@@ -3328,7 +3398,7 @@ function renderFloorContextBar(): void {
           : null;
       const effectivePrice = parsed.price ?? tileShopPrice;
       const sp = document.createElement("span");
-      sp.textContent = formatItemStackLabel(parsed);
+      sp.textContent = dispFloor.text;
       chip.appendChild(sp);
       if (parsed.customLabel) {
         const nm = document.createElement("span");
@@ -3404,7 +3474,8 @@ function renderFloorContextBar(): void {
     const btn = document.createElement("button");
     const isSelected = idx === floorActionIndex;
     if (isSelected) btn.className = "primary-btn kbd-focus";
-    btn.textContent = entry.label;
+    btn.textContent = tFloorLabel(entry.label);
+    if (isKorean()) btn.title = `English: ${entry.label}`;
     btn.onclick = () => {
       const bareHandedPetrify =
         (entry.act.id === "floor_pick" || entry.act.id === "floor_eat") &&
@@ -3440,15 +3511,25 @@ function renderHud(): void {
     const div = document.createElement("div");
     const cat = classifyLogCategory(line);
     div.className = `msg-line cat-${cat}${idx === recent.length - 1 ? " latest" : ""}`;
-    div.textContent = formatLogLine(line, controlMode === "modern");
+    const enFormatted = formatLogLine(line, controlMode === "modern");
+    const koFormatted = formatDisplayMessage(enFormatted);
+    div.textContent = koFormatted;
+    if (isKorean() && koFormatted !== enFormatted) {
+      div.title = `English: ${enFormatted}`;
+    }
     msgLogEl.appendChild(div);
   });
   msgLogEl.scrollTop = msgLogEl.scrollHeight;
 
   heroTitleEl.textContent = session.getStatusStr(BL_FIELD.TITLE, activeHeroName);
   const dlvl = session.getStatusStr(BL_FIELD.LEVELDESC, "Dlvl:1");
-  dlvlBadgeEl.textContent = dlvl;
-  if (mobileDlvlBadgeEl) mobileDlvlBadgeEl.textContent = dlvl;
+  const dlvlDisp = formatDisplayLevel(dlvl);
+  dlvlBadgeEl.textContent = dlvlDisp;
+  if (isKorean() && dlvlDisp !== dlvl) dlvlBadgeEl.title = `English: ${dlvl}`;
+  if (mobileDlvlBadgeEl) {
+    mobileDlvlBadgeEl.textContent = dlvlDisp;
+    if (isKorean() && dlvlDisp !== dlvl) mobileDlvlBadgeEl.title = `English: ${dlvl}`;
+  }
 
   const [rawHp, hpMax] = session.getHP();
   const pendingPromptTitle =
@@ -3471,7 +3552,8 @@ function renderHud(): void {
   // Native Food Meter (unified with HP / Pw .bar-group) & Encumbrance Pill
   if (telem) {
     const uhsLabel = HUNGER_STATES[telem.uhs] ?? "Normal";
-    hungerLabelEl.textContent = uhsLabel === "Not Hungry" ? "Fed" : uhsLabel;
+    const baseHunger = uhsLabel === "Not Hungry" ? "Fed" : uhsLabel;
+    hungerLabelEl.textContent = t(`hunger.${baseHunger}`, baseHunger);
     const hungerPct = Math.max(0, Math.min(100, (telem.uhunger / 1000) * 100));
     hungerFillEl.style.width = `${hungerPct}%`;
     const foodState = telem.uhs >= 4 ? "danger" : telem.uhs >= 2 ? "warn" : "";
@@ -3487,7 +3569,8 @@ function renderHud(): void {
     btnQuickEatEl.classList.toggle("hidden", !(telem.uhs >= 2 && hasFood));
 
     if (telem.cap > 0) {
-      capPillEl.textContent = CAPACITY_STATES[telem.cap] ?? "Burdened";
+      const capEn = CAPACITY_STATES[telem.cap] ?? "Burdened";
+      capPillEl.textContent = t(`cap.${capEn}`, capEn);
       capPillEl.className = telem.cap >= 3 ? "status-vital-pill danger" : "status-vital-pill warn";
     } else {
       capPillEl.classList.add("hidden");
@@ -3500,7 +3583,8 @@ function renderHud(): void {
     if ((session.condMask & bit) !== 0) {
       const span = document.createElement("span");
       span.className = "cond-pill";
-      span.textContent = label;
+      span.textContent = t(`cond.${label}`, label);
+      if (isKorean()) span.title = `English: ${label}`;
       condPillsEl.appendChild(span);
     }
   }
@@ -3518,7 +3602,8 @@ function renderHud(): void {
       espPill.className = "cond-pill";
       espPill.style.borderColor = "rgba(88, 208, 240, 0.7)";
       espPill.style.color = "#a6ecff";
-      espPill.textContent = "ESP";
+      espPill.textContent = t("cond.ESP", "ESP");
+      if (isKorean()) espPill.title = "English: ESP Telepathy";
       condPillsEl.appendChild(espPill);
     }
   }
@@ -3591,8 +3676,13 @@ function renderThreatStrip(): void {
   for (const ch of chips) {
     const btn = document.createElement("button");
     btn.className = `threat-chip sev-${ch.severity}`;
+    const dispMon = formatDisplayMonster(ch.name);
     btn.title = directionPromptActive
-      ? `Aim toward ${ch.name}`
+      ? isKorean()
+        ? `${dispMon.text} 방향으로 조준 · English: ${ch.name}`
+        : `Aim toward ${ch.name}`
+      : isKorean()
+      ? `${dispMon.text} (${ch.dist}칸) · English: ${ch.name} · 클릭하여 행동`
       : `${ch.name} (${ch.dist} tiles away) — Click to act or inspect`;
     if (ch.tileId !== WEB_TILE_NONE) {
       btn.appendChild(makeTileSpriteEl(ch.tileId, meta));
@@ -3603,16 +3693,16 @@ function renderThreatStrip(): void {
     top.className = "threat-chip-top";
     const nm = document.createElement("span");
     nm.className = "threat-chip-name";
-    nm.textContent = ch.name;
+    nm.textContent = dispMon.text;
     const dist = document.createElement("span");
     dist.className = "threat-chip-dist";
-    dist.textContent = ch.dist === 1 ? "ADJ" : `${ch.dist}t`;
+    dist.textContent = isKorean() ? (ch.dist === 1 ? "인접" : `${ch.dist}칸`) : ch.dist === 1 ? "ADJ" : `${ch.dist}t`;
     top.append(nm, dist);
     body.appendChild(top);
     if (ch.tag) {
       const tag = document.createElement("span");
       tag.className = "threat-chip-tag";
-      tag.textContent = ch.tag;
+      tag.textContent = tDangerTag(ch.tag);
       body.appendChild(tag);
     }
     if (ch.hpMax > 0) {
@@ -3644,12 +3734,12 @@ function renderHeroSheet(): void {
   const hdr = document.createElement("div");
   hdr.className = "hero-sheet-hdr";
   const titleSpan = document.createElement("span");
-  titleSpan.textContent = "Equipped Gear & Intrinsics";
+  titleSpan.textContent = t("sheet.title", "Equipped Gear & Intrinsics");
   const hdrBtns = document.createElement("div");
   hdrBtns.className = "hero-sheet-hdr-btns";
   const fullAttrBtn = document.createElement("button");
   fullAttrBtn.className = "mini-hud-btn";
-  fullAttrBtn.textContent = "Full Attributes";
+  fullAttrBtn.textContent = isKorean() ? "전체 능력치" : "Full Attributes";
   fullAttrBtn.onclick = () => {
     heroSheetEl.classList.add("hidden");
     btnHeroSheetEl.classList.remove("active");
@@ -3749,7 +3839,7 @@ function showDungeonAtlasModal(): void {
     el.innerHTML = "";
     const h = document.createElement("h3");
     h.className = "modal-title";
-    h.textContent = "Dungeon Atlas & Stash Ledger";
+    h.textContent = t("atlas.title", "Dungeon Atlas & Stash Ledger");
     el.appendChild(h);
 
     const tabs = document.createElement("div");
@@ -4119,7 +4209,8 @@ function renderPromptModal(req: InputRequest): void {
     showModal((el) => {
       const h = document.createElement("h3");
       h.className = "modal-title";
-      h.textContent = metaYn.title;
+      h.textContent = formatDisplayPrompt(metaYn.title);
+      if (isKorean() && h.textContent !== metaYn.title) h.title = `English: ${metaYn.title}`;
       el.appendChild(h);
 
       if (metaYn.kind === "item") {
@@ -4272,23 +4363,25 @@ function renderPromptModal(req: InputRequest): void {
       }
 
       const isDisclosure = isEndgameDisclosurePrompt(metaYn.title);
+      let isAscendedDisclosure = false;
       if (isDisclosure) {
         renderHud();
         const cause = extractDeathCause(session.messages, session.exitBanner);
         const ascended =
           isAscensionNarration(session.messages.slice(-16)) ||
           /ascend to the status|demigod|immortality|went to your reward/i.test(cause);
+        isAscendedDisclosure = ascended;
         const escaped =
           !ascended &&
           /escaped the dungeon|permits you to live|gains dominion/i.test(cause);
         const quit = /when you quit/i.test(metaYn.title) || /\bquit\b/i.test(cause);
         h.textContent = ascended
-          ? "Victory! You Ascended!"
+          ? t("morgue.ascended", "Victory! You Ascended!")
           : escaped
-          ? "Escaped the Dungeon!"
+          ? t("morgue.escaped", "Escaped the Dungeon!")
           : quit
-          ? "Run Ended"
-          : "You Have Perished";
+          ? t("morgue.ended", "Run Ended")
+          : t("morgue.died", "You Have Perished");
 
         const heroTitle = session.getStatusStr(BL_FIELD.TITLE, activeHeroName);
         const dlvl = session.getStatusStr(BL_FIELD.LEVELDESC, "Dlvl:1");
@@ -4303,14 +4396,15 @@ function renderPromptModal(req: InputRequest): void {
 
         const banner = document.createElement("div");
         banner.className = ascended ? "morgue-banner ascended" : "morgue-banner";
+        const dispCause = formatDisplayDeathCause(cause);
         banner.innerHTML =
-          `<div><strong>${heroTitle}</strong> · ${dlvl} · Turn ${turns} · ${totalGold} Au</div>` +
-          `<div class="morgue-cause">${cause}</div>`;
+          `<div><strong>${heroTitle}</strong> · ${formatDisplayLevel(dlvl)} · ${isKorean() ? `턴 ${turns}` : `Turn ${turns}`} · ${totalGold} Au</div>` +
+          `<div class="morgue-cause" title="${isKorean() ? `English: ${cause}` : ""}">${dispCause}</div>`;
         el.appendChild(banner);
 
         const qSub = document.createElement("p");
         qSub.className = "modal-subtitle";
-        qSub.textContent = metaYn.title;
+        qSub.textContent = formatDisplayPrompt(metaYn.title);
         el.appendChild(qSub);
       }
 
@@ -4318,7 +4412,9 @@ function renderPromptModal(req: InputRequest): void {
       if (isAddEngraving) {
         const tip = document.createElement("p");
         tip.className = "modal-subtitle";
-        tip.textContent = "Wiping and rewriting cleanly is recommended when refreshing eroded Elbereth.";
+        tip.textContent = isKorean()
+          ? "흐려진 엘베레스(Elbereth)를 새로 쓸 때는 기존 글씨를 지우고 다시 새기는 것이 안전합니다."
+          : "Wiping and rewriting cleanly is recommended when refreshing eroded Elbereth.";
         el.appendChild(tip);
       }
 
@@ -4331,8 +4427,13 @@ function renderPromptModal(req: InputRequest): void {
       for (const ch of metaYn.choices) {
         const b = document.createElement("button");
         let label = ynChoiceLabel(ch, metaYn.title);
-        if (isDisclosure && ch === "q" && h.textContent === "Victory! You Ascended!") {
-          label = "View Ascension Record";
+        if (isDisclosure && ch === "q" && isAscendedDisclosure) {
+          label = t("modal.view_ascension", "View Ascension Record");
+        } else if (isKorean()) {
+          if (label === "Yes") label = t("modal.yes", "Yes");
+          else if (label === "No") label = t("modal.no", "No");
+          else if (label === "Cancel") label = t("modal.cancel", "Cancel");
+          else if (label === "Done") label = t("modal.done", "Done");
         }
         b.appendChild(document.createTextNode(label));
         b.appendChild(makeKeycapEl(ch, "classic-only"));
@@ -4345,7 +4446,7 @@ function renderPromptModal(req: InputRequest): void {
           if (isPossessionsPrompt && ch === "q") {
             awaitingPossessionCapture = true;
             collectingIdentifiedMorgue = true;
-            if (h.textContent !== "Victory! You Ascended!") {
+            if (!isAscendedDisclosure) {
               skipEndgameMessagePause = true;
             }
             session.sendKey("y");
@@ -4357,7 +4458,7 @@ function renderPromptModal(req: InputRequest): void {
             session.sendKey("y");
             return;
           }
-          if (isDisclosure && ch === "q" && h.textContent !== "Victory! You Ascended!") {
+          if (isDisclosure && ch === "q" && !isAscendedDisclosure) {
             skipEndgameMessagePause = true;
           }
           session.sendKey(ch);
@@ -4377,7 +4478,8 @@ function renderPromptModal(req: InputRequest): void {
     showModal((el) => {
       const h = document.createElement("h3");
       h.className = "modal-title";
-      h.textContent = assist.title;
+      h.textContent = formatDisplayPrompt(assist.title);
+      if (isKorean() && h.textContent !== assist.title) h.title = `English: ${assist.title}`;
       el.appendChild(h);
 
       if (assist.subtitle) {
@@ -4606,12 +4708,22 @@ function renderPromptModal(req: InputRequest): void {
         !cleanPrompt && firstHeaderItem && !isInvCategoryHdr
           ? firstHeaderItem.text.trim().replace(/\s*\[[a-zA-Z0-9#?*-]+\]\s*$/, "").trim()
           : null;
-      h.textContent =
+      const rawSelectTitle =
         cleanPrompt ||
         (isInvCategoryHdr ? "Inventory" : promotedTitle || (how === 0 ? "Dungeon Info" : "Choose an Option"));
+      h.textContent = isKorean()
+        ? rawSelectTitle === "Inventory"
+          ? t("hud.inventory", "Inventory")
+          : rawSelectTitle === "Dungeon Info"
+          ? "던전 정보"
+          : rawSelectTitle === "Choose an Option"
+          ? "항목을 선택하세요"
+          : formatDisplayPrompt(rawSelectTitle)
+        : rawSelectTitle;
+      if (isKorean() && h.textContent !== rawSelectTitle) h.title = `English: ${rawSelectTitle}`;
       el.appendChild(h);
 
-      const promptTitle = h.textContent || "";
+      const promptTitle = rawSelectTitle;
       const isBoHPrompt = /\bbag of holding\b/i.test(promptTitle);
       const isCursedBoHPrompt = /\bcursed\b/i.test(promptTitle) && isBoHPrompt;
       const isPutInPrompt = /\bput\b.*\bin\b/i.test(promptTitle);
@@ -4877,7 +4989,10 @@ function renderPromptModal(req: InputRequest): void {
             row.appendChild(renderParsedItemBlock(parseItemDescription(it.text)));
           } else {
             row.className = how === 0 && !isHeading ? "menu-info-line" : "menu-item-hdr";
-            row.textContent = stripKeyPrefix(it.text);
+            const rawHdr = stripKeyPrefix(it.text).trim();
+            const koHdr = isKorean() ? t(`inv.${rawHdr}`, formatDisplayMessage(rawHdr)) : rawHdr;
+            row.textContent = koHdr;
+            if (isKorean() && koHdr !== rawHdr) row.title = `English: ${rawHdr}`;
           }
           list.appendChild(row);
         } else {
@@ -5008,7 +5123,7 @@ function renderPromptModal(req: InputRequest): void {
       }
 
       const closeBtn = document.createElement("button");
-      closeBtn.textContent = how === 0 ? "Continue" : "Cancel";
+      closeBtn.textContent = how === 0 ? t("modal.continue", "Continue") : t("modal.cancel", "Cancel");
       closeBtn.onclick = () => (how === 0 ? session.sendMenuSelection([]) : session.sendMenuCancel());
       actions.appendChild(closeBtn);
       el.appendChild(actions);
@@ -5346,12 +5461,12 @@ function showHallOfFameModal(onBack: () => void): void {
   showModal((el) => {
     const h = document.createElement("h3");
     h.className = "modal-title";
-    h.textContent = "Local Hall of Fame";
+    h.textContent = t("hof.title", "Local Hall of Fame");
     el.appendChild(h);
     if (hof.length === 0) {
       const p = document.createElement("p");
       p.className = "modal-subtitle";
-      p.textContent = "No completed descents recorded yet.";
+      p.textContent = t("hof.empty", "No completed descents recorded yet.");
       el.appendChild(p);
     } else {
       const tbl = document.createElement("table");
@@ -5906,22 +6021,52 @@ function showStartModal(notice?: string): void {
   }
 
   showModal((el) => {
+    const hdrRow = document.createElement("div");
+    hdrRow.className = "start-modal-hdr";
     const h = document.createElement("h3");
     h.className = "modal-title";
-    h.textContent = "NetHack 5.0.1 · WebGL2 Shader-Core Edition";
-    el.appendChild(h);
+    h.textContent = t("start.title", "NetHack 5.0.1 · WebGL2 Shader-Core Edition");
+    hdrRow.appendChild(h);
+
+    const langBar = document.createElement("div");
+    langBar.id = "start-lang-switcher";
+    langBar.className = "lang-switcher";
+    langBar.setAttribute("role", "group");
+    langBar.setAttribute("aria-label", "Language");
+    const btnEn = document.createElement("button");
+    btnEn.id = "btn-start-lang-en";
+    btnEn.textContent = "EN";
+    btnEn.classList.toggle("active", getLocale() === "en");
+    btnEn.onclick = () => {
+      setLocale("en");
+      showStartModal(notice);
+    };
+    const btnKo = document.createElement("button");
+    btnKo.id = "btn-start-lang-ko";
+    btnKo.textContent = "한국어";
+    btnKo.classList.toggle("active", getLocale() === "ko");
+    btnKo.onclick = () => {
+      setLocale("ko");
+      showStartModal(notice);
+    };
+    langBar.append(btnEn, btnKo);
+    hdrRow.appendChild(langBar);
+    el.appendChild(hdrRow);
 
     const p = document.createElement("p");
     p.className = "modal-subtitle";
     p.textContent =
       notice ||
-      "Tap or click anywhere to move, attack, or open doors. Right-click or long-press any tile for context action bubbles. Classic keyboard shortcuts also work anytime.";
+      t(
+        "start.subtitle",
+        "Tap or click anywhere to move, attack, or open doors. Right-click or long-press any tile for context action bubbles. Classic keyboard shortcuts also work anytime."
+      );
     el.appendChild(p);
 
     const nameInput = document.createElement("input");
     nameInput.className = "modal-input";
     nameInput.value = activeHeroName;
-    nameInput.placeholder = "Hero name";
+    nameInput.placeholder = t("start.hero_placeholder", "Hero name");
     el.appendChild(nameInput);
 
     const grid = document.createElement("div");
@@ -5930,13 +6075,14 @@ function showStartModal(notice?: string): void {
     for (const r of STARTER_ROLES) {
       const btn = document.createElement("button");
       btn.className = "role-btn";
+      if (isKorean()) btn.title = `English: ${r.role} (${r.race} · ${r.tag})`;
       const roleTid = findTileIdByName(atlas, r.spriteLookup || r.role);
       if (roleTid !== null) {
         btn.appendChild(makeTileSpriteEl(roleTid, atlas));
       }
       const txt = document.createElement("div");
       txt.className = "role-btn-text";
-      txt.innerHTML = `<strong>${r.role}</strong><span>${r.race} · ${r.tag}</span>`;
+      txt.innerHTML = `<strong>${tRoleName(r.role)}</strong><span>${tRaceName(r.race)} · ${tRoleTag(r.tag)}</span>`;
       btn.appendChild(txt);
       btn.onclick = () => {
         const isWizardQA = new URLSearchParams(window.location.search).get("wizard") === "1";
@@ -5989,12 +6135,12 @@ function showStartModal(notice?: string): void {
     };
 
     const importBtn = document.createElement("button");
-    importBtn.textContent = "Import .nhsav";
+    importBtn.textContent = t("start.import", "Import .nhsav");
     importBtn.onclick = () => importInput.click();
 
     const replayBtn = document.createElement("button");
     replayBtn.id = "btn-watch-replay";
-    replayBtn.textContent = "Watch Replay";
+    replayBtn.textContent = t("start.replay", "Watch Replay");
     replayBtn.onclick = () => {
       void replayRecorder.restoreFromIndexedDb().then(() => showReplayModal(() => showStartModal()));
     };
@@ -6004,12 +6150,12 @@ function showStartModal(notice?: string): void {
     if (hofEntries.length > 0) {
       hofBtn = document.createElement("button");
       hofBtn.id = "btn-hall-of-fame";
-      hofBtn.textContent = "Hall of Fame";
+      hofBtn.textContent = t("start.hof", "Hall of Fame");
       hofBtn.onclick = () => showHallOfFameModal(() => showStartModal());
     }
 
     const resumeBtn = document.createElement("button");
-    resumeBtn.textContent = "Resume Browser Save";
+    resumeBtn.textContent = t("start.resume", "Resume Browser Save");
     resumeBtn.onclick = () => {
       activeHeroName = nameInput.value.trim() || "Astrid";
       skipEndgameMessagePause = false;
@@ -6041,6 +6187,51 @@ function setMode(m: RenderMode): void {
   document.getElementById("btn-mode-ascii")?.classList.toggle("active", m === "ascii");
 }
 
+function applyStaticLocaleChrome(): void {
+  const ko = isKorean();
+  document.documentElement.lang = getLocale();
+  document.body.classList.toggle("lang-ko", ko);
+  document.title = t("app.title", "NetHack 5.0.1 · WebGL2 Edition");
+
+  const setText = (sel: string, text: string) => {
+    const el = document.querySelector(sel);
+    if (el) el.textContent = text;
+  };
+  setText("#btn-log-toggle > span:first-child", t("hud.log", "Log"));
+  setText("#msg-panel .drawer-hdr > span", t("hud.chronicle", "Event Chronicle"));
+  setText("#btn-atlas", t("hud.atlas", "Atlas"));
+  setText("#btn-mobile-atlas", t("hud.atlas", "Atlas"));
+  setText("#inv-drawer .drawer-hdr > span", t("hud.inventory", "Inventory"));
+  setText("#actions-deck .drawer-hdr > span", t("hud.actions_title", "Dungeon Actions"));
+  actionsFilterEl.placeholder = t("hud.actions_placeholder", "Type an action and press Enter...");
+  setText("#btn-hero-sheet", t("hud.gear", "Gear"));
+  setText("#hunger-pill .bar-label.food", t("hud.food", "Food"));
+  setText("#btn-quick-eat", t("hud.eat", "Eat"));
+  setText("#btn-actions", t("hud.dock.actions", "Actions"));
+  setText("#btn-explore", t("hud.dock.explore", "Explore"));
+  setText("#btn-inv", t("hud.dock.bag", "Bag"));
+  setText("#btn-save", t("hud.dock.save", "Save"));
+  setText("#btn-settings", t("hud.dock.settings", "Settings"));
+  setText('button[data-coop-mode="observe"]', t("coop.observe", "Observe"));
+  setText('button[data-coop-mode="suggest"]', t("coop.suggest", "Suggest"));
+  setText('button[data-coop-mode="coplay"]', t("coop.coplay", "Co-Play"));
+  setText("#btn-coop-accept", t("coop.accept", "Accept"));
+  setText("#btn-coop-dismiss", t("coop.dismiss", "Dismiss"));
+  if (!session.running) {
+    const startDlvl = formatDisplayLevel("Dlvl:1");
+    dlvlBadgeEl.textContent = startDlvl;
+    if (mobileDlvlBadgeEl) mobileDlvlBadgeEl.textContent = startDlvl;
+    heroTitleEl.textContent = tRoleName("Valkyrie");
+  }
+}
+
+onLocaleChange(() => {
+  applyStaticLocaleChrome();
+  renderHud();
+  renderCoopHud();
+  if (!actionsDeckEl.classList.contains("hidden")) buildActionsDeck();
+});
+
 function showSettingsModal(): void {
   hideContextBubble();
   closeActionsDeck();
@@ -6050,7 +6241,7 @@ function showSettingsModal(): void {
     el.innerHTML = "";
     const h = document.createElement("h3");
     h.className = "modal-title";
-    h.textContent = "Settings";
+    h.textContent = t("settings.title", "Settings");
     el.appendChild(h);
 
     const list = document.createElement("div");
@@ -6090,44 +6281,71 @@ function showSettingsModal(): void {
       list.appendChild(row);
     };
 
-    makeRow("Keyboard Controls", "Modern uses WASD + Space/Tab; Classic uses full NetHack hjkl keybinds.", [
-      { text: "Modern", id: "btn-keys-modern", active: controlMode === "modern", onClick: () => applyControlMode("modern") },
-      { text: "Classic", id: "btn-keys-classic", active: controlMode === "classic", onClick: () => applyControlMode("classic") },
-    ]);
-
-    makeRow("Visual Style", "Switch between Shader-Core CRT, crisp pixel art, or Neo-ASCII.", [
-      { text: "CRT", id: "btn-mode-crt", active: renderer.mode === "crt", onClick: () => setMode("crt") },
-      { text: "Clean", id: "btn-mode-clean", active: renderer.mode === "clean", onClick: () => setMode("clean") },
-      { text: "ASCII", id: "btn-mode-ascii", active: renderer.mode === "ascii", onClick: () => setMode("ascii") },
-    ]);
-
-    makeRow("Sound Effects", "Procedural dungeon sound effects for steps, combat, doors, and items.", [
-      { text: "On", id: "btn-sfx-on", active: !audio.muted, onClick: () => audio.setMuted(false) },
-      { text: "Muted", id: "btn-sfx-muted", active: audio.muted, onClick: () => audio.setMuted(true) },
-    ]);
-
-    const dpadVisible = Boolean(touchDpadEl && !touchDpadEl.classList.contains("hidden"));
-    makeRow("8-Way Touch D-Pad", "On-screen directional pad for one-handed mobile or tablet play.", [
-      {
-        text: "Hidden",
-        id: "btn-dpad-off",
-        active: !dpadVisible,
-        onClick: () => touchDpadEl?.classList.add("hidden"),
-      },
-      {
-        text: "Visible",
-        id: "btn-dpad-on",
-        active: dpadVisible,
-        onClick: () => touchDpadEl?.classList.remove("hidden"),
-      },
-    ]);
+    makeRow(
+      t("settings.language", "Language · 언어"),
+      t("settings.language_desc", "Switch UI, prompts, and combat log between English and Korean (?lang=ko)."),
+      [
+        { text: "English", id: "btn-lang-en", active: getLocale() === "en", onClick: () => setLocale("en") },
+        { text: "한국어", id: "btn-lang-ko", active: getLocale() === "ko", onClick: () => setLocale("ko") },
+      ]
+    );
 
     makeRow(
-      "Replay & Video Export",
-      `${replayRecorder.frames.length.toLocaleString("en-US")} turns in rolling buffer (up to ${replayRecorder.maxFrames.toLocaleString("en-US")}) · Watch or download client-side MP4.`,
+      t("settings.controls", "Keyboard Controls"),
+      t("settings.controls_desc", "Modern uses WASD + Space/Tab; Classic uses full NetHack hjkl keybinds."),
+      [
+        { text: t("settings.modern", "Modern"), id: "btn-keys-modern", active: controlMode === "modern", onClick: () => applyControlMode("modern") },
+        { text: t("settings.classic", "Classic"), id: "btn-keys-classic", active: controlMode === "classic", onClick: () => applyControlMode("classic") },
+      ]
+    );
+
+    makeRow(
+      t("settings.visual", "Visual Style"),
+      t("settings.visual_desc", "Switch between Shader-Core CRT, crisp pixel art, or Neo-ASCII."),
+      [
+        { text: "CRT", id: "btn-mode-crt", active: renderer.mode === "crt", onClick: () => setMode("crt") },
+        { text: "Clean", id: "btn-mode-clean", active: renderer.mode === "clean", onClick: () => setMode("clean") },
+        { text: "ASCII", id: "btn-mode-ascii", active: renderer.mode === "ascii", onClick: () => setMode("ascii") },
+      ]
+    );
+
+    makeRow(
+      t("settings.sound", "Sound Effects"),
+      t("settings.sound_desc", "Procedural dungeon sound effects for steps, combat, doors, and items."),
+      [
+        { text: t("settings.on", "On"), id: "btn-sfx-on", active: !audio.muted, onClick: () => audio.setMuted(false) },
+        { text: t("settings.muted", "Muted"), id: "btn-sfx-muted", active: audio.muted, onClick: () => audio.setMuted(true) },
+      ]
+    );
+
+    const dpadVisible = Boolean(touchDpadEl && !touchDpadEl.classList.contains("hidden"));
+    makeRow(
+      t("settings.dpad", "8-Way Touch D-Pad"),
+      t("settings.dpad_desc", "On-screen directional pad for one-handed mobile or tablet play."),
       [
         {
-          text: "Replay Studio",
+          text: t("settings.hidden", "Hidden"),
+          id: "btn-dpad-off",
+          active: !dpadVisible,
+          onClick: () => touchDpadEl?.classList.add("hidden"),
+        },
+        {
+          text: t("settings.visible", "Visible"),
+          id: "btn-dpad-on",
+          active: dpadVisible,
+          onClick: () => touchDpadEl?.classList.remove("hidden"),
+        },
+      ]
+    );
+
+    makeRow(
+      t("settings.replay", "Replay & Video Export"),
+      isKorean()
+        ? `최근 ${replayRecorder.frames.length.toLocaleString("en-US")}턴 저장됨 (최대 ${replayRecorder.maxFrames.toLocaleString("en-US")}턴) · MP4 시청 및 다운로드`
+        : `${replayRecorder.frames.length.toLocaleString("en-US")} turns in rolling buffer (up to ${replayRecorder.maxFrames.toLocaleString("en-US")}) · Watch or download client-side MP4.`,
+      [
+        {
+          text: t("settings.replay_btn", "Replay Studio"),
           id: "btn-open-replay-studio",
           active: false,
           navigates: true,
@@ -6137,13 +6355,15 @@ function showSettingsModal(): void {
     );
 
     makeRow(
-      "AI Co-op Bridge",
-      `Share this live tab with an MCP agent (task mcp:coop). Status: ${coopClient.lastStatusText}.`,
+      t("settings.coop", "AI Co-op Bridge"),
+      isKorean()
+        ? `이 브라우저 탭을 MCP 에이전트와 공유합니다 (task mcp:coop). 상태: ${coopClient.lastStatusText}.`
+        : `Share this live tab with an MCP agent (task mcp:coop). Status: ${coopClient.lastStatusText}.`,
       [
-        { text: "Off", id: "btn-coop-mode-off", active: coopClient.mode === "off", onClick: () => coopClient.setMode("off") },
-        { text: "Observe", id: "btn-coop-mode-observe", active: coopClient.mode === "observe", onClick: () => coopClient.setMode("observe") },
-        { text: "Suggest", id: "btn-coop-mode-suggest", active: coopClient.mode === "suggest", onClick: () => coopClient.setMode("suggest") },
-        { text: "Co-Play", id: "btn-coop-mode-coplay", active: coopClient.mode === "coplay", onClick: () => coopClient.setMode("coplay") },
+        { text: t("settings.coop_off", "Off"), id: "btn-coop-mode-off", active: coopClient.mode === "off", onClick: () => coopClient.setMode("off") },
+        { text: t("settings.coop_observe", "Observe"), id: "btn-coop-mode-observe", active: coopClient.mode === "observe", onClick: () => coopClient.setMode("observe") },
+        { text: t("settings.coop_suggest", "Suggest"), id: "btn-coop-mode-suggest", active: coopClient.mode === "suggest", onClick: () => coopClient.setMode("suggest") },
+        { text: t("settings.coop_coplay", "Co-Play"), id: "btn-coop-mode-coplay", active: coopClient.mode === "coplay", onClick: () => coopClient.setMode("coplay") },
       ]
     );
     const coopUrlInput = document.createElement("input");
@@ -6166,7 +6386,7 @@ function showSettingsModal(): void {
     };
     const closeBtn = document.createElement("button");
     closeBtn.className = "active";
-    closeBtn.textContent = "Done";
+    closeBtn.textContent = t("settings.done", "Done");
     closeBtn.onclick = closeSettings;
     actions.appendChild(closeBtn);
     el.appendChild(actions);
@@ -7439,20 +7659,32 @@ glCanvas.addEventListener("mousemove", (e) => {
     const isPet = (mon.flags & WEB_MON.TAME) !== 0;
     const isPeaceful = (mon.flags & WEB_MON.PEACEFUL) !== 0;
     const attCls = isPet ? "pill-equipped" : isPeaceful ? "pill-enchant" : "pill-cursed";
-    const attLbl = isPet ? "Pet" : isPeaceful ? "Peaceful" : "Hostile";
+    const attLbl = isKorean()
+      ? isPet
+        ? "동료"
+        : isPeaceful
+        ? "우호"
+        : "적대"
+      : isPet
+      ? "Pet"
+      : isPeaceful
+      ? "Peaceful"
+      : "Hostile";
     const barColor = isPet ? "#4cd964" : isPeaceful ? "#ffbe55" : "#f24b62";
     const pct = Math.max(0, Math.min(100, (mon.hp / Math.max(1, mon.hpmax)) * 100));
-    const displayName = mon.name
+    const enName = mon.name
       .split(" ")
       .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
       .join(" ");
+    const dispMon = formatDisplayMonster(enName);
+    const enSubHtml = dispMon.hoverEn ? `<div class="inspect-en-sub">EN: ${dispMon.hoverEn}</div>` : "";
 
     const statuses: string[] = [];
-    if ((mon.flags & WEB_MON.SLEEPING) !== 0) statuses.push("Sleeping");
-    if ((mon.flags & WEB_MON.CONFUSED) !== 0) statuses.push("Confused");
-    if ((mon.flags & WEB_MON.STUNNED) !== 0) statuses.push("Stunned");
-    if ((mon.flags & WEB_MON.FLEEING) !== 0) statuses.push("Fleeing");
-    if ((mon.flags & WEB_MON.BLIND) !== 0) statuses.push("Blind");
+    if ((mon.flags & WEB_MON.SLEEPING) !== 0) statuses.push(isKorean() ? "수면" : "Sleeping");
+    if ((mon.flags & WEB_MON.CONFUSED) !== 0) statuses.push(isKorean() ? "혼란" : "Confused");
+    if ((mon.flags & WEB_MON.STUNNED) !== 0) statuses.push(isKorean() ? "기절" : "Stunned");
+    if ((mon.flags & WEB_MON.FLEEING) !== 0) statuses.push(isKorean() ? "도주" : "Fleeing");
+    if ((mon.flags & WEB_MON.BLIND) !== 0) statuses.push(isKorean() ? "실명" : "Blind");
 
     const dist = Math.max(Math.abs(mon.x - session.heroX), Math.abs(mon.y - session.heroY));
     const threat = getMonsterThreatProfile(mon.name);
@@ -7465,13 +7697,14 @@ glCanvas.addEventListener("mousemove", (e) => {
 
     tooltipEl.innerHTML =
       `<div class="inspect-card">` +
-      `<div class="inspect-hdr"><span class="inspect-name">${displayName}</span>` +
+      `<div class="inspect-hdr"><span class="inspect-name">${dispMon.text}</span>` +
       `<span class="pill ${attCls}">${attLbl} · Lv ${mon.level}</span></div>` +
-      `<div class="inspect-hp-row"><span>HP ${mon.hp}/${mon.hpmax} · Dist ${dist}</span>` +
+      enSubHtml +
+      `<div class="inspect-hp-row"><span>HP ${mon.hp}/${mon.hpmax} · ${isKorean() ? `거리 ${dist}칸` : `Dist ${dist}`}</span>` +
       `<div class="inspect-hp-track"><div class="inspect-hp-fill" style="width:${pct}%;background:${barColor}"></div></div></div>` +
       (statuses.length ? `<div class="item-badges">${statuses.map((s) => `<span class="pill pill-enchant">${s}</span>`).join("")}</div>` : "") +
       threatHtml +
-      `<div class="inspect-hint">Click to interact · Right-click for actions</div>` +
+      `<div class="inspect-hint">${isKorean() ? "클릭: 행동 · 우클릭: 상세 메뉴" : "Click to interact · Right-click for actions"}</div>` +
       `</div>`;
     tooltipEl.style.left = `${Math.min(window.innerWidth - 260, e.clientX + 14)}px`;
     tooltipEl.style.top = `${Math.min(window.innerHeight - (threat ? 165 : 115), e.clientY + 14)}px`;
@@ -7485,9 +7718,17 @@ glCanvas.addEventListener("mousemove", (e) => {
   const tileMeta = displayFg !== WEB_TILE_NONE ? meta?.tiles[displayFg] : null;
   if (tileMeta) {
     const clean = formatTileDisplayName(tileMeta.name, tileMeta.id);
-    const petTag = (cell.mgFlags & MG_FLAGS.PET) !== 0 ? " · Pet" : "";
-    const statueTag = (cell.mgFlags & MG_FLAGS.STATUE) !== 0 ? " · Statue" : "";
-    tooltipEl.innerHTML = `<div class="inspect-name">${clean}${petTag}${statueTag}</div><div class="inspect-hint">Right-click for actions</div>`;
+    const dispTile = isKorean()
+      ? formatDisplayTerrain(clean).hoverEn
+        ? formatDisplayTerrain(clean)
+        : formatDisplayItem(clean).hoverEn
+        ? formatDisplayItem(clean)
+        : formatDisplayMonster(clean)
+      : { text: clean };
+    const petTag = (cell.mgFlags & MG_FLAGS.PET) !== 0 ? (isKorean() ? " · 동료" : " · Pet") : "";
+    const statueTag = (cell.mgFlags & MG_FLAGS.STATUE) !== 0 ? (isKorean() ? " · 석상" : " · Statue") : "";
+    const enSub = dispTile.hoverEn ? `<div class="inspect-en-sub">EN: ${dispTile.hoverEn}</div>` : "";
+    tooltipEl.innerHTML = `<div class="inspect-name">${dispTile.text}${petTag}${statueTag}</div>${enSub}<div class="inspect-hint">${isKorean() ? "우클릭: 행동 메뉴" : "Right-click for actions"}</div>`;
     tooltipEl.style.left = `${Math.min(window.innerWidth - 200, e.clientX + 14)}px`;
     tooltipEl.style.top = `${Math.min(window.innerHeight - 70, e.clientY + 14)}px`;
     tooltipEl.classList.remove("hidden");
@@ -7611,6 +7852,7 @@ async function boot(): Promise<void> {
     };
   };
   applyControlMode(controlMode);
+  applyStaticLocaleChrome();
   buildActionsDeck();
   await renderer.loadAssets();
   showStartModal();

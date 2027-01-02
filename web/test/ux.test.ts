@@ -2,6 +2,24 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import nodePath from "node:path";
 import { ALTAR_FLAG, BL_FIELD, LADDER_FLAG, MG_FLAGS, TERRAIN_TYP, WEB_MON, WEB_OP, WEB_REQ, WEB_TILE_NONE } from "../src/engine/protocol.ts";
+import {
+  buildLocalizedUrl,
+  formatDisplayItem,
+  formatDisplayMonster,
+  resolveInitialLocale,
+  setLocale,
+  tActionLabel,
+} from "../src/i18n/index.ts";
+import {
+  translateDeathCauseKo,
+  translateEngineMessageKo,
+  translateEnginePromptKo,
+  translateItemNameKo,
+  translateLevelDescKo,
+  translateMonsterNameKo,
+  translateTerrainNameKo,
+  withJosa,
+} from "../src/i18n/koEngine.ts";
 import { buildCoopVisibleSnapshot, canCoopExecute, canCoopSuggest } from "../src/ui/coopClient.ts";
 import { buildDirectorTimeline, classifyReplayBeat } from "../src/replay/director.ts";
 import { computeExportVideoSize } from "../src/replay/exporter.ts";
@@ -3325,7 +3343,7 @@ assert.ok(
 {
   const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
   assert.ok(mainSrc.includes("const dupIdx = worldBubbles.findIndex("), "Identical floating bubbles must refresh in-place instead of stacking");
-  assert.ok(mainSrc.includes('lbl.textContent = "Floating Above"'), "Levitating over floor items must show read-only Floating Above preview");
+  assert.ok(mainSrc.includes('formatDisplayTerrain("Floating Above")'), "Levitating over floor items must show read-only Floating Above preview");
 }
 
 // 159. Floor-bar hidden when engulfed & shows honest 12+ count when floor telemetry hits 12-item cap (Sprint 37 QA)
@@ -4526,7 +4544,7 @@ assert.ok(
   const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
   assert.ok(!audioSrc.includes("ensureAmbience") && !audioSrc.includes("ambOscA"), "Continuous ambient oscillator drone must be removed");
   assert.ok(audioSrc.includes("playStep(") && audioSrc.includes("playHit("), "Procedural SFX must remain intact");
-  assert.ok(mainSrc.includes('makeRow("Sound Effects"'), "Settings modal must label audio row as Sound Effects");
+  assert.ok(mainSrc.includes('t("settings.sound", "Sound Effects")'), "Settings modal must label audio row as Sound Effects");
   assert.ok(!mainSrc.includes('glCanvas.addEventListener(\n  "wheel"'), "Bare scroll-wheel zoom listener must be removed from glCanvas");
 }
 
@@ -4589,7 +4607,7 @@ assert.ok(
   const html = fs.readFileSync(nodePath.resolve("web/index.html"), "utf8");
   const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
   assert.ok(html.includes('id="coop-hud"') && html.includes('id="coop-suggestion"'), "Co-op HUD pill and suggestion card must exist");
-  assert.ok(mainSrc.includes('makeRow(\n      "AI Co-op Bridge"'), "Settings modal must expose AI Co-op Bridge controls");
+  assert.ok(mainSrc.includes('t("settings.coop", "AI Co-op Bridge")'), "Settings modal must expose AI Co-op Bridge controls");
 }
 
 // 206. Sanitized QA playthrough harness scripts committed and free of hardcoded personal paths
@@ -4604,6 +4622,61 @@ assert.ok(
     assert.ok(body.length > 200, `${rel} must be non-empty`);
     assert.ok(!body.includes("/Users/wjkoh/.gemini"), `${rel} must not contain local scratch paths`);
   }
+}
+
+// 207. Korean i18n URL query parameter resolution (?lang=ko|en > localStorage > en) and URL sharing
+{
+  assert.equal(resolveInitialLocale("?lang=ko", "en"), "ko", "Explicit ?lang=ko must override stored preference");
+  assert.equal(resolveInitialLocale("?lang=en", "ko"), "en", "Explicit ?lang=en must override stored preference");
+  assert.equal(resolveInitialLocale("", "ko"), "ko", "Stored Korean preference must apply when no query param is present");
+  assert.equal(resolveInitialLocale("", null), "en", "Default locale must stay English");
+  assert.equal(buildLocalizedUrl("http://localhost:5173/", "ko"), "/?lang=ko");
+  assert.equal(buildLocalizedUrl("http://localhost:5173/?lang=ko", "en"), "/?lang=en");
+  assert.equal(buildLocalizedUrl("http://localhost:5173/", "en"), "/");
+}
+
+// 208. Korean Hangul postpositions (조사) and NetHack 5.0.1 display-layer engine translations
+{
+  assert.equal(withJosa("고블린", "을/를"), "고블린을");
+  assert.equal(withJosa("코카트리스", "을/를"), "코카트리스를");
+  assert.equal(withJosa("드래곤", "이/가"), "드래곤이");
+  assert.equal(withJosa("메두사", "이/가"), "메두사가");
+  assert.equal(withJosa("검", "으로/로"), "검으로");
+  assert.equal(withJosa("물", "으로/로"), "물로");
+
+  assert.equal(translateMonsterNameKo("floating eye"), "떠다니는 눈");
+  assert.equal(translateMonsterNameKo("Wizard of Yendor"), "옌도르의 마법사");
+  assert.equal(translateTerrainNameKo("Lawful Altar"), "질서의 제단");
+  assert.equal(translateLevelDescKo("Dlvl:16"), "지하 16층");
+  assert.equal(translateLevelDescKo("Astral Plane"), "아스트랄 차원");
+
+  const excalKo = translateItemNameKo("blessed rustproof +2 Excalibur (weapon in hand)");
+  assert.ok(excalKo.includes("축복받은") && excalKo.includes("녹방지") && excalKo.includes("+2") && excalKo.includes("엑스칼리버") && excalKo.includes("장착 중"));
+  assert.equal(translateItemNameKo("an uncursed smoky potion"), "일반 연기빛 물약");
+  assert.equal(translateEnginePromptKo("For what do you wish?"), "무엇을 소원하시겠습니까?");
+  assert.equal(translateEnginePromptKo("For 150 zorkmids, buy a clear potion?"), "150 조크미드로 투명한 물약을 구매하시겠습니까?");
+  assert.equal(translateEngineMessageKo("You hit the goblin!"), "고블린을 명중시켰습니다!");
+  assert.equal(translateEngineMessageKo("The cockatrice misses."), "코카트리스의 공격이 빗나갔습니다.");
+  assert.equal(translateDeathCauseKo("killed by a floating eye, while paralyzed."), "마비된 상태에서 떠다니는 눈에게 사망");
+}
+
+// 209. Full Korean mode exposes English hover tooltips, bilingual Actions search, and Start/Settings language switchers
+{
+  setLocale("ko", { syncUrl: false });
+  try {
+    const itemDisp = formatDisplayItem("a blessed +2 long sword");
+    assert.ok(itemDisp.text.includes("롱소드"), "Item must render in Korean");
+    assert.equal(itemDisp.hoverEn, "a blessed +2 long sword", "Korean item must preserve canonical English hover text");
+    const monDisp = formatDisplayMonster("Cockatrice");
+    assert.equal(monDisp.text, "코카트리스");
+    assert.equal(monDisp.hoverEn, "Cockatrice");
+    assert.equal(tActionLabel("Write Elbereth (Dust)"), "엘베레스 새기기 (먼지)");
+  } finally {
+    setLocale("en", { syncUrl: false });
+  }
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  assert.ok(mainSrc.includes('langBar.id = "start-lang-switcher"'), "Start Modal must include header language switcher");
+  assert.ok(mainSrc.includes('id: "btn-lang-ko"') && mainSrc.includes('id: "btn-lang-en"'), "Settings modal must include Language switcher");
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

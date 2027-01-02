@@ -1,0 +1,1538 @@
+/**
+ * Display-boundary Korean (한국어) translator for unmodified NetHack 5.0.1 C strings.
+ *
+ * All game parsers, regexes, guardrails, and WASM inputs stay on canonical English.
+ * This module translates rendered items, monsters, terrain, prompts, combat/status
+ * messages, level labels, and death causes into natural Korean with proper Hangul
+ * postpositions (조사), while callers attach the canonical English string on hover.
+ */
+
+export function hasHangulBatchim(word: string): boolean {
+  const cleaned = word.replace(/[\s"'`.,!?;:)\]}]+$/g, "");
+  if (!cleaned) return false;
+  const ch = cleaned.charCodeAt(cleaned.length - 1);
+  // Hangul syllable block (가..힣)
+  if (ch >= 0xac00 && ch <= 0xd7a3) {
+    return (ch - 0xac00) % 28 !== 0;
+  }
+  // ASCII digits: 0(영), 1(일), 3(삼), 6(육), 7(칠), 8(팔) have batchim
+  const last = cleaned[cleaned.length - 1];
+  if (/[013678]/.test(last)) return true;
+  if (/[2459]/.test(last)) return false;
+  // Common English consonant endings pronounced with a Korean coda
+  return /[lmnrkpbt]$/i.test(cleaned);
+}
+
+/**
+ * Append the grammatically correct Korean postposition (조사) to `word`.
+ * Supports: "을/를", "이/가", "은/는", "와/과", "으로/로".
+ */
+export function withJosa(
+  word: string,
+  pair: "을/를" | "이/가" | "은/는" | "와/과" | "으로/로"
+): string {
+  const cleaned = word.replace(/[\s"'`.,!?;:)\]}]+$/g, "");
+  const has = hasHangulBatchim(cleaned);
+  if (pair === "으로/로") {
+    const ch = cleaned ? cleaned.charCodeAt(cleaned.length - 1) : 0;
+    const isRieul = ch >= 0xac00 && ch <= 0xd7a3 && (ch - 0xac00) % 28 === 8;
+    return `${word}${has && !isRieul ? "으로" : "로"}`;
+  }
+  const [withB, withoutB] = pair.split("/");
+  return `${word}${has ? withB : withoutB}`;
+}
+
+export const MONSTER_KO: Record<string, string> = {
+  // Starter pets & early dungeon
+  "little dog": "강아지",
+  "dog": "개",
+  "large dog": "큰 개",
+  "kitten": "아기 고양이",
+  "housecat": "집고양이",
+  "large cat": "큰 고양이",
+  "pony": "조랑말",
+  "horse": "말",
+  "warhorse": "전투마",
+  "newt": "영원",
+  "gecko": "도마뱀붙이",
+  "iguana": "이구아나",
+  "chameleon": "카멜레온",
+  "lizard": "도마뱀",
+  "grid bug": "그리드 버그",
+  "lichen": "이끼 괴물",
+  "brown mold": "갈색 곰팡이",
+  "yellow mold": "노란 곰팡이",
+  "green mold": "녹색 곰팡이",
+  "red mold": "붉은 곰팡이",
+  "acid blob": "산성 점액",
+  "quivering blob": "떨리는 점액",
+  "gelatinous cube": "젤라틴 큐브",
+  "jackal": "자칼",
+  "fox": "여우",
+  "coyote": "코요테",
+  "werejackal": "웨어자칼",
+  "wolf": "늑대",
+  "winter wolf cub": "겨울 늑대 새끼",
+  "winter wolf": "겨울 늑대",
+  "warg": "와르그",
+  "hell hound pup": "지옥 사냥개 새끼",
+  "hell hound": "지옥 사냥개",
+  "sewer rat": "하수구 쥐",
+  "giant rat": "거대 쥐",
+  "rabid rat": "광견병 쥐",
+  "rock mole": "바위 두더지",
+  "woodchuck": "마못",
+  "kobold": "코볼트",
+  "large kobold": "큰 코볼트",
+  "kobold lord": "코볼트 군주",
+  "kobold shaman": "코볼트 주술사",
+  "goblin": "고블린",
+  "hobgoblin": "홉고블린",
+  "orc": "오크",
+  "hill orc": "언덕 오크",
+  "mordor orc": "모르도르 오크",
+  "uruk-hai": "우루크하이",
+  "orc shaman": "오크 주술사",
+  "orc-captain": "오크 대장",
+  "gnome": "노움",
+  "gnome lord": "노움 군주",
+  "gnomish wizard": "노움 마법사",
+  "gnome king": "노움 왕",
+  "dwarf": "드워프",
+  "dwarf lord": "드워프 군주",
+  "dwarf king": "드워프 왕",
+  "elf": "엘프",
+  "woodland-elf": "숲 엘프",
+  "green-elf": "녹색 엘프",
+  "grey-elf": "회색 엘프",
+  "elf-lord": "엘프 군주",
+  "elvenking": "엘프 왕",
+  "hobbit": "호빗",
+  "bugbear": "버그베어",
+  "bat": "박쥐",
+  "giant bat": "거대 박쥐",
+  "raven": "까마귀",
+  "vampire bat": "흡혈 박쥐",
+  "giant ant": "거대 개미",
+  "soldier ant": "병정 개미",
+  "fire ant": "불개미",
+  "killer bee": "살인 벌",
+  "queen bee": "여왕벌",
+  "cave spider": "동굴 거미",
+  "centipede": "지네",
+  "giant spider": "거대 거미",
+  "scorpion": "전갈",
+  "garter snake": "가터 뱀",
+  "snake": "뱀",
+  "water moccasin": "물독사",
+  "pit viper": "살모사",
+  "python": "비단뱀",
+  "cobra": "코브라",
+  "floating eye": "떠다니는 눈",
+  "freezing sphere": "빙결 구체",
+  "flaming sphere": "화염 구체",
+  "shocking sphere": "전격 구체",
+  "gas spore": "가스 포자",
+  "rothe": "로테",
+  "mumak": "무마크",
+  "leocrotta": "레오크로타",
+  "wumpus": "웜퍼스",
+  "titanothere": "티타노테레",
+  "baluchitherium": "발루키테리움",
+  "mastodon": "마스토돈",
+  "imp": "임프",
+  "homunculus": "호문쿨루스",
+  "quasit": "콰짓",
+  "tengu": "텐구",
+  "blue jelly": "푸른 젤리",
+  "spotted jelly": "점박이 젤리",
+  "ochre jelly": "황토 젤리",
+  "leprechaun": "레프러콘",
+  "wood nymph": "숲 님프",
+  "water nymph": "물 님프",
+  "mountain nymph": "산 님프",
+  "small mimic": "소형 미믹",
+  "large mimic": "대형 미믹",
+  "giant mimic": "거대 미믹",
+  "rust monster": "녹 괴물",
+  "disenchanter": "마력 흡수자",
+  "cockatrice": "코카트리스",
+  "chickatrice": "치카트리스",
+  "pyrolisk": "파이롤리스크",
+  "medusa": "메두사",
+  "ogre": "오거",
+  "ogre lord": "오거 군주",
+  "ogre king": "오거 왕",
+  "troll": "트롤",
+  "ice troll": "얼음 트롤",
+  "rock troll": "바위 트롤",
+  "water troll": "물 트롤",
+  "olog-hai": "올로그하이",
+  "hill giant": "언덕 거인",
+  "stone giant": "바위 거인",
+  "frost giant": "서리 거인",
+  "fire giant": "화염 거인",
+  "storm giant": "폭풍 거인",
+  "ettin": "에틴",
+  "titan": "타이탄",
+  "minotaur": "미노타우로스",
+  "jabberwock": "재버워크",
+  "zruty": "즈루티",
+  "umbar hulk": "엄버 헐크",
+  "umber hulk": "엄버 헐크",
+  "xorn": "존",
+  "gargoyle": "가고일",
+  "winged gargoyle": "날개 달린 가고일",
+  "mind flayer": "마인드 플레이어",
+  "master mind flayer": "마스터 마인드 플레이어",
+  "lich": "리치",
+  "demilich": "데미리치",
+  "master lich": "마스터 리치",
+  "arch-lich": "아크 리치",
+  "vampire": "뱀파이어",
+  "vampire lord": "뱀파이어 군주",
+  "wraith": "레이스",
+  "barrow wight": "바로우 와이트",
+  "ghost": "유령",
+  "shade": "망령",
+  "zombie": "좀비",
+  "kobold zombie": "코볼트 좀비",
+  "gnome zombie": "노움 좀비",
+  "orc zombie": "오크 좀비",
+  "dwarf zombie": "드워프 좀비",
+  "elf zombie": "엘프 좀비",
+  "human zombie": "인간 좀비",
+  "ettin zombie": "에틴 좀비",
+  "giant zombie": "거인 좀비",
+  "ghoul": "구울",
+  "skeleton": "해골",
+  "mummy": "미라",
+  "kobold mummy": "코볼트 미라",
+  "gnome mummy": "노움 미라",
+  "orc mummy": "오크 미라",
+  "dwarf mummy": "드워프 미라",
+  "elf mummy": "엘프 미라",
+  "human mummy": "인간 미라",
+  "giant mummy": "거인 미라",
+  "green slime": "그린 슬라임",
+  "gray ooze": "회색 수액",
+  "brown pudding": "갈색 푸딩",
+  "black pudding": "검은 푸딩",
+  "purple worm": "보라 지렁이",
+  "baby purple worm": "어린 보라 지렁이",
+  "long worm": "긴 지렁이",
+  "white unicorn": "하얀 유니콘",
+  "gray unicorn": "회색 유니콘",
+  "black unicorn": "검은 유니콘",
+  "plains centaur": "평원 켄타우로스",
+  "forest centaur": "숲 켄타우로스",
+  "mountain centaur": "산악 켄타우로스",
+  "air elemental": "바람의 정령",
+  "fire elemental": "불의 정령",
+  "earth elemental": "대지의 정령",
+  "water elemental": "물의 정령",
+  "stalker": "스토커",
+  "xan": "잔",
+  "owlbear": "아울베어",
+  "yeti": "예티",
+  "sasquatch": "사스콰치",
+  "ape": "유인원",
+  "carnivorous ape": "육식 유인원",
+  "monkey": "원숭이",
+  "shopkeeper": "상점 주인",
+  "guard": "경비병",
+  "watchman": "순찰병",
+  "watch captain": "순찰 대장",
+  "soldier": "병사",
+  "sergeant": "하사관",
+  "lieutenant": "중위",
+  "captain": "대장",
+  "priest": "사제",
+  "priestess": "여사제",
+  "high priest": "대사제",
+  "cleric": "성직자",
+  "high cleric": "대성직자",
+  "aligned priest": "신전 사제",
+  "angel": "천사",
+  "archon": "아르콘",
+  "ki-rin": "기린",
+  "oracle": "신탁관",
+  "nurse": "간호사",
+  "valkyrie": "발키리",
+  "wizard": "마법사",
+  "barbarian": "야만전사",
+  "samurai": "사무라이",
+  "rogue": "도적",
+  "knight": "기사",
+  "monk": "수도승",
+  "healer": "치유사",
+  "ranger": "레인저",
+  "archeologist": "고고학자",
+  "caveman": "원시인",
+  "tourist": "관광객",
+  // Dragons
+  "gray dragon": "회색 드래곤",
+  "silver dragon": "은룡",
+  "red dragon": "붉은 드래곤",
+  "white dragon": "하얀 드래곤",
+  "orange dragon": "주황 드래곤",
+  "black dragon": "검은 드래곤",
+  "blue dragon": "푸른 드래곤",
+  "green dragon": "녹색 드래곤",
+  "yellow dragon": "노란 드래곤",
+  // Bosses, Demons & Riders
+  "horned devil": "뿔 달린 악마",
+  "barbed devil": "가시 악마",
+  "bone devil": "뼈 악마",
+  "ice devil": "얼음 악마",
+  "pit fiend": "핏 핀드",
+  "balrog": "발록",
+  "marilith": "마릴리스",
+  "vrock": "브록",
+  "hezrou": "헤즈로우",
+  "nalfeshnee": "날페슈니",
+  "erinyes": "에리니에스",
+  "succubus": "서큐버스",
+  "incubus": "인큐버스",
+  "water demon": "물 악마",
+  "djinni": "지니",
+  "lord surtur": "수르트 군주",
+  "vlad the impaler": "블라드",
+  "wizard of yendor": "옌도르의 마법사",
+  "death": "죽음의 기사",
+  "famine": "기근의 기사",
+  "pestilence": "역병의 기사",
+  "croesus": "크로이소스",
+  "orcus": "오르쿠스",
+  "asmodeus": "아스모데우스",
+  "baalzebub": "바알제붑",
+  "juiblex": "주이블렉스",
+  "demogorgon": "데모고르곤",
+  "yeenoghu": "예노구",
+  "dispater": "디스파테르",
+  "geryon": "게리온",
+  "minions of huhetotl": "후헤토틀의 수하",
+};
+
+export const ITEM_BASE_KO: Record<string, string> = {
+  // Artifacts & iconic gear
+  "excalibur": "엑스칼리버",
+  "mjollnir": "묠니르",
+  "grayswandir": "그레이스완디르",
+  "frost brand": "프로스트 브랜드",
+  "fire brand": "파이어 브랜드",
+  "stormbringer": "스톰브링거",
+  "magicbane": "매직베인",
+  "vorpal blade": "보팔 블레이드",
+  "sunblade": "선블레이드",
+  "sunsword": "선소드",
+  "cleaver": "클리버",
+  "snickersnee": "스니커스니",
+  "demonbane": "데몬베인",
+  "dragonbane": "드래곤베인",
+  "werebane": "웨어베인",
+  "orcrist": "오크리스트",
+  "sting": "스팅",
+  "amulet of yendor": "옌도르의 아뮬렛",
+  "cheap plastic imitation of the amulet of yendor": "옌도르의 아뮬렛 모조품",
+  "bell of opening": "개방의 종",
+  "candelabrum of invocation": "소환의 촛대",
+  "book of the dead": "사자의 서",
+  "orb of fate": "운명의 보주",
+  "eye of the aethiopica": "아이티오피카의 눈",
+  "heart of ahriman": "아리만의 심장",
+  "master key of thievery": "도둑질의 만능 열쇠",
+  "magic mirror of merlin": "멀린의 마법 거울",
+  "mitre of holiness": "성스러움의 주교관",
+  "staff of aesculapius": "아스클레피오스의 지팡이",
+  "sceptre of might": "권능의 홀",
+  "eyes of the overworld": "오버월드의 눈",
+  // Weapons
+  "long sword": "롱소드",
+  "short sword": "숏소드",
+  "broad sword": "브로드소드",
+  "broadsword": "브로드소드",
+  "two-handed sword": "양손검",
+  "scimitar": "시미터",
+  "silver saber": "은 세이버",
+  "katana": "카타나",
+  "tsurugi": "츠루기",
+  "runesword": "룬소드",
+  "elven broadsword": "엘프 브로드소드",
+  "elven short sword": "엘프 숏소드",
+  "dwarvish short sword": "드워프 숏소드",
+  "orcish short sword": "오크 숏소드",
+  "dagger": "단검",
+  "elven dagger": "엘프 단검",
+  "orcish dagger": "오크 단검",
+  "silver dagger": "은 단검",
+  "athame": "아타메",
+  "scalpel": "메스",
+  "knife": "나이프",
+  "stiletto": "스틸레토",
+  "worm tooth": "지렁이 이빨",
+  "crysknife": "크리스나이프",
+  "axe": "도끼",
+  "battle-axe": "전투 도끼",
+  "dwarvish mattock": "드워프 곡괭이",
+  "pick-axe": "곡괭이",
+  "spear": "창",
+  "dwarvish spear": "드워프 창",
+  "elven spear": "엘프 창",
+  "orcish spear": "오크 창",
+  "silver spear": "은 창",
+  "javelin": "투창",
+  "trident": "삼지창",
+  "lance": "랜스",
+  "mace": "메이스",
+  "morning star": "모닝스타",
+  "war hammer": "워해머",
+  "club": "곤봉",
+  "aklys": "아클리스",
+  "flail": "플레일",
+  "quarterstaff": "육척봉",
+  "bullwhip": "채찍",
+  "bow": "활",
+  "elven bow": "엘프 활",
+  "orcish bow": "오크 활",
+  "yumi": "유미 활",
+  "sling": "새총",
+  "crossbow": "석궁",
+  "arrow": "화살",
+  "elven arrow": "엘프 화살",
+  "orcish arrow": "오크 화살",
+  "silver arrow": "은 화살",
+  "ya": "야 화살",
+  "crossbow bolt": "석궁 볼트",
+  "dart": "다트",
+  "shuriken": "수리검",
+  "boomerang": "부메랑",
+  "rock": "돌멩이",
+  "flint stone": "부싯돌",
+  // Armor
+  "silver dragon scale mail": "은룡 비늘 갑옷",
+  "gray dragon scale mail": "회색 용 비늘 갑옷",
+  "red dragon scale mail": "붉은 용 비늘 갑옷",
+  "white dragon scale mail": "하얀 용 비늘 갑옷",
+  "black dragon scale mail": "검은 용 비늘 갑옷",
+  "blue dragon scale mail": "푸른 용 비늘 갑옷",
+  "green dragon scale mail": "녹색 용 비늘 갑옷",
+  "orange dragon scale mail": "주황 용 비늘 갑옷",
+  "yellow dragon scale mail": "노란 용 비늘 갑옷",
+  "silver dragon scales": "은룡 비늘",
+  "gray dragon scales": "회색 용 비늘",
+  "red dragon scales": "붉은 용 비늘",
+  "plate mail": "판금 갑옷",
+  "crystal plate mail": "수정 판금 갑옷",
+  "bronze plate mail": "청동 판금 갑옷",
+  "splint mail": "부목 갑옷",
+  "banded mail": "띠 갑옷",
+  "dwarvish mithril-coat": "드워프 미스릴 갑옷",
+  "elven mithril-coat": "엘프 미스릴 갑옷",
+  "chain mail": "사슬 갑옷",
+  "orcish chain mail": "오크 사슬 갑옷",
+  "scale mail": "비늘 갑옷",
+  "studded leather armor": "징 박힌 가죽 갑옷",
+  "ring mail": "링 메일",
+  "orcish ring mail": "오크 링 메일",
+  "leather armor": "가죽 갑옷",
+  "leather jacket": "가죽 재킷",
+  "hawaiian shirt": "하와이안 셔츠",
+  "t-shirt": "티셔츠",
+  "robe": "로브",
+  "cloak of magic resistance": "마법 저항의 망토",
+  "cloak of protection": "보호의 망토",
+  "cloak of invisibility": "투명의 망토",
+  "cloak of displacement": "환영의 망토",
+  "oilskin cloak": "방수 망토",
+  "elven cloak": "엘프 망토",
+  "dwarvish cloak": "드워프 망토",
+  "orcish cloak": "오크 망토",
+  "mummy wrapping": "미라 붕대",
+  "alchemy smock": "연금술 가운",
+  "faded pall": "빛바랜 망토",
+  "opera cloak": "오페라 망토",
+  "ornamental cope": "장식 망토",
+  "piece of cloth": "천 조각 망토",
+  "leather cloak": "가죽 망토",
+  "small shield": "소형 방패",
+  "large shield": "대형 방패",
+  "shield of reflection": "반사의 방패",
+  "elven shield": "엘프 방패",
+  "orcish shield": "오크 방패",
+  "uruk-hai shield": "우루크하이 방패",
+  "dwarvish roundshield": "드워프 원형 방패",
+  "elven leather helm": "엘프 가죽 투구",
+  "orcish helm": "오크 투구",
+  "dwarvish iron helm": "드워프 철 투구",
+  "fedora": "페도라",
+  "cornuthaum": "마법사 모자",
+  "dunce cap": "바보 모자",
+  "denting pot": "찌그러진 냄비",
+  "helmet": "투구",
+  "helm of brilliance": "총명의 투구",
+  "helm of opposite alignment": "성향 반전의 투구",
+  "helm of telepathy": "텔레파시의 투구",
+  "leather gloves": "가죽 장갑",
+  "gauntlets of fumbling": "실수의 건틀릿",
+  "gauntlets of power": "힘의 건틀릿",
+  "gauntlets of dexterity": "민첩의 건틀릿",
+  "low boots": "단화",
+  "iron shoes": "철 신발",
+  "high boots": "장화",
+  "speed boots": "가속의 장화",
+  "water walking boots": "수상 보행 장화",
+  "jumping boots": "도약의 장화",
+  "elven boots": "엘프 장화",
+  "kicking boots": "발차기 장화",
+  "fumble boots": "실수의 장화",
+  "levitation boots": "부유의 장화",
+  // Amulets & Rings
+  "amulet of guarding": "수호의 아뮬렛",
+  "amulet of life saving": "생명 구원의 아뮬렛",
+  "amulet of reflection": "반사의 아뮬렛",
+  "amulet of esp": "텔레파시의 아뮬렛",
+  "amulet of magical breathing": "마법 호흡의 아뮬렛",
+  "amulet of unchanging": "불변의 아뮬렛",
+  "amulet of restful sleep": "숙면의 아뮬렛",
+  "amulet of strangulation": "교살의 아뮬렛",
+  "amulet versus poison": "해독의 아뮬렛",
+  "ring of conflict": "분쟁의 반지",
+  "ring of levitation": "부유의 반지",
+  "ring of free action": "자유 행동의 반지",
+  "ring of slow digestion": "소화 지연의 반지",
+  "ring of regeneration": "재생의 반지",
+  "ring of protection": "보호의 반지",
+  "ring of increase accuracy": "명중의 반지",
+  "ring of increase damage": "피해 증가의 반지",
+  "ring of teleportation": "순간이동의 반지",
+  "ring of teleport control": "순간이동 제어의 반지",
+  "ring of polymorph": "변신의 반지",
+  "ring of polymorph control": "변신 제어의 반지",
+  "ring of invisibility": "투명의 반지",
+  "ring of see invisible": "투명 감지의 반지",
+  "ring of poison resistance": "독 저항의 반지",
+  "ring of fire resistance": "화염 저항의 반지",
+  "ring of cold resistance": "냉기 저항의 반지",
+  "ring of shock resistance": "전격 저항의 반지",
+  "ring of searching": "탐색의 반지",
+  "ring of stealth": "은신의 반지",
+  "ring of sustain ability": "능력 유지의 반지",
+  "ring of gain strength": "힘 상승의 반지",
+  "ring of gain constitution": "체력 상승의 반지",
+  "ring of adornment": "장식의 반지",
+  "ring of warning": "경고의 반지",
+  // Potions
+  "holy water": "성수",
+  "unholy water": "저주받은 물",
+  "water": "물",
+  "potion of water": "물병",
+  "potion of healing": "치유의 물약",
+  "potion of extra healing": "상급 치유의 물약",
+  "potion of full healing": "완전 치유의 물약",
+  "potion of gain level": "레벨 상승의 물약",
+  "potion of gain ability": "능력치 상승의 물약",
+  "potion of gain energy": "마력 상승의 물약",
+  "potion of restore ability": "능력 회복의 물약",
+  "potion of speed": "가속의 물약",
+  "potion of invisibility": "투명의 물약",
+  "potion of see invisible": "투명 감지의 물약",
+  "potion of object detection": "아이템 탐지의 물약",
+  "potion of monster detection": "몬스터 탐지의 물약",
+  "potion of enlightenment": "깨달음의 물약",
+  "potion of polymorph": "변신의 물약",
+  "potion of acid": "산성 물약",
+  "potion of oil": "기름병",
+  "potion of fruit juice": "과일 주스",
+  "potion of booze": "술",
+  "potion of confusion": "혼란의 물약",
+  "potion of blindness": "실명의 물약",
+  "potion of hallucination": "환각의 물약",
+  "potion of paralysis": "마비의 물약",
+  "potion of sleeping": "수면의 물약",
+  "potion of sickness": "질병의 물약",
+  "potion of levitation": "부유의 물약",
+  // Scrolls
+  "scroll of identify": "감정의 두루마리",
+  "scroll of enchant weapon": "무기 강화의 두루마리",
+  "scroll of enchant armor": "갑옷 강화의 두루마리",
+  "scroll of remove curse": "저주 해제의 두루마리",
+  "scroll of teleportation": "순간이동의 두루마리",
+  "scroll of charging": "충전의 두루마리",
+  "scroll of genocide": "멸종의 두루마리",
+  "scroll of magic mapping": "마법 지도의 두루마리",
+  "scroll of gold detection": "금화 탐지의 두루마리",
+  "scroll of food detection": "식량 탐지의 두루마리",
+  "scroll of scare monster": "몬스터 공포의 두루마리",
+  "scroll of taming": "길들이기의 두루마리",
+  "scroll of confuse monster": "몬스터 혼란의 두루마리",
+  "scroll of earth": "대지의 두루마리",
+  "scroll of fire": "화염의 두루마리",
+  "scroll of light": "빛의 두루마리",
+  "scroll of create monster": "몬스터 소환의 두루마리",
+  "scroll of destroy armor": "갑옷 파괴의 두루마리",
+  "scroll of amnesia": "망각의 두루마리",
+  "scroll of punishment": "징벌의 두루마리",
+  "scroll of stinking cloud": "독구름의 두루마리",
+  "blank paper": "빈 두루마리",
+  "scroll of blank paper": "빈 두루마리",
+  "mail": "편지",
+  // Wands
+  "wand of wishing": "소원의 마법봉",
+  "wand of death": "죽음의 마법봉",
+  "wand of digging": "굴착의 마법봉",
+  "wand of striking": "타격의 마법봉",
+  "wand of magic missile": "마법 화살의 마법봉",
+  "wand of fire": "화염의 마법봉",
+  "wand of cold": "냉기의 마법봉",
+  "wand of lightning": "번개의 마법봉",
+  "wand of sleep": "수면의 마법봉",
+  "wand of teleportation": "순간이동의 마법봉",
+  "wand of cancellation": "무효화의 마법봉",
+  "wand of polymorph": "변신의 마법봉",
+  "wand of probing": "탐사의 마법봉",
+  "wand of secret door detection": "비밀문 탐지의 마법봉",
+  "wand of light": "빛의 마법봉",
+  "wand of opening": "개방의 마법봉",
+  "wand of locking": "잠금의 마법봉",
+  "wand of slow monster": "감속의 마법봉",
+  "wand of speed monster": "가속의 마법봉",
+  "wand of undead turning": "언데드 퇴치의 마법봉",
+  "wand of enlightenment": "깨달음의 마법봉",
+  "wand of create monster": "몬스터 소환의 마법봉",
+  "wand of make invisible": "투명화의 마법봉",
+  "wand of nothing": "무효 마법봉",
+  // Tools, Containers, Gems & Food
+  "bag of holding": "차원의 가방",
+  "oilskin sack": "방수 자루",
+  "bag of tricks": "속임수 가방",
+  "sack": "자루",
+  "chest": "상자",
+  "large box": "큰 상자",
+  "ice box": "아이스박스",
+  "oil lamp": "기름 램프",
+  "magic lamp": "마법 램프",
+  "brass lantern": "황동 랜턴",
+  "tallow candle": "수지 양초",
+  "wax candle": "밀랍 양초",
+  "skeleton key": "만능 열쇠",
+  "lock pick": "자물쇠 따개",
+  "credit card": "신용카드",
+  "unicorn horn": "유니콘의 뿔",
+  "stethoscope": "청진기",
+  "tinning kit": "통조림 도구",
+  "tin opener": "통조림 따개",
+  "blindfold": "눈가리개",
+  "towel": "수건",
+  "lenses": "안경",
+  "magic marker": "마법 마커",
+  "can of grease": "윤활유 통",
+  "leash": "목줄",
+  "saddle": "안장",
+  "tin whistle": "양철 호루라기",
+  "magic whistle": "마법 호루라기",
+  "wooden flute": "나무 플루트",
+  "magic flute": "마법 플루트",
+  "tooled horn": "조각된 뿔피리",
+  "frost horn": "서리의 뿔피리",
+  "fire horn": "화염의 뿔피리",
+  "horn of plenty": "풍요의 뿔피리",
+  "wooden harp": "나무 하프",
+  "magic harp": "마법 하프",
+  "bugle": "나팔",
+  "leather drum": "가죽 북",
+  "drum of earthquake": "지진의 북",
+  "crystal ball": "수정구",
+  "expensive camera": "고급 카메라",
+  "mirror": "거울",
+  "looking glass": "손거울",
+  "grappling hook": "갈고리 밧줄",
+  "beartrap": "곰 덫",
+  "land mine": "지뢰",
+  "touchstone": "시금석",
+  "luckstone": "행운석",
+  "loadstone": "무거운 돌",
+  "flint": "부싯돌",
+  "gray stone": "회색 돌",
+  "diamond": "다이아몬드",
+  "ruby": "루비",
+  "emerald": "에메랄드",
+  "sapphire": "사파이어",
+  "amethyst": "자수정",
+  "gold piece": "금화",
+  "food ration": "식량",
+  "tripe ration": "내장 육포",
+  "lembas wafer": "렘바스 웨이퍼",
+  "k-ration": "K-식량",
+  "c-ration": "C-식량",
+  "cram ration": "크램 식량",
+  "gunyoki": "군용 식량",
+  "apple": "사과",
+  "orange": "오렌지",
+  "pear": "배",
+  "melon": "멜론",
+  "banana": "바나나",
+  "carrot": "당근",
+  "clove of garlic": "마늘 한 쪽",
+  "sprig of wolfsbane": "늑대독 풀",
+  "slime mold": "점균류",
+  "fortune cookie": "포춘 쿠키",
+  "candy bar": "초코바",
+  "pancake": "팬케이크",
+  "cream pie": "크림 파이",
+  "royal jelly": "로열 젤리",
+  "lump of royal jelly": "로열 젤리 덩어리",
+  "tin": "통조림",
+  "egg": "알",
+  "glob of gray ooze": "회색 수액 덩어리",
+  "boulder": "바위",
+  "statue": "석상",
+  "heavy iron ball": "무거운 쇠구슬",
+  "iron chain": "쇠사슬",
+};
+
+const APPEARANCE_ADJ_KO: Record<string, string> = {
+  "clear": "투명한",
+  "smoky": "연기빛",
+  "milky": "우윳빛",
+  "swirly": "소용돌이치는",
+  "bubbly": "거품 이는",
+  "cloudy": "흐린",
+  "effervescent": "발포성",
+  "fizzy": "탄산",
+  "murky": "탁한",
+  "ruby": "루비빛",
+  "pink": "분홍빛",
+  "orange": "주황빛",
+  "yellow": "노란빛",
+  "emerald": "에메랄드빛",
+  "dark green": "짙은 녹색",
+  "cyan": "청록빛",
+  "sky blue": "하늘빛",
+  "brilliant blue": "선명한 푸른",
+  "magenta": "자홍빛",
+  "purple-red": "적자색",
+  "puce": "적갈색",
+  "black": "검은",
+  "golden": "황금빛",
+  "brown": "갈색",
+  "dark": "어두운",
+  "white": "하얀",
+  "red": "붉은",
+  "blue": "푸른",
+  "green": "녹색",
+  "gray": "회색",
+  "grey": "회색",
+  "silver": "은색",
+  "copper": "구리",
+  "brass": "황동",
+  "tin": "주석",
+  "iron": "철제",
+  "steel": "강철",
+  "glass": "유리",
+  "crystal": "수정",
+  "wooden": "나무",
+  "oak": "참나무",
+  "ebony": "흑단",
+  "maple": "단풍나무",
+  "pine": "소나무",
+  "balsa": "발사나무",
+  "marble": "대리석",
+  "platinum": "백금",
+  "iridium": "이리듐",
+  "zinc": "아연",
+  "aluminum": "알루미늄",
+  "uranium": "우라늄",
+  "hexagonal": "육각",
+  "short": "짧은",
+  "runed": "룬이 새겨진",
+  "long": "긴",
+  "curved": "굽은",
+  "forked": "갈라진",
+  "spiked": "가시 달린",
+  "jeweled": "보석 박힌",
+  "circular": "원형",
+  "spherical": "구형",
+  "oval": "타원형",
+  "triangular": "삼각형",
+  "pyramidal": "피라미드형",
+  "square": "사각형",
+  "concave": "오목한",
+  "octagonal": "팔각형",
+  "shiny": "빛나는",
+  "ivory": "상아",
+  "jade": "비취",
+  "opal": "오팔",
+  "coral": "산호",
+  "granite": "화강암",
+  "clay": "점토",
+  "bronze": "청동",
+  "agate": "마노",
+  "topaz": "토파즈",
+  "moonstone": "월장석",
+  "tiger eye": "호안석",
+  "black onyx": "흑요석",
+  "wire": "철사",
+  "engagement": "약혼",
+  "unlabeled": "무제",
+};
+
+const GENERIC_NOUN_KO: Record<string, string> = {
+  "potion": "물약",
+  "potions": "물약",
+  "scroll": "두루마리",
+  "scrolls": "두루마리",
+  "wand": "마법봉",
+  "wands": "마법봉",
+  "ring": "반지",
+  "rings": "반지",
+  "amulet": "아뮬렛",
+  "amulets": "아뮬렛",
+  "spellbook": "마법서",
+  "spellbooks": "마법서",
+  "gem": "보석",
+  "gems": "보석",
+  "stone": "돌",
+  "stones": "돌",
+  "boots": "장화",
+  "gloves": "장갑",
+  "cloak": "망토",
+  "helm": "투구",
+  "shield": "방패",
+  "lamp": "램프",
+  "lantern": "랜턴",
+  "key": "열쇠",
+  "flute": "플루트",
+  "horn": "뿔피리",
+  "harp": "하프",
+  "drum": "북",
+  "whistle": "호루라기",
+};
+
+export const TERRAIN_KO: Record<string, string> = {
+  "stairs down": "내려가는 계단",
+  "stairs up": "올라가는 계단",
+  "ladder down": "내려가는 사다리",
+  "ladder up": "올라가는 사다리",
+  "fountain": "분수",
+  "altar": "제단",
+  "lawful altar": "질서의 제단",
+  "neutral altar": "중립의 제단",
+  "chaotic altar": "혼돈의 제단",
+  "unaligned altar": "무소속 제단",
+  "lawful high altar": "질서의 대제단",
+  "neutral high altar": "중립의 대제단",
+  "chaotic high altar": "혼돈의 대제단",
+  "high altar": "대제단",
+  "opulent throne": "화려한 왕좌",
+  "throne": "왕좌",
+  "sink": "세면대",
+  "headstone": "묘비",
+  "grave": "무덤",
+  "closed door": "닫힌 문",
+  "open door": "열린 문",
+  "locked door": "잠긴 문",
+  "stuck door": "뻑뻑한 문",
+  "stuck boulder": "막힌 바위",
+  "boulder": "바위",
+  "molten lava": "용암",
+  "lava": "용암",
+  "deep water": "깊은 물",
+  "water": "물",
+  "moat": "해자",
+  "pool": "웅덩이",
+  "ice": "얼음",
+  "magic portal": "마법 포털",
+  "vibraing square": "진동하는 바닥",
+  "vibrating square": "진동하는 바닥",
+  "drawbridge": "도개교",
+  "iron bars": "철창",
+  "tree": "나무",
+  "cloud": "구름",
+  "air": "허공",
+  "dungeon floor": "던전 바닥",
+  "floor of a room": "방 바닥",
+  "corridor": "복도",
+  "doorway": "문틀",
+  "stone wall": "석벽",
+  "wall": "벽",
+  "dark part of a room": "어두운 바닥",
+  "trap": "함정",
+  "bear trap": "곰 덫",
+  "pit": "구덩이",
+  "spiked pit": "가시 구덩이",
+  "trap door": "함정 문",
+  "hole": "구멍",
+  "arrow trap": "화살 함정",
+  "dart trap": "다트 함정",
+  "falling rock trap": "낙석 함정",
+  "rolling boulder trap": "바위 함정",
+  "squeaky board": "삐걱이는 바닥",
+  "sleeping gas trap": "수면 가스 함정",
+  "rust trap": "녹 함정",
+  "fire trap": "화염 함정",
+  "land mine": "지뢰",
+  "teleportation trap": "순간이동 함정",
+  "level teleporter": "층 이동 함정",
+  "anti-magic field": "반마법 지대",
+  "polymorph trap": "변신 함정",
+  "web": "거미줄",
+  "statue trap": "석상 함정",
+  "magic trap": "마법 함정",
+  "floor explored": "층 탐색 완료",
+  "dead end": "막다른 길",
+  "trapped": "함정에 걸림",
+  "floating above": "부유 중",
+  "low hp": "체력 위험",
+  "shop": "상점",
+  "dark room": "어두운 방",
+  "lit lamp": "점화된 램프",
+  "cursed item": "저주받은 아이템",
+};
+
+function singularizeSimple(s: string): string {
+  if (s.endsWith("ies") && s.length > 4) return s.slice(0, -3) + "y";
+  if (s.endsWith("ves") && s.length > 4) return s.slice(0, -3) + "f";
+  if (s.endsWith("ches") || s.endsWith("shes") || s.endsWith("xes") || s.endsWith("zes")) {
+    return s.slice(0, -2);
+  }
+  if (s.endsWith("s") && !s.endsWith("ss") && !s.endsWith("us") && !s.endsWith("is")) {
+    return s.slice(0, -1);
+  }
+  return s;
+}
+
+export function translateMonsterNameKo(raw: string): string {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return trimmed;
+  let core = trimmed.replace(/^(?:the|a|an|your|peaceful|tame|hostile)\s+/i, "").trim();
+  const lower = core.toLowerCase();
+  if (MONSTER_KO[lower]) return MONSTER_KO[lower];
+  const sing = singularizeSimple(lower);
+  if (MONSTER_KO[sing]) return MONSTER_KO[sing];
+  // Handle "baby X" -> "어린 X"
+  const babyM = lower.match(/^baby\s+(.+)$/);
+  if (babyM && MONSTER_KO[babyM[1]]) return `어린 ${MONSTER_KO[babyM[1]]}`;
+  // Handle "X corpse" -> "X 시체"
+  const corpseM = lower.match(/^(.+?)\s+corpse$/);
+  if (corpseM) {
+    const mon = MONSTER_KO[corpseM[1]] || MONSTER_KO[singularizeSimple(corpseM[1])] || corpseM[1];
+    return `${mon} 시체`;
+  }
+  return core;
+}
+
+export function translateTerrainNameKo(raw: string): string {
+  const trimmed = (raw || "").trim();
+  if (!trimmed) return trimmed;
+  const lower = trimmed.toLowerCase();
+  if (TERRAIN_KO[lower]) return TERRAIN_KO[lower];
+  // Strip trailing annotations like "Fountain (dry)" or "Closed Door"
+  const m = trimmed.match(/^(.+?)\s*\((.+)\)$/);
+  if (m) {
+    const base = TERRAIN_KO[m[1].trim().toLowerCase()];
+    if (base) return `${base} (${m[2].trim()})`;
+  }
+  return trimmed;
+}
+
+function translateStatusParenKo(inner: string): string {
+  const parts = inner.split(/,\s*/).map((p) => {
+    const low = p.trim().toLowerCase();
+    if (low === "weapon in hand" || low === "weapon in right hand") return "장착 중";
+    if (low === "weapon in left hand") return "왼손 장착";
+    if (low === "alternate weapon; not wielded") return "보조 무기";
+    if (low === "being worn") return "착용 중";
+    if (low === "in quiver") return "화살통";
+    if (low === "on left hand") return "왼손 착용";
+    if (low === "on right hand") return "오른손 착용";
+    if (low === "lit") return "점화됨";
+    if (low === "empty") return "비어 있음";
+    if (low === "tethered") return "묶임";
+    if (low === "unpaid") return "미결제";
+    const priceM = low.match(/^unpaid,\s*(\d+)\s*zorkmids?$/);
+    if (priceM) return `미결제, ${priceM[1]} 조크미드`;
+    const costM = low.match(/^(\d+)\s*zorkmids?$/);
+    if (costM) return `${costM[1]} 조크미드`;
+    const chgM = low.match(/^(\d+):(\d+)$/);
+    if (chgM) return `충전 ${chgM[2]}`;
+    return p.trim();
+  });
+  return parts.join(", ");
+}
+
+/**
+ * Translate a NetHack item description into natural Korean while keeping
+ * counts, enchantments (+2), charge counts, and custom `named` labels clear.
+ */
+export function translateItemNameKo(raw: string): string {
+  let s = (raw || "").trim();
+  if (!s) return s;
+
+  // Strip optional leading slot prefix "a - "
+  let slotPrefix = "";
+  const slotM = s.match(/^([a-zA-Z])\s+-\s+(.*)$/);
+  if (slotM) {
+    slotPrefix = `${slotM[1]} - `;
+    s = slotM[2].trim();
+  }
+
+  // Extract trailing status parentheses e.g. "(weapon in hand)" or "(0:4)"
+  const suffixes: string[] = [];
+  while (true) {
+    const pm = s.match(/\s*\(([^()]+)\)\s*$/);
+    if (!pm) break;
+    suffixes.unshift(translateStatusParenKo(pm[1]));
+    s = s.slice(0, pm.index).trim();
+  }
+
+  // Extract `named Foo` or `called Foo`
+  let calledSuffix = "";
+  const calledM = s.match(/\s+(named|called)\s+(.+)$/i);
+  if (calledM) {
+    const tag = calledM[1].toLowerCase() === "named" ? "명명" : "별칭";
+    calledSuffix = ` [${tag}: ${calledM[2].trim()}]`;
+    s = s.slice(0, calledM.index).trim();
+  }
+
+  // Extract leading count / article (supports both "5 arrows" and formatted "5× Elven Arrows")
+  let countStr = "";
+  const numM = s.match(/^(\d+)(?:×|\s*x)?\s+(.+)$/i);
+  if (numM) {
+    countStr = `${numM[1]}개 `;
+    s = numM[2].trim();
+  } else {
+    s = s.replace(/^(?:a|an|the)\s+/i, "").trim();
+  }
+
+  // Extract leading modifiers (BUC, rustproof, greased, erosion degrees, enchantment, "pair of")
+  const mods: string[] = [];
+  let changed = true;
+  while (changed) {
+    changed = false;
+    const modChecks: Array<[RegExp, string]> = [
+      [/^blessed\s+/i, "축복받은"],
+      [/^uncursed\s+/i, "일반"],
+      [/^cursed\s+/i, "저주받은"],
+      [/^rustproof\s+/i, "녹방지"],
+      [/^fireproof\s+/i, "방화"],
+      [/^fixed\s+/i, "보호된"],
+      [/^greased\s+/i, "기름칠된"],
+      [/^poisoned\s+/i, "독이 발린"],
+      [/^diluted\s+/i, "희석된"],
+      [/^partly used\s+/i, "일부 사용한"],
+      [/^partly eaten\s+/i, "먹다 남은"],
+      [/^partially eaten\s+/i, "먹다 남은"],
+      [/^empty\s+/i, "빈"],
+      [/^unlocked\s+/i, "열린"],
+      [/^locked\s+/i, "잠긴"],
+      [/^lit\s+/i, "불붙은"],
+      [/^thoroughly rusty\s+/i, "완전히 녹슨"],
+      [/^very rusty\s+/i, "심하게 녹슨"],
+      [/^rusty\s+/i, "녹슨"],
+      [/^thoroughly burnt\s+/i, "완전히 그을린"],
+      [/^very burnt\s+/i, "심하게 그을린"],
+      [/^burnt\s+/i, "그을린"],
+      [/^thoroughly corroded\s+/i, "완전히 부식된"],
+      [/^very corroded\s+/i, "심하게 부식된"],
+      [/^corroded\s+/i, "부식된"],
+      [/^thoroughly rotted\s+/i, "완전히 낡은"],
+      [/^very rotted\s+/i, "심하게 낡은"],
+      [/^rotted\s+/i, "낡은"],
+      [/^rotten\s+/i, "썩은"],
+      [/^tattered\s+/i, "해진"],
+    ];
+    for (const [re, ko] of modChecks) {
+      if (re.test(s)) {
+        mods.push(ko);
+        s = s.replace(re, "").trim();
+        changed = true;
+        break;
+      }
+    }
+    const enchM = s.match(/^([+-]\d+)\s+/);
+    if (enchM) {
+      mods.push(enchM[1]);
+      s = s.slice(enchM[0].length).trim();
+      changed = true;
+    }
+    if (/^pair of\s+/i.test(s)) {
+      s = s.replace(/^pair of\s+/i, "").trim();
+      changed = true;
+    }
+  }
+
+  // Normalize UI-formatted "Scroll · Scare Monster" / "Potion · Full Healing" / "Wand · Wishing" back to "X of Y" for lookup
+  const dotFmtM = s.match(/^(Scroll|Potion|Wand|Ring|Amulet|Spellbook)\s*·\s*(.+)$/i);
+  if (dotFmtM) {
+    s = `${dotFmtM[1]} of ${dotFmtM[2]}`;
+  }
+
+  // Translate core noun
+  let coreKo = s;
+  const low = s.toLowerCase();
+  const sing = singularizeSimple(low);
+
+  if (ITEM_BASE_KO[low]) {
+    coreKo = ITEM_BASE_KO[low];
+  } else if (ITEM_BASE_KO[sing]) {
+    coreKo = ITEM_BASE_KO[sing];
+  } else if (/^(.+?)\s+corpses?$/i.test(low)) {
+    const m = low.match(/^(.+?)\s+corpses?$/i)!;
+    coreKo = `${translateMonsterNameKo(m[1])} 시체`;
+  } else if (/^statues?\s+of\s+(?:a|an|the)\s+(.+)$/i.test(low)) {
+    const m = low.match(/^statues?\s+of\s+(?:a|an|the)\s+(.+)$/i)!;
+    coreKo = `${translateMonsterNameKo(m[1])} 석상`;
+  } else if (/^scrolls?\s+labeled\s+(.+)$/i.test(s)) {
+    const m = s.match(/^scrolls?\s+labeled\s+(.+)$/i)!;
+    coreKo = `${m[1]} 두루마리`;
+  } else if (/^potions?\s+of\s+(.+)$/i.test(low)) {
+    const m = low.match(/^potions?\s+of\s+(.+)$/i)!;
+    coreKo = ITEM_BASE_KO[`potion of ${m[1]}`] || `${m[1]} 물약`;
+  } else if (/^scrolls?\s+of\s+(.+)$/i.test(low)) {
+    const m = low.match(/^scrolls?\s+of\s+(.+)$/i)!;
+    coreKo = ITEM_BASE_KO[`scroll of ${m[1]}`] || `${m[1]} 두루마리`;
+  } else if (/^wands?\s+of\s+(.+)$/i.test(low)) {
+    const m = low.match(/^wands?\s+of\s+(.+)$/i)!;
+    coreKo = ITEM_BASE_KO[`wand of ${m[1]}`] || `${m[1]} 마법봉`;
+  } else if (/^rings?\s+of\s+(.+)$/i.test(low)) {
+    const m = low.match(/^rings?\s+of\s+(.+)$/i)!;
+    coreKo = ITEM_BASE_KO[`ring of ${m[1]}`] || `${m[1]} 반지`;
+  } else if (/^amulets?\s+of\s+(.+)$/i.test(low)) {
+    const m = low.match(/^amulets?\s+of\s+(.+)$/i)!;
+    coreKo = ITEM_BASE_KO[`amulet of ${m[1]}`] || `${m[1]} 아뮬렛`;
+  } else if (/^spellbooks?\s+of\s+(.+)$/i.test(low)) {
+    const m = low.match(/^spellbooks?\s+of\s+(.+)$/i)!;
+    coreKo = `${m[1]} 마법서`;
+  } else if (/^tins?\s+of\s+(.+?)\s+meat$/i.test(low)) {
+    const m = low.match(/^tins?\s+of\s+(.+?)\s+meat$/i)!;
+    coreKo = `${translateMonsterNameKo(m[1])} 통조림`;
+  } else {
+    // Unidentified appearance like "smoky potion", "sky blue potion", "hexagonal wand", "copper ring"
+    const appM = low.match(/^(.+?)\s+(potions?|scrolls?|wands?|rings?|amulets?|spellbooks?|gems?|stones?|boots|gloves|cloak|helm|shield|lamp|lantern|key|flute|horn|harp|drum|whistle)$/);
+    if (appM) {
+      const adj = APPEARANCE_ADJ_KO[appM[1]];
+      const noun = GENERIC_NOUN_KO[appM[2]];
+      if (adj && noun) {
+        coreKo = `${adj} ${noun}`;
+      }
+    }
+  }
+
+  const head = [...mods, coreKo].filter(Boolean).join(" ");
+  const body = countStr ? `${head} ${countStr.trim()}` : head;
+  const tail = suffixes.length > 0 ? ` · ${suffixes.join(" · ")}` : "";
+  return `${slotPrefix}${body}${calledSuffix}${tail}`;
+}
+
+export function translateLevelDescKo(raw: string): string {
+  const s = (raw || "").trim();
+  if (!s) return s;
+  const dlvlM = s.match(/^Dlvl:(\d+)$/i);
+  if (dlvlM) return `지하 ${dlvlM[1]}층`;
+  const map: Record<string, string> = {
+    "minetown": "광산 마을",
+    "mine's end": "광산 최하층",
+    "oracle": "신탁의 방",
+    "sokoban": "소코반",
+    "medusa": "메두사의 섬",
+    "castle": "성채",
+    "valley of the dead": "망자의 계곡",
+    "orcus-town": "오르쿠스 마을",
+    "vlad's tower": "블라드의 탑",
+    "wizard's tower": "마법사의 탑",
+    "moloch's sanctum": "몰로크의 성소",
+    "plane of earth": "대지의 차원",
+    "plane of air": "바람의 차원",
+    "plane of fire": "불의 차원",
+    "plane of water": "물의 차원",
+    "astral plane": "아스트랄 차원",
+    "endgame": "아스트랄 차원",
+    "home 1": "퀘스트 본부 1층",
+    "home 2": "퀘스트 본부 2층",
+    "home 3": "퀘스트 본부 3층",
+  };
+  const low = s.toLowerCase();
+  if (map[low]) return map[low];
+  if (/^fort ludios$/i.test(s)) return "루디오스 요새";
+  return s;
+}
+
+export function translateEnginePromptKo(raw: string): string {
+  const s = (raw || "").trim();
+  if (!s) return s;
+  const clean = s.replace(/\s*\[[^\]]+\]\s*(?:\([^)]+\))?\s*$/, "").trim();
+
+  const exact: Record<string, string> = {
+    "what do you want to eat?": "무엇을 드시겠습니까?",
+    "what do you want to drink?": "무엇을 마시겠습니까?",
+    "what do you want to read?": "무엇을 읽으시겠습니까?",
+    "what do you want to zap?": "어떤 마법봉을 사용하시겠습니까?",
+    "what do you want to wield?": "무엇을 무기로 장착하시겠습니까?",
+    "what do you want to wear?": "무엇을 착용하시겠습니까?",
+    "what do you want to take off?": "무엇을 벗으시겠습니까?",
+    "what do you want to put on?": "어떤 장신구를 착용하시겠습니까?",
+    "what do you want to remove?": "어떤 장신구를 해제하시겠습니까?",
+    "what do you want to drop?": "무엇을 버리시겠습니까?",
+    "what do you want to pick up?": "무엇을 주우시겠습니까?",
+    "what do you want to use or apply?": "무엇을 사용하시겠습니까?",
+    "what do you want to throw?": "무엇을 던지시겠습니까?",
+    "what do you want to ready?": "무엇을 화살통에 준비하시겠습니까?",
+    "what do you want to dip?": "무엇을 담그시겠습니까?",
+    "what do you want to rub?": "무엇을 문지르시겠습니까?",
+    "what do you want to invoke?": "어떤 유물을 발동하시겠습니까?",
+    "what do you want to sacrifice?": "무엇을 제물로 바치시겠습니까?",
+    "what do you want to write with?": "무엇으로 바닥에 새기시겠습니까?",
+    "what do you want to write in the dust here?": "바닥 먼지에 무엇을 적으시겠습니까?",
+    "what do you want to engrave here?": "바닥에 무엇을 새기시겠습니까?",
+    "do you want to add to the current engraving?": "기존 글씨에 덧붙이시겠습니까?",
+    "in what direction?": "어느 방향으로 향할까요?",
+    "for what do you wish?": "무엇을 소원하시겠습니까?",
+    "drink from the fountain?": "분수의 물을 마시시겠습니까?",
+    "really save?": "정말 저장하고 종료할까요?",
+    "really quit?": "정말 모험을 포기할까요?",
+    "do you want a tutorial?": "튜토리얼을 진행하시겠습니까?",
+    "do you want your possessions identified?": "소지품 전체를 감정해 보시겠습니까?",
+    "do you want to see your attributes?": "능력치와 특성을 확인하시겠습니까?",
+    "do you want to see what creatures you vanquished?": "처치한 몬스터 기록을 확인하시겠습니까?",
+    "do you want to see your conducts?": "수행 기록을 확인하시겠습니까?",
+    "do you want to see the dungeon overview?": "던전 탐험 개요를 확인하시겠습니까?",
+    "check it for traps?": "함정이 있는지 확인하시겠습니까?",
+    "force its lock?": "자물쇠를 강제로 부수시겠습니까?",
+    "unlock it?": "자물쇠를 여시겠습니까?",
+    "lock it?": "자물쇠를 잠그시겠습니까?",
+    "open it?": "여시겠습니까?",
+    "close it?": "닫으시겠습니까?",
+    "what do you want to take out?": "무엇을 꺼내시겠습니까?",
+    "what do you want to put in?": "무엇을 넣으시겠습니까?",
+    "take something out?": "물건을 꺼내시겠습니까?",
+    "put something in?": "물건을 넣으시겠습니까?",
+    "what do you want to cast?": "어떤 주문을 시전하시겠습니까?",
+    "what do you want to name?": "무엇에 이름을 붙이시겠습니까?",
+    "what do you want to call?": "어떤 아이템에 별칭을 붙이시겠습니까?",
+    "what do you want to look for?": "무엇을 탐색하시겠습니까?",
+    "are you sure you want to pray?": "정말 기도하시겠습니까?",
+    "you feel hungry. continue?": "배가 고픕니다. 계속하시겠습니까?",
+  };
+
+  const low = clean.toLowerCase();
+  if (exact[low]) return exact[low];
+
+  let m: RegExpMatchArray | null;
+  if ((m = clean.match(/^Really attack (?:the |a |an )?(.+)\?$/i))) {
+    return `정말로 ${withJosa(translateMonsterNameKo(m[1]), "을/를")} 공격하시겠습니까?`;
+  }
+  if ((m = clean.match(/^For (\d+) zorkmids?, buy (.+)\?$/i))) {
+    return `${m[1]} 조크미드로 ${withJosa(translateItemNameKo(m[2]), "을/를")} 구매하시겠습니까?`;
+  }
+  if ((m = clean.match(/^Sell (.+) for (\d+) zorkmids?\?$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} ${m[2]} 조크미드에 판매하시겠습니까?`;
+  }
+  if ((m = clean.match(/^Pay (\d+) zorkmids?\?$/i))) {
+    return `${m[1]} 조크미드를 결제하시겠습니까?`;
+  }
+  if ((m = clean.match(/^Call (?:a|an|the) (.+):?$/i))) {
+    return `${translateItemNameKo(m[1])} 별칭 입력`;
+  }
+  if ((m = clean.match(/^What do you want to call (?:this|these|a|an|the) (.+)\?$/i))) {
+    return `${translateItemNameKo(m[1])}에 어떤 별칭을 붙이시겠습니까?`;
+  }
+  if ((m = clean.match(/^Name (?:a|an|the) (.+):?$/i))) {
+    return `${translateItemNameKo(m[1])} 이름 입력`;
+  }
+  if ((m = clean.match(/^There is (.+) here; eat it\?$/i))) {
+    return `바닥의 ${withJosa(translateItemNameKo(m[1]), "을/를")} 드시겠습니까?`;
+  }
+  if ((m = clean.match(/^Dip (.+) into (.+)\?$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} ${translateItemNameKo(m[2])}에 담그시겠습니까?`;
+  }
+  if ((m = clean.match(/^Take out what type of objects\?$/i))) {
+    return "어떤 종류의 물건을 꺼내시겠습니까?";
+  }
+  if ((m = clean.match(/^Put in what type of objects\?$/i))) {
+    return "어떤 종류의 물건을 넣으시겠습니까?";
+  }
+  if ((m = clean.match(/^Which (.+) do you want to (.+)\?$/i))) {
+    return `어떤 ${translateItemNameKo(m[1])} 항목을 선택하시겠습니까?`;
+  }
+
+  return clean;
+}
+
+/**
+ * Translate high-frequency NetHack 5.0.1 turn-by-turn engine messages into
+ * natural Korean while preserving exact fallback for rare Oracle/lore lines.
+ */
+export function translateEngineMessageKo(raw: string): string {
+  const s = (raw || "").trim();
+  if (!s) return s;
+
+  const exact: Record<string, string> = {
+    "restoring save file...": "저장 파일을 불러오는 중...",
+    "some text has been burned into the floor here.": "바닥에 글씨가 불로 새겨져 있습니다.",
+    "you write in the dust with your fingertip.": "손가락으로 바닥 먼지에 글씨를 새겼습니다.",
+    "you open the door.": "문을 열었습니다.",
+    "you close the door.": "문을 닫았습니다.",
+    "the door opens.": "문이 열렸습니다.",
+    "the door closes.": "문이 닫혔습니다.",
+    "the door resists!": "문이 뻑뻑해서 열리지 않습니다!",
+    "this door is locked.": "이 문은 잠겨 있습니다.",
+    "the door is locked.": "문이 잠겨 있습니다.",
+    "you succeed in unlocking the door.": "문의 잠금을 해제했습니다.",
+    "you succeed in locking the door.": "문을 잠갔습니다.",
+    "the door crashes open!": "문이 부서지며 열렸습니다!",
+    "whammm!": "쾅!",
+    "you descend the stairs.": "계단을 내려갔습니다.",
+    "you ascend the stairs.": "계단을 올라갔습니다.",
+    "you climb down the ladder.": "사다리를 내려갔습니다.",
+    "you climb up the ladder.": "사다리를 올라갔습니다.",
+    "you can't go down here.": "여기서는 내려갈 수 없습니다.",
+    "you can't go up here.": "여기서는 올라갈 수 없습니다.",
+    "you are beginning to feel hungry.": "배가 고파지기 시작합니다.",
+    "you are beginning to feel weak.": "허기로 기운이 빠지기 시작합니다.",
+    "you faint from lack of food.": "극심한 허기로 쓰러졌습니다.",
+    "you feel much better.": "기분이 훨씬 나아졌습니다.",
+    "you feel better.": "기분이 한결 나아졌습니다.",
+    "you feel a bit better.": "기분이 조금 나아졌습니다.",
+    "you feel somewhat better.": "기분이 어느 정도 회복되었습니다.",
+    "you feel great!": "컨디션이 최고조에 달했습니다!",
+    "you feel healthy.": "건강이 회복되었습니다.",
+    "you feel quick!": "몸놀림이 빨라졌습니다!",
+    "you feel faster.": "움직임이 빨라졌습니다.",
+    "you feel slower.": "움직임이 느려졌습니다.",
+    "you feel strong!": "힘이 솟구칩니다!",
+    "you feel weak.": "기력이 약해졌습니다.",
+    "you feel confused.": "정신이 혼란스럽습니다.",
+    "you feel less confused now.": "혼란이 가라앉았습니다.",
+    "you can see again.": "시야가 다시 돌아왔습니다.",
+    "you are blind!": "눈이 멀었습니다!",
+    "everything suddenly goes dark.": "갑자기 사방이 캄캄해졌습니다.",
+    "you start to float in the air!": "몸이 공중으로 떠오르기 시작합니다!",
+    "you float gently to the ground.": "바닥으로 부드럽게 내려앉았습니다.",
+    "you hear someone counting money.": "어디선가 동전 세는 소리가 들립니다.",
+    "you hear the splashing of a naiad.": "물보라 치는 소리가 들립니다.",
+    "you hear a bubbling sound.": "물 끓는 소리가 들립니다.",
+    "you hear a distant snarl.": "멀리서 으르렁거리는 소리가 들립니다.",
+    "you hear a faint clicking sound.": "어디선가 딸깍거리는 소리가 들립니다.",
+    "you feel a strange vibration beneath your feet.": "발밑에서 기이한 진동이 느껴집니다.",
+    "nothing happens.": "아무 일도 일어나지 않았습니다.",
+    "there is nothing here to pick up.": "주울 만한 물건이 없습니다.",
+    "you don't have anything to eat.": "먹을 것이 없습니다.",
+    "you don't have anything to drink.": "마실 것이 없습니다.",
+    "you don't have anything to read.": "읽을 것이 없습니다.",
+    "you don't have anything to zap.": "사용할 마법봉이 없습니다.",
+    "it is a wall.": "단단한 벽입니다.",
+    "ouch!": "아야!",
+    "your armor is too heavy.": "갑옷이 너무 무겁습니다.",
+    "the cool draught refreshes you.": "시원한 물 한 모금이 갈증을 달래줍니다.",
+    "you finish eating.": "식사를 마쳤습니다.",
+    "you stop eating.": "식사를 멈췄습니다.",
+    "that food really hit the spot!": "든든하게 배를 채웠습니다!",
+    "thank you!": "감사합니다!",
+    "never mind.": "취소했습니다.",
+    "unknown command.": "알 수 없는 명령입니다.",
+    "searched nearby walls (5×) — nothing hidden found.": "주변 벽을 5회 탐색했지만 숨겨진 통로는 없었습니다.",
+    "you cannot engrave while levitating.": "부유 중에는 바닥에 새길 수 없습니다.",
+    "low hp — heal before auto-exploring.": "체력이 낮습니다. 회복 후 자동 탐험을 시작하세요.",
+    "hungry — eat before auto-exploring.": "배가 고픕니다. 식사 후 자동 탐험을 시작하세요.",
+    "hostile monster nearby — auto-explore paused.": "근처에 적대 몬스터가 있어 자동 탐험을 멈췄습니다.",
+    "hostile monster nearby — travel paused.": "근처에 적대 몬스터가 있어 이동을 멈췄습니다.",
+    "cannot reach that tile from here.": "현재 위치에서 해당 타일로 이동할 수 없습니다.",
+    "you are already standing there.": "이미 그 위치에 서 있습니다.",
+  };
+
+  const low = s.toLowerCase();
+  if (exact[low]) return exact[low];
+
+  let m: RegExpMatchArray | null;
+
+  // Welcome / restore banner
+  if ((m = s.match(/^(?:Velkommen|Welcome|Aloha|Greetings|Hello)\s+([^,!]+),?\s+welcome back to NetHack!?$/i))) {
+    return `${m[1]}님, 다시 돌아오신 것을 환영합니다!`;
+  }
+  if ((m = s.match(/^(?:Velkommen|Welcome|Aloha|Greetings|Hello)\s+([^,!]+),\s+the\s+[^,]+,\s+welcome back to NetHack!?$/i))) {
+    return `${m[1]}님, 다시 돌아오신 것을 환영합니다!`;
+  }
+  if ((m = s.match(/^(?:Velkommen|Welcome|Aloha|Greetings|Hello)\s+([^,!]+),?\s+welcome to NetHack!\s+You are a (.+)\.$/i))) {
+    return `${m[1]}님, NetHack의 세계에 오신 것을 환영합니다!`;
+  }
+
+  // Combat: player hits / misses / kills
+  if ((m = s.match(/^You kill (?:the |a |an )?(.+?)!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "을/를")} 처치했습니다!`;
+  }
+  if ((m = s.match(/^You destroy (?:the |a |an )?(.+?)!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "을/를")} 파괴했습니다!`;
+  }
+  if ((m = s.match(/^You hit (?:the |a |an )?(.+?)([!.])$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "을/를")} 명중시켰습니다${m[2]}`;
+  }
+  if ((m = s.match(/^You barely miss (?:the |a |an )?(.+?)\.$/i))) {
+    return `${translateMonsterNameKo(m[1])} 공격이 아슬아슬하게 빗나갔습니다.`;
+  }
+  if ((m = s.match(/^You miss (?:the |a |an )?(.+?)\.$/i))) {
+    return `${translateMonsterNameKo(m[1])} 공격이 빗나갔습니다.`;
+  }
+  if ((m = s.match(/^You strike (?:the |a |an )?(.+?)!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "을/를")} 강타했습니다!`;
+  }
+
+  // Combat: monster hits / bites / scratches / misses
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+hits(?:\s+you)?([!.])$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 당신을 가격했습니다${m[2]}`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+bites(?:\s+you)?([!.])$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 당신을 물었습니다${m[2]}`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+claws(?:\s+you)?([!.])$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 당신을 할퀴었습니다${m[2]}`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+stings(?:\s+you)?([!.])$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 당신을 찔렀습니다${m[2]}`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+kicks(?:\s+you)?([!.])$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 당신을 걷어찼습니다${m[2]}`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+misses(?:\s+you)?\.$/i))) {
+    return `${translateMonsterNameKo(m[1])}의 공격이 빗나갔습니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+just misses(?:\s+you)?\.$/i))) {
+    return `${translateMonsterNameKo(m[1])}의 공격이 아슬아슬하게 빗나갔습니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+is killed!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 쓰러졌습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+flees in terror!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 공포에 질려 도망칩니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+turns to flee!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 도망치려 합니다!`;
+  }
+
+  // Experience & level up
+  if ((m = s.match(/^Welcome to experience level (\d+)\.$/i))) {
+    return `경험치 레벨 ${m[1]}에 도달했습니다!`;
+  }
+
+  // Floor items & engraving
+  if ((m = s.match(/^You see here (.+)\.$/i))) {
+    return `바닥에 ${withJosa(translateItemNameKo(m[1]), "이/가")} 있습니다.`;
+  }
+  if ((m = s.match(/^You read:\s*"([^"]+)"\.?$/i))) {
+    return `바닥 글씨: "${m[1]}"`;
+  }
+  if ((m = s.match(/^Something is engraved here on the floor\.$/i))) {
+    return "바닥에 무언가 새겨져 있습니다.";
+  }
+  if ((m = s.match(/^Things that are here:$/i))) {
+    return "현재 바닥에 있는 물건:";
+  }
+
+  // Inventory pickup / drop / wield / wear
+  if ((m = s.match(/^([a-zA-Z])\s+-\s+(.+)\.$/))) {
+    return `${m[1]} - ${translateItemNameKo(m[2])}`;
+  }
+  if ((m = s.match(/^You drop (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 버렸습니다.`;
+  }
+  if ((m = s.match(/^You are now wearing (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 착용했습니다.`;
+  }
+  if ((m = s.match(/^You finish taking off (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 벗었습니다.`;
+  }
+  if ((m = s.match(/^You start eating (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 먹기 시작합니다.`;
+  }
+  if ((m = s.match(/^You finish eating (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 다 먹었습니다.`;
+  }
+
+  // Shops & gold
+  if ((m = s.match(/^"Hello ([^,]+), welcome to ([^!]+)!"$/i))) {
+    return `"어서 오세요 ${m[1]}님, ${m[2]}에 오신 것을 환영합니다!"`;
+  }
+  if ((m = s.match(/^You find (\d+) gold pieces?\.$/i))) {
+    return `금화 ${m[1]}개를 발견했습니다.`;
+  }
+  if ((m = s.match(/^You owe (\d+) zorkmids?\.$/i))) {
+    return `현재 미결제 금액은 ${m[1]} 조크미드입니다.`;
+  }
+
+  // Discovery / secret doors / traps
+  if ((m = s.match(/^You find a hidden door!$/i))) {
+    return "숨겨진 비밀 문을 발견했습니다!";
+  }
+  if ((m = s.match(/^You find a (.+ trap|pit|spiked pit|hole|bear trap|land mine|web)!?$/i))) {
+    return `${withJosa(translateTerrainNameKo(m[1]), "을/를")} 발견했습니다!`;
+  }
+
+  // Altars & prayers
+  if ((m = s.match(/^There is an? (lawful|neutral|chaotic) altar to ([^ ]+) here\.$/i))) {
+    const alignKo = m[1].toLowerCase() === "lawful" ? "질서의" : m[1].toLowerCase() === "neutral" ? "중립의" : "혼돈의";
+    return `이곳에 ${m[2]}의 ${alignKo} 제단이 있습니다.`;
+  }
+  if ((m = s.match(/^You offer (.+) to ([^.]+)\.$/i))) {
+    return `${m[2]}에게 ${withJosa(translateItemNameKo(m[1]), "을/를")} 제물로 바쳤습니다.`;
+  }
+
+  // Pet messages
+  if ((m = s.match(/^Your (.+?) (?:barks|yips|mews|whines|purrs)!?$/i))) {
+    return `동료 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} 울음소리를 냅니다.`;
+  }
+
+  return s;
+}
+
+export function translateDeathCauseKo(raw: string): string {
+  const s = (raw || "").trim();
+  if (!s) return s;
+  let m: RegExpMatchArray | null;
+  if (/ascend(?:ed)? to the status of demigod/i.test(s)) {
+    return "반신의 경지에 올라 불멸의 영광을 이루었습니다!";
+  }
+  if (/escaped the dungeon/i.test(s)) {
+    return "던전에서 무사히 탈출했습니다.";
+  }
+  if (/^quit$/i.test(s)) {
+    return "모험을 스스로 포기했습니다.";
+  }
+  if ((m = s.match(/^killed by (?:a |an |the )?(.+?)(?:, while (.+))?\.?$/i))) {
+    const mon = translateMonsterNameKo(m[1]);
+    if (m[2]) {
+      const cleanState = m[2].replace(/\.+$/, "").trim().toLowerCase();
+      const stateMap: Record<string, string> = {
+        "paralyzed": "마비된 상태에서",
+        "helpless": "무방비 상태에서",
+        "sleeping": "잠든 상태에서",
+        "frozen": "얼어붙은 상태에서",
+        "fainted": "기절한 상태에서",
+        "blind": "실명 상태에서",
+        "confused": "혼란 상태에서",
+        "stunned": "기절 상태에서",
+      };
+      const st = stateMap[cleanState] || `${cleanState} 상태에서`;
+      return `${st} ${mon}에게 사망`;
+    }
+    return `${mon}에게 사망`;
+  }
+  if ((m = s.match(/^petrified by (?:a |an |the )?(.+?)\.?$/i))) {
+    return `${translateMonsterNameKo(m[1])}에 의해 석화됨`;
+  }
+  if (/turned to stone/i.test(s)) {
+    return "돌로 굳어 석화됨";
+  }
+  if (/starvation|starved/i.test(s)) {
+    return "극심한 굶주림으로 사망";
+  }
+  if (/poisoned/i.test(s)) {
+    return "독에 중독되어 사망";
+  }
+  if (/drowned/i.test(s)) {
+    return "익사함";
+  }
+  if (/burned|lava/i.test(s)) {
+    return "화염과 용암에 삼켜져 사망";
+  }
+  return s;
+}

@@ -2895,3 +2895,54 @@ button:disabled {
     align-items: flex-start;
   }
 }
+
+/* Korean (한국어) typography & Start Modal language switcher */
+body.lang-ko {
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+  word-break: keep-all;
+}
+
+.start-modal-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.start-modal-hdr .modal-title {
+  margin-bottom: 0;
+}
+
+.lang-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: rgba(12, 16, 26, 0.9);
+  border: 1px solid rgba(160, 184, 218, 0.28);
+  flex-shrink: 0;
+}
+
+.lang-switcher button {
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #9cb0ce;
+}
+
+.lang-switcher button.active {
+  background: rgba(242, 198, 109, 0.2);
+  color: #ffe299;
+}
+
+.inspect-en-sub {
+  font-size: 10.5px;
+  color: #8fa6c8;
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  margin-top: 2px;
+}
