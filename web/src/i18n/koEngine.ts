@@ -1319,6 +1319,22 @@ export function translateMonsterNameKo(raw: string): string {
   if (!trimmed) return trimmed;
   let core = trimmed.replace(/^(?:the|a|an|your|peaceful|tame|hostile)\s+/i, "").trim();
   const lower = core.toLowerCase();
+  const pronounMap: Record<string, string> = {
+    it: "상대",
+    him: "상대",
+    her: "상대",
+    them: "상대",
+    itself: "자기 자신",
+    himself: "자기 자신",
+    herself: "자기 자신",
+    something: "무언가",
+    someone: "누군가",
+    monster: "몬스터",
+    creature: "생물",
+    "unseen monster": "보이지 않는 몬스터",
+    "invisible monster": "투명 몬스터",
+  };
+  if (pronounMap[lower]) return pronounMap[lower];
   if (MONSTER_KO[lower]) return MONSTER_KO[lower];
   const sing = singularizeSimple(lower);
   if (MONSTER_KO[sing]) return MONSTER_KO[sing];
