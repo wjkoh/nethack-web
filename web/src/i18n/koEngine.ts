@@ -2047,6 +2047,12 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "you kick loose some ornamental coins and gems!": "발로 차자 장식된 금화와 보석이 쏟아져 나왔습니다!",
     "ouch! that hurts!": "아야! 발이 몹시 아픕니다!",
     "you kick at empty space.": "허공을 발로 찼습니다.",
+    "you attack thin air.": "허공을 향해 공격했습니다.",
+    "you swing at thin air.": "허공을 향해 휘둘렀습니다.",
+    "it's hard to walk in thin air.": "허공에서는 걷기 어렵습니다.",
+    "you snap your whip through thin air.": "허공에 채찍을 휘둘렀습니다.",
+    "you are hit by magic missiles appearing from thin air!": "허공에서 나타난 마법 화살에 맞았습니다!",
+    "the frost doesn't seem cold!": "냉기가 전혀 차갑게 느껴지지 않습니다!",
     "you descend the stairs.": "계단을 내려갔습니다.",
     "you ascend the stairs.": "계단을 올라갔습니다.",
     "you climb down the ladder.": "사다리를 내려갔습니다.",
@@ -2400,6 +2406,24 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^You miss (?:the |a |an )?(.+?)[!.]$/i))) {
     return `${translateMonsterNameKo(m[1])} 공격이 빗나갔습니다.`;
+  }
+  if ((m = s.match(/^You swing (.+?) through thin air\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 허공에 휘둘렀습니다.`;
+  }
+  if ((m = s.match(/^You cannot (dig|chop|cut) thin air\.$/i))) {
+    return "허공은 팔 수 없습니다.";
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+doesn't seem harmed\.$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "은/는")} 전혀 다치지 않은 듯합니다.`;
+  }
+  if ((m = s.match(/^The fire doesn't seem to burn (?:the |a |an )?(.+?)!$/i))) {
+    return `화염이 ${translateMonsterNameKo(m[1])}에게 통하지 않습니다!`;
+  }
+  if ((m = s.match(/^The frost doesn't seem to chill (?:the |a |an )?(.+?)!$/i))) {
+    return `냉기가 ${translateMonsterNameKo(m[1])}에게 통하지 않습니다!`;
+  }
+  if ((m = s.match(/^The poison doesn't seem to affect (?:the |a |an )?(.+?)\.$/i))) {
+    return `독이 ${translateMonsterNameKo(m[1])}에게 통하지 않습니다.`;
   }
   if ((m = s.match(/^You strike (?:the |a |an )?(.+?)!$/i))) {
     return `${withJosa(translateMonsterNameKo(m[1]), "을/를")} 강타했습니다!`;

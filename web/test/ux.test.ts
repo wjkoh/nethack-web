@@ -4935,6 +4935,11 @@ assert.ok(
   );
   assert.equal(translateMonsterNameKo("Izchak the shopkeeper"), "상점 주인 Izchak");
   assert.equal(translateEngineMessageKo("The little dog drops a tin."), "강아지가 통조림을 내려놓습니다.");
+  assert.equal(translateEngineMessageKo("You attack thin air."), "허공을 향해 공격했습니다.");
+  assert.equal(
+    translateEngineMessageKo("The goblin doesn't seem harmed."),
+    "고블린은 전혀 다치지 않은 듯합니다."
+  );
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");
