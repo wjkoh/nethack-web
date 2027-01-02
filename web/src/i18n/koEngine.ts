@@ -2146,6 +2146,13 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "someone shouts \"off with his head!\"": "누군가 \"저 자의 목을 쳐라!\"고 외칩니다.",
     "someone shouts \"off with her head!\"": "누군가 \"저 자의 목을 쳐라!\"고 외칩니다.",
     "you hear a bubbling sound.": "물 끓는 소리가 들립니다.",
+    "you hear some noises.": "어디선가 소란스러운 소리가 들립니다.",
+    "you hear some noises in the distance.": "멀리서 소란스러운 소리가 들립니다.",
+    "you hear an explosion.": "어디선가 폭발음이 들립니다.",
+    "you hear an explosion in the distance.": "멀리서 폭발음이 들립니다.",
+    "you hear loud noises coming from the drain.": "배수구에서 요란한 소리가 들려옵니다.",
+    "you hear scratching noises.": "무언가 긁는 소리가 들립니다.",
+    "you finish your dressing maneuver.": "방어구 착용을 마쳤습니다.",
     "you hear a distant snarl.": "멀리서 으르렁거리는 소리가 들립니다.",
     "you hear a faint clicking sound.": "어디선가 딸깍거리는 소리가 들립니다.",
     "you feel a strange vibration beneath your feet.": "발밑에서 기이한 진동이 느껴집니다.",
@@ -2641,7 +2648,7 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   if ((m = s.match(/^You finish removing (.+)\.$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "을/를")} 해제했습니다.`;
   }
-  if ((m = s.match(/^You finish taking off (.+)\.$/i))) {
+  if ((m = s.match(/^You finish taking off (?:your )?(.+)\.$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "을/를")} 벗었습니다.`;
   }
   if ((m = s.match(/^You start eating (.+)\.$/i))) {

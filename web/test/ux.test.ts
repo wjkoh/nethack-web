@@ -4976,6 +4976,9 @@ assert.ok(
   assert.equal(new TextEncoder().encode(clampedKo).byteLength, 60);
   const parsedKoCall = parseItemDescription("a ruby potion called 치유물약");
   assert.equal(translateItemNameKo(formatItemStackLabel(parsedKoCall)), "루비빛 물약 · 치유물약");
+  assert.equal(translateEngineMessageKo("You hear some noises."), "어디선가 소란스러운 소리가 들립니다.");
+  assert.equal(translateEngineMessageKo("You finish your dressing maneuver."), "방어구 착용을 마쳤습니다.");
+  assert.equal(translateEngineMessageKo("You finish taking off your leather armor."), "가죽 갑옷을 벗었습니다.");
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");
