@@ -4739,6 +4739,28 @@ assert.ok(
     translateEngineMessageKo("You succeed in forcing the lock."),
     "자물쇠를 강제로 부수는 데 성공했습니다."
   );
+  assert.equal(
+    translateEngineMessageKo("Your dwarvish spear glows blue for a moment."),
+    "드워프 창이 잠시 푸른 빛을 발했습니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("Your iron shoes glow silver for a while."),
+    "철 신발이 한동안 은빛을 발했습니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("Your dwarvish spear violently glows blue for a while and then evaporates."),
+    "드워프 창이 한동안 격렬하게 푸른 빛을 발하더니 증발해 사라졌습니다!"
+  );
+  assert.equal(
+    translateEngineMessageKo("Your plate mail is covered by a shimmering golden shield!"),
+    "판금 갑옷이 찬란한 황금빛 보호막으로 감싸였습니다!"
+  );
+  assert.equal(
+    translateEngineMessageKo("Your dwarvish spear suddenly vibrates unexpectedly."),
+    "드워프 창이 갑자기 불안하게 진동했습니다."
+  );
+  assert.equal(translateEngineMessageKo("This is an identify scroll."), "감정의 두루마리입니다.");
+  assert.equal(translateEngineMessageKo("A map coalesces in your mind!"), "머릿속에 이 층의 지도가 선명하게 떠올랐습니다!");
   assert.equal(translateEngineMessageKo("You get zapped!"), "전격에 감전되었습니다!");
   assert.equal(translateEngineMessageKo("You can move again."), "마비가 풀려 다시 움직일 수 있습니다.");
   assert.equal(translateEngineMessageKo("Picked up 3 Gold Pieces"), "금화 3개를 주웠습니다.");

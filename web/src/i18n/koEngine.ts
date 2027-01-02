@@ -1303,6 +1303,57 @@ export function translateEngineMessageKo(raw: string): string {
     "you are stuck in a web!": "거미줄에 걸렸습니다!",
     "you break free of the web.": "거미줄을 뚫고 빠져나왔습니다.",
     "as you read the scroll, it disappears.": "두루마리를 읽자 그대로 사라졌습니다.",
+    "the scroll disintegrates.": "두루마리가 바스라져 사라졌습니다.",
+    "this is an identify scroll.": "감정의 두루마리입니다.",
+    "you identify this as an identify scroll.": "이 두루마리는 감정의 두루마리입니다.",
+    "this is a charging scroll.": "충전의 두루마리입니다.",
+    "this is a scroll of fire!": "화염의 두루마리입니다!",
+    "you have found a scroll of genocide!": "멸종의 두루마리를 발견했습니다!",
+    "you have found a scroll of stinking cloud!": "독구름의 두루마리를 발견했습니다!",
+    "this scroll seems to be blank.": "이 두루마리는 빈 종이인 듯합니다.",
+    "you don't remember there being any magic words on this scroll.": "이 두루마리에는 마법 글자가 없었던 것 같습니다.",
+    "you feel like someone is helping you.": "누군가 당신을 돕고 있는 듯한 기분이 듭니다.",
+    "you feel like you need some help.": "누군가의 도움이 필요한 듯한 기분이 듭니다.",
+    "a map coalesces in your mind!": "머릿속에 이 층의 지도가 선명하게 떠올랐습니다!",
+    "your mind is filled with crazy lines!": "머릿속이 뒤엉킨 선들로 가득 찼습니다!",
+    "unfortunately, you can't grasp the details.": "안타깝게도 세부 지형이 제대로 그려지지 않습니다.",
+    "you hear maniacal laughter close by.": "가까운 곳에서 광기 어린 웃음소리가 들립니다.",
+    "you hear maniacal laughter in the distance.": "멀리서 광기 어린 웃음소리가 들립니다.",
+    "you hear sad wailing close by.": "가까운 곳에서 슬픈 통곡 소리가 들립니다.",
+    "you hear sad wailing in the distance.": "멀리서 슬픈 통곡 소리가 들립니다.",
+    "your hands begin to glow red.": "양손이 붉은 빛을 발하기 시작합니다.",
+    "your hands begin to glow purple.": "양손이 보라빛을 발하기 시작합니다.",
+    "your hands glow a brilliant red.": "양손이 눈부신 붉은 빛으로 타오릅니다.",
+    "your hands glow an even more brilliant red.": "양손의 붉은 빛이 더욱 눈부시게 강해집니다.",
+    "the red glow of your hands intensifies.": "양손의 붉은 빛이 한층 짙어졌습니다.",
+    "your hands tingle.": "양손이 찌릿하게 저려옵니다.",
+    "your hands tingle even more.": "양손이 더욱 찌릿하게 저려옵니다.",
+    "your hands twitch.": "양손이 움찔거립니다.",
+    "your hands itch.": "양손이 가렵습니다.",
+    "your skin glows then fades.": "피부가 잠시 빛났다가 사라졌습니다.",
+    "your skin feels warm for a moment.": "피부가 잠시 따뜻해졌습니다.",
+    "your skin itches.": "피부가 가렵습니다.",
+    "your bones itch.": "뼈마디가 근질거립니다.",
+    "your weapon feels warm for a moment.": "들고 있는 무기가 잠시 따뜻해졌습니다.",
+    "you have a feeling of loss.": "알 수 없는 상실감이 듭니다.",
+    "you feel charged up!": "몸에 마력이 가득 차오릅니다!",
+    "you feel discharged.": "몸의 마력이 빠져나갔습니다.",
+    "the scroll erupts in a tower of flame!": "두루마리가 거대한 화염 기둥으로 폭발했습니다!",
+    "the ceiling rumbles above you!": "머리 위 천장이 요란하게 울립니다!",
+    "the ceiling rumbles around you!": "주변 천장이 요란하게 울립니다!",
+    "but nothing else happens.": "하지만 그 외에는 아무 일도 일어나지 않았습니다.",
+    "nothing interesting happens.": "별다른 일은 일어나지 않았습니다.",
+    "nothing interesting seems to happen.": "별다른 일은 일어나지 않은 듯합니다.",
+    "the neighborhood is friendlier.": "주변 분위기가 한결 우호적으로 변했습니다.",
+    "the neighborhood seems friendlier.": "주변 분위기가 우호적으로 변한 듯합니다.",
+    "the neighborhood is unfriendlier.": "주변 분위기가 적대적으로 변했습니다.",
+    "the neighborhood seems unfriendlier.": "주변 분위기가 적대적으로 변한 듯합니다.",
+    "you feel guilty.": "죄책감이 밀려옵니다.",
+    "lights appear all around you!": "주변 사방에 빛이 나타났습니다!",
+    "tiny lights sparkle in the air momentarily.": "허공에 작은 불빛들이 잠시 반짝였습니다.",
+    "fortunately, you are wearing a hard helmet.": "다행히 단단한 투구가 충격을 막아주었습니다.",
+    "you're not carrying anything to be identified.": "감정할 물건을 들고 있지 않습니다.",
+    "you're not carrying anything else to be identified.": "더 이상 감정할 물건이 없습니다.",
     "that was a good meal.": "든든하고 맛있는 식사였습니다.",
     "you get zapped!": "전격에 감전되었습니다!",
     "you get burned!": "화염에 데었습니다!",
@@ -1813,6 +1864,114 @@ export function translateEngineMessageKo(raw: string): string {
   if ((m = s.match(/^You kick (?:the |a |an )?(.+?)\.$/i))) {
     return `${withJosa(translateMonsterNameKo(translateTerrainNameKo(m[1])), "을/를")} 발로 찼습니다.`;
   }
+  // Enchanting, charging, erosion-proofing, glowing & vibrating items (read.c / wield.c)
+  const glowColorKo = (rawColor: string): string => {
+    const map: Record<string, string> = {
+      blue: "푸른",
+      "light blue": "연푸른",
+      black: "검은",
+      silver: "은빛",
+      white: "하얀",
+      amber: "호박빛",
+      golden: "황금빛",
+      gold: "황금빛",
+      purple: "보라빛",
+      red: "붉은",
+      green: "녹색",
+      yellow: "노란",
+      orange: "주황빛",
+      cyan: "청록빛",
+      magenta: "자홍빛",
+      gray: "회색",
+      grey: "회색",
+      brown: "갈색",
+      pink: "분홍빛",
+    };
+    return map[rawColor.trim().toLowerCase()] || rawColor.trim();
+  };
+
+  const glowLightKo = (rawColor?: string): string => {
+    if (!rawColor) return "빛을";
+    const c = glowColorKo(rawColor);
+    return c.endsWith("빛") ? `${c}을` : `${c} 빛을`;
+  };
+
+  if ((m = s.match(/^Your (.+?)\s+violently\s+glows?(?:\s+([a-z ]+?))?\s+for a while,?(?:\s+and)?\s+then\s+evaporates?\.$/i))) {
+    const item = translateItemNameKo(m[1]);
+    return `${withJosa(item, "이/가")} 한동안 격렬하게 ${glowLightKo(m[2])} 발하더니 증발해 사라졌습니다!`;
+  }
+  if ((m = s.match(/^Your (.+?)\s+violently\s+vibrates?\s+for a while,?\s+then\s+evaporates?\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 한동안 격렬하게 진동하더니 증발해 사라졌습니다!`;
+  }
+  if ((m = s.match(/^Your (.+?)\s+evaporates?\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 증발해 사라졌습니다!`;
+  }
+  if ((m = s.match(/^Your (.+?)\s+(violently\s+|feebly\s+|faintly\s+)?glows?(?:\s+([a-z ]+?))?\s+for a (moment|while)\.$/i))) {
+    const item = translateItemNameKo(m[1]);
+    const advRaw = (m[2] || "").trim().toLowerCase();
+    const adv =
+      advRaw === "violently"
+        ? "격렬하게 "
+        : advRaw === "feebly"
+          ? "희미하게 "
+          : advRaw === "faintly"
+            ? "은은하게 "
+            : "";
+    const dur = m[4].toLowerCase() === "while" ? "한동안" : "잠시";
+    return `${withJosa(item, "이/가")} ${dur} ${adv}${glowLightKo(m[3])} 발했습니다.`;
+  }
+  if ((m = s.match(/^Your (.+?)\s+glows?\s+with an?\s+([a-z ]+?)\s+aura\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} ${glowColorKo(m[2])} 오라를 발했습니다.`;
+  }
+  if ((m = s.match(/^Your (.+?)\s+(faintly\s+|feebly\s+)?glows?\s+briefly\.$/i))) {
+    const adv = m[2] ? "희미하게 " : "";
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 잠시 ${adv}빛을 발했습니다.`;
+  }
+  if ((m = s.match(/^Your (.+?)\s+(faintly\s+|feebly\s+)?glows?\s+([a-z ]+?)\.$/i))) {
+    const adv = m[2] ? "은은하게 " : "";
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} ${adv}${glowLightKo(m[3])} 발했습니다.`;
+  }
+  if ((m = s.match(/^Your (.+?)\s+(violently\s+|feebly\s+|suddenly\s+)?vibrates?(?:\s+(briefly|unexpectedly|again|for a moment|for a while))?\.$/i))) {
+    const item = translateItemNameKo(m[1]);
+    const advRaw = (m[2] || "").trim().toLowerCase();
+    const tailRaw = (m[3] || "").trim().toLowerCase();
+    if (advRaw === "suddenly") {
+      return `${withJosa(item, "이/가")} 갑자기 불안하게 진동했습니다.`;
+    }
+    const adv = advRaw === "violently" ? "격렬하게 " : advRaw === "feebly" ? "희미하게 " : "";
+    const dur = tailRaw === "for a while" ? "한동안 " : tailRaw === "briefly" || tailRaw === "for a moment" ? "잠시 " : "";
+    return `${withJosa(item, "이/가")} ${dur}${adv}진동했습니다.`;
+  }
+  if ((m = s.match(/^Your (.+?)\s+(?:is|are)\s+covered by a (shimmering|mottled)\s+([a-z ]+?)\s+(shield|layer|glow)!$/i))) {
+    const item = translateItemNameKo(m[1]);
+    const adj = m[2].toLowerCase() === "shimmering" ? "찬란한" : "얼룩진";
+    const color = glowColorKo(m[3]);
+    const kind = m[4].toLowerCase() === "glow" ? "빛" : "보호막";
+    return `${withJosa(item, "이/가")} ${adj} ${color} ${withJosa(kind, "으로/로")} 감싸였습니다!`;
+  }
+  if ((m = s.match(/^Your (.+?)\s+(?:looks?|feels?)\s+as good as new!$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 새것처럼 말끔해졌습니다!`;
+  }
+  if ((m = s.match(/^Your (.+?)\s+feels?\s+warm for a moment\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 잠시 따뜻해졌습니다.`;
+  }
+  if ((m = s.match(/^Your (.+?)\s+merges and hardens!$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 하나로 합쳐지며 단단한 갑옷으로 변했습니다!`;
+  }
+  if ((m = s.match(/^Your (.+?)\s+spins?\s+(counter)?clockwise for a moment\.$/i))) {
+    const dir = m[2] ? "반시계" : "시계";
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 잠시 ${dir} 방향으로 회전했습니다.`;
+  }
+  if ((m = s.match(/^Your (.+?)\s+pulsates?\s+momentarily,\s+then\s+explodes?!$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 잠시 맥동하더니 폭발했습니다!`;
+  }
+  if ((m = s.match(/^This is (.+)!$/i))) {
+    return `이것은 ${translateItemNameKo(m[1])}입니다!`;
+  }
+  if ((m = s.match(/^You are hit by (.+)!$/i))) {
+    return `${translateItemNameKo(m[1])}에 맞았습니다!`;
+  }
+
   // Container lock, force-lock, and trap checks
   if ((m = s.match(/^Hmmm,\s+(?:the |a |an )?(.+?)\s+turns out to be locked\.$/i))) {
     return `흠, ${withJosa(translateItemNameKo(m[1]), "이/가")} 잠겨 있습니다.`;
