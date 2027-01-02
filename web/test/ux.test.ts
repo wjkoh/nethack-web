@@ -4505,4 +4505,16 @@ assert.ok(
   assert.ok(!glSrc.includes('heroTags.push("BLIND")') && !glSrc.includes('heroTags.push("HUNGRY")'), "Routine BLIND/HUNGRY canvas tags must not clutter above hero sprite");
 }
 
+// 202. Portrait-phone mobile polish: collapse Event Chronicle below 640px, expose slim Dlvl · Atlas pill, and dock #threat-strip capped to 2 cards
+{
+  const html = fs.readFileSync(nodePath.resolve("web/index.html"), "utf8");
+  const css = fs.readFileSync(nodePath.resolve("web/src/ui/styles.css"), "utf8");
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+
+  assert.ok(html.includes('id="mobile-top-right"') && html.includes('id="mobile-dlvl-badge"') && html.includes('id="btn-mobile-atlas"'), "Narrow phones must expose top-right Dlvl · Atlas pill");
+  assert.ok(mainSrc.includes("if (window.innerWidth < 640)") && mainSrc.includes('msgPanelEl.classList.add("hidden")'), "Event Chronicle must default collapsed on portrait phones below 640px");
+  assert.ok(mainSrc.includes("window.innerWidth < 768 ? 2 :"), "Threat strip must cap to 2 cards on mobile portrait widths");
+  assert.ok(css.includes("#threat-strip {\n    top: 46px;"), "Mobile threat strip must dock directly beneath #mobile-top-right");
+}
+
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");

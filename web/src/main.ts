@@ -230,6 +230,8 @@ const btnQuickEatEl = document.getElementById("btn-quick-eat")!;
 const capPillEl = document.getElementById("cap-pill")!;
 const floorBarEl = document.getElementById("floor-bar")!;
 const dlvlBadgeEl = document.getElementById("dlvl-badge")!;
+const mobileDlvlBadgeEl = document.getElementById("mobile-dlvl-badge");
+const btnMobileAtlasEl = document.getElementById("btn-mobile-atlas");
 const heroTitleEl = document.getElementById("hero-title")!;
 const heroSheetEl = document.getElementById("hero-sheet")!;
 const btnHeroSheetEl = document.getElementById("btn-hero-sheet")!;
@@ -3218,6 +3220,7 @@ function renderHud(): void {
   heroTitleEl.textContent = session.getStatusStr(BL_FIELD.TITLE, activeHeroName);
   const dlvl = session.getStatusStr(BL_FIELD.LEVELDESC, "Dlvl:1");
   dlvlBadgeEl.textContent = dlvl;
+  if (mobileDlvlBadgeEl) mobileDlvlBadgeEl.textContent = dlvl;
   const lowDlvl = dlvl.toLowerCase();
   audio.setBiome(
     /gehennom|valley|orcus|vlad|asmodeus|baalz|juiblex|sanctum/.test(lowDlvl)
@@ -3349,7 +3352,7 @@ function renderThreatStrip(): void {
     return;
   }
   const meta = renderer.getAtlasMeta();
-  const maxChips = window.innerHeight < 780 ? 3 : 4;
+  const maxChips = window.innerWidth < 768 ? 2 : window.innerHeight < 780 ? 3 : 4;
   const chips = buildVisibleHostileChips(
     session.monsters.values(),
     session.cells,
@@ -6259,6 +6262,7 @@ document.getElementById("btn-settings")!.onclick = () => showSettingsModal();
 btnHeroSheetEl.onclick = () => toggleHeroSheet();
 heroTitleEl.onclick = () => toggleHeroSheet();
 btnAtlasEl.onclick = () => showDungeonAtlasModal();
+if (btnMobileAtlasEl) btnMobileAtlasEl.onclick = () => showDungeonAtlasModal();
 minimapCanvas.onclick = () => showDungeonAtlasModal();
 document.getElementById("btn-actions")!.onclick = () => toggleActionsDeck();
 document.getElementById("btn-actions-close")!.onclick = () => closeActionsDeck();
@@ -6391,6 +6395,11 @@ document.getElementById("btn-log-close")!.onclick = () => {
   msgPanelEl.classList.add("hidden");
   btnLogToggleEl.classList.remove("hidden");
 };
+// Default Event Chronicle collapsed on portrait phones (< 640px) so the top map & threat strip stay unobstructed
+if (window.innerWidth < 640) {
+  msgPanelEl.classList.add("hidden");
+  btnLogToggleEl.classList.remove("hidden");
+}
 btnQuickEatEl.onclick = () => {
   const invItems = parseInventoryItems(session.inventory);
   const safeFood = selectQuickBeltItems(invItems, activeHeroRaceRole).find((b) => b.id === "qb_eat");
