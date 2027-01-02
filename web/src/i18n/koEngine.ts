@@ -1806,10 +1806,10 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   if ((m = s.match(/^You hit (?:the |a |an )?(.+?)([!.])$/i))) {
     return `${withJosa(translateMonsterNameKo(m[1]), "을/를")} 명중시켰습니다${m[2]}`;
   }
-  if ((m = s.match(/^You barely miss (?:the |a |an )?(.+?)\.$/i))) {
+  if ((m = s.match(/^You barely miss (?:the |a |an )?(.+?)[!.]$/i))) {
     return `${translateMonsterNameKo(m[1])} 공격이 아슬아슬하게 빗나갔습니다.`;
   }
-  if ((m = s.match(/^You miss (?:the |a |an )?(.+?)\.$/i))) {
+  if ((m = s.match(/^You miss (?:the |a |an )?(.+?)[!.]$/i))) {
     return `${translateMonsterNameKo(m[1])} 공격이 빗나갔습니다.`;
   }
   if ((m = s.match(/^You strike (?:the |a |an )?(.+?)!$/i))) {
@@ -1817,17 +1817,17 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
 
   // Combat: monster-vs-monster (pets & conflict) — must run before monster-vs-you catch-all!
-  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+(kills|destroys)\s+(?:the |a |an |your )?(.+?)([!.])$/i)) && !/^you$/i.test(m[3])) {
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+(kills|destroys)\s+(?:the |a |an |your )?(.+?)([!.])$/i)) && !/^(?:you|again|you again)$/i.test(m[3])) {
     const subj = /^your\s/i.test(s) ? `동료 ${translateMonsterNameKo(m[1])}` : translateMonsterNameKo(m[1]);
     const verb = m[2].toLowerCase() === "destroys" ? "파괴했습니다" : "처치했습니다";
     return `${withJosa(subj, "이/가")} ${withJosa(translateMonsterNameKo(m[3]), "을/를")} ${verb}${m[4]}`;
   }
-  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+(just misses|barely misses|misses)\s+(?:the |a |an |your )?(.+?)\.$/i)) && !/^you$/i.test(m[3])) {
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+(just misses|barely misses|misses)\s+(?:the |a |an |your )?(.+?)[!.]$/i)) && !/^(?:you|again|you again)$/i.test(m[3])) {
     const subj = /^your\s/i.test(s) ? `동료 ${translateMonsterNameKo(m[1])}` : translateMonsterNameKo(m[1]);
     const adv = /just|barely/i.test(m[2]) ? "아슬아슬하게 " : "";
     return `${withJosa(subj, "이/가")} ${translateMonsterNameKo(m[3])} 공격에 ${adv}빗나갔습니다.`;
   }
-  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+(hits|bites|claws|stings|kicks|butts|touches|burns|freezes)\s+(?:the |a |an |your )?(.+?)([!.])$/i)) && !/^you$/i.test(m[3])) {
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+(hits|bites|claws|stings|kicks|butts|touches|burns|freezes)\s+(?:the |a |an |your )?(.+?)([!.])$/i)) && !/^(?:you|again|you again)$/i.test(m[3])) {
     const subj = /^your\s/i.test(s) ? `동료 ${translateMonsterNameKo(m[1])}` : translateMonsterNameKo(m[1]);
     const verbMap: Record<string, string> = {
       hits: "가격했습니다",
@@ -1844,27 +1844,42 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     return `${withJosa(subj, "이/가")} ${withJosa(translateMonsterNameKo(m[3]), "을/를")} ${verb}${m[4]}`;
   }
 
-  // Combat: monster hits / bites / scratches / misses
-  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+hits(?:\s+you)?([!.])$/i))) {
-    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 당신을 가격했습니다${m[2]}`;
+  // Combat: monster hits / bites / scratches / misses (mhitu.c hitmsg & missmu)
+  if ((m = s.match(/^(?:The |A |An )?(.+?)'s tentacles suck your brain([!.])$/i))) {
+    return `${translateMonsterNameKo(m[1])}의 촉수가 당신의 뇌를 빨아들였습니다${m[2]}`;
   }
-  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+bites(?:\s+you)?([!.])$/i))) {
-    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 당신을 물었습니다${m[2]}`;
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+tries to touch you and misses[!.]$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 당신을 건드리려 했지만 빗나갔습니다!`;
   }
-  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+claws(?:\s+you)?([!.])$/i))) {
-    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 당신을 할퀴었습니다${m[2]}`;
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+(?:swings|thrusts|strikes|lashes)\s+wildly and misses[!.]$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 거칠게 공격했지만 빗나갔습니다!`;
   }
-  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+stings(?:\s+you)?([!.])$/i))) {
-    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 당신을 찔렀습니다${m[2]}`;
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+is fooled by water reflections and misses[!.]$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 물에 비친 그림자에 속아 빗나갔습니다!`;
   }
-  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+kicks(?:\s+you)?([!.])$/i))) {
-    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 당신을 걷어찼습니다${m[2]}`;
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+pretends to be friendly\.$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 친근한 척 다가옵니다.`;
   }
-  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+misses(?:\s+you)?\.$/i))) {
-    return `${translateMonsterNameKo(m[1])}의 공격이 빗나갔습니다.`;
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+(hits|bites|claws|stings|kicks|butts|touches|explodes)(?:\s+you)?(\s+again)?([!.])$/i))) {
+    const verbMap: Record<string, string> = {
+      hits: "당신을 가격했습니다",
+      bites: "당신을 물었습니다",
+      claws: "당신을 할퀴었습니다",
+      stings: "당신을 찔렀습니다",
+      kicks: "당신을 걷어찼습니다",
+      butts: "당신을 들이받았습니다",
+      touches: "당신을 건드렸습니다",
+      explodes: "폭발했습니다",
+    };
+    const again = m[3] ? "다시 " : "";
+    const verb = verbMap[m[2].toLowerCase()] || "당신을 공격했습니다";
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${again}${verb}${m[4]}`;
   }
-  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+just misses(?:\s+you)?\.$/i))) {
-    return `${translateMonsterNameKo(m[1])}의 공격이 아슬아슬하게 빗나갔습니다.`;
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+(?:just|barely)\s+misses(?:\s+you)?([!.])$/i))) {
+    return `${translateMonsterNameKo(m[1])}의 공격이 아슬아슬하게 빗나갔습니다${m[2]}`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+misses(?:\s+you)?([!.])$/i))) {
+    return `${translateMonsterNameKo(m[1])}의 공격이 빗나갔습니다${m[2]}`;
   }
   if ((m = s.match(/^(?:The |A |An )?(.+?)\s+is killed!$/i))) {
     return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 쓰러졌습니다!`;
