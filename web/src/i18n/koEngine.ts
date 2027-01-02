@@ -1480,9 +1480,306 @@ export function translateEngineMessageKo(raw: string): string {
   if ((m = s.match(/^Your (.+?) (?:barks|yips|mews|whines|purrs)!?$/i))) {
     return `동료 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} 울음소리를 냅니다.`;
   }
+  if ((m = s.match(/^Your (.+?) eats (.+)\.$/i))) {
+    return `동료 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${withJosa(translateItemNameKo(m[2]), "을/를")} 먹습니다.`;
+  }
+  if ((m = s.match(/^Your (.+?) picks up (.+)\.$/i))) {
+    return `동료 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${withJosa(translateItemNameKo(m[2]), "을/를")} 줍습니다.`;
+  }
+  if ((m = s.match(/^Your (.+?) drops (.+)\.$/i))) {
+    return `동료 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${withJosa(translateItemNameKo(m[2]), "을/를")} 내려놓습니다.`;
+  }
+  if ((m = s.match(/^You displace your (.+?)\.$/i))) {
+    return `동료 ${withJosa(translateMonsterNameKo(m[1]), "와/과")} 자리를 바꿨습니다.`;
+  }
+  if ((m = s.match(/^You swap places with (?:your |the )?(.+?)\.$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "와/과")} 자리를 바꿨습니다.`;
+  }
+  if ((m = s.match(/^You hear (?:a |an )?(.+?)\.$/i))) {
+    const soundMap: Record<string, string> = {
+      "snarl": "으르렁거리는 소리",
+      "distant snarl": "멀리서 으르렁거리는 소리",
+      "growl": "낮게 으르렁거리는 소리",
+      "bark": "개 짖는 소리",
+      "meow": "고양이 울음소리",
+      "hiss": "쉭쉭거리는 소리",
+      "howl": "늑대 울부짖는 소리",
+      "splash": "물 첨벙거리는 소리",
+      "splashing sound": "물보라 소리",
+      "bubbling sound": "거품 끓는 소리",
+      "faint clicking sound": "작은 딸깍 소리",
+      "loud crash": "큰 굉음",
+      "rumble": "지진 같은 울림",
+      "chime": "맑은 종소리",
+      "scream": "비명 소리",
+    };
+    const snd = soundMap[m[1].toLowerCase()];
+    if (snd) return `어디선가 ${withJosa(snd, "이/가")} 들립니다.`;
+  }
+  if ((m = s.match(/^You pick up (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 주웠습니다.`;
+  }
+  if ((m = s.match(/^You are now wielding (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 무기로 장착했습니다.`;
+  }
+  if ((m = s.match(/^You wield (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 장착했습니다.`;
+  }
+  if ((m = s.match(/^You put on (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 착용했습니다.`;
+  }
+  if ((m = s.match(/^You remove (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 해제했습니다.`;
+  }
+  if ((m = s.match(/^You read (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 읽었습니다.`;
+  }
+  if ((m = s.match(/^You drink (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 마셨습니다.`;
+  }
+  if ((m = s.match(/^You throw (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 던졌습니다.`;
+  }
+  if ((m = s.match(/^You zap (.+)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 발사했습니다.`;
+  }
+  if ((m = s.match(/^You push the boulder\.$/i))) {
+    return "바위를 밀어 움직였습니다.";
+  }
+  if ((m = s.match(/^You try to move the boulder, but in vain\.$/i))) {
+    return "바위를 밀어 보았지만 꿈쩍도 하지 않습니다.";
+  }
+  if ((m = s.match(/^You kick (?:the |a |an )?(.+?)\.$/i))) {
+    return `${withJosa(translateMonsterNameKo(translateTerrainNameKo(m[1])), "을/를")} 발로 찼습니다.`;
+  }
+  if ((m = s.match(/^You open (?:the |a |an )?(.+?)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 열었습니다.`;
+  }
+  if ((m = s.match(/^You close (?:the |a |an )?(.+?)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 닫았습니다.`;
+  }
+  if ((m = s.match(/^(.+?) is empty\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "은/는")} 비어 있습니다.`;
+  }
+  if ((m = s.match(/^(.+?) is locked\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "은/는")} 잠겨 있습니다.`;
+  }
+  if ((m = s.match(/^You feel a little better\.$/i))) {
+    return "기분이 조금 나아졌습니다.";
+  }
+  if ((m = s.match(/^You are entering the tutorial\.$/i))) {
+    return "인터랙티브 튜토리얼 던전에 입장했습니다.";
+  }
+  if ((m = s.match(/^Your armor has been removed for the tutorial\.$/i))) {
+    return "튜토리얼 진행을 위해 갑옷이 잠시 가방으로 해제되었습니다.";
+  }
+  if ((m = s.match(/^Key "([^"]+)" is not bound in Modern mode\. Press \/ for Actions or \? for Controls\.$/i))) {
+    return `모던 모드에서는 "${m[1]}" 키가 지정되지 않았습니다. / 로 행동 메뉴를, ? 로 조작 안내를 여세요.`;
+  }
 
   return s;
 }
+
+const DEITY_KO: Record<string, string> = {
+  "tyr": "티르",
+  "odin": "오딘",
+  "loki": "로키",
+  "marduk": "마르두크",
+  "moloch": "몰로크",
+  "mitra": "미트라",
+  "crom": "크롬",
+  "set": "세트",
+  "amaterasu omikami": "아마테라스",
+  "raijin": "라이진",
+  "susanoo": "스사노오",
+  "ptah": "프타",
+  "thoth": "토트",
+  "anubis": "아누비스",
+  "athena": "아테나",
+  "hermes": "헤르메스",
+  "hades": "하데스",
+  "lugh": "루그",
+  "brigit": "브리깃",
+  "manannan mac lir": "마난난",
+  "venus": "비너스",
+  "mars": "마르스",
+  "pluto": "플루토",
+  "anhur": "안후르",
+  "isis": "이시스",
+  "shan lai ching": "산래청",
+  "chih sung-tzu": "적송자",
+  "huan ti": "황제",
+  "quetzalcoatl": "케찰코아틀",
+  "camaxtli": "카막스틀리",
+  "huhetotl": "후헤토틀",
+  "the lady": "숙녀 신",
+  "blind io": "맹목의 이오",
+  "offler": "오플러",
+};
+
+const RANK_KO: Record<string, string> = {
+  "stripling": "초보 발키리",
+  "skirmisher": "척후병",
+  "fighter": "전사",
+  "man-at-arms": "무장 병사",
+  "woman-at-arms": "무장 여전사",
+  "warrior": "용사",
+  "swashbuckler": "검사",
+  "hero": "영웅",
+  "heroine": "여걸",
+  "valkyrie": "발키리",
+  "plunderer": "약탈자",
+  "pillager": "침략자",
+  "bandit": "산적",
+  "brigand": "도적",
+  "raider": "습격자",
+  "barbarian": "야만전사",
+  "hatamoto": "하타모토",
+  "ronin": "낭인",
+  "samurai": "사무라이",
+  "shogun": "쇼군",
+  "evoker": "환기 마법사",
+  "conjurer": "소환술사",
+  "thaumaturge": "기적술사",
+  "magician": "마술사",
+  "enchanter": "부여술사",
+  "enchantress": "부여술사",
+  "sorcerer": "소서러",
+  "sorceress": "소서리스",
+  "necromancer": "강령술사",
+  "wizard": "대마법사",
+  "footpad": "좀도둑",
+  "cutpurse": "소매치기",
+  "rogue": "도적",
+  "thief": "괴도",
+  "burglar": "침입자",
+  "digger": "발굴자",
+  "field worker": "현장 조사원",
+  "investigator": "탐사자",
+  "exhumer": "유물 발굴가",
+  "excavator": "고고학자",
+  "archeologist": "수석 고고학자",
+  "gallant": "수습 기사",
+  "esquire": "종자",
+  "bachelor": "견습 기사",
+  "sergeant": "기사단장",
+  "knight": "기사",
+  "paladin": "성기사",
+  "candidate": "수련생",
+  "novice": "초심 수도승",
+  "initiate": "입문자",
+  "student of stones": "바위의 수행자",
+  "monk": "수도승",
+  "aspirant": "사제 지망생",
+  "acolyte": "복사",
+  "curate": "보좌 사제",
+  "priest": "사제",
+  "priestess": "여사제",
+  "rhizotomist": "약초 채집가",
+  "empiric": "수습 의원",
+  "quack": "돌팔이 의원",
+  "healer": "치유사",
+  "tenderfoot": "초보 정찰병",
+  "lookout": "망꾼",
+  "trailblazer": "개척자",
+  "scout": "정찰병",
+  "ranger": "레인저",
+  "troglodyte": "동굴인",
+  "aborigine": "부족민",
+  "wanderer": "방랑자",
+  "caveman": "원시인",
+  "cavewoman": "원시인",
+  "rambler": "산책객",
+  "sightseer": "구경꾼",
+  "excursionist": "여행객",
+  "tourist": "관광객",
+};
+
+export function translateHeroTitleKo(raw: string): string {
+  const s = (raw || "").trim();
+  if (!s) return s;
+  const m = s.match(/^(.+?)\s+the\s+(.+)$/i);
+  if (m) {
+    const rankKo = RANK_KO[m[2].trim().toLowerCase()];
+    if (rankKo) return `${m[1].trim()} · ${rankKo}`;
+  }
+  const low = s.toLowerCase();
+  if (RANK_KO[low]) return RANK_KO[low];
+  return s;
+}
+
+export function translatePrologueKo(
+  rawTitle: string,
+  paragraphs: ReadonlyArray<string>
+): { kicker: string; title: string; paragraphs: string[] } {
+  const m = rawTitle.match(/^It is written in\s+(?:the\s+)?Book of\s+(.+?):?$/i);
+  const deityEn = m ? m[1].trim() : "";
+  const deityKo = DEITY_KO[deityEn.toLowerCase()] || deityEn || "고대 신";
+
+  const title = deityEn ? `${deityKo}의 성서` : "모험의 서막";
+  const kicker = "성서에 기록되기를";
+
+  const koParas = paragraphs.map((p) => {
+    const clean = p.trim();
+    if (/After the Creation/i.test(clean) && /Moloch/i.test(clean)) {
+      return "태초의 창조 이후, 잔혹한 신 몰로크가 창조주 마르두크의 권위에 반기를 들었습니다. 몰로크는 마르두크에게서 신들의 가장 강력한 성물인 옌도르의 아뮬렛을 훔쳐내어, 자신이 도사리는 지하 세계 게헤놈의 어두운 심연 속에 숨겼습니다.";
+    }
+    if (/seeks to possess the Amulet/i.test(clean) || /desires to possess the Amulet/i.test(clean)) {
+      return `당신의 신 ${withJosa(deityKo, "은/는")} 옌도르의 아뮬렛을 되찾아 모든 신들 위에 합당한 권위를 세우고자 합니다.`;
+    }
+    if (/destined to recover the Amulet/i.test(clean) || /Go bravely/i.test(clean)) {
+      return `갓 수련을 마친 선택받은 자여, 당신은 ${deityKo}의 대리인으로 태어났습니다. 신을 위해 아뮬렛을 되찾거나, 그 길에서 쓰러질 운명입니다. 마침내 운명의 시간이 도래했습니다. ${deityKo}의 가호와 함께 용감히 나아가십시오!`;
+    }
+    return clean;
+  });
+
+  return { kicker, title, paragraphs: koParas };
+}
+
+export function translateThreatProfileKo(
+  headline: string,
+  tip: string
+): { headline: string; tip: string } {
+  const hMap: Array<[RegExp, string]> = [
+    [/petrif/i, "즉사 석화 위험"],
+    [/paralys/i, "장기 마비 위험"],
+    [/level drain|energy drain/i, "레벨 흡수 위험"],
+    [/brain|mind/i, "지능·기억 흡수 위험"],
+    [/steal|thief|nymph|leprechaun/i, "아이템·금화 절도 주의"],
+    [/rust|corrod/i, "장비 부식 주의"],
+    [/disenchant/i, "장비 강화 해제 주의"],
+    [/rider|death|famine|pestilence/i, "종말의 기수 (불사 보스)"],
+    [/medusa/i, "메두사의 석화 시선"],
+    [/wizard of yendor/i, "옌도르의 마법사 (최종 숙적)"],
+    [/poison/i, "치명적 맹독 위험"],
+    [/slime/i, "슬라임 변이 위험"],
+    [/breath|dragon/i, "원소 브레스 주의"],
+  ];
+  let koH = headline;
+  for (const [re, ko] of hMap) {
+    if (re.test(headline)) {
+      koH = ko;
+      break;
+    }
+  }
+  const tMap: Array<[RegExp, string]> = [
+    [/blindfold|towel|ranged|gloves/i, "눈을 가리거나 원거리 공격을 사용하세요. 시체를 만질 때는 반드시 장갑을 착용해야 합니다."],
+    [/reflection|mirror/i, "반사 효과나 거울로 시선을 되돌리거나, 눈을 가린 채 전투하세요."],
+    [/never melee|ranged|wand/i, "근접전을 피하고 마법봉·투척 무기 등 원거리 수단으로 처치하세요."],
+    [/free action/i, "자유 행동 반지 없이는 근접 공격 시 마비될 수 있습니다. 원거리로 처치하세요."],
+    [/elbereth/i, "위험할 때는 바닥에 엘베레스(Elbereth)를 새겨 접근을 차단하세요."],
+    [/unicorn horn/i, "상태 이상이나 능력치 감소 시 유니콘의 뿔을 사용하세요."],
+  ];
+  let koT = tip;
+  for (const [re, ko] of tMap) {
+    if (re.test(tip)) {
+      koT = ko;
+      break;
+    }
+  }
+  return { headline: koH, tip: koT };
+}
+
 
 export function translateDeathCauseKo(raw: string): string {
   const s = (raw || "").trim();

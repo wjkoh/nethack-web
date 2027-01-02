@@ -3,6 +3,8 @@
  * and bespoke carved granite SVG Tombstone Memorial replacing 1985 ASCII RIP art.
  */
 
+import { formatDisplayDeathCause, formatDisplayHeroTitle, formatDisplayLevel, isKorean, t, translatePrologueKo } from "../i18n/index";
+
 export interface TombstoneInfo {
   name: string;
   gold: string;
@@ -133,12 +135,14 @@ export function buildCarvedTombstoneSvg(info: TombstoneInfo): HTMLElement {
 
   const causeEl = document.createElement("div");
   causeEl.className = "tombstone-cause";
-  causeEl.textContent = info.causeLines.join(" ");
+  causeEl.textContent = formatDisplayDeathCause(info.causeLines.join(" "));
   plaque.appendChild(causeEl);
 
   const metaEl = document.createElement("div");
   metaEl.className = "tombstone-meta";
-  metaEl.textContent = info.dlvl ? `${info.dlvl} · ${info.gold} · ${info.year}` : `${info.gold} · ${info.year}`;
+  metaEl.textContent = info.dlvl
+    ? `${formatDisplayLevel(info.dlvl)} · ${info.gold} · ${info.year}`
+    : `${info.gold} · ${info.year}`;
   plaque.appendChild(metaEl);
 
   wrap.appendChild(plaque);
@@ -278,9 +282,20 @@ export function renderCinematicPrologue(
   const wrap = document.createElement("div");
   wrap.className = "prologue-stage";
 
-  const m = rawTitle.match(/^It is written in\s+(.+)$/i);
-  const kickerText = m ? "It is written in" : "Chronicle of Descent";
-  const mainTitle = (m ? m[1] : rawTitle).replace(/:$/, "");
+  let kickerText: string;
+  let mainTitle: string;
+  let bodyParas: ReadonlyArray<string>;
+  if (isKorean()) {
+    const ko = translatePrologueKo(rawTitle, paragraphs);
+    kickerText = ko.kicker;
+    mainTitle = ko.title;
+    bodyParas = ko.paragraphs;
+  } else {
+    const m = rawTitle.match(/^It is written in\s+(.+)$/i);
+    kickerText = m ? "It is written in" : "Chronicle of Descent";
+    mainTitle = (m ? m[1] : rawTitle).replace(/:$/, "");
+    bodyParas = paragraphs;
+  }
 
   const emblemRow = document.createElement("div");
   emblemRow.className = "prologue-emblem-row";
@@ -306,7 +321,7 @@ export function renderCinematicPrologue(
 
   const body = document.createElement("div");
   body.className = "prologue-body";
-  paragraphs.forEach((para, idx) => {
+  bodyParas.forEach((para, idx) => {
     const p = document.createElement("p");
     p.style.animationDelay = `${120 + idx * 140}ms`;
     if (idx === 0) p.classList.add("prologue-lead");
@@ -317,7 +332,7 @@ export function renderCinematicPrologue(
 
   const btn = document.createElement("button");
   btn.className = "prologue-cta";
-  btn.textContent = "Enter the Dungeon";
+  btn.textContent = t("prologue.enter", "Enter the Dungeon");
   btn.onclick = (e) => {
     e.stopPropagation();
     onContinue();
@@ -326,7 +341,7 @@ export function renderCinematicPrologue(
 
   const hint = document.createElement("div");
   hint.className = "prologue-hint";
-  hint.textContent = "Click anywhere or press Enter to begin";
+  hint.textContent = t("prologue.hint", "Click anywhere or press Enter to begin");
   wrap.appendChild(hint);
 
   container.appendChild(wrap);
@@ -350,16 +365,16 @@ export function renderCinematicAscension(
   const wrap = document.createElement("div");
   wrap.className = "prologue-stage";
 
-  wrap.appendChild(buildAscensionCrestSvg(info));
+  wrap.appendChild(buildAscensionCrestSvg({ ...info, name: formatDisplayHeroTitle(info.name) }));
 
   const kicker = document.createElement("div");
   kicker.className = "prologue-kicker";
-  kicker.textContent = "The Astral Plane · High Altar";
+  kicker.textContent = isKorean() ? "아스트랄 차원 · 대제단" : "The Astral Plane · High Altar";
   wrap.appendChild(kicker);
 
   const h = document.createElement("h1");
   h.className = "prologue-title";
-  h.textContent = "Ascended to Immortality";
+  h.textContent = isKorean() ? "불멸의 경지에 오르다" : "Ascended to Immortality";
   wrap.appendChild(h);
 
   const sacredLines = rawLines.filter((l) =>
@@ -369,18 +384,34 @@ export function renderCinematicAscension(
 
   const body = document.createElement("div");
   body.className = "prologue-body";
-  shown.forEach((line, idx) => {
-    const p = document.createElement("p");
-    p.style.animationDelay = `${100 + idx * 120}ms`;
-    if (idx === shown.length - 1) p.classList.add("prologue-lead");
-    p.textContent = line.trim();
-    body.appendChild(p);
-  });
+  if (isKorean()) {
+    const koLines = [
+      "당신은 옌도르의 아뮬렛을 대제단에 바쳤습니다.",
+      "보이지 않는 천상의 합창이 울려 퍼지며 신의 목소리가 들려옵니다.",
+      "\"필멸의 영웅이여, 그대의 헌신에 보답하여 불멸의 영광을 내리노라!\"",
+      "당신은 반신의 경지에 올라 영원한 전설이 되었습니다!",
+    ];
+    koLines.forEach((line, idx) => {
+      const p = document.createElement("p");
+      p.style.animationDelay = `${100 + idx * 120}ms`;
+      if (idx === koLines.length - 1) p.classList.add("prologue-lead");
+      p.textContent = line;
+      body.appendChild(p);
+    });
+  } else {
+    shown.forEach((line, idx) => {
+      const p = document.createElement("p");
+      p.style.animationDelay = `${100 + idx * 120}ms`;
+      if (idx === shown.length - 1) p.classList.add("prologue-lead");
+      p.textContent = line.trim();
+      body.appendChild(p);
+    });
+  }
   wrap.appendChild(body);
 
   const btn = document.createElement("button");
   btn.className = "prologue-cta";
-  btn.textContent = "View Ascension Record";
+  btn.textContent = t("modal.view_ascension", "View Ascension Record");
   btn.onclick = (e) => {
     e.stopPropagation();
     onContinue();

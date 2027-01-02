@@ -11,10 +11,13 @@ import {
   translateDeathCauseKo,
   translateEngineMessageKo,
   translateEnginePromptKo,
+  translateHeroTitleKo,
   translateItemNameKo,
   translateLevelDescKo,
   translateMonsterNameKo,
+  translatePrologueKo,
   translateTerrainNameKo,
+  translateThreatProfileKo,
 } from "./koEngine";
 
 export type Locale = "en" | "ko";
@@ -528,6 +531,164 @@ export function formatDisplayDeathCause(raw: string): string {
   return currentLocale === "ko" ? translateDeathCauseKo(raw) : raw;
 }
 
+export function formatDisplayHeroTitle(raw: string): string {
+  return currentLocale === "ko" ? translateHeroTitleKo(raw) : raw;
+}
+
+export function tContextActionLabel(enLabel: string): string {
+  if (currentLocale !== "ko") return enLabel;
+  const map: Record<string, string> = {
+    "Walk Here": "여기로 이동",
+    "Attack": "공격하기",
+    "Melee Attack": "근접 공격",
+    "Chat": "대화하기",
+    "Chat / Talk": "대화하기",
+    "Open Door": "문 열기",
+    "Close Door": "문 닫기",
+    "Kick Door": "문 발로 차기",
+    "Unlock Door": "문 잠금 해제",
+    "Search": "주변 탐색",
+    "Search Here": "주변 탐색",
+    "Inspect": "살펴보기",
+    "Inspect Tile": "타일 살펴보기",
+    "Pick Up": "줍기",
+    "Eat": "먹기",
+    "Descend": "내려가기",
+    "Ascend": "올라가기",
+    "Drink": "마시기",
+    "Drink Fountain": "분수 마시기",
+    "Dip": "담그기",
+    "Offer": "제물 바치기",
+    "Pray": "기도하기",
+    "Sit": "앉기",
+    "Loot": "열기 / 루팅",
+    "Open / Loot": "열기 / 루팅",
+    "Untrap": "함정 해제",
+    "Force Lock": "자물쇠 부수기",
+    "Push Boulder": "바위 밀기",
+    "Break Boulder": "바위 깨기",
+    "Zap Toward": "이 방향으로 발사",
+    "Throw Toward": "이 방향으로 투척",
+    "Fire Toward": "이 방향으로 사격",
+    "Swap Places": "자리 바꾸기",
+    "Wait 1 Turn": "1턴 대기",
+    "Rest 15 Turns": "15턴 휴식",
+    "Auto-Explore": "자동 탐험",
+    "Open Bag": "가방 열기",
+    "Engrave": "바닥에 새기기",
+    "Write Elbereth": "엘베레스 새기기",
+    "Pay Shopkeeper": "계산하기",
+    "Pay Bill": "계산하기",
+    "Teleport Here": "여기로 순간이동",
+    "Jump Here": "여기로 도약",
+  };
+  return map[enLabel] || tFloorLabel(enLabel);
+}
+
+export function tGearSlot(enSlot: string): string {
+  if (currentLocale !== "ko") return enSlot;
+  const map: Record<string, string> = {
+    "Weapon": "무기",
+    "Offhand": "보조 무기",
+    "Shield": "방패",
+    "Shield / Offhand": "방패 / 보조",
+    "Armor": "갑옷",
+    "Body Armor": "갑옷",
+    "Cloak": "망토",
+    "Helm": "투구",
+    "Helmet": "투구",
+    "Gloves": "장갑",
+    "Boots": "장화",
+    "Shirt": "셔츠",
+    "Amulet": "아뮬렛",
+    "Left Ring": "왼손 반지",
+    "Right Ring": "오른손 반지",
+    "Quiver": "화살통",
+    "Blindfold": "눈가리개",
+  };
+  return map[enSlot] || enSlot;
+}
+
+export function tIntrinsicLabel(enLabel: string): string {
+  if (currentLocale !== "ko") return enLabel;
+  const map: Record<string, string> = {
+    "Fire Res": "화염 저항",
+    "Cold Res": "냉기 저항",
+    "Shock Res": "전격 저항",
+    "Poison Res": "독 저항",
+    "Sleep Res": "수면 저항",
+    "Disint Res": "분해 저항",
+    "Acid Res": "산성 저항",
+    "Magic Res": "마법 저항",
+    "Reflection": "반사",
+    "Telepathy": "텔레파시",
+    "ESP": "텔레파시",
+    "See Invisible": "투명 감지",
+    "Fast": "가속",
+    "Very Fast": "초가속",
+    "Levitation": "부유",
+    "Free Action": "자유 행동",
+    "Conflict": "분쟁",
+    "Stealth": "은신",
+    "Warning": "경고",
+    "Invisibility": "투명",
+    "Displacement": "환영 회피",
+    "Regeneration": "재생",
+    "Slow Digestion": "소화 지연",
+    "Life Saving": "생명 구원",
+    "Teleport Control": "순간이동 제어",
+    "Search": "탐색 강화",
+  };
+  return map[enLabel] || enLabel;
+}
+
+export function tBranchName(enBranch: string): string {
+  if (currentLocale !== "ko") return enBranch;
+  const map: Record<string, string> = {
+    "Main Dungeon": "메인 던전",
+    "Gnomish Mines": "노움 광산",
+    "Sokoban": "소코반",
+    "Quest": "직업 퀘스트",
+    "Castle & Fort": "성채 및 요새",
+    "Gehennom": "게헤놈",
+    "Endgame Planes": "최종 차원",
+  };
+  return map[enBranch] || enBranch;
+}
+
+export function tAtlasFeature(enFeat: string): string {
+  if (currentLocale !== "ko") return enFeat;
+  const map: Record<string, string> = {
+    "Altar": "제단",
+    "Shop": "상점",
+    "Fountain": "분수",
+    "Throne": "왕좌",
+    "Sink": "세면대",
+    "Stairs Down": "내려가는 계단",
+    "Stairs Up": "올라가는 계단",
+    "Magic Portal": "마법 포털",
+    "Grave": "무덤",
+  };
+  return map[enFeat] || enFeat;
+}
+
+export function tMenuOptionLabel(enLabel: string, enSub?: string): { label: string; sublabel?: string } {
+  if (currentLocale !== "ko") return { label: enLabel, sublabel: enSub };
+  if (enLabel === "Interactive Tutorial") {
+    return {
+      label: "인터랙티브 튜토리얼",
+      sublabel: "이동, 전투, 아이템 사용법을 단계별로 익힙니다.",
+    };
+  }
+  if (enLabel === "Enter the Dungeons of Doom") {
+    return {
+      label: "운명의 던전 바로 입장",
+      sublabel: "표준 지하 1층 모험을 즉시 시작합니다.",
+    };
+  }
+  return { label: tContextActionLabel(enLabel), sublabel: enSub ? translateEngineMessageKo(enSub) : enSub };
+}
+
 export {
   translateItemNameKo,
   translateMonsterNameKo,
@@ -536,4 +697,7 @@ export {
   translateEngineMessageKo,
   translateLevelDescKo,
   translateDeathCauseKo,
+  translateHeroTitleKo,
+  translatePrologueKo,
+  translateThreatProfileKo,
 };

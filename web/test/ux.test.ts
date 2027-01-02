@@ -4,11 +4,17 @@ import nodePath from "node:path";
 import { ALTAR_FLAG, BL_FIELD, LADDER_FLAG, MG_FLAGS, TERRAIN_TYP, WEB_MON, WEB_OP, WEB_REQ, WEB_TILE_NONE } from "../src/engine/protocol.ts";
 import {
   buildLocalizedUrl,
+  formatDisplayHeroTitle,
   formatDisplayItem,
   formatDisplayMonster,
   resolveInitialLocale,
   setLocale,
   tActionLabel,
+  tBranchName,
+  tContextActionLabel,
+  tGearSlot,
+  tMenuOptionLabel,
+  translatePrologueKo,
 } from "../src/i18n/index.ts";
 import {
   translateDeathCauseKo,
@@ -2813,7 +2819,7 @@ assert.deepEqual(
 
 // 123. Direction pad exposes clickable Down (>) and Up (<) vertical buttons for mouse-only digging/zapping (Bug #83)
 assert.ok(
-  mainSrc.includes('downBtn.textContent = "Down (>)"') && mainSrc.includes('upBtn.textContent = "Up (<)"'),
+  mainSrc.includes('"Down (>)"') && mainSrc.includes('"Up (<)"'),
   "showDirectionPad must expose clickable Down (>) and Up (<) vertical direction buttons"
 );
 
@@ -3007,7 +3013,7 @@ assert.ok(
 {
   const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
   assert.ok(mainSrc.includes('box.className = "modal-recent-log"'), "Item-labeling GETLIN must show recent events box");
-  assert.ok(mainSrc.includes('hdr.textContent = "Recent Events"'), "Recent events box must include clear header");
+  assert.ok(mainSrc.includes('t("recent_log.hdr", "Recent Events")'), "Recent events box must include clear header");
 }
 
 // 140. Post-death Replay Studio never strands the user on a dead canvas (backdrop click / Done / Escape return cleanly)
@@ -4677,6 +4683,31 @@ assert.ok(
   const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
   assert.ok(mainSrc.includes('langBar.id = "start-lang-switcher"'), "Start Modal must include header language switcher");
   assert.ok(mainSrc.includes('id: "btn-lang-ko"') && mainSrc.includes('id: "btn-lang-en"'), "Settings modal must include Language switcher");
+}
+
+// 210. Korean Prologue, Hero Rank Titles, Tutorial Choice, Gear Sheet, Atlas, and Context Bubble translations
+{
+  setLocale("ko", { syncUrl: false });
+  try {
+    const pro = translatePrologueKo("It is written in the Book of Tyr", [
+      "After the Creation, the cruel god Moloch rebelled...",
+      "Your god Tyr seeks to possess the Amulet...",
+      "You are destined to recover the Amulet... Go bravely with Tyr!",
+    ]);
+    assert.equal(pro.title, "티르의 성서");
+    assert.ok(pro.paragraphs[0].includes("몰로크") && pro.paragraphs[1].includes("티르는"));
+    assert.equal(formatDisplayHeroTitle("Astrid the Stripling"), "Astrid · 초보 발키리");
+    assert.equal(formatDisplayHeroTitle("Astrid the Woman-at-arms"), "Astrid · 무장 여전사");
+    assert.equal(tMenuOptionLabel("Interactive Tutorial").label, "인터랙티브 튜토리얼");
+    assert.equal(tMenuOptionLabel("Enter the Dungeons of Doom").label, "운명의 던전 바로 입장");
+    assert.equal(tGearSlot("Weapon"), "무기");
+    assert.equal(tBranchName("Gnomish Mines"), "노움 광산");
+    assert.equal(tContextActionLabel("Walk Here"), "여기로 이동");
+    assert.equal(translateItemNameKo("Scroll · Scare Monster"), "몬스터 공포의 두루마리");
+    assert.equal(translateItemNameKo("empty unlocked chest"), "빈 열린 상자");
+  } finally {
+    setLocale("en", { syncUrl: false });
+  }
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
