@@ -38,6 +38,25 @@ html, body, #app {
   width: 100%;
   height: 100%;
   display: block;
+  touch-action: none;
+}
+
+button,
+a,
+label,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+#msg-log,
+#inv-list,
+.modal-body,
+.start-body,
+.atlas-body,
+.enc-body,
+.replay-body,
+.settings-body {
+  touch-action: pan-y;
 }
 
 #gl-canvas.target-mode {
@@ -2583,6 +2602,7 @@ button:disabled {
   border: none;
   box-shadow: none;
   backdrop-filter: none;
+  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -3267,4 +3287,13 @@ body.lang-ko {
   background: #151b2a;
   border: 1px solid rgba(255, 190, 85, 0.45);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+}
+
+/* Prevent iOS Safari auto-zoom when focusing text inputs or selects (< 16px triggers page zoom) */
+@media (pointer: coarse), (max-width: 900px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }

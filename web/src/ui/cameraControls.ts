@@ -56,6 +56,21 @@ export function attachCameraControls(deps: CameraControlsDeps): CameraControlsHa
     }, 900);
   };
 
+  // --- Disable iOS Safari native page pinch-zoom & double-tap zoom (WebKit ignores user-scalable=no for gestures) ---
+  const preventSafariGesture = (e: Event) => {
+    if (e.cancelable) e.preventDefault();
+  };
+  document.addEventListener("gesturestart", preventSafariGesture, { passive: false });
+  document.addEventListener("gesturechange", preventSafariGesture, { passive: false });
+  document.addEventListener("gestureend", preventSafariGesture, { passive: false });
+  document.addEventListener(
+    "touchmove",
+    (e: TouchEvent) => {
+      if (e.touches.length > 1 && e.cancelable) e.preventDefault();
+    },
+    { passive: false },
+  );
+
   // --- Mobile Touch: Tap, 1-Finger Drag + Momentum, 320 ms Long-Press, 2-Finger Midpoint Pinch ---
   let longPressTimer: number | null = null;
   let longPressFired = false;
@@ -77,6 +92,9 @@ export function attachCameraControls(deps: CameraControlsDeps): CameraControlsHa
     "touchstart",
     (e) => {
       renderer.stopPanMomentum();
+      if (e.touches.length >= 2) {
+        if (e.cancelable) e.preventDefault();
+      }
       if (e.touches.length === 2) {
         if (longPressTimer !== null) {
           clearTimeout(longPressTimer);
@@ -112,13 +130,14 @@ export function attachCameraControls(deps: CameraControlsDeps): CameraControlsHa
         }, 320);
       }
     },
-    { passive: true },
+    { passive: false },
   );
 
   canvas.addEventListener(
     "touchmove",
     (e) => {
       if (e.touches.length === 2 && pinchStartDist > 0) {
+        if (e.cancelable) e.preventDefault();
         if (longPressTimer !== null) {
           clearTimeout(longPressTimer);
           longPressTimer = null;
@@ -159,6 +178,7 @@ export function attachCameraControls(deps: CameraControlsDeps): CameraControlsHa
         }
         const now = performance.now();
         if (touchPanning) {
+          if (e.cancelable) e.preventDefault();
           const dxPx = touch.clientX - touchLastX;
           const dyPx = touch.clientY - touchLastY;
           const dtSec = Math.max(0.008, (now - touchLastMoveAt) / 1000);
@@ -177,7 +197,7 @@ export function attachCameraControls(deps: CameraControlsDeps): CameraControlsHa
         touchLastMoveAt = now;
       }
     },
-    { passive: true },
+    { passive: false },
   );
 
   const finishTouchGesture = (e: TouchEvent) => {
