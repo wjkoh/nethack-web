@@ -5526,6 +5526,39 @@ assert.ok(
   assert.equal(translateEnginePromptKo("Tip: Farlooking or selecting a map location"), "팁: 지도 둘러보기 및 위치 선택");
   assert.equal(isItemListWindowTitle("Things that are here"), true);
 
+  // C-corpus topic pack coverage & live fuzz regressions
+  assert.equal(translateEngineMessageKo("The Angel of Odin zaps you with a magic missile!"), "오딘의 천사가 당신에게 마법 화살을 발사했습니다!");
+  assert.equal(translateEngineMessageKo("But it reflects from your shield!"), "하지만 방패에서 튕겨 나갔습니다!");
+  assert.equal(translateEngineMessageKo("The purple worm swallows you whole!"), "보라 지렁이가 당신을 통째로 삼켜 버렸습니다!");
+  assert.equal(translateEngineMessageKo("As you pronounce the formula on it, the scroll disappears."), "주문을 외우자 두루마리가 사라졌습니다.");
+  assert.equal(translateEngineMessageKo("You turn into a giant rat!"), "거대 쥐로 변신했습니다!");
+  assert.equal(translateEngineMessageKo("Ooph! This tastes like liquid fire!"), "윽! 불타는 독주 같은 맛이 납니다!");
+  assert.equal(translateEngineMessageKo("You find you must drop your quarterstaff!"), "어쩔 수 없이 육척봉을 떨어뜨려야 했습니다!");
+  assert.equal(translateEngineMessageKo("The Orb of Fate damages your vision!"), "운명의 보주가 시야를 해칩니다!");
+  assert.equal(translateEngineMessageKo("Pestilence moves the Angel of Loki out of the way!"), "역병의 기사가 로키의 천사를 옆으로 밀어냈습니다!");
+  assert.equal(translateEngineMessageKo("The guardian Angel of Tyr knocks the fire ant backward with a powerful blow!"), "티르의 수호 천사가 강력한 일격으로 불개미를 날려 버렸습니다!");
+  assert.equal(translateEngineMessageKo("The guardian Angel of Tyr's silver mace is not affected by heat."), "티르의 수호 천사의 은 메이스는 열기의 영향을 받지 않았습니다.");
+  assert.equal(translateEngineMessageKo("Your wand of cancellation breaks apart and explodes!"), "무효화의 마법봉이 산산이 부서지며 폭발했습니다!");
+  assert.equal(translateEngineMessageKo("The cobra's bite was poisoned!"), "코브라의 이빨에 독이 묻어 있었습니다!");
+  assert.equal(translateEngineMessageKo("You return to dwarven form!"), "드워프의 본래 모습으로 되돌아왔습니다!");
+  assert.equal(translateEngineMessageKo("The blast of poison gas whizzes by you!"), "독가스 광선이 당신 옆을 휙 스쳐 지나갔습니다!");
+  assert.equal(translateTerrainNameKo("Engraving in a Room"), "바닥 글씨 (방 안)");
+  assert.equal(koLocalePack.translateAttributeLine("It is nighttime."), "현재 시각: 밤입니다.");
+  assert.equal(translateEngineMessageKo("You have so little stamina, the wand of lightning drops from your grasp."), "체력이 너무 부족해 번개의 마법봉이 손에서 떨어졌습니다.");
+  assert.equal(translateEngineMessageKo("A blessed wand of lightning (0:3) hits the floor."), "축복받은 번개의 마법봉 · 충전 3이 바닥에 부딪혔습니다.");
+  assert.equal(translateEngineMessageKo("Your magic lamp catches light!"), "마법 램프에 불이 붙었습니다!");
+  assert.equal(translateEngineMessageKo("Your magic marker can't create braille text."), "마법 마커로는 점자 글을 적을 수 없습니다.");
+  assert.equal(translateEngineMessageKo("A dart misses you."), "다트의 공격이 빗나갔습니다.");
+  assert.equal(translateEngineMessageKo("The blast of flowers hits you!"), "꽃 광선에 맞았습니다!");
+  assert.equal(translateEngineMessageKo("The 1st dagger misses your kitten."), "1번째 단검이 아기 고양이 공격에 빗나갔습니다.");
+  assert.equal(translateEngineMessageKo("Your feet are frozen to the floor!"), "양발이 바닥에 꽁꽁 얼어붙었습니다!");
+  assert.equal(translateEngineMessageKo("Your quarterstaff is covered by a shimmering opalescent shield!"), "육척봉이 찬란한 오팔빛 보호막으로 감싸였습니다!");
+  assert.equal(translateEngineMessageKo("The scroll catches fire and you burn your hands."), "두루마리에 불이 붙어 양손에 화상을 입었습니다.");
+  assert.equal(translateEngineMessageKo("You feel that eating the kitten was a bad idea."), "아기 고양이를 먹은 것은 좋지 않은 생각이었다는 느낌이 듭니다.");
+  assert.equal(translateEnginePromptKo("In what direction do you want to dig? [njb>]"), "어느 방향으로 파시겠습니까?");
+  assert.equal(translateEnginePromptKo("What would you like to identify first?"), "먼저 어떤 아이템을 감정하시겠습니까?");
+  assert.equal(translateEnginePromptKo("Do you want a list of species genocided and extinct?"), "멸종 및 절멸한 몬스터 종 목록을 보시겠습니까?");
+
   // Misclick hazard tile resolution must skip placeholder bgTile="unexplored" and use fgTile hazard
   {
     const mockMeta = {

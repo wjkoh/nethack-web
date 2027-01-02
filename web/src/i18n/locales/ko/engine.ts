@@ -1,3 +1,28 @@
+import {
+  collectKoPatternRules,
+  mergeKoExactMaps,
+  runKoPatternRules,
+  translateBodyPartKo,
+  type KoSlotTranslators,
+} from "./templateMatcher";
+import { KO_MESSAGE_PACKS } from "./messages/index";
+
+const PACK_EXACT_KO = mergeKoExactMaps(KO_MESSAGE_PACKS, "exact");
+const PACK_PATTERNS_KO = collectKoPatternRules(KO_MESSAGE_PACKS, "patterns");
+const PACK_PROMPT_EXACT_KO = mergeKoExactMaps(KO_MESSAGE_PACKS, "promptExact");
+const PACK_PROMPT_PATTERNS_KO = collectKoPatternRules(KO_MESSAGE_PACKS, "promptPatterns");
+
+function getKoSlotTranslators(): KoSlotTranslators {
+  return {
+    withJosa,
+    mon: translateMonsterNameKo,
+    item: translateItemNameKo,
+    terr: translateTerrainNameKo,
+    spell: translateSpellNameKo,
+    deity: (raw: string) => DEITY_KO[raw.trim().toLowerCase()] || raw.trim(),
+  };
+}
+
 /**
  * Display-boundary Korean (한국어) translator for unmodified NetHack 5.0.1 C strings.
  *
@@ -29,11 +54,11 @@ export function hasHangulBatchim(word: string): boolean {
  */
 export function withJosa(
   word: string,
-  pair: "을/를" | "이/가" | "은/는" | "와/과" | "으로/로"
+  pair: "을/를" | "이/가" | "은/는" | "와/과" | "과/와" | "으로/로" | "아/야"
 ): string {
   const cleaned = word.replace(/[\s"'`.,!?;:)\]}]+$/g, "");
   const has = hasHangulBatchim(cleaned);
-  if (pair === "와/과") {
+  if (pair === "와/과" || pair === "과/와") {
     return `${word}${has ? "과" : "와"}`;
   }
   if (pair === "으로/로") {
@@ -222,6 +247,7 @@ export const MONSTER_KO: Record<string, string> = {
   "brown pudding": "갈색 푸딩",
   "black pudding": "검은 푸딩",
   "purple worm": "보라 지렁이",
+  "marid": "마리드",
   "baby purple worm": "어린 보라 지렁이",
   "long worm": "긴 지렁이",
   "white unicorn": "하얀 유니콘",
@@ -554,6 +580,7 @@ export const ITEM_BASE_KO: Record<string, string> = {
   "club": "곤봉",
   "aklys": "아클리스",
   "flail": "플레일",
+  "cloak": "망토",
   "quarterstaff": "육척봉",
   "bullwhip": "채찍",
   "bow": "활",
@@ -1271,6 +1298,7 @@ export const TERRAIN_KO: Record<string, string> = {
   "branch staircase up": "분기 올라가는 계단",
   "unexplored area": "미탐험 구역",
   "stone": "석재",
+  "floor": "바닥",
   "engraving": "바닥 글씨",
   "ladder down": "내려가는 사다리",
   "ladder up": "올라가는 사다리",
@@ -1381,6 +1409,7 @@ export const TERRAIN_KO: Record<string, string> = {
   "web": "거미줄",
   "statue trap": "석상 함정",
   "magic trap": "마법 함정",
+  "ground": "바닥",
   "trapped door": "함정 문",
   "trapped chest": "함정 상자",
   "poison cloud": "독구름",
@@ -1519,6 +1548,28 @@ export function translateMonsterNameKo(raw: string): string {
     const nounKo = possM[2].toLowerCase() === "corpse" ? "시체" : translateMonsterNameKo(possM[2]);
     return `${possM[1]}의 ${nounKo}`;
   }
+  // Handle "Angel of <Deity>" / "guardian Angel of <Deity>" / "Priest(ess) of <Deity>" / "high priest(ess) of <Deity>"
+  const deityRoleM = core.match(/^(?:(high|guardian)\s+)?(angel|archon|priest|priestess|aligned priest)\s+of\s+([^']+)$/i);
+  if (deityRoleM) {
+    const deityKo = DEITY_KO[deityRoleM[3].trim().toLowerCase()] || deityRoleM[3].trim();
+    const roleLow = deityRoleM[2].toLowerCase();
+    const modLow = (deityRoleM[1] || "").toLowerCase();
+    const roleKo =
+      roleLow === "angel"
+        ? modLow === "guardian"
+          ? "수호 천사"
+          : "천사"
+        : roleLow === "archon"
+        ? "아르콘"
+        : roleLow === "priestess"
+        ? modLow === "high"
+          ? "대여사제"
+          : "여사제"
+        : modLow === "high"
+        ? "대사제"
+        : "사제";
+    return `${deityKo}의 ${roleKo}`;
+  }
   // Handle named monsters/NPCs ("Izchak the shopkeeper", "Fido the little dog")
   const namedTheM = core.match(/^(.+?)\s+the\s+(.+)$/i);
   if (namedTheM) {
@@ -1551,6 +1602,27 @@ export function translateTerrainNameKo(raw: string): string {
   if (/^(?:fortress|castle)\s+wall\b/.test(lower)) return "요새 벽";
   if (/^(?:main\s+)?wall\s+(?:vertical|horizontal|tlcorn|trcorn|blcorn|brcorn|cross|tu|td|tl|tr|solid)\b/.test(lower)) {
     return "석벽";
+  }
+  // Handle composite location labels like "Engraving in a Room", "Fountain in a Corridor"
+  const inPlaceM = trimmed.match(/^(.+?)\s+in\s+(?:a|an|the)\s+(room|corridor|hallway|passage|shop|temple|vault|cavern|mine|alcove)$/i);
+  if (inPlaceM) {
+    const baseKo = translateTerrainNameKo(inPlaceM[1]);
+    const placeMap: Record<string, string> = {
+      room: "방 안",
+      corridor: "복도",
+      hallway: "복도",
+      passage: "통로",
+      shop: "상점",
+      temple: "신전",
+      vault: "금고",
+      cavern: "동굴",
+      mine: "광산",
+      alcove: "벽감",
+    };
+    const placeKo = placeMap[inPlaceM[2].toLowerCase()] || inPlaceM[2];
+    if (/[\uAC00-\uD7A3]/.test(baseKo)) {
+      return `${baseKo} (${placeKo})`;
+    }
   }
   // Strip trailing annotations like "Fountain (dry)" or "Closed Door"
   const m = trimmed.match(/^(.+?)\s*\((.+)\)$/);
@@ -1723,14 +1795,35 @@ export function translateItemNameKo(raw: string): string {
     return `양초 ${standaloneCandleM[1]}/${standaloneCandleM[2]}개 장착`;
   }
 
-  // Extract leading count / article (supports both "5 arrows" and formatted "5× Elven Arrows")
+  // Extract leading count / ordinal / article (supports "5 arrows", "5× Elven Arrows", "1st dagger", "2nd dagger")
   let countStr = "";
+  let ordinalPrefix = "";
   const numM = s.match(/^(\d+)(?:×|\s*x)?\s+(.+)$/i);
   if (numM) {
     countStr = `${numM[1]}개 `;
     s = numM[2].trim();
   } else {
     s = s.replace(/^(?:a|an|the|your|this|these|that|those)\s+/i, "").trim();
+    const ordM = s.match(/^(\d+)(?:st|nd|rd|th)\s+(.+)$/i);
+    if (ordM) {
+      ordinalPrefix = `${ordM[1]}번째 `;
+      s = ordM[2].trim();
+    }
+  }
+
+  // Handle possessive monster equipment / body parts (e.g. "guardian Angel of Tyr's silver mace", "purple worm's tongue")
+  const possItemM = s.match(/^(.+?)'s\s+(.+)$/i);
+  if (possItemM) {
+    const ownerKo = translateMonsterNameKo(possItemM[1]);
+    if (/[\uAC00-\uD7A3]/.test(ownerKo)) {
+      const partRaw = possItemM[2].trim();
+      const itemPartKo = translateItemNameKo(partRaw);
+      const bodyPartKo = /[\uAC00-\uD7A3]/.test(itemPartKo)
+        ? itemPartKo
+        : translateBodyPartKo(partRaw);
+      const tail = suffixes.length > 0 ? ` · ${suffixes.join(" · ")}` : "";
+      return `${slotPrefix}${ownerKo}의 ${bodyPartKo}${calledSuffix}${tail}`;
+    }
   }
 
   // Extract leading modifiers (BUC, rustproof, greased, erosion degrees, enchantment, "pair of")
@@ -1846,7 +1939,7 @@ export function translateItemNameKo(raw: string): string {
     }
   }
 
-  const head = [...mods, coreKo].filter(Boolean).join(" ");
+  const head = [ordinalPrefix.trim(), ...mods, coreKo].filter(Boolean).join(" ");
   const body = countStr ? `${head} ${countStr.trim()}` : head;
   const tail = suffixes.length > 0 ? ` · ${suffixes.join(" · ")}` : "";
   return `${slotPrefix}${body}${calledSuffix}${tail}`;
@@ -1927,6 +2020,7 @@ export function translateEnginePromptKo(raw: string): string {
     "what do you want to engrave here?": "바닥에 무엇을 새기시겠습니까?",
     "do you want to add to the current engraving?": "기존 글씨에 덧붙이시겠습니까?",
     "in what direction?": "어느 방향으로 향할까요?",
+    "in what direction do you want to dig?": "어느 방향으로 파시겠습니까?",
     "choose a direction": "방향을 선택하세요",
     "tap a direction or any target tile": "방향이나 목표 타일을 선택하세요",
     "confirm": "확인",
@@ -1995,6 +2089,12 @@ export function translateEnginePromptKo(raw: string): string {
     "there is a level teleporter here. trigger it?": "이곳에 층 이동 함정이 있습니다. 작동시키시겠습니까?",
     "itemized billing?": "상세 영수증을 확인하시겠습니까?",
     "do you want an account of creatures vanquished?": "처치한 몬스터 목록을 확인하시겠습니까?",
+    "do you want a list of species genocided?": "멸종시킨 몬스터 종 목록을 보시겠습니까?",
+    "do you want a list of species genocided and extinct?": "멸종 및 절멸한 몬스터 종 목록을 보시겠습니까?",
+    "do you want to see your conduct and achievements?": "수행 기록과 업적을 확인하시겠습니까?",
+    "what would you like to identify first?": "먼저 어떤 아이템을 감정하시겠습니까?",
+    "what would you like to identify next?": "다음으로 어떤 아이템을 감정하시겠습니까?",
+    "create what kind of monster?": "어떤 몬스터를 생성하시겠습니까?",
     "split off how many?": "몇 개를 나누시겠습니까?",
     "what command?": "어떤 명령을 실행하시겠습니까?",
     "extended command": "확장 명령 입력",
@@ -2032,6 +2132,28 @@ export function translateEnginePromptKo(raw: string): string {
     "go to nowhere. are you sure?": "아무것도 없는 곳으로 이동합니다. 계속하시겠습니까?",
     "things that are here": "현재 바닥에 있는 물건",
     "things that are here:": "현재 바닥에 있는 물건",
+    "snap!": "찰싹!",
+    '"scritch, scritch"': '"쓱쓱, 쓱쓱"',
+    "your brain is on fire.": "머리가 불타오르는 듯한 고통이 밀려옵니다.",
+    "oh wow! everything looks so cosmic!": "와! 온 세상이 우주처럼 환상적으로 보입니다!",
+    "you feel vaguely nervous.": "막연한 불안감이 듭니다.",
+    "you feel very greedy.": "강렬한 탐욕이 치밀어 오릅니다.",
+    "you made the top ten list!": "명예의 전당 상위 10위에 올랐습니다!",
+    "you hear the quarterback calling the play.": "어디선가 쿼터백이 작전을 외치는 환청이 들립니다.",
+    "everything looks so boring now.": "이제 모든 것이 무척 평범해 보입니다.",
+    "as you pronounce the formula on it, the scroll disappears.": "주문을 외우자 두루마리가 사라졌습니다.",
+    "the door splinters!": "문이 산산조각 났습니다!",
+    "that's enough tries!": "시도 횟수가 충분합니다!",
+    "you don't have anything to write on.": "글씨를 적을 만한 것이 없습니다.",
+    "but it reflects from your shield!": "하지만 방패에서 튕겨 나갔습니다!",
+    "but it reflects from your amulet!": "하지만 아뮬렛에서 튕겨 나갔습니다!",
+    "but it reflects from your armor!": "하지만 갑옷에서 튕겨 나갔습니다!",
+    "but it reflects from your cloak!": "하지만 망토에서 튕겨 나갔습니다!",
+    "but it reflects from your scales!": "하지만 비늘에서 튕겨 나갔습니다!",
+    "the flagon crashes on your head and breaks into shards.": "물약 병이 머리 위에서 산산조각 났습니다.",
+    "your bolt reveals a secret door.": "광선이 숨겨진 비밀 문을 드러냈습니다.",
+    '"i first mistook thee for a statue, when i regarded thy head of stone."':
+      '"네 돌처럼 굳은 머리를 보고 처음엔 석상인 줄 알았노라."',
     "tip: farlooking or selecting a map location": "팁: 지도 둘러보기 및 위치 선택",
     "die?": "사망하시겠습니까?",
     "where do you want to be teleported?": "어디로 순간이동하시겠습니까?",
@@ -2039,6 +2161,7 @@ export function translateEnginePromptKo(raw: string): string {
 
   const low = clean.toLowerCase();
   if (exact[low]) return exact[low];
+  if (PACK_PROMPT_EXACT_KO[low]) return PACK_PROMPT_EXACT_KO[low];
 
   let m: RegExpMatchArray | null;
   if ((m = clean.match(/^Really attack (?:the |a |an )?(.+)\?$/i))) {
@@ -2105,6 +2228,10 @@ export function translateEnginePromptKo(raw: string): string {
   if ((m = clean.match(/^You have (?:a little trouble|trouble|much trouble|extreme difficulty) lifting (.+?)\.\s+Continue\?$/i))) {
     return `짐이 무거워 ${withJosa(translateItemNameKo(m[1]), "을/를")} 들기 힘듭니다. 계속하시겠습니까?`;
   }
+  if ((m = clean.match(/^Your alternate weapon is (.+?)\.\s+Ready (\d+|one|it|all)(?: of them)?\?$/i))) {
+    const qty = /^\d+$/.test(m[2]) ? `${m[2]}개를` : m[2].toLowerCase() === "all" ? "모두" : "하나를";
+    return `보조 무기는 ${translateItemNameKo(m[1])}입니다. ${qty} 화살통에 준비하시겠습니까?`;
+  }
   if ((m = clean.match(/^You have (.+?) readied\.\s+Wield (?:one|it)\?$/i))) {
     return `화살통에 ${withJosa(translateItemNameKo(m[1]), "이/가")} 준비되어 있습니다. 무기로 드시겠습니까?`;
   }
@@ -2159,6 +2286,9 @@ export function translateEnginePromptKo(raw: string): string {
   if ((m = clean.match(/^Which (.+) do you want to (.+)\?$/i))) {
     return `어떤 ${translateItemNameKo(m[1])} 항목을 선택하시겠습니까?`;
   }
+
+  const packPromptPat = runKoPatternRules(clean, PACK_PROMPT_PATTERNS_KO, getKoSlotTranslators());
+  if (packPromptPat) return packPromptPat;
 
   return clean;
 }
@@ -2587,6 +2717,28 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "you can barely move a handspan with this load!": "이 짐을 지고는 한 뼘조차 움직이기 어렵습니다!",
     "you can't even move a handspan with this load!": "이 짐을 지고는 한 뼘도 움직일 수 없습니다!",
     "you learn more about your items by comparing them.": "아이템들을 서로 비교해 보며 더 많은 사실을 알아냈습니다.",
+    "snap!": "찰싹!",
+    '"scritch, scritch"': '"쓱쓱, 쓱쓱"',
+    "your brain is on fire.": "머리가 불타오르는 듯한 고통이 밀려옵니다.",
+    "oh wow! everything looks so cosmic!": "와! 온 세상이 우주처럼 환상적으로 보입니다!",
+    "you feel vaguely nervous.": "막연한 불안감이 듭니다.",
+    "you feel very greedy.": "강렬한 탐욕이 치밀어 오릅니다.",
+    "you made the top ten list!": "명예의 전당 상위 10위에 올랐습니다!",
+    "you hear the quarterback calling the play.": "어디선가 쿼터백이 작전을 외치는 환청이 들립니다.",
+    "everything looks so boring now.": "이제 모든 것이 무척 평범해 보입니다.",
+    "as you pronounce the formula on it, the scroll disappears.": "주문을 외우자 두루마리가 사라졌습니다.",
+    "the door splinters!": "문이 산산조각 났습니다!",
+    "that's enough tries!": "시도 횟수가 충분합니다!",
+    "you don't have anything to write on.": "글씨를 적을 만한 것이 없습니다.",
+    "but it reflects from your shield!": "하지만 방패에서 튕겨 나갔습니다!",
+    "but it reflects from your amulet!": "하지만 아뮬렛에서 튕겨 나갔습니다!",
+    "but it reflects from your armor!": "하지만 갑옷에서 튕겨 나갔습니다!",
+    "but it reflects from your cloak!": "하지만 망토에서 튕겨 나갔습니다!",
+    "but it reflects from your scales!": "하지만 비늘에서 튕겨 나갔습니다!",
+    "the flagon crashes on your head and breaks into shards.": "물약 병이 머리 위에서 산산조각 났습니다.",
+    "your bolt reveals a secret door.": "광선이 숨겨진 비밀 문을 드러냈습니다.",
+    '"i first mistook thee for a statue, when i regarded thy head of stone."':
+      '"네 돌처럼 굳은 머리를 보고 처음엔 석상인 줄 알았노라."',
     "tip: farlooking or selecting a map location": "팁: 지도 둘러보기 및 위치 선택",
     "you can't go down here.": "여기서는 내려갈 수 없습니다.",
     "you can't go up here.": "여기서는 올라갈 수 없습니다.",
@@ -3026,10 +3178,27 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "you zap yourself with the wand: nothing obvious happens.": "자신에게 마법봉을 발사했지만 별다른 반응이 없습니다.",
     "you cast the spell: nothing obvious happens.": "주문을 시전했지만 별다른 반응이 없습니다.",
     "you zap the wand: nothing obvious happens.": "마법봉을 발사했지만 별다른 반응이 없습니다.",
+    "thwwpingg!": "휭!",
+    "you knock coins all over the place!": "동전들이 사방으로 흩어졌습니다!",
+    "you detect the presence of something.": "무언가의 기척이 느껴집니다.",
+    "you hear crackling.": "타닥타닥 타는 소리가 들립니다.",
+    "you pronounce the formula on the scroll.": "두루마리에 적힌 주문을 읊었습니다.",
+    "being blind, you cannot read the mystic runes.": "실명 상태라 신비한 룬 문자를 읽을 수 없습니다.",
+    "you hear neiman and marcus arguing!": "니먼과 마커스가 다투는 소리가 들립니다!",
+    "this book is so dull that you can't keep your eyes open.": "이 책은 너무 지루해서 눈을 뜨고 있을 수가 없습니다.",
+    "you feel rather light headed.": "머리가 다소 핑 도는 느낌이 듭니다.",
+    "you feel weaker.": "몸에 힘이 빠지며 약해진 느낌이 듭니다.",
+    "you feel wise!": "지혜가 한층 깊어진 기분이 듭니다!",
+    "your hands get slimy!": "양손이 끈적한 점액으로 덮였습니다!",
+    "use the command #sit to lay an egg.": "#sit 명령을 사용하면 알을 낳을 수 있습니다.",
+    "you drop your gloves and weapon!": "장갑과 무기를 떨어뜨렸습니다!",
+    "you are enveloped in a cloud of noxious gas!": "유독 가스 구름에 휩싸였습니다!",
+    "you feel a malignant aura surround you.": "사악한 기운이 당신을 감싸는 느낌이 듭니다.",
   };
 
   const low = s.toLowerCase();
   if (exact[low]) return exact[low];
+  if (PACK_EXACT_KO[low]) return PACK_EXACT_KO[low];
 
   let m: RegExpMatchArray | null;
 
@@ -3600,10 +3769,26 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     const adv = /just|barely/i.test(m[2]) ? "아슬아슬하게 " : "";
     return `${withJosa(subj, "이/가")} ${translateMonsterNameKo(m[3])} 공격에 ${adv}빗나갔습니다.`;
   }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+hits the (floor|ground|wall|door|ceiling|water|lava)\.?$/i))) {
+    const rawSubj = m[1];
+    const monSubj = translateMonsterNameKo(rawSubj);
+    const subjKo = /[\uAC00-\uD7A3]/.test(monSubj) ? monSubj : translateItemNameKo(rawSubj);
+    const surfMap: Record<string, string> = {
+      floor: "바닥",
+      ground: "지면",
+      wall: "벽",
+      door: "문",
+      ceiling: "천장",
+      water: "물",
+      lava: "용암",
+    };
+    const surf = surfMap[m[2].toLowerCase()] || translateTerrainNameKo(m[2]);
+    return `${withJosa(subjKo, "이/가")} ${surf}에 부딪혔습니다.`;
+  }
   if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+(hits|bites|claws|stings|kicks|butts|touches|burns|freezes)\s+(?:the |a |an |your )?(.+?)([!.])$/i)) && !/^(?:you|again|you again)$/i.test(m[3])) {
     const rawSubj = m[1];
     const monSubj = translateMonsterNameKo(rawSubj);
-    const subjKo = monSubj !== rawSubj.replace(/^(?:the|a|an|your)\s+/i, "") ? monSubj : translateItemNameKo(rawSubj);
+    const subjKo = /[\uAC00-\uD7A3]/.test(monSubj) ? monSubj : translateItemNameKo(rawSubj);
     const subj = /^your\s/i.test(s) ? `동료 ${subjKo}` : subjKo;
     const verbMap: Record<string, string> = {
       hits: "가격했습니다",
@@ -3617,7 +3802,9 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
       freezes: "얼렸습니다",
     };
     const verb = verbMap[m[2].toLowerCase()] || "공격했습니다";
-    return `${withJosa(subj, "이/가")} ${withJosa(translateMonsterNameKo(m[3]), "을/를")} ${verb}${m[4]}`;
+    const objMon = translateMonsterNameKo(m[3]);
+    const objKo = /[\uAC00-\uD7A3]/.test(objMon) ? objMon : translateTerrainNameKo(m[3]);
+    return `${withJosa(subj, "이/가")} ${withJosa(objKo, "을/를")} ${verb}${m[4]}`;
   }
 
   // Combat: monster hits / bites / scratches / misses (mhitu.c hitmsg & missmu)
@@ -3635,6 +3822,100 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^(?:The |A |An )?(.+?)\s+pretends to be friendly\.$/i))) {
     return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 친근한 척 다가옵니다.`;
+  }
+  if ((m = s.match(/^Your (.+?)\s+breaks apart and explodes!$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 산산이 부서지며 폭발했습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)'s (bite|sting|claw|kick|touch) was poisoned!$/i))) {
+    const atkMap: Record<string, string> = {
+      bite: "이빨",
+      sting: "독침",
+      claw: "발톱",
+      kick: "발차기",
+      touch: "접촉",
+    };
+    return `${translateMonsterNameKo(m[1])}의 ${atkMap[m[2].toLowerCase()] || m[2]}에 독이 묻어 있었습니다!`;
+  }
+  if ((m = s.match(/^You return to (human|dwarven|elven|gnomish|orcish) form!$/i))) {
+    const raceMap: Record<string, string> = {
+      human: "인간",
+      dwarven: "드워프",
+      elven: "엘프",
+      gnomish: "노움",
+      orcish: "오크",
+    };
+    return `${raceMap[m[1].toLowerCase()] || m[1]}의 본래 모습으로 되돌아왔습니다!`;
+  }
+  if ((m = s.match(/^You feel like a new (man|woman|dwarf|elf|gnome|orc|human|person)!$/i))) {
+    const raceMap: Record<string, string> = {
+      man: "남자",
+      woman: "여자",
+      dwarf: "드워프",
+      elf: "엘프",
+      gnome: "노움",
+      orc: "오크",
+      human: "인간",
+      person: "사람",
+    };
+    const r = raceMap[m[1].toLowerCase()] || m[1];
+    return `완전히 새 ${withJosa(r, "이/가")} 된 듯한 기분이 듭니다!`;
+  }
+  if ((m = s.match(/^Your (.+?)\s+(?:is|are) pushed off your (.+?)!$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} ${translateBodyPartKo(m[2])}에서 벗겨져 날아갔습니다!`;
+  }
+  if ((m = s.match(/^The blast of (.+?)\s+(bounces|hits you|whizzes by you)!$/i))) {
+    const blastMap: Record<string, string> = {
+      fire: "화염",
+      frost: "냉기",
+      cold: "냉기",
+      lightning: "전격",
+      acid: "산성",
+      "holy light": "신성한 빛",
+      darkness: "어둠",
+      "dark matter": "암흑 물질",
+      "magic missiles": "마법 화살",
+      marbles: "구슬",
+      flowers: "꽃",
+      "cotton candy": "솜사탕",
+      water: "물",
+      sleep: "수면",
+      disintegration: "분해",
+      poison: "독",
+      "poison gas": "독가스",
+    };
+    const kind = blastMap[m[1].toLowerCase()] || translateItemNameKo(m[1]);
+    const act = m[2].toLowerCase();
+    return act === "bounces"
+      ? `${kind} 광선이 벽에서 튕겨 나갔습니다!`
+      : act === "whizzes by you"
+      ? `${kind} 광선이 당신 옆을 휙 스쳐 지나갔습니다!`
+      : `${kind} 광선에 맞았습니다!`;
+  }
+  if ((m = s.match(/^Your body rises from the dead as (?:a |an )?(.+?)\.\.\.$/i))) {
+    return `당신의 시신이 ${withJosa(translateMonsterNameKo(m[1]), "으로/로")} 되살아납니다...`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+summons insects!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 벌레 떼를 소환했습니다!`;
+  }
+  if ((m = s.match(/^You (bite|claw|kick|butt|sting|hug|engulf|crush) (?:the |a |an )?(.+?)([!.])$/i))) {
+    const vMap: Record<string, string> = {
+      bite: "물었습니다",
+      claw: "할퀴었습니다",
+      kick: "걷어찼습니다",
+      butt: "들이받았습니다",
+      sting: "찔렀습니다",
+      hug: "껴안아 조였습니다",
+      engulf: "삼켜 감쌌습니다",
+      crush: "으깨 버렸습니다",
+    };
+    const monKo = translateMonsterNameKo(m[2]);
+    const targetKo = /[\uAC00-\uD7A3]/.test(monKo) ? monKo : translateItemNameKo(m[2]);
+    return `${withJosa(targetKo, "을/를")} ${vMap[m[1].toLowerCase()] || "공격했습니다"}${m[3]}`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+confuses you!$/i))) {
+    const monKo = translateMonsterNameKo(m[1]);
+    const subjKo = /[\uAC00-\uD7A3]/.test(monKo) ? monKo : translateItemNameKo(m[1]);
+    return `${withJosa(subjKo, "이/가")} 당신을 혼란에 빠뜨렸습니다!`;
   }
   if ((m = s.match(/^(?:The |A |An )?(.+?)\s+(hits|bites|claws|stings|kicks|butts|touches|explodes)(?:\s+you)?(\s+again)?([!.])$/i))) {
     const verbMap: Record<string, string> = {
@@ -3654,10 +3935,14 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     return `${withJosa(subjKo, "이/가")} ${again}${verb}${m[4]}`;
   }
   if ((m = s.match(/^(?:The |A |An )?(.+?)\s+(?:just|barely)\s+misses(?:\s+you)?([!.])$/i))) {
-    return `${translateMonsterNameKo(m[1])}의 공격이 아슬아슬하게 빗나갔습니다${m[2]}`;
+    const monKo = translateMonsterNameKo(m[1]);
+    const subjKo = /[\uAC00-\uD7A3]/.test(monKo) ? monKo : translateItemNameKo(m[1]);
+    return `${subjKo}의 공격이 아슬아슬하게 빗나갔습니다${m[2]}`;
   }
   if ((m = s.match(/^(?:The |A |An )?(.+?)\s+misses(?:\s+you)?([!.])$/i))) {
-    return `${translateMonsterNameKo(m[1])}의 공격이 빗나갔습니다${m[2]}`;
+    const monKo = translateMonsterNameKo(m[1]);
+    const subjKo = /[\uAC00-\uD7A3]/.test(monKo) ? monKo : translateItemNameKo(m[1]);
+    return `${subjKo}의 공격이 빗나갔습니다${m[2]}`;
   }
   if ((m = s.match(/^(?:The |A |An )?(.+?)\s+is killed!$/i))) {
     return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 쓰러졌습니다!`;
@@ -3712,6 +3997,14 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^(?:The |A |An )?(.+?)\s+casts a spell!?$/i))) {
     return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 주문을 시전했습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+zaps your mind!$/i))) {
+    const monKo = translateMonsterNameKo(m[1]);
+    const subjKo = /[\uAC00-\uD7A3]/.test(monKo) ? monKo : translateItemNameKo(m[1]);
+    return `${withJosa(subjKo, "이/가")} 당신의 정신을 강타했습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+zaps you with (?:a |an )?(.+?)!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 당신에게 ${withJosa(translateItemNameKo(m[2]), "을/를")} 발사했습니다!`;
   }
   if ((m = s.match(/^(?:The |A |An )?(.+?)\s+zaps (?:a |an )?(.+?)!$/i))) {
     return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${withJosa(translateItemNameKo(m[2]), "을/를")} 발사했습니다!`;
@@ -3793,8 +4086,38 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   if ((m = s.match(/^You finish taking off (?:your )?(.+)\.$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "을/를")} 벗었습니다.`;
   }
-  if ((m = s.match(/^You start eating (.+)\.$/i))) {
+  if ((m = s.match(/^You (?:start|begin) eating (.+)\.$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "을/를")} 먹기 시작합니다.`;
+  }
+  if ((m = s.match(/^You turn into (?:a |an |the )?(.+?)!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "으로/로")} 변신했습니다!`;
+  }
+  if ((m = s.match(/^You harmlessly attack (?:the |a |an )?(.+?)\.$/i))) {
+    return `${withJosa(translateTerrainNameKo(m[1]), "을/를")} 공격했지만 아무 일도 일어나지 않았습니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+swallows you whole!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 당신을 통째로 삼켜 버렸습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+shatters into a thousand pieces!$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 산산조각 났습니다!`;
+  }
+  if ((m = s.match(/^(?:Your |The )?(.+?)\s+smoulders!$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 그을리며 연기가 피어오릅니다!`;
+  }
+  if ((m = s.match(/^You start playing (?:your |the |a |an )?(.+?)\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 연주하기 시작합니다.`;
+  }
+  if ((m = s.match(/^Your (.+?)\s+catches light!$/i))) {
+    return `${translateItemNameKo(m[1])}에 불이 붙었습니다!`;
+  }
+  if ((m = s.match(/^Your (.+?)\s+feels warm\.?$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "이/가")} 따뜻하게 느껴집니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+lashes (?:his|her|its) (.+?)\.?$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${withJosa(translateItemNameKo(m[2]), "을/를")} 휘두릅니다.`;
+  }
+  if (/^[A-Za-z-]+, all your powers will be lost\.\.\.$/i.test(s)) {
+    return "당신의 모든 힘이 사라지려 합니다...";
   }
   if ((m = s.match(/^You continue eating (.+)\.$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "을/를")} 계속 먹습니다.`;
@@ -3824,7 +4147,9 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     return `으악! 그 ${withJosa(translateItemNameKo(m[1]), "은/는")} 상해 있었습니다!`;
   }
   if ((m = s.match(/^You feel that eating (?:the )?(.+?) was a bad idea\.$/i))) {
-    return `${withJosa(translateItemNameKo(m[1]), "을/를")} 먹은 것은 좋지 않은 생각이었다는 느낌이 듭니다.`;
+    const monKo = translateMonsterNameKo(m[1]);
+    const eatenKo = /[\uAC00-\uD7A3]/.test(monKo) ? monKo : translateItemNameKo(m[1]);
+    return `${withJosa(eatenKo, "을/를")} 먹은 것은 좋지 않은 생각이었다는 느낌이 듭니다.`;
   }
   if ((m = s.match(/^The (.+?) rots away completely\.$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "이/가")} 완전히 썩어 사라졌습니다.`;
@@ -4064,7 +4389,10 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     const prefix = m[1] && /^your/i.test(m[1]) ? "동료 " : "";
     return `${prefix}${withJosa(translateMonsterNameKo(m[2]), "이/가")} ${withJosa(translateItemNameKo(m[3]), "을/를")} 줍습니다.`;
   }
-  if ((m = s.match(/^(Your |The |A |An )?(.+?)\s+drops (.+)\.$/i))) {
+  if ((m = s.match(/^You have so little stamina, (.+?)\s+drops from your grasp\.?$/i))) {
+    return `체력이 너무 부족해 ${withJosa(translateItemNameKo(m[1]), "이/가")} 손에서 떨어졌습니다.`;
+  }
+  if ((m = s.match(/^(Your |The |A |An )?(.+?)\s+drops (.+)\.$/i)) && !/^You have so little stamina/i.test(s)) {
     const prefix = m[1] && /^your/i.test(m[1]) ? "동료 " : "";
     return `${prefix}${withJosa(translateMonsterNameKo(m[2]), "이/가")} ${withJosa(translateItemNameKo(m[3]), "을/를")} 내려놓습니다.`;
   }
@@ -4174,6 +4502,12 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
       magenta: "자홍빛",
       gray: "회색",
       grey: "회색",
+      opalescent: "오팔빛",
+      violet: "보라빛",
+      silvery: "은빛",
+      emerald: "에메랄드빛",
+      crimson: "진홍빛",
+      iridescent: "무지갯빛",
       brown: "갈색",
       pink: "분홍빛",
     };
@@ -4369,6 +4703,11 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   if ((m = s.match(/^Your armor has been removed for the tutorial\.$/i))) {
     return "튜토리얼 진행을 위해 갑옷이 잠시 가방으로 해제되었습니다.";
   }
+  if ((m = s.match(/^(?:The |A |An )?(.+?)\s+zaps your mind!$/i))) {
+    const monKo = translateMonsterNameKo(m[1]);
+    const subjKo = /[\uAC00-\uD7A3]/.test(monKo) ? monKo : translateItemNameKo(m[1]);
+    return `${withJosa(subjKo, "이/가")} 당신의 정신을 강타했습니다!`;
+  }
   if ((m = s.match(/^(?:The |A |An )?(.+?)\s+zaps you with (?:a |an )?(.+?)!$/i))) {
     return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 당신에게 ${withJosa(translateItemNameKo(m[2]), "을/를")} 발사했습니다!`;
   }
@@ -4384,6 +4723,10 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   if ((m = s.match(/^Key "([^"]+)" is not bound in Modern mode\. Press \/ for Actions or \? for Controls\.$/i))) {
     return `모던 모드에서는 "${m[1]}" 키가 지정되지 않았습니다. / 로 행동 메뉴를, ? 로 조작 안내를 여세요.`;
   }
+
+  // Modular C-corpus topic packs (declarative pattern templates)
+  const packPat = runKoPatternRules(s, PACK_PATTERNS_KO, getKoSlotTranslators());
+  if (packPat) return packPat;
 
   // Multi-sentence fallback: translate each sentence independently when NetHack combines two clauses on one line
   if (_depth === 0) {
@@ -4819,6 +5162,12 @@ export function translateAttributeLineKo(raw: string): string {
   if (/^You are very fast\.$/i.test(s)) return "특수 상태: 초가속";
   if (/^You are levitating\.$/i.test(s)) return "특수 상태: 부유 중";
   if (/^You have just started your adventure\.$/i.test(s)) return "막 모험을 시작했습니다.";
+  if (/^It is nighttime\.$/i.test(s)) return "현재 시각: 밤입니다.";
+  if (/^It is daytime\.$/i.test(s)) return "현재 시각: 낮입니다.";
+  if (/^It is midnight\.$/i.test(s)) return "현재 시각: 자정입니다.";
+  if (/^Today is a full moon\.$/i.test(s)) return "오늘 밤은 보름달이 떴습니다.";
+  if (/^Today is a new moon\.$/i.test(s)) return "오늘 밤은 그믐달(신월)입니다.";
+  if (/^Today is Friday the 13th\.$/i.test(s)) return "오늘은 13일의 금요일입니다.";
 
   if ((m = s.match(/^You are (?:a|an) ([^,]+), a level (\d+) (?:(male|female)\s+)?(\w+) (\w+)\.$/i))) {
     const rankKo = RANK_KO[m[1].trim().toLowerCase()] || m[1].trim();
@@ -5044,6 +5393,7 @@ export function translateConductLineKo(raw: string): string {
   };
   const low = s.toLowerCase();
   if (exact[low]) return exact[low];
+  if (PACK_EXACT_KO[low]) return PACK_EXACT_KO[low];
   let m: RegExpMatchArray | null;
   if ((m = s.match(/^You have (?:used|made) (\d+) wish(?:es)?\.$/i))) {
     return `소원을 ${m[1]}회 사용했습니다.`;
