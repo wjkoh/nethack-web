@@ -2994,6 +2994,25 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   if ((m = s.match(/^'(.+?)' prefix has no effect for the (.+?) command\.$/i))) {
     return `'${m[1]}' 접두사는 ${m[2]} 명령에 효과가 없습니다.`;
   }
+  if ((m = s.match(/^Wait!\s+There's (?:a |an )?(.+?) there you can't see!$/i))) {
+    const what = m[1].trim().toLowerCase() === "something" ? "무언가" : translateMonsterNameKo(m[1]);
+    return `잠깐! 보이지 않는 ${withJosa(what, "이/가")} 거기에 있습니다!`;
+  }
+  if (/^Wait!\s+There's a hidden monster there!$/i.test(s)) {
+    return "잠깐! 거기에 몬스터가 숨어 있습니다!";
+  }
+  if ((m = s.match(/^Wait!\s+There's (?:a |an )?(.+?) hiding under (.+?)!$/i))) {
+    const who = m[1].trim().toLowerCase() === "something" ? "무언가" : translateMonsterNameKo(m[1]);
+    return `잠깐! ${translateItemNameKo(m[2])} 아래에 ${withJosa(who, "이/가")} 숨어 있습니다!`;
+  }
+  if ((m = s.match(/^(?:Wait!\s+)?That (.+?) is really (?:a |an )?(.+?)!$/i))) {
+    const lead = /^Wait!/i.test(s) ? "잠깐! " : "";
+    const disguise = translateItemNameKo(translateTerrainNameKo(m[1]));
+    return `${lead}저 ${withJosa(disguise, "은/는")} 사실 ${translateMonsterNameKo(m[2])}입니다!`;
+  }
+  if ((m = s.match(/^Wait!\s+That's (?:a |an )?(.+?)!$/i))) {
+    return `잠깐! 그건 ${translateMonsterNameKo(m[1])}입니다!`;
+  }
   if ((m = s.match(/^Standing on (.+)$/i))) {
     return `${translateTerrainNameKo(m[1])} 위에 서 있음`;
   }

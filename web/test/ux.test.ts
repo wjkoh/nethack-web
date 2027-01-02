@@ -5193,6 +5193,18 @@ assert.ok(
   assert.equal(formatDisplayReplayProgress("Encoding MP4 (10/100 frames)…"), "MP4 인코딩 중 (10/100 프레임)…");
   assert.equal(formatDisplayReplayError("Export cancelled"), "내보내기가 취소되었습니다.");
   assert.equal(translateEnginePromptKo("Adjust inventory letter to what?"), "아이템 슬롯을 어떤 문자로 변경할까요?");
+  assert.equal(
+    translateEngineMessageKo("Wait!  There's something there you can't see!"),
+    "잠깐! 보이지 않는 무언가가 거기에 있습니다!"
+  );
+  assert.equal(
+    translateEngineMessageKo("Wait!  There's a hidden monster there!"),
+    "잠깐! 거기에 몬스터가 숨어 있습니다!"
+  );
+  assert.equal(
+    translateEngineMessageKo("Wait!  That chest is really a small mimic!"),
+    "잠깐! 저 상자는 사실 소형 미믹입니다!"
+  );
   } finally {
     setLocale("en");
   }
