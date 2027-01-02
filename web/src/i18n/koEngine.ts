@@ -2176,6 +2176,10 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "the gas cloud enveloping you dissipates.": "당신을 감싸고 있던 가스 구름이 흩어졌습니다.",
     "the gas cloud has dissipated.": "가스 구름이 흩어졌습니다.",
     "the gas cloud blows away.": "가스 구름이 바람에 날려 흩어졌습니다.",
+    "you take a walk on your web.": "자신의 거미줄 위를 걸었습니다.",
+    "there is a spider web here.": "이곳에 거미줄이 쳐져 있습니다.",
+    "you hear the roaring of a confused bear!": "혼란스러워하는 곰의 포효 소리가 들립니다!",
+    "you hear the roaring of an angry bear!": "성난 곰의 포효 소리가 들립니다!",
     "you free yourself from the bear trap.": "곰 덫에서 빠져나왔습니다.",
     "you are stuck in a web!": "거미줄에 걸렸습니다!",
     "you break free of the web.": "거미줄을 뚫고 빠져나왔습니다.",
@@ -2939,8 +2943,27 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     const verb = m[2].toLowerCase() === "evades" ? "곰 덫을 피했습니다!" : "곰 덫에 걸렸습니다!";
     return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${verb}`;
   }
-  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+is caught in (?:a |your |the )?spider web!$/i))) {
-    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 거미줄에 걸렸습니다!`;
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+is caught in (?:a |your |the )?spider web([.!])?$/i))) {
+    const punct = m[2] === "." ? "." : "!";
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 거미줄에 걸렸습니다${punct}`;
+  }
+  if (/^You (?:stumble|fly|float|crawl|slither|swim|walk) into (?:a |your )?spider web!$/i.test(s)) {
+    return "거미줄에 걸려들었습니다!";
+  }
+  if (/^You are caught by (?:a |your )?spider web!$/i.test(s)) {
+    return "거미줄에 붙잡혔습니다!";
+  }
+  if (/^You tear through (?:a |your )?(?:spider )?web!$/i.test(s)) {
+    return "거미줄을 찢고 지나갔습니다!";
+  }
+  if (/^You flow through (?:a |your )?spider web\.$/i.test(s)) {
+    return "거미줄 사이를 유유히 통과했습니다.";
+  }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+tears through (?:a |your )?(?:spider )?web!$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 거미줄을 찢고 지나갔습니다!`;
+  }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+flows through (?:a |your )?spider web\.$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 거미줄 사이를 통과했습니다.`;
   }
   if ((m = s.match(/^(You are|(?:The |A |An )?.+? is) caught in (?:the |a |an )?(.+?)!$/i))) {
     const blastMap: Record<string, string> = {

@@ -5308,6 +5308,14 @@ assert.ok(
     translateEngineMessageKo("The gas cloud around you dissipates."),
     "주변의 가스 구름이 흩어졌습니다."
   );
+  assert.equal(
+    translateEngineMessageKo("You stumble into a spider web!"),
+    "거미줄에 걸려들었습니다!"
+  );
+  assert.equal(
+    translateEngineMessageKo("The goblin is caught in a spider web."),
+    "고블린이 거미줄에 걸렸습니다."
+  );
   // Regression test: Auto-Explore must abort when blind and never oscillate between two visited frontiers
   assert.equal(
     getPathAbortReason({
