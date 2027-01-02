@@ -5479,6 +5479,10 @@ assert.ok(
   assert.equal(translateEngineMessageKo("That bear trap is difficult to disarm."), "그 곰 덫은 해제하기 어렵습니다.");
   assert.equal(translateEngineMessageKo("You disarm it!"), "함정을 해제했습니다!");
   assert.equal(translateEngineMessageKo("You set it off!"), "함정을 작동시키고 말았습니다!");
+  assert.equal(translateEngineMessageKo("You cannot pass through the bars."), "철창을 통과할 수 없습니다.");
+  assert.equal(translateEngineMessageKo("That drawbridge is up!"), "도개교가 올라가 있습니다!");
+  assert.equal(translateEngineMessageKo("It's solid stone."), "단단한 암벽입니다.");
+  assert.equal(translateEngineMessageKo("The iron bars are dissolved!"), "철창이 녹아내렸습니다!");
 
   // Misclick hazard tile resolution must skip placeholder bgTile="unexplored" and use fgTile hazard
   {

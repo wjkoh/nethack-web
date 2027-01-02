@@ -2426,6 +2426,17 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "there are no other chests or boxes here.": "이곳에는 다른 상자가 없습니다.",
     "you feel that you did the right thing.": "옳은 일을 했다는 기분이 듭니다.",
     "the perils lurking there are beyond your grasp.": "그곳에 도사린 위험은 손이 닿지 않습니다.",
+    "you cannot pass through the bars.": "철창을 통과할 수 없습니다.",
+    "there is an obstacle there.": "그곳에 장애물이 있습니다.",
+    "that drawbridge is up!": "도개교가 올라가 있습니다!",
+    "the sokoban walls resist your ability.": "소코반의 벽이 당신의 능력을 막아냅니다.",
+    "you ooze under the door.": "문 아래 틈으로 스며들어 통과했습니다.",
+    "you break the bars apart!": "철창을 부숴 버렸습니다!",
+    "the iron bars are dissolved!": "철창이 녹아내렸습니다!",
+    "you crash into some iron bars. ouch!": "철창에 부딪혔습니다. 아야!",
+    "you are too full to eat the bars.": "배가 너무 불러 철창을 먹을 수 없습니다.",
+    "it's solid stone.": "단단한 암벽입니다.",
+    "it's a tree.": "나무입니다.",
     "you find no traps.": "함정이 발견되지 않았습니다.",
     "you succeed in picking the lock.": "자물쇠를 따는 데 성공했습니다.",
     "you fail to pick the lock.": "자물쇠를 따지 못했습니다.",
@@ -3792,6 +3803,14 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^You stop\.$/i))) {
     return "이동을 멈췄습니다.";
+  }
+  if ((m = s.match(/^It's (?:a |an |the )?(.+?)\.$/i))) {
+    const rawT = m[1].trim();
+    const koT = translateTerrainNameKo(rawT);
+    if (koT !== rawT) return `${koT}입니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+eats through the iron bars\.$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 철창을 갉아먹어 뚫었습니다.`;
   }
   if ((m = s.match(/^There is (?:a |an )?(staircase up|staircase down|ladder up|ladder down|fountain|sink|throne|grave|magic portal|opulent throne) here\.$/i))) {
     const map: Record<string, string> = {
