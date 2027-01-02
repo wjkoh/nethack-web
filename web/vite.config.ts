@@ -17,7 +17,30 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
-    sourcemap: true,
+    sourcemap: "hidden",
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("/src/i18n/locales/ko/templateMatcher.ts")) {
+            return "ko-matcher";
+          }
+          if (id.includes("/src/i18n/locales/ko/messages/") && !id.endsWith("/index.ts")) {
+            if (
+              id.includes("combat.ts") ||
+              id.includes("traps_dungeon.ts") ||
+              id.includes("items_tools.ts")
+            ) {
+              return "ko-msg-action";
+            }
+            return "ko-msg-world";
+          }
+          if (id.includes("/src/i18n/locales/ko/")) {
+            return "ko-core";
+          }
+          return undefined;
+        },
+      },
+    },
   },
   worker: {
     format: "es",

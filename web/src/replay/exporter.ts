@@ -343,7 +343,7 @@ export async function exportReplayVideo(
     caption: string | null,
     progress01: number
   ) => {
-    renderer.render(view as unknown as NetHackBrowserSession, simNowMs);
+    renderer.render(view as unknown as NetHackBrowserSession, simNowMs, true);
     ctx.fillStyle = "#0a0d14";
     ctx.fillRect(0, 0, outW, outH);
     ctx.drawImage(glCanvas, 0, 0, glCanvas.width, glCanvas.height, 0, 0, outW, outH);

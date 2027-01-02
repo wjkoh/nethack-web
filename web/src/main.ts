@@ -13,11 +13,7 @@ import {
   type InputRequest,
   type MenuItemEvent,
 } from "./engine/protocol";
-import {
-  MAP_COLS,
-  MAP_ROWS,
-  NetHackBrowserSession,
-} from "./engine/session";
+import { MAP_COLS, MAP_ROWS, NetHackBrowserSession } from "./engine/session";
 import {
   DIRS_8,
   buildVisibleScreenSnapshot,
@@ -49,67 +45,45 @@ import { DungeonAudio } from "./render/audio";
 import { WebGL2DungeonRenderer, type RenderMode } from "./render/webgl2";
 import { ReplayRecorder } from "./replay/recorder";
 import type { ReplayPacingMode } from "./replay/types";
-import { buildHallOfFameTable, makeEl } from "./ui/domHelpers";
+import { makeEl } from "./ui/domHelpers";
 import {
   enHintTitle,
-  formatDisplayAppearance,
-  formatDisplayAttrSectionTitle,
-  formatDisplayAttributeLine,
   formatDisplayChargeBadge,
-  formatDisplayConductLine,
   formatDisplayCustomLabel,
   formatDisplayDeathCause,
   formatDisplayEntity,
   formatDisplayHeroTitle,
-  formatDisplayIntrinsicSource,
   formatDisplayItem,
   formatDisplayLevel,
   formatDisplayMessage,
   formatDisplayMisclickWarning,
   formatDisplayMonster,
-  formatDisplayOverviewBranch,
-  formatDisplayOverviewLevel,
-  formatDisplayOverviewNote,
   formatDisplayPriceId,
   formatDisplayPrompt,
   formatDisplayReplayError,
   formatDisplaySpellName,
-  formatDisplayStashSpot,
   formatDisplayTerrain,
   formatDisplayThreatProfile,
   getLocale,
-  getSupportedLocales,
   initLocale,
   isLocalized,
   localizeGetlinAssist,
   onLocaleChange,
-  setLocale,
   t,
   tf,
   tActionLabel,
-  tAlignmentLabel,
   tContextActionLabel,
   tCoopStatus,
   tCrystalBallLabel,
   tDangerTag,
   tFloorLabel,
-  tGearSlot,
-  tIntrinsicLabel,
   tItemStatusTag,
   tMenuOptionLabel,
-  tRaceName,
   tRoleName,
-  tRoleTag,
   tSpellSchool,
-  tStatAbbrev,
   tVerbLabel,
 } from "./i18n/index";
-import {
-  buildCoopVisibleSnapshot,
-  CoopBridgeClient,
-  type CoopMode,
-  type CoopSuggestion,
-} from "./ui/coopClient";
+import type { CoopBridgeClient, CoopMode, CoopSuggestion } from "./ui/coopClient";
 import {
   buildInventoryQuickUseYnAuto,
   buildTileContextActions,
@@ -173,35 +147,24 @@ import {
   formatTileTargetBannerText,
   classifyEndgameDisclosureWindow,
   extractDeathCause,
-  extractFinalScore,
-  parseGenocidedWindow,
-  shouldShowVanquishedCountBadge,
   upsertHallOfFameEntry,
   type HallOfFameEntry,
   formatLogLine,
   isAttributesWindow,
   isAutoFloorListWindow,
   isConductsWindow,
-  isDiscoveriesWindow,
   isDoWhatMenuPrompt,
   isDungeonOverviewWindow,
   isEndgameDisclosurePrompt,
   isEngineNoiseMessage,
-  isItemListWindowTitle,
   isSpellMenuPrompt,
   looksLikeItemLine,
   matchCachedShopFloorPrice,
-  parseAttributesWindow,
   parseShopFloorSaleMessage,
   type CachedShopFloorPrice,
-  parseConductsWindow,
-  parseDiscoveriesLines,
-  parseDungeonOverviewWindow,
   parseItemDescription,
-  parseMorgueAttributes,
   parseSpellMenuRow,
   parseTextWindowContent,
-  parseVanquishedWindow,
   parseYnPromptMeta,
   resolveDisplayTileId,
   resolveEffectiveHudHP,
@@ -212,19 +175,10 @@ import {
   ynChoiceLabel,
   type ParsedItem,
 } from "./ui/textParser";
-import {
-  buildGetlinAssist,
-  findTileIdByName,
-  resolveItemTileId,
-  searchAllEntities,
-  searchAllMonsters,
-  type AssistOption,
-} from "./ui/getlinAssist";
-import {
-  buildHoverPathPreview,
-  resolveCellHazardTile,
-  traceLineOfFire,
-} from "./ui/tacticalOverlays";
+import type { AssistOption } from "./ui/getlinAssist";
+import { findTileIdByName, resolveItemTileId } from "./ui/tileLookup";
+import type { DeckCategory } from "./ui/deckActions";
+import { buildHoverPathPreview, resolveCellHazardTile, traceLineOfFire } from "./ui/tacticalOverlays";
 import {
   buildVisibleHostileChips,
   checkItemActionSafety,
@@ -235,7 +189,6 @@ import {
 } from "./ui/threatGuide";
 import { isImeComposingCommit, resolveEffectiveKey } from "./ui/keyboardIme";
 import { deducePriceCandidates } from "./ui/priceId";
-import { buildHeroEquipmentSlots, compactGearDisplayName, inferObservedIntrinsics } from "./ui/heroSheet";
 import {
   createEmptyAtlas,
   loadAtlasFromStorage,
@@ -247,16 +200,12 @@ import {
   type DungeonAtlasState,
 } from "./ui/dungeonAtlas";
 import {
-  buildAscensionCrestSvg,
-  buildCarvedTombstoneSvg,
   isAscensionNarration,
   isPrologueWindow,
   isTombstoneWindow,
   parseTombstoneData,
-  renderCinematicAscension,
-  renderCinematicPrologue,
   resolveMorgueGold,
-} from "./ui/cinematics";
+} from "./ui/cinematicsDetect";
 
 const glCanvas = document.getElementById("gl-canvas") as HTMLCanvasElement;
 const hudCanvas = document.getElementById("hud-canvas") as HTMLCanvasElement;
@@ -326,106 +275,7 @@ let dungeonAtlas: DungeonAtlasState = createEmptyAtlas("Astrid");
 let lastAtlasSaveSig = "";
 let atlasActiveTab: "branches" | "stash" = "branches";
 
-const STARTER_ROLES: ReadonlyArray<{
-  role: string;
-  race: string;
-  gender: string;
-  align: string;
-  tag: string;
-  spriteLookup?: string;
-}> = [
-  { role: "Valkyrie", race: "dwarf", gender: "female", align: "lawful", tag: "Best starter" },
-  { role: "Barbarian", race: "human", gender: "male", align: "neutral", tag: "High HP melee" },
-  { role: "Samurai", race: "human", gender: "male", align: "lawful", tag: "Katana + bow" },
-  { role: "Wizard", race: "elf", gender: "female", align: "chaotic", tag: "Spells + cloak" },
-  { role: "Rogue", race: "human", gender: "male", align: "chaotic", tag: "Daggers + stealth" },
-  { role: "Archeologist", race: "dwarf", gender: "male", align: "lawful", tag: "Pick-axe + whip" },
-  { role: "Knight", race: "human", gender: "male", align: "lawful", tag: "Lance + jump" },
-  { role: "Monk", race: "human", gender: "female", align: "lawful", tag: "Martial arts + spells" },
-  { role: "Priest", race: "human", gender: "male", align: "neutral", tag: "BUC sense + mace" },
-  { role: "Healer", race: "gnome", gender: "female", align: "neutral", tag: "Healing + stethoscope" },
-  { role: "Ranger", race: "elf", gender: "female", align: "chaotic", tag: "Bow + cloak" },
-  { role: "Caveman", race: "human", gender: "male", align: "lawful", tag: "Club + sling", spriteLookup: "cave dweller" },
-  { role: "Tourist", race: "human", gender: "male", align: "neutral", tag: "Camera + gold" },
-];
-
-type DeckCategory = "Combat" | "Items" | "Dungeon" | "Hero";
-
-const DECK_ACTIONS: ReadonlyArray<{
-  category: DeckCategory;
-  label: string;
-  action: ContextAction;
-}> = [
-  // Combat & Movement
-  { category: "Combat", label: "Fire Quiver", action: { id: "fire", label: "Fire", icon: "f", kind: "keys", keys: "f" } },
-  { category: "Combat", label: "Throw Item", action: { id: "throw", label: "Throw", icon: "t", kind: "keys", keys: "t" } },
-  { category: "Combat", label: "Cast Spell", action: { id: "cast", label: "Cast", icon: "Z", kind: "keys", keys: "Z" } },
-  { category: "Combat", label: "Zap Wand", action: { id: "zap", label: "Zap", icon: "z", kind: "keys", keys: "z" } },
-  { category: "Combat", label: "Swap Weapons", action: { id: "swap", label: "Swap", icon: "x", kind: "keys", keys: "x" } },
-  { category: "Combat", label: "Two-Weapon Mode", action: { id: "twowep", label: "Two-Weapon", icon: "X", kind: "keys", keys: "X" } },
-  { category: "Combat", label: "Kick", action: { id: "kick", label: "Kick", icon: "K", kind: "keys", keys: "\x04" } },
-  { category: "Combat", label: "Jump", action: { id: "jump", label: "Jump", icon: "J", kind: "extcmd", extcmd: "jump" } },
-  { category: "Combat", label: "Teleport", action: { id: "tele", label: "Teleport", icon: "T", kind: "keys", keys: "\x14" } },
-  { category: "Combat", label: "Write Elbereth (Dust)", action: { id: "write_elbereth", label: "Write Elbereth", icon: "E", kind: "write_elbereth" } },
-  { category: "Combat", label: "Turn Undead", action: { id: "turn", label: "Turn Undead", icon: "U", kind: "extcmd", extcmd: "turn" } },
-  { category: "Combat", label: "Monster Ability", action: { id: "mabil", label: "Monster Ability", icon: "M", kind: "extcmd", extcmd: "monster" } },
-  { category: "Combat", label: "Mount / Ride", action: { id: "ride", label: "Ride", icon: "R", kind: "extcmd", extcmd: "ride" } },
-
-  // Items & Gear
-  { category: "Items", label: "Pick Up Loot", action: { id: "pick", label: "Pick Up", icon: ",", kind: "keys", keys: "," } },
-  { category: "Items", label: "Eat Food", action: { id: "eat", label: "Eat", icon: "e", kind: "keys", keys: "e" } },
-  { category: "Items", label: "Drink / Quaff", action: { id: "quaff", label: "Drink", icon: "q", kind: "keys", keys: "q" } },
-  { category: "Items", label: "Read Scroll / Book", action: { id: "read", label: "Read", icon: "r", kind: "keys", keys: "r" } },
-  { category: "Items", label: "Apply Tool", action: { id: "app", label: "Apply", icon: "a", kind: "keys", keys: "a" } },
-  { category: "Items", label: "Dip Item", action: { id: "dip", label: "Dip", icon: "!", kind: "extcmd", extcmd: "dip" } },
-  { category: "Items", label: "Wield Weapon", action: { id: "wield", label: "Wield", icon: "w", kind: "keys", keys: "w" } },
-  { category: "Items", label: "Wear Armor", action: { id: "wear", label: "Wear", icon: "W", kind: "keys", keys: "W" } },
-  { category: "Items", label: "Take Off Armor", action: { id: "takeoff", label: "Take Off", icon: "T", kind: "keys", keys: "T" } },
-  { category: "Items", label: "Put On Ring/Amulet", action: { id: "puton", label: "Put On", icon: "P", kind: "keys", keys: "P" } },
-  { category: "Items", label: "Remove Accessory", action: { id: "remacc", label: "Remove", icon: "R", kind: "keys", keys: "R" } },
-  { category: "Items", label: "Quiver Ammo", action: { id: "quiv", label: "Quiver", icon: "Q", kind: "keys", keys: "Q" } },
-  { category: "Items", label: "Rub Lamp / Stone", action: { id: "rub", label: "Rub", icon: "r", kind: "extcmd", extcmd: "rub" } },
-  { category: "Items", label: "Invoke Artifact", action: { id: "invoke", label: "Invoke", icon: "I", kind: "extcmd", extcmd: "invoke" } },
-  { category: "Items", label: "Loot Container", action: { id: "loot", label: "Loot", icon: "L", kind: "extcmd", extcmd: "loot" } },
-  { category: "Items", label: "Empty Container", action: { id: "tip", label: "Tip", icon: "T", kind: "extcmd", extcmd: "tip" } },
-  { category: "Items", label: "Drop Items", action: { id: "drop", label: "Drop", icon: "D", kind: "keys", keys: "D" } },
-  { category: "Items", label: "Name / Call", action: { id: "call", label: "Call", icon: "C", kind: "keys", keys: "C" } },
-
-  // Dungeon & Gods
-  { category: "Dungeon", label: "Auto-Explore", action: { id: "exp", label: "Auto-Explore", icon: "*", kind: "auto_explore" } },
-  { category: "Dungeon", label: "Rest 15 Turns", action: { id: "rest", label: "Rest", icon: "z", kind: "rest" } },
-  { category: "Dungeon", label: "Search Nearby", action: { id: "search", label: "Search", icon: "s", kind: "keys", keys: "s" } },
-  { category: "Dungeon", label: "Go to Stairs Down", action: { id: "goto_down", label: "Go to Stairs Down", icon: ">", kind: "goto_feature", featureKind: "stairs_down" } },
-  { category: "Dungeon", label: "Go to Stairs Up", action: { id: "goto_up", label: "Go to Stairs Up", icon: "<", kind: "goto_feature", featureKind: "stairs_up" } },
-  { category: "Dungeon", label: "Open Door", action: { id: "open", label: "Open", icon: "o", kind: "keys", keys: "o" } },
-  { category: "Dungeon", label: "Close Door", action: { id: "close", label: "Close", icon: "c", kind: "keys", keys: "c" } },
-  { category: "Dungeon", label: "Force Lock", action: { id: "force", label: "Force", icon: "F", kind: "extcmd", extcmd: "force" } },
-  { category: "Dungeon", label: "Untrap", action: { id: "untrap", label: "Untrap", icon: "U", kind: "extcmd", extcmd: "untrap" } },
-  { category: "Dungeon", label: "Pray to God", action: { id: "pray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } },
-  { category: "Dungeon", label: "Offer Sacrifice", action: { id: "offer", label: "Offer", icon: "O", kind: "extcmd", extcmd: "offer" } },
-  { category: "Dungeon", label: "Pay Shopkeeper", action: { id: "pay", label: "Pay", icon: "p", kind: "keys", keys: "p" } },
-  { category: "Dungeon", label: "Chat / Talk", action: { id: "chat", label: "Chat", icon: "c", kind: "extcmd", extcmd: "chat" } },
-  { category: "Dungeon", label: "Engrave Floor", action: { id: "eng", label: "Engrave", icon: "E", kind: "keys", keys: "E" } },
-  { category: "Dungeon", label: "Sit Down", action: { id: "sit", label: "Sit", icon: "S", kind: "extcmd", extcmd: "sit" } },
-  { category: "Dungeon", label: "Wipe Face", action: { id: "wipe", label: "Wipe", icon: "w", kind: "extcmd", extcmd: "wipe" } },
-  { category: "Dungeon", label: "Inspect Tile", action: { id: "glance", label: "Inspect", icon: ";", kind: "keys", keys: ";" } },
-
-  // Hero & Journal
-  { category: "Hero", label: "Skills / Enhance", action: { id: "enh", label: "Skills", icon: "E", kind: "extcmd", extcmd: "enhance" } },
-  { category: "Hero", label: "Attributes", action: { id: "attrs", label: "Attributes", icon: "A", kind: "keys", keys: "\x18" } },
-  { category: "Hero", label: "Dungeon Atlas & Stash", action: { id: "atlas", label: "Dungeon Atlas & Stash", icon: "M", kind: "help" } },
-  { category: "Hero", label: "Discoveries", action: { id: "disc", label: "Discoveries", icon: "\\", kind: "keys", keys: "\\" } },
-  { category: "Hero", label: "Dungeon Overview", action: { id: "over", label: "Overview", icon: "O", kind: "keys", keys: "\x0f" } },
-  { category: "Hero", label: "Conducts", action: { id: "cond", label: "Conducts", icon: "C", kind: "extcmd", extcmd: "conduct" } },
-  { category: "Hero", label: "Vanquished", action: { id: "vanq", label: "Vanquished", icon: "V", kind: "extcmd", extcmd: "vanquished" } },
-  { category: "Hero", label: "Event Journal", action: { id: "chron", label: "Chronicle", icon: "v", kind: "keys", keys: "v" } },
-  { category: "Hero", label: "Encyclopedia", action: { id: "enc", label: "Encyclopedia", icon: "/", kind: "keys", keys: "/" } },
-  { category: "Hero", label: "Controls & Guide", action: { id: "help", label: "Controls & Guide", icon: "?", kind: "help" } },
-  { category: "Hero", label: "Toggle Autopickup", action: { id: "auto", label: "Autopickup", icon: "@", kind: "keys", keys: "@" } },
-  { category: "Hero", label: "Help Guide", action: { id: "help", label: "Help", icon: "?", kind: "keys", keys: "?" } },
-  { category: "Hero", label: "Quit Run", action: { id: "quit", label: "Quit", icon: "Q", kind: "extcmd", extcmd: "quit" } },
-];
-
+let cachedDeckActions: typeof import("./ui/deckActions").DECK_ACTIONS | null = null;
 let selectedDeckCategory: DeckCategory = "Combat";
 
 type ControlMode = "modern" | "classic";
@@ -464,10 +314,7 @@ function applyControlMode(mode: ControlMode): void {
   }
   const btn = document.getElementById("btn-keys-mode");
   if (btn) {
-    btn.textContent =
-      mode === "modern"
-        ? t("keys.modern", "Keys: Modern")
-        : t("keys.classic", "Keys: Classic");
+    btn.textContent = mode === "modern" ? t("keys.modern", "Keys: Modern") : t("keys.classic", "Keys: Classic");
   }
   const setTip = (id: string, tip: string) => {
     const el = document.getElementById(id);
@@ -486,14 +333,14 @@ function applyControlMode(mode: ControlMode): void {
 
 function getFocusableButtons(container: HTMLElement): HTMLButtonElement[] {
   return Array.from(container.querySelectorAll<HTMLButtonElement>("button")).filter(
-    (b) => !b.disabled && b.offsetParent !== null && !b.classList.contains("tab-cycle-btn")
+    (b) => !b.disabled && b.offsetParent !== null && !b.classList.contains("tab-cycle-btn"),
   );
 }
 
 function setContainerFocusedButton(
   container: HTMLElement,
   targetBtn: HTMLButtonElement | null,
-  autoScroll = true
+  autoScroll = true,
 ): void {
   container.querySelectorAll("button.kbd-focus").forEach((el) => {
     el.classList.remove("kbd-focus");
@@ -505,19 +352,11 @@ function setContainerFocusedButton(
   }
 }
 
-function cycleContainerFocus(
-  container: HTMLElement,
-  delta: number
-): HTMLButtonElement | null {
+function cycleContainerFocus(container: HTMLElement, delta: number): HTMLButtonElement | null {
   const btns = getFocusableButtons(container);
   if (btns.length === 0) return null;
   const cur = btns.findIndex((b) => b.classList.contains("kbd-focus"));
-  const nextIdx =
-    cur === -1
-      ? delta > 0
-        ? 0
-        : btns.length - 1
-      : (cur + delta + btns.length) % btns.length;
+  const nextIdx = cur === -1 ? (delta > 0 ? 0 : btns.length - 1) : (cur + delta + btns.length) % btns.length;
   const nextBtn = btns[nextIdx];
   setContainerFocusedButton(container, nextBtn, true);
   return nextBtn;
@@ -588,8 +427,14 @@ function recordStuckBoulderNearHero(): void {
     return;
   }
   const deltas: ReadonlyArray<[number, number]> = [
-    [0, -1], [0, 1], [-1, 0], [1, 0],
-    [-1, -1], [1, -1], [-1, 1], [1, 1],
+    [0, -1],
+    [0, 1],
+    [-1, 0],
+    [1, 0],
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
   ];
   for (const [dx, dy] of deltas) {
     const tx = session.heroX + dx;
@@ -618,8 +463,14 @@ function recordDiscoveredLockedDoor(): void {
     return;
   }
   const deltas: ReadonlyArray<[number, number]> = [
-    [0, -1], [0, 1], [-1, 0], [1, 0],
-    [-1, -1], [1, -1], [-1, 1], [1, 1],
+    [0, -1],
+    [0, 1],
+    [-1, 0],
+    [1, 0],
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
   ];
   for (const [dx, dy] of deltas) {
     const tx = session.heroX + dx;
@@ -644,8 +495,14 @@ function getLockedDoorCoordsForCurrentLevel(): Set<string> {
 
 function clearResolvedLockedDoorsNearHero(): void {
   const deltas: ReadonlyArray<[number, number]> = [
-    [0, -1], [0, 1], [-1, 0], [1, 0],
-    [-1, -1], [1, -1], [-1, 1], [1, 1],
+    [0, -1],
+    [0, 1],
+    [-1, 0],
+    [1, 0],
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
   ];
   for (const [dx, dy] of deltas) {
     knownLockedDoors.delete(`${session.levelEpoch}:${session.heroX + dx},${session.heroY + dy}`);
@@ -863,7 +720,7 @@ function hasNearbyHostile(radius = 8): boolean {
     session.monsters.values(),
     radius,
     session.cells,
-    session.heroTelem !== null
+    session.heroTelem !== null,
   );
 }
 
@@ -899,7 +756,7 @@ function refreshHoverPathForCurrentHero(): void {
       { x: session.heroX, y: session.heroY },
       { x: tile.x, y: tile.y },
       renderer.getAtlasMeta(),
-      28
+      28,
     );
   }
 }
@@ -944,7 +801,11 @@ const session = new NetHackBrowserSession({
       stuckDoor = null;
       clearResolvedLockedDoorsNearHero();
       renderFloorContextBar();
-    } else if (lowSfx === "the door opens." || lowSfx === "the door closes." || /\b(unlock the door|succeed in unlocking)\b/.test(lowSfx)) {
+    } else if (
+      lowSfx === "the door opens." ||
+      lowSfx === "the door closes." ||
+      /\b(unlock the door|succeed in unlocking)\b/.test(lowSfx)
+    ) {
       audio.playDoor(false);
       if (!lowSfx.includes("closes")) {
         stuckDoor = null;
@@ -954,7 +815,8 @@ const session = new NetHackBrowserSession({
     } else if (/\bthe door resists\b/.test(lowSfx)) {
       if (
         lastInteractedTile &&
-        Math.max(Math.abs(lastInteractedTile.x - session.heroX), Math.abs(lastInteractedTile.y - session.heroY)) === 1 &&
+        Math.max(Math.abs(lastInteractedTile.x - session.heroX), Math.abs(lastInteractedTile.y - session.heroY)) ===
+          1 &&
         isTileClosedDoor(lastInteractedTile.x, lastInteractedTile.y)
       ) {
         stuckDoor = { levelEpoch: session.levelEpoch, x: lastInteractedTile.x, y: lastInteractedTile.y };
@@ -962,7 +824,7 @@ const session = new NetHackBrowserSession({
       }
     } else if (
       /\b(find a hidden|secret door|secret corridor|hidden passage|door crashes open|door opens|door shatters|door breaks open)\b/.test(
-        lowSfx
+        lowSfx,
       )
     ) {
       deadEndSearchPos = null;
@@ -982,7 +844,7 @@ const session = new NetHackBrowserSession({
       renderFloorContextBar();
     } else if (
       /\b(unlock the (chest|box)|succeed in (forcing|unlocking|picking)|lock is already broken|already unlocked|lid flies open|breaks the lock|contents of)\b/.test(
-        lowSfx
+        lowSfx,
       )
     ) {
       knownLockedContainers.delete(`${session.levelEpoch}:${session.heroX},${session.heroY}`);
@@ -1005,10 +867,7 @@ const session = new NetHackBrowserSession({
     } else if (/\bmove the boulder, but in vain\b/.test(lowSfx)) {
       recordStuckBoulderNearHero();
       renderFloorContextBar();
-    } else if (
-      actionQueue.some((st) => st.type === "key" && st.stopOnDanger) &&
-      isRestHazardMessage(lowSfx)
-    ) {
+    } else if (actionQueue.some((st) => st.type === "key" && st.stopOnDanger) && isRestHazardMessage(lowSfx)) {
       clearActionQueue();
     } else if (classifyTravelBlockMessage(lowSfx)) {
       const blockKind = classifyTravelBlockMessage(lowSfx);
@@ -1029,9 +888,17 @@ const session = new NetHackBrowserSession({
       audio.playPotion();
     } else if (/\b(as you read the scroll|scroll vanishes|scroll turns)\b/.test(lowSfx)) {
       audio.playScroll();
-    } else if (/\b(pray|altar|pleased|reconciled|smiles upon|sacrifice)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
+    } else if (
+      /\b(pray|altar|pleased|reconciled|smiles upon|sacrifice)\b/.test(lowSfx) &&
+      !lowSfx.startsWith("you read:")
+    ) {
       audio.playAltar();
-    } else if (/\b(bear trap|trap\s*door|trapdoor|opens up under you|fall through|falling rock|pit|dart|arrow hits|land mine|trap closes)\b/.test(lowSfx) && !lowSfx.startsWith("you read:")) {
+    } else if (
+      /\b(bear trap|trap\s*door|trapdoor|opens up under you|fall through|falling rock|pit|dart|arrow hits|land mine|trap closes)\b/.test(
+        lowSfx,
+      ) &&
+      !lowSfx.startsWith("you read:")
+    ) {
       audio.playTrap();
       renderer.triggerShake(0.18, 170);
     }
@@ -1049,13 +916,7 @@ const session = new NetHackBrowserSession({
       return;
     }
     const displayMsg = controlMode === "modern" ? translateModernTutorialText(text) : text;
-    const bubble = classifyMessageToWorldBubble(
-      displayMsg,
-      session,
-      now,
-      renderer.getAtlasMeta(),
-      lastInteractedTile
-    );
+    const bubble = classifyMessageToWorldBubble(displayMsg, session, now, renderer.getAtlasMeta(), lastInteractedTile);
     if (bubble) {
       if (pendingZapAttempt && bubble.tone !== "pet") {
         pendingZapAttempt.gotBubble = true;
@@ -1080,13 +941,12 @@ const session = new NetHackBrowserSession({
           // 'You read: "..."', replace the boilerplate preamble with the actual engraving text.
           const isEngrPreamble =
             /\b(is engraved here|is written here|been burned into the|been melted into the|graffiti on the|scrawled in blood here|entering the tutorial|armor has been removed for the tutorial)\b/i.test(
-              prev.text
+              prev.text,
             ) && /^you (read|feel the words):/i.test(bubble.text);
           // When a ray/bolt reflects off the hero's shield/amulet right after "hits you!",
           // replace the alarming hit text cleanly with the reflection message!
           const isReflectedHit =
-            /\bhits you\b/i.test(prev.text) &&
-            /\b(reflects? (?:from|off)|bounces? off)\b/i.test(bubble.text);
+            /\bhits you\b/i.test(prev.text) && /\b(reflects? (?:from|off)|bounces? off)\b/i.test(bubble.text);
           if (isEngrPreamble || isReflectedHit) {
             prev.text = isReflectedHit ? "Reflected off your shield!" : bubble.text;
             prev.tone = isReflectedHit ? "lore" : bubble.tone;
@@ -1130,9 +990,7 @@ const session = new NetHackBrowserSession({
         }
       }
       // Refresh identical visible bubble in-place instead of stacking duplicate banners across adjacent tiles
-      const dupIdx = worldBubbles.findIndex(
-        (b) => b.text === bubble.text && now - b.bornAt < 2500
-      );
+      const dupIdx = worldBubbles.findIndex((b) => b.text === bubble.text && now - b.bornAt < 2500);
       if (dupIdx !== -1) {
         const dup = worldBubbles[dupIdx];
         dup.wx = bubble.wx;
@@ -1228,8 +1086,8 @@ const session = new NetHackBrowserSession({
       isAscensionNarration(recentMsgs) ||
       recentMsgs.some((m) =>
         /\b(you die|ascend to the status of|demigod|gift of immortality|went to your reward|escaped the dungeon|permits you to live|gains dominion)\b/i.test(
-          m
-        )
+          m,
+        ),
       );
     if (keys.length > 0 && (endedInSave || !endedInOutcome)) {
       showSaveExportModal(savedFiles);
@@ -1246,11 +1104,7 @@ const session = new NetHackBrowserSession({
 
 function isDirectionQuery(): boolean {
   const latest = (session.messages[session.messages.length - 1] || "").toLowerCase();
-  return (
-    latest.includes("in what direction") ||
-    latest.includes("which direction") ||
-    latest.includes("direction?")
-  );
+  return latest.includes("in what direction") || latest.includes("which direction") || latest.includes("direction?");
 }
 
 function handlePromptState(req: InputRequest | null): void {
@@ -1273,10 +1127,7 @@ function handlePromptState(req: InputRequest | null): void {
   // Harvest NetHack's post-death/post-run disclosures (identified possessions, containers,
   // final attributes/intrinsics, vanquished creatures, genocided species, and conducts).
   // NetHack 5.0.1 delivers these via BOTH SELECT_MENU (PICK_NONE) and WAIT_DISPLAY windows!
-  const harvestDisclosureLines = (
-    rawLines: ReadonlyArray<string>,
-    menuItems?: ReadonlyArray<MenuItemEvent>
-  ): void => {
+  const harvestDisclosureLines = (rawLines: ReadonlyArray<string>, menuItems?: ReadonlyArray<MenuItemEvent>): void => {
     const nonEmpty = rawLines.map((l) => l.trim()).filter(Boolean);
     if (nonEmpty.length === 0) return;
     const hasInvShape = Boolean(
@@ -1287,8 +1138,8 @@ function handlePromptState(req: InputRequest | null): void {
             it.text.trim().length > 0 &&
             (it.accel > 0 ||
               /^[a-zA-Z$]\s*-\s*/.test(it.text.trim()) ||
-              /\b(?:Weapons|Armor|Tools|Potions|Scrolls|Wands|Rings|Amulets|Comestibles|Coins)\b/i.test(it.text))
-        )
+              /\b(?:Weapons|Armor|Tools|Potions|Scrolls|Wands|Rings|Amulets|Comestibles|Coins)\b/i.test(it.text)),
+        ),
     );
     const kind = classifyEndgameDisclosureWindow(rawLines, hasInvShape);
     if (kind === "container") {
@@ -1318,7 +1169,7 @@ function handlePromptState(req: InputRequest | null): void {
       if (menu && menu.items.length > 0) {
         harvestDisclosureLines(
           menu.items.map((it) => it.text),
-          menu.items
+          menu.items,
         );
       }
       if (collectingIdentifiedMorgue) {
@@ -1397,9 +1248,7 @@ function handlePromptState(req: InputRequest | null): void {
     const target = pendingExtCmdName.toLowerCase();
     pendingExtCmdName = null;
     const menu = session.menus.get(req.arg0);
-    const match = menu?.items.find(
-      (it) => it.id !== 0 && it.text.toLowerCase().trim() === target
-    );
+    const match = menu?.items.find((it) => it.id !== 0 && it.text.toLowerCase().trim() === target);
     if (match) {
       session.sendMenuSelection([{ id: match.id, qty: -1 }]);
       return;
@@ -1407,7 +1256,12 @@ function handlePromptState(req: InputRequest | null): void {
   }
 
   // Auto-select queued inventory slot when a 1-click Quick-Belt or Bag verb opened a forced item menu!
-  if (req.reqType === WEB_REQ.SELECT_MENU && req.arg1 === 1 && actionQueue.length > 0 && actionQueue[0].type === "key") {
+  if (
+    req.reqType === WEB_REQ.SELECT_MENU &&
+    req.arg1 === 1 &&
+    actionQueue.length > 0 &&
+    actionQueue[0].type === "key"
+  ) {
     const wantedAccel = actionQueue[0].key.charCodeAt(0);
     const menu = session.menus.get(req.arg0);
     const match = menu?.items.find((it) => it.id !== 0 && it.accel === wantedAccel);
@@ -1441,9 +1295,7 @@ function handlePromptState(req: InputRequest | null): void {
   if (pendingElberethMacro) {
     if (req.reqType === WEB_REQ.SELECT_MENU || req.reqType === WEB_REQ.YN || req.reqType === WEB_REQ.GETLIN) {
       const promptText =
-        req.reqType === WEB_REQ.SELECT_MENU
-          ? session.menus.get(req.arg0)?.prompt || req.str0 || ""
-          : req.str0 || "";
+        req.reqType === WEB_REQ.SELECT_MENU ? session.menus.get(req.arg0)?.prompt || req.str0 || "" : req.str0 || "";
       const step = resolveElberethPromptAutoResponse(req.reqType, promptText);
       if (step) {
         if (step.done) pendingElberethMacro = false;
@@ -1451,7 +1303,7 @@ function handlePromptState(req: InputRequest | null): void {
           const menu = session.menus.get(req.arg0);
           const wantedCode = step.value.charCodeAt(0);
           const match = menu?.items.find(
-            (it) => it.id !== 0 && (it.accel === wantedCode || /fingertip|fingers/i.test(it.text))
+            (it) => it.id !== 0 && (it.accel === wantedCode || /fingertip|fingers/i.test(it.text)),
           );
           if (match) {
             session.sendMenuSelection([{ id: match.id, qty: -1 }]);
@@ -1641,7 +1493,7 @@ function pumpActionQueue(): void {
           meta,
           getLockedDoorCoordsForCurrentLevel(),
           shouldForbidDiagonalSqueeze(meta),
-          nextVisitedFrontiers
+          nextVisitedFrontiers,
         );
         if (!nextTarget) {
           deadEndSearchPos = { levelEpoch: session.levelEpoch, x: session.heroX, y: session.heroY };
@@ -1672,7 +1524,7 @@ function pumpActionQueue(): void {
           nextTarget,
           meta,
           false,
-          shouldForbidDiagonalSqueeze(meta)
+          shouldForbidDiagonalSqueeze(meta),
         );
         if (nextPath.length > 0) {
           renderer.activePath = nextPath;
@@ -1806,14 +1658,12 @@ function executeContextAction(act: ContextAction): void {
 
   if (act.kind === "goto_feature" && act.featureKind) {
     const meta = renderer.getAtlasMeta();
-    const target = findNearestSeenFeature(
-      session.cells,
-      { x: session.heroX, y: session.heroY },
-      meta,
-      act.featureKind
-    );
+    const target = findNearestSeenFeature(session.cells, { x: session.heroX, y: session.heroY }, meta, act.featureKind);
     if (!target) {
-      pushSyntheticHeroBubble(`No ${act.label.replace(/^Go to /i, "").toLowerCase()} discovered on this floor yet.`, "lore");
+      pushSyntheticHeroBubble(
+        `No ${act.label.replace(/^Go to /i, "").toLowerCase()} discovered on this floor yet.`,
+        "lore",
+      );
       return;
     }
     if (target.x === session.heroX && target.y === session.heroY) {
@@ -1830,7 +1680,7 @@ function executeContextAction(act: ContextAction): void {
       target,
       meta,
       act.featureKind === "magic_portal",
-      shouldForbidDiagonalSqueeze(meta)
+      shouldForbidDiagonalSqueeze(meta),
     );
     if (path.length > 0) {
       renderer.activePath = path;
@@ -1865,7 +1715,7 @@ function executeContextAction(act: ContextAction): void {
       { x: session.heroX, y: session.heroY },
       renderer.getAtlasMeta(),
       getLockedDoorCoordsForCurrentLevel(),
-      shouldForbidDiagonalSqueeze(renderer.getAtlasMeta())
+      shouldForbidDiagonalSqueeze(renderer.getAtlasMeta()),
     );
     if (!target) {
       deadEndSearchPos = { levelEpoch: session.levelEpoch, x: session.heroX, y: session.heroY };
@@ -1876,7 +1726,8 @@ function executeContextAction(act: ContextAction): void {
     const cell = session.getCell(target.x, target.y);
     const meta = renderer.getAtlasMeta();
     const isClosedDoor =
-      cell && cell.fgTile !== WEB_TILE_NONE &&
+      cell &&
+      cell.fgTile !== WEB_TILE_NONE &&
       (meta?.tiles[cell.fgTile]?.name.toLowerCase().includes("closed door") ?? false);
 
     if (isClosedDoor) {
@@ -1897,7 +1748,7 @@ function executeContextAction(act: ContextAction): void {
       target,
       meta,
       false,
-      shouldForbidDiagonalSqueeze(meta)
+      shouldForbidDiagonalSqueeze(meta),
     );
     if (path.length > 0) {
       let curSeenCount = 0;
@@ -1933,7 +1784,7 @@ function executeContextAction(act: ContextAction): void {
       { x: act.targetX, y: act.targetY },
       walkMeta,
       false,
-      shouldForbidDiagonalSqueeze(walkMeta)
+      shouldForbidDiagonalSqueeze(walkMeta),
     );
     if (path.length > 0) {
       renderer.activePath = path;
@@ -1954,9 +1805,8 @@ function executeContextAction(act: ContextAction): void {
             {
               overloaded: overloadedDiagonalEpochs.has(session.levelEpoch),
               strictOrSokoban:
-                strictDiagonalEpochs.has(session.levelEpoch) ||
-                isSokobanLikeLevel(session.cells, walkMeta),
-            }
+                strictDiagonalEpochs.has(session.levelEpoch) || isSokobanLikeLevel(session.cells, walkMeta),
+            },
           )
         : null;
       if (blockedMsg) {
@@ -1995,7 +1845,7 @@ function executeContextAction(act: ContextAction): void {
         { x: tx, y: ty },
         dirMeta,
         true,
-        shouldForbidDiagonalSqueeze(dirMeta)
+        shouldForbidDiagonalSqueeze(dirMeta),
       );
       if (path.length > 0) {
         renderer.activePath = path;
@@ -2074,7 +1924,9 @@ function syncWorldBubbles(nowMs: number): void {
     const screen = directlySouthOfHero
       ? renderer.tileToScreen(session.heroX, session.heroY)
       : renderer.tileToScreen(anchorX, anchorY);
-    if (isWorldBubbleOutOfView(b, session.heroX, session.heroY, screen.x, screen.y, window.innerWidth, window.innerHeight)) {
+    if (
+      isWorldBubbleOutOfView(b, session.heroX, session.heroY, screen.x, screen.y, window.innerWidth, window.innerHeight)
+    ) {
       bubbleDomMap.get(b.id)?.remove();
       bubbleDomMap.delete(b.id);
       worldBubbles.splice(i, 1);
@@ -2095,7 +1947,7 @@ function syncWorldBubbles(nowMs: number): void {
       horizontalSpan,
       onHeroTile || directlySouthOfHero,
       hasHeroOverheadStatusTag(session.condMask, session.heroTelem?.uhs ?? 0),
-      h > 42 || b.text.includes("\n")
+      h > 42 || b.text.includes("\n"),
     );
     const desiredY = Math.max(h + 56, Math.min(window.innerHeight - 96, screen.y - screen.tilePx * liftMult));
 
@@ -2182,12 +2034,17 @@ function positionFloorBar(): void {
   const bottomSafe = window.innerWidth < 768 ? 136 : 92;
   const statusPanelEl = document.getElementById("status-panel");
   const statusAvoidRect =
-    statusPanelEl && !statusPanelEl.classList.contains("hidden")
-      ? statusPanelEl.getBoundingClientRect()
-      : null;
+    statusPanelEl && !statusPanelEl.classList.contains("hidden") ? statusPanelEl.getBoundingClientRect() : null;
   const avoidRects =
     statusAvoidRect && statusAvoidRect.width > 0 && statusAvoidRect.height > 0
-      ? [{ left: statusAvoidRect.left, top: statusAvoidRect.top, right: statusAvoidRect.right, bottom: statusAvoidRect.bottom }]
+      ? [
+          {
+            left: statusAvoidRect.left,
+            top: statusAvoidRect.top,
+            right: statusAvoidRect.right,
+            bottom: statusAvoidRect.bottom,
+          },
+        ]
       : [];
   const anchor = computeFloorBarPosition({
     heroScreenX: pos.x,
@@ -2237,16 +2094,12 @@ function renderParsedItemBlock(item: ParsedItem, duplicateSlot?: string | null):
       "pill-slot",
       tf("item.slot_tip", "Inventory slot {slot} — stays pinned to this exact item across turns", {
         slot: duplicateSlot,
-      })
+      }),
     );
   }
   if (item.customLabel) {
     const dispLabel = formatDisplayCustomLabel(item.name, item.customLabel);
-    addPill(
-      dispLabel,
-      "pill-named",
-      tf("item.named_tip", 'Named "{label}"', { label: item.customLabel })
-    );
+    addPill(dispLabel, "pill-named", tf("item.named_tip", 'Named "{label}"', { label: item.customLabel }));
   }
   if (item.statusTag) {
     addPill(tItemStatusTag(item.statusTag), item.isEquipped ? "pill-equipped" : "pill-uncursed");
@@ -2278,10 +2131,8 @@ function renderParsedItemBlock(item: ParsedItem, duplicateSlot?: string | null):
   if (isPetrifyingCorpseName(item.name)) {
     const gloved = isHeroWearingGloves(parseInventoryItems(session.inventory));
     addPill(
-      gloved
-        ? t("item.petrifies", "Petrifies!")
-        : t("item.petrifies_gloves", "Petrifies · Need Gloves"),
-      "pill-cursed"
+      gloved ? t("item.petrifies", "Petrifies!") : t("item.petrifies_gloves", "Petrifies · Need Gloves"),
+      "pill-cursed",
     );
   }
 
@@ -2404,7 +2255,7 @@ function showDirectionPad(promptText = "Tap a direction or any target tile"): vo
         d.dx,
         d.dy,
         renderer.getAtlasMeta(),
-        { maxRange: allowBounce ? 11 : 8, allowBounce, monsters: session.monsters.values() }
+        { maxRange: allowBounce ? 11 : 8, allowBounce, monsters: session.monsters.values() },
       );
     };
     b.onmouseenter = previewRay;
@@ -2492,9 +2343,7 @@ function renderInventoryDrawer(): void {
   }
 
   invListEl.replaceChildren();
-  const visible = selectedInvCategory === "All"
-    ? items
-    : items.filter((it) => it.category === selectedInvCategory);
+  const visible = selectedInvCategory === "All" ? items : items.filter((it) => it.category === selectedInvCategory);
 
   if (visible.length === 0) {
     const empty = document.createElement("div");
@@ -2507,7 +2356,7 @@ function renderInventoryDrawer(): void {
 
   const meta = renderer.getAtlasMeta();
   const invDupSlots = findDuplicateItemSlots(
-    items.map((it) => ({ slot: it.slot, name: it.parsed.name, customLabel: it.parsed.customLabel }))
+    items.map((it) => ({ slot: it.slot, name: it.parsed.name, customLabel: it.parsed.customLabel })),
   );
   for (const item of visible) {
     const card = document.createElement("div");
@@ -2614,15 +2463,22 @@ function buildActionsDeck(): void {
   }
 
   actionsGridEl.replaceChildren();
+  if (!cachedDeckActions) {
+    void import("./ui/deckActions").then(({ DECK_ACTIONS }) => {
+      cachedDeckActions = DECK_ACTIONS;
+      buildActionsDeck();
+    });
+    return;
+  }
   const rows = filter
-    ? DECK_ACTIONS.filter(
+    ? cachedDeckActions.filter(
         (e) =>
           e.label.toLowerCase().includes(filter) ||
           tActionLabel(e.label).toLowerCase().includes(filter) ||
           e.category.toLowerCase().includes(filter) ||
-          t(`cat.${e.category}`, e.category).toLowerCase().includes(filter)
+          t(`cat.${e.category}`, e.category).toLowerCase().includes(filter),
       )
-    : DECK_ACTIONS.filter((e) => e.category === selectedDeckCategory);
+    : cachedDeckActions.filter((e) => e.category === selectedDeckCategory);
 
   if (rows.length === 0) {
     const empty = document.createElement("div");
@@ -2742,60 +2598,113 @@ function showCoopSuggestion(s: CoopSuggestion): void {
     const dx = Math.sign(s.target.x - session.heroX);
     const dy = Math.sign(s.target.y - session.heroY);
     if (dx !== 0 || dy !== 0) {
-      renderer.aimRay = traceLineOfFire(
-        session.cells,
-        session.heroX,
-        session.heroY,
-        dx,
-        dy,
-        renderer.getAtlasMeta(),
-        { monsters: session.monsters.values() }
-      );
+      renderer.aimRay = traceLineOfFire(session.cells, session.heroX, session.heroY, dx, dy, renderer.getAtlasMeta(), {
+        monsters: session.monsters.values(),
+      });
     }
   }
   if (coopSuggestionEl) coopSuggestionEl.classList.remove("hidden");
 }
 
-const coopClient = new CoopBridgeClient({
-  getSnapshot: () => buildCoopVisibleSnapshot(session, activeHeroName, renderer.getAtlasMeta()),
-  onStatusChange: () => renderCoopHud(),
-  onSuggestion: (s) => showCoopSuggestion(s),
-  onExecuteKeys: (keys, reason) => {
-    clearCoopSuggestion();
-    if (!session.running || !keys) return;
-    coopRelayActive = true;
-    if (coopLabelEl) {
-      coopLabelEl.textContent = reason
-        ? `AI: ${reason.slice(0, 26)}`
-        : t("coop.ai_acting", "Co-op · AI Acting");
+let coopBridgeImpl: CoopBridgeClient | null = null;
+let coopPendingMode: CoopMode = "off";
+let coopPendingUrl = "ws://127.0.0.1:4176/coop";
+try {
+  const savedUrl = localStorage.getItem("nethack_web_coop_url_v1");
+  if (savedUrl) coopPendingUrl = savedUrl;
+} catch {
+  // ignore storage errors
+}
+
+function ensureCoopBridge(): Promise<CoopBridgeClient> {
+  if (coopBridgeImpl) return Promise.resolve(coopBridgeImpl);
+  return import("./ui/coopClient").then(({ buildCoopVisibleSnapshot, CoopBridgeClient: Cls }) => {
+    if (!coopBridgeImpl) {
+      coopBridgeImpl = new Cls({
+        getSnapshot: () => buildCoopVisibleSnapshot(session, activeHeroName, renderer.getAtlasMeta()),
+        onStatusChange: () => renderCoopHud(),
+        onSuggestion: (s) => showCoopSuggestion(s),
+        onExecuteKeys: (keys, reason) => {
+          clearCoopSuggestion();
+          if (!session.running || !keys) return;
+          coopRelayActive = true;
+          if (coopLabelEl) {
+            coopLabelEl.textContent = reason ? `AI: ${reason.slice(0, 26)}` : t("coop.ai_acting", "Co-op · AI Acting");
+          }
+          for (const ch of keys) {
+            actionQueue.push({ type: "key", key: ch });
+          }
+          pumpActionQueue();
+        },
+        onRespondPrompt: (answer, cancel) => {
+          const req = session.currentReq;
+          if (!req) return;
+          if (cancel) {
+            session.sendKey("\x1b");
+            return;
+          }
+          if (req.reqType === WEB_REQ.GETLIN) {
+            session.sendLine(answer ?? "");
+          } else if (req.reqType === WEB_REQ.YN || req.reqType === WEB_REQ.GETCH) {
+            session.sendKey((answer ?? "n")[0] || "n");
+          } else if (req.reqType === WEB_REQ.WAIT_DISPLAY) {
+            session.sendKey(" ");
+          } else if (req.reqType === WEB_REQ.SELECT_MENU) {
+            const ch = (answer ?? "")[0];
+            const menu = session.menus.get(req.arg0);
+            const match = ch ? menu?.items.find((it) => it.id !== 0 && it.accel === ch.charCodeAt(0)) : undefined;
+            if (match) session.sendMenuSelection([{ id: match.id, qty: -1 }]);
+            else session.sendMenuCancel();
+          }
+        },
+      });
+      if (coopPendingUrl !== coopBridgeImpl.url) coopBridgeImpl.setUrl(coopPendingUrl);
+      if (coopPendingMode !== "off") coopBridgeImpl.setMode(coopPendingMode);
     }
-    for (const ch of keys) {
-      actionQueue.push({ type: "key", key: ch });
-    }
-    pumpActionQueue();
+    return coopBridgeImpl;
+  });
+}
+
+const coopClient = {
+  get mode(): CoopMode {
+    return coopBridgeImpl ? coopBridgeImpl.mode : coopPendingMode;
   },
-  onRespondPrompt: (answer, cancel) => {
-    const req = session.currentReq;
-    if (!req) return;
-    if (cancel) {
-      session.sendKey("\x1b");
-      return;
-    }
-    if (req.reqType === WEB_REQ.GETLIN) {
-      session.sendLine(answer ?? "");
-    } else if (req.reqType === WEB_REQ.YN || req.reqType === WEB_REQ.GETCH) {
-      session.sendKey((answer ?? "n")[0] || "n");
-    } else if (req.reqType === WEB_REQ.WAIT_DISPLAY) {
-      session.sendKey(" ");
-    } else if (req.reqType === WEB_REQ.SELECT_MENU) {
-      const ch = (answer ?? "")[0];
-      const menu = session.menus.get(req.arg0);
-      const match = ch ? menu?.items.find((it) => it.id !== 0 && it.accel === ch.charCodeAt(0)) : undefined;
-      if (match) session.sendMenuSelection([{ id: match.id, qty: -1 }]);
-      else session.sendMenuCancel();
+  get url(): string {
+    return coopBridgeImpl ? coopBridgeImpl.url : coopPendingUrl;
+  },
+  get connected(): boolean {
+    return coopBridgeImpl ? coopBridgeImpl.connected : false;
+  },
+  get lastStatusText(): string {
+    return coopBridgeImpl ? coopBridgeImpl.lastStatusText : "Off";
+  },
+  setMode(mode: CoopMode): void {
+    coopPendingMode = mode;
+    if (coopBridgeImpl) {
+      coopBridgeImpl.setMode(mode);
+    } else if (mode !== "off") {
+      renderCoopHud();
+      void ensureCoopBridge().then((c) => c.setMode(coopPendingMode));
+    } else {
+      renderCoopHud();
     }
   },
-});
+  setUrl(url: string): void {
+    coopPendingUrl = url;
+    if (coopBridgeImpl) {
+      coopBridgeImpl.setUrl(url);
+    } else {
+      try {
+        localStorage.setItem("nethack_web_coop_url_v1", url);
+      } catch {
+        // ignore
+      }
+    }
+  },
+  pushState(): void {
+    coopBridgeImpl?.pushState();
+  },
+};
 
 if (coopHudEl) {
   coopHudEl.querySelectorAll<HTMLButtonElement>("button[data-coop-mode]").forEach((btn) => {
@@ -2935,7 +2844,7 @@ function renderFloorContextBar(): void {
           ynAuto: { match: /drink from the fountain/i, key: "y" },
         },
       },
-      { label: "Dip", act: { id: "fdip", label: "Dip", icon: "!", kind: "extcmd", extcmd: "dip" } }
+      { label: "Dip", act: { id: "fdip", label: "Dip", icon: "!", kind: "extcmd", extcmd: "dip" } },
     );
   } else if (ttyp === TERRAIN_TYP.ALTAR) {
     prioritizeFeatureFirst = true;
@@ -2951,8 +2860,12 @@ function renderFloorContextBar(): void {
     });
     if (altarMode === "offer_amulet") {
       featureButtons.push(
-        { label: "Offer Amulet", primary: true, act: { id: "aoffer_amulet", label: "Offer Amulet", icon: "O", kind: "extcmd", extcmd: "offer" } },
-        { label: "Pray", act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } }
+        {
+          label: "Offer Amulet",
+          primary: true,
+          act: { id: "aoffer_amulet", label: "Offer Amulet", icon: "O", kind: "extcmd", extcmd: "offer" },
+        },
+        { label: "Pray", act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } },
       );
     } else if (altarMode === "offer_corpse") {
       featureButtons.push(
@@ -2968,17 +2881,25 @@ function renderFloorContextBar(): void {
             ynAuto: containerInfo.hasCorpse ? { match: /sacrifice|offer.*corpse/i, key: "y" } : undefined,
           },
         },
-        { label: "Pray", act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } }
+        { label: "Pray", act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } },
       );
     } else if (altarMode === "offer_cross") {
       featureButtons.push(
-        { label: "Offer", primary: true, act: { id: "aoffer", label: "Offer", icon: "O", kind: "extcmd", extcmd: "offer" } },
-        { label: "Pray", act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } }
+        {
+          label: "Offer",
+          primary: true,
+          act: { id: "aoffer", label: "Offer", icon: "O", kind: "extcmd", extcmd: "offer" },
+        },
+        { label: "Pray", act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } },
       );
     } else {
       featureButtons.push(
-        { label: "Pray", primary: true, act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } },
-        { label: "Offer", act: { id: "aoffer", label: "Offer", icon: "O", kind: "extcmd", extcmd: "offer" } }
+        {
+          label: "Pray",
+          primary: true,
+          act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" },
+        },
+        { label: "Offer", act: { id: "aoffer", label: "Offer", icon: "O", kind: "extcmd", extcmd: "offer" } },
       );
     }
   } else if (ttyp === TERRAIN_TYP.SINK) {
@@ -3025,7 +2946,7 @@ function renderFloorContextBar(): void {
       session.cells,
       { x: session.heroX, y: session.heroY },
       meta,
-      session.monsters.values()
+      session.monsters.values(),
     );
     featureButtons.push({
       label: "Struggle Free",
@@ -3043,8 +2964,8 @@ function renderFloorContextBar(): void {
         cureOption.id === "wipe_face"
           ? "Blinded Face"
           : cureOption.id === "remove_blindfold"
-          ? "Blindfolded"
-          : "Afflicted";
+            ? "Blindfolded"
+            : "Afflicted";
     }
     featureButtons.unshift({ label: cureOption.label, primary: true, act: cureOption.act });
   }
@@ -3071,7 +2992,7 @@ function renderFloorContextBar(): void {
       session.levelEpoch,
       knownLockedDoors,
       (x, y) => session.getCell(x, y),
-      meta
+      meta,
     );
     if (lockedDoor) {
       hasAdjacentLockedDoor = true;
@@ -3142,7 +3063,7 @@ function renderFloorContextBar(): void {
       session.levelEpoch,
       stuckBoulder,
       (x, y) => session.getCell(x, y),
-      meta
+      meta,
     );
     if (boulderTarget) {
       const breaker = findBoulderBreakerSlot(invItems);
@@ -3165,12 +3086,7 @@ function renderFloorContextBar(): void {
 
   // 7. Adjacent Disarmable Trap (pre-aimed Untrap skipping the compass picker)
   if (!isTrapped && !hasAdjacentLockedDoor && featureButtons.length === 0) {
-    const adjTrap = findAdjacentDisarmableTrap(
-      session.heroX,
-      session.heroY,
-      (x, y) => session.getCell(x, y),
-      meta
-    );
+    const adjTrap = findAdjacentDisarmableTrap(session.heroX, session.heroY, (x, y) => session.getCell(x, y), meta);
     if (adjTrap) {
       if (!featureLabel) featureLabel = adjTrap.name;
       featureButtons.push({
@@ -3191,9 +3107,7 @@ function renderFloorContextBar(): void {
   // 4. Unlit Room Lamp Toggle (Light Lamp in dark rooms/Mines; Extinguish Lamp when stepping back into lit rooms)
   const heroCell = session.getCell(session.heroX, session.heroY);
   const heroBgName =
-    heroCell && heroCell.bgTile !== WEB_TILE_NONE
-      ? (meta?.tiles[heroCell.bgTile]?.name.toLowerCase() || "")
-      : "";
+    heroCell && heroCell.bgTile !== WEB_TILE_NONE ? meta?.tiles[heroCell.bgTile]?.name.toLowerCase() || "" : "";
   const isDarkGround = heroBgName.includes("dark part of a room") || heroBgName === "corridor";
   const isLitRoom = heroBgName === "floor of a room";
   const lightSource = findLightSourceSlot(invItems);
@@ -3236,7 +3150,7 @@ function renderFloorContextBar(): void {
       { x: session.heroX, y: session.heroY },
       meta,
       "stairs_down",
-      shouldForbidDiagonalSqueeze(meta)
+      shouldForbidDiagonalSqueeze(meta),
     );
     const knownUp = !knownDown
       ? findReachableSeenFeature(
@@ -3244,18 +3158,18 @@ function renderFloorContextBar(): void {
           { x: session.heroX, y: session.heroY },
           meta,
           "stairs_up",
-          shouldForbidDiagonalSqueeze(meta)
+          shouldForbidDiagonalSqueeze(meta),
         )
       : null;
     const hasReachableDown = Boolean(
       knownDown &&
         (knownDown.x !== session.heroX || knownDown.y !== session.heroY) &&
-        !featureButtons.some((b) => b.act.id === "desc")
+        !featureButtons.some((b) => b.act.id === "desc"),
     );
     const hasReachableUp = Boolean(
       knownUp &&
         (knownUp.x !== session.heroX || knownUp.y !== session.heroY) &&
-        !featureButtons.some((b) => b.act.id === "asc")
+        !featureButtons.some((b) => b.act.id === "asc"),
     );
     if (!featureLabel) {
       featureLabel = hasReachableDown || hasReachableUp ? "Floor Explored" : "Dead End";
@@ -3265,7 +3179,13 @@ function renderFloorContextBar(): void {
       featureButtons.push({
         label: "Go to Stairs Down",
         primary: true,
-        act: { id: "goto_down", label: "Go to Stairs Down", icon: ">", kind: "goto_feature", featureKind: "stairs_down" },
+        act: {
+          id: "goto_down",
+          label: "Go to Stairs Down",
+          icon: ">",
+          kind: "goto_feature",
+          featureKind: "stairs_down",
+        },
       });
       featureButtons.push({
         label: "Search Walls (5×)",
@@ -3394,8 +3314,12 @@ function renderFloorContextBar(): void {
         itemActions.push(untrapSelfAction);
       } else {
         itemActions.push(
-          { id: "floor_loot", label: "Open / Loot", act: { id: "floor_loot", label: "Open / Loot", icon: "L", kind: "extcmd", extcmd: "loot" } },
-          untrapSelfAction
+          {
+            id: "floor_loot",
+            label: "Open / Loot",
+            act: { id: "floor_loot", label: "Open / Loot", icon: "L", kind: "extcmd", extcmd: "loot" },
+          },
+          untrapSelfAction,
         );
       }
     } else if (containerInfo.hasSoftBag) {
@@ -3449,10 +3373,7 @@ function renderFloorContextBar(): void {
 
   // Smart hybrid layout: single compact row for simple tiles (1 item/feature, <= 2 actions);
   // clean 2-row stack (summary row + action row) for piles, containers, or combined tiles.
-  const isBusy =
-    items.length > 1 ||
-    (items.length > 0 && Boolean(featureLabel)) ||
-    floorActionsList.length >= 3;
+  const isBusy = items.length > 1 || (items.length > 0 && Boolean(featureLabel)) || floorActionsList.length >= 3;
   floorBarEl.classList.toggle("floor-stacked", isBusy);
 
   const summary = document.createElement("div");
@@ -3479,10 +3400,7 @@ function renderFloorContextBar(): void {
     const itemClickEntry = levitating
       ? undefined
       : floorActionsList.find(
-          (a) =>
-            a.act.id === "floor_loot" ||
-            a.act.id === "floor_unlock_box" ||
-            a.act.id === "floor_pick"
+          (a) => a.act.id === "floor_loot" || a.act.id === "floor_unlock_box" || a.act.id === "floor_pick",
         ) || floorActionsList[0];
     for (const fi of items.slice(0, maxPreview)) {
       const chip = document.createElement("div");
@@ -3507,7 +3425,7 @@ function renderFloorContextBar(): void {
         items.length === 1
           ? matchCachedShopFloorPrice(
               knownFloorShopPrices.get(`${session.levelEpoch}:${session.heroX},${session.heroY}`),
-              parsed
+              parsed,
             )
           : null;
       const effectivePrice = parsed.price ?? tileShopPrice;
@@ -3608,7 +3526,7 @@ function renderFloorContextBar(): void {
             body: "Handling or eating a cockatrice corpse without gloves causes instant petrification.",
             confirmLabel: "Proceed Anyway",
           },
-          () => executeContextAction(entry.act)
+          () => executeContextAction(entry.act),
         );
         return;
       }
@@ -3656,8 +3574,7 @@ function renderHud(): void {
   }
 
   const [rawHp, hpMax] = session.getHP();
-  const pendingPromptTitle =
-    session.currentReq?.reqType === WEB_REQ.YN ? session.currentReq.str0 : null;
+  const pendingPromptTitle = session.currentReq?.reqType === WEB_REQ.YN ? session.currentReq.str0 : null;
   const [hp] = resolveEffectiveHudHP(rawHp, hpMax, session.messages, pendingPromptTitle, session.exitBanner);
   hpTextEl.textContent = `${hp}/${hpMax}`;
   hpFillEl.style.width = `${Math.max(0, Math.min(100, (hp / Math.max(1, hpMax)) * 100))}%`;
@@ -3719,7 +3636,7 @@ function renderHud(): void {
       session.cells,
       session.heroX,
       session.heroY,
-      1
+      1,
     );
     if (visibleHostiles.length > 0) {
       const espPill = document.createElement("span");
@@ -3789,7 +3706,7 @@ function renderThreatStrip(): void {
     session.heroX,
     session.heroY,
     maxChips,
-    getAtlasTileNames()
+    getAtlasTileNames(),
   );
   if (chips.length === 0) {
     threatStripEl.classList.add("hidden");
@@ -3849,108 +3766,18 @@ function renderThreatStrip(): void {
 }
 
 function renderHeroSheet(): void {
-  const items = parseInventoryItems(session.inventory);
-  const slots = buildHeroEquipmentSlots(items);
-  const intrinsics = inferObservedIntrinsics(items, session.condMask, session.messages);
-  const meta = renderer.getAtlasMeta();
-
-  heroSheetEl.replaceChildren();
-  const hdr = document.createElement("div");
-  hdr.className = "hero-sheet-hdr";
-  const titleSpan = document.createElement("span");
-  titleSpan.textContent = t("sheet.title", "Equipped Gear & Intrinsics");
-  const hdrBtns = document.createElement("div");
-  hdrBtns.className = "hero-sheet-hdr-btns";
-  const fullAttrBtn = document.createElement("button");
-  fullAttrBtn.className = "mini-hud-btn";
-  fullAttrBtn.textContent = t("sheet.full_attr", "Full Attributes");
-  fullAttrBtn.onclick = () => {
-    heroSheetEl.classList.add("hidden");
-    btnHeroSheetEl.classList.remove("active");
-    session.sendKey("\x18");
-  };
-  const closeBtn = document.createElement("button");
-  closeBtn.className = "mini-hud-btn";
-  closeBtn.textContent = "×";
-  closeBtn.onclick = () => {
-    heroSheetEl.classList.add("hidden");
-    btnHeroSheetEl.classList.remove("active");
-    renderFloorContextBar();
-  };
-  hdrBtns.append(fullAttrBtn, closeBtn);
-  hdr.append(titleSpan, hdrBtns);
-  heroSheetEl.appendChild(hdr);
-
-  const grid = document.createElement("div");
-  grid.className = "hero-gear-grid";
-  for (const s of slots) {
-    const card = document.createElement("button");
-    card.className = s.item ? "hero-gear-slot" : "hero-gear-slot empty";
-    if (s.item) {
-      card.appendChild(makeTileSpriteEl(s.item.tileId, meta));
-      card.title = tf("sheet.slot_tip", "{name} — Click to open Bag", {
-        name: formatDisplayItem(s.item.parsed.name).text,
-      });
-      card.onclick = () => {
-        heroSheetEl.classList.add("hidden");
-        btnHeroSheetEl.classList.remove("active");
-        openCenteredInventory();
-      };
-    }
-    const body = document.createElement("div");
-    body.className = "hero-gear-body";
-    const lbl = document.createElement("div");
-    lbl.className = "hero-gear-lbl";
-    lbl.textContent = tGearSlot(s.label);
-    const nm = document.createElement("div");
-    nm.className = "hero-gear-name";
-    if (s.item) {
-      const compactEn = compactGearDisplayName(s.item.parsed.name, s.item.parsed.enchant);
-      const dispGear = formatDisplayItem(compactEn);
-      nm.textContent = dispGear.text;
-      if (dispGear.hoverEn) {
-        card.title = tf("sheet.slot_tip_en", "{en} — Click to open Bag", { en: s.item.parsed.name });
-      }
-    } else {
-      nm.textContent = t("sheet.empty", "Empty");
-    }
-    body.append(lbl, nm);
-    if (s.item && (s.item.parsed.buc === "blessed" || s.item.parsed.buc === "cursed")) {
-      const metaRow = document.createElement("div");
-      metaRow.className = "hero-gear-meta";
-      const pill = document.createElement("span");
-      pill.className = s.item.parsed.buc === "blessed" ? "pill pill-blessed" : "pill pill-cursed";
-      pill.textContent =
-        s.item.parsed.buc === "blessed" ? t("item.blessed", "Blessed") : t("item.cursed", "Cursed");
-      metaRow.appendChild(pill);
-      body.appendChild(metaRow);
-    }
-    card.appendChild(body);
-    grid.appendChild(card);
-  }
-  heroSheetEl.appendChild(grid);
-
-  const intrWrap = document.createElement("div");
-  intrWrap.className = "hero-intrinsics-wrap";
-  if (intrinsics.length === 0) {
-    const none = document.createElement("span");
-    none.className = "modal-subtitle";
-    none.style.margin = "0";
-    none.textContent = t("sheet.no_intrinsics", "No resistances or special intrinsics observed yet.");
-    intrWrap.appendChild(none);
-  } else {
-    for (const intr of intrinsics) {
-      const pill = document.createElement("span");
-      pill.className = `pill pill-intr-${intr.tier}`;
-      pill.textContent = tIntrinsicLabel(intr.label);
-      pill.title = tf("sheet.intrinsic_tip", "Source: {source}", {
-        en: intr.label,
-        source: formatDisplayIntrinsicSource(intr.source),
-      });
-      intrWrap.appendChild(pill);
-    }
-  }
-  heroSheetEl.appendChild(intrWrap);
+  void import("./ui/modals/heroSheetView").then(({ renderHeroSheetView }) => {
+    if (heroSheetEl.classList.contains("hidden")) return;
+    renderHeroSheetView({
+      session,
+      meta: renderer.getAtlasMeta(),
+      heroSheetEl,
+      btnHeroSheetEl,
+      makeTileSpriteEl,
+      renderFloorContextBar,
+      openCenteredInventory,
+    });
+  });
 }
 
 function toggleHeroSheet(): void {
@@ -4012,7 +3839,7 @@ function renderMinimap(): void {
       Math.floor(session.heroX * sx),
       Math.floor(session.heroY * sy),
       Math.max(2, Math.ceil(sx)),
-      Math.max(2, Math.ceil(sy))
+      Math.max(2, Math.ceil(sy)),
     );
   }
 }
@@ -4035,145 +3862,24 @@ function hideModal(): void {
   modalCardEl.replaceChildren();
 }
 
-function renderNativeInfoSheet(
-  el: HTMLElement,
-  h: HTMLElement,
-  rawLines: ReadonlyArray<string>
-): boolean {
-  if (isAttributesWindow(rawLines)) {
-    const attrData = parseAttributesWindow(rawLines);
-    h.textContent = t("info.attributes", "Hero Attributes");
-    const sheet = document.createElement("div");
-    sheet.className = "stat-sheet";
-    for (const sec of attrData.sections) {
-      const card = document.createElement("div");
-      card.className = "stat-sheet-card";
-      const st = document.createElement("div");
-      st.className = "stat-sheet-hdr";
-      st.textContent = formatDisplayAttrSectionTitle(sec.title);
-      card.appendChild(st);
-      const grid = document.createElement("div");
-      grid.className = "stat-trait-list";
-      for (const item of sec.items) {
-        const row = document.createElement("div");
-        row.className = "stat-trait-row";
-        row.textContent = formatDisplayAttributeLine(item);
-        if (isLocalized()) row.title = enHintTitle(item);
-        grid.appendChild(row);
-      }
-      card.appendChild(grid);
-      sheet.appendChild(card);
-    }
-    el.appendChild(sheet);
-    return true;
-  }
-  if (isConductsWindow(rawLines)) {
-    const conducts = parseConductsWindow(rawLines);
-    h.textContent = t("info.conducts", "Voluntary Conducts");
-    const list = document.createElement("div");
-    list.className = "stat-trait-list";
-    for (const c of conducts) {
-      if (/^[A-Za-z][A-Za-z\s]{2,32}:$/.test(c)) {
-        const subHdr = document.createElement("div");
-        subHdr.className = "morgue-section-hdr";
-        const rawHdr = c.replace(/:$/, "");
-        subHdr.textContent = formatDisplayConductLine(rawHdr);
-        list.appendChild(subHdr);
-        continue;
-      }
-      const row = document.createElement("div");
-      row.className = "conduct-row";
-      const badge = document.createElement("span");
-      const isActiveConduct = /\b(never|not|kept|strict|illiterate|vegetarian|vegan|foodless|atheist|pacifist)\b/i.test(c);
-      badge.className = isActiveConduct ? "pill pill-blessed" : "pill pill-uncursed";
-      badge.textContent = isActiveConduct
-        ? t("info.conduct_active", "Active")
-        : t("info.conduct_note", "Note");
-      const txt = document.createElement("span");
-      txt.textContent = formatDisplayConductLine(c);
-      if (isLocalized() && txt.textContent !== c) txt.title = enHintTitle(c);
-      row.append(badge, txt);
-      list.appendChild(row);
-    }
-    el.appendChild(list);
-    return true;
-  }
-  if (isDungeonOverviewWindow(rawLines)) {
-    const branches = parseDungeonOverviewWindow(rawLines);
-    h.textContent = t("info.overview", "Dungeon Overview");
-    const tree = document.createElement("div");
-    tree.className = "stat-sheet";
-    for (const br of branches) {
-      const card = document.createElement("div");
-      card.className = "stat-sheet-card";
-      const st = document.createElement("div");
-      st.className = "stat-sheet-hdr";
-      st.textContent = formatDisplayOverviewBranch(br.branch);
-      card.appendChild(st);
-      for (const lv of br.levels) {
-        const row = document.createElement("div");
-        row.className = "overview-level-row";
-        const lvTag = document.createElement("strong");
-        lvTag.textContent = formatDisplayOverviewLevel(lv.label);
-        row.appendChild(lvTag);
-        if (lv.notes.length > 0) {
-          const notes = document.createElement("div");
-          notes.className = "overview-notes";
-          for (const n of lv.notes) {
-            const chip = document.createElement("span");
-            chip.className = /altar|temple/i.test(n)
-              ? "pill pill-blessed"
-              : /shop|store|emporium/i.test(n)
-              ? "pill pill-shop"
-              : /fountain|sink|throne/i.test(n)
-              ? "pill pill-enchant"
-              : "pill pill-uncursed";
-            chip.textContent = formatDisplayOverviewNote(n);
-            if (isLocalized() && chip.textContent !== n) chip.title = enHintTitle(n);
-            notes.appendChild(chip);
-          }
-          row.appendChild(notes);
-        }
-        card.appendChild(row);
-      }
-      tree.appendChild(card);
-    }
-    el.appendChild(tree);
-    return true;
-  }
-  if (rawLines.some((l) => /^\s*(?:Vanquished creatures:|\d+\s+creatures?\s+vanquished\.?)\s*$/i.test(l))) {
-    const vanq = parseVanquishedWindow(rawLines);
-    h.textContent = tf("info.vanquished_count", "Vanquished Creatures ({count})", { count: vanq.total });
-    if (vanq.entries.length === 0) {
-      const p = document.createElement("p");
-      p.className = "modal-subtitle";
-      p.textContent = t("info.vanquished_empty", "No creatures have been vanquished.");
-      el.appendChild(p);
-    } else {
-      const vBox = document.createElement("div");
-      vBox.className = "morgue-inv-grid";
-      for (const v of vanq.entries) {
-        const row = document.createElement("div");
-        row.className = "morgue-vanq-row";
-        const nm = document.createElement("span");
-        const dispV = formatDisplayMonster(v.name);
-        nm.textContent = dispV.text;
-        if (dispV.hoverEn) nm.title = `English: ${dispV.hoverEn}`;
-        if (shouldShowVanquishedCountBadge(v)) {
-          const cnt = document.createElement("span");
-          cnt.className = "pill pill-enchant";
-          cnt.textContent = `×${v.count}`;
-          row.append(nm, cnt);
-        } else {
-          row.appendChild(nm);
-        }
-        vBox.appendChild(row);
-      }
-      el.appendChild(vBox);
-    }
-    return true;
-  }
-  return false;
+function isNativeInfoSheetLines(rawLines: ReadonlyArray<string>): boolean {
+  return (
+    isAttributesWindow(rawLines) ||
+    isConductsWindow(rawLines) ||
+    isDungeonOverviewWindow(rawLines) ||
+    rawLines.some((l) => /^\s*(?:Vanquished creatures:|\d+\s+creatures?\s+vanquished\.?)\s*$/i.test(l))
+  );
+}
+
+function renderNativeInfoSheet(el: HTMLElement, h: HTMLElement, rawLines: ReadonlyArray<string>): boolean {
+  if (!isNativeInfoSheetLines(rawLines)) return false;
+  const host = document.createElement("div");
+  el.appendChild(host);
+  void import("./ui/modals/infoSheetView").then(({ renderNativeInfoSheetView }) => {
+    if (!el.isConnected) return;
+    renderNativeInfoSheetView(host, h, rawLines);
+  });
+  return true;
 }
 
 function renderPromptModal(req: InputRequest): void {
@@ -4191,35 +3897,36 @@ function renderPromptModal(req: InputRequest): void {
 
       if (metaYn.kind === "item") {
         const allItems = parseInventoryItems(session.inventory);
-        const shown = metaYn.allowedSlots
-          ? allItems.filter((it) => metaYn.allowedSlots!.has(it.slot))
-          : allItems;
+        const shown = metaYn.allowedSlots ? allItems.filter((it) => metaYn.allowedSlots!.has(it.slot)) : allItems;
         const candidates = shown.length > 0 ? shown : allItems;
 
         const promptTitle = metaYn.title;
-      const isBoHPrompt = /\bbag of holding\b/i.test(promptTitle);
-      const isCursedBoHPrompt = /\bcursed\b/i.test(promptTitle) && isBoHPrompt;
-      const isPutInPrompt = /\bput\b.*\bin\b/i.test(promptTitle);
-      const isTakeOutPrompt = /\btake\b.*\bout\b/i.test(promptTitle);
-      if (isCursedBoHPrompt || (isTakeOutPrompt && /\bcursed\b.*\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
-        const banner = document.createElement("div");
-        banner.className = "modal-safety-banner";
-        banner.textContent = t(
-          "safety.cursed_boh",
-          "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first."
-        );
-        el.appendChild(banner);
-      } else if (isPutInPrompt && (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
-        const banner = document.createElement("div");
-        banner.className = "modal-safety-banner warn";
-        banner.textContent = t(
-          "safety.boh_put",
-          "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside."
-        );
-        el.appendChild(banner);
-      }
+        const isBoHPrompt = /\bbag of holding\b/i.test(promptTitle);
+        const isCursedBoHPrompt = /\bcursed\b/i.test(promptTitle) && isBoHPrompt;
+        const isPutInPrompt = /\bput\b.*\bin\b/i.test(promptTitle);
+        const isTakeOutPrompt = /\btake\b.*\bout\b/i.test(promptTitle);
+        if (
+          isCursedBoHPrompt ||
+          (isTakeOutPrompt && /\bcursed\b.*\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))
+        ) {
+          const banner = document.createElement("div");
+          banner.className = "modal-safety-banner";
+          banner.textContent = t(
+            "safety.cursed_boh",
+            "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first.",
+          );
+          el.appendChild(banner);
+        } else if (isPutInPrompt && (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
+          const banner = document.createElement("div");
+          banner.className = "modal-safety-banner warn";
+          banner.textContent = t(
+            "safety.boh_put",
+            "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside.",
+          );
+          el.appendChild(banner);
+        }
 
-      const list = document.createElement("div");
+        const list = document.createElement("div");
         list.className = "menu-list";
         if (candidates.length === 0) {
           const empty = document.createElement("div");
@@ -4228,7 +3935,7 @@ function renderPromptModal(req: InputRequest): void {
           list.appendChild(empty);
         } else {
           const candDupSlots = findDuplicateItemSlots(
-            candidates.map((c) => ({ slot: c.slot, name: c.parsed.name, customLabel: c.parsed.customLabel }))
+            candidates.map((c) => ({ slot: c.slot, name: c.parsed.name, customLabel: c.parsed.customLabel })),
           );
           for (const item of candidates) {
             const btn = document.createElement("button");
@@ -4271,7 +3978,7 @@ function renderPromptModal(req: InputRequest): void {
         sub.className = "modal-subtitle";
         sub.textContent = t(
           "prompt.letter_sub",
-          "Choose a new inventory slot letter, or press Cancel to keep the current slot."
+          "Choose a new inventory slot letter, or press Cancel to keep the current slot.",
         );
         el.appendChild(sub);
         const chips = document.createElement("div");
@@ -4305,7 +4012,7 @@ function renderPromptModal(req: InputRequest): void {
         sub.className = "modal-subtitle";
         sub.textContent = t(
           "prompt.symbol_sub",
-          "Choose an object or feature class to locate on this level, or press any NetHack symbol key."
+          "Choose an object or feature class to locate on this level, or press any NetHack symbol key.",
         );
         el.appendChild(sub);
         const chips = document.createElement("div");
@@ -4357,17 +4064,15 @@ function renderPromptModal(req: InputRequest): void {
           isAscensionNarration(session.messages.slice(-16)) ||
           /ascend to the status|demigod|immortality|went to your reward/i.test(cause);
         isAscendedDisclosure = ascended;
-        const escaped =
-          !ascended &&
-          /escaped the dungeon|permits you to live|gains dominion/i.test(cause);
+        const escaped = !ascended && /escaped the dungeon|permits you to live|gains dominion/i.test(cause);
         const quit = /when you quit/i.test(metaYn.title) || /\bquit\b/i.test(cause);
         h.textContent = ascended
           ? t("morgue.ascended", "Victory! You Ascended!")
           : escaped
-          ? t("morgue.escaped", "Escaped the Dungeon!")
-          : quit
-          ? t("morgue.ended", "Run Ended")
-          : t("morgue.died", "You Have Perished");
+            ? t("morgue.escaped", "Escaped the Dungeon!")
+            : quit
+              ? t("morgue.ended", "Run Ended")
+              : t("morgue.died", "You Have Perished");
 
         const heroTitle = session.getStatusStr(BL_FIELD.TITLE, activeHeroName);
         const dlvl = session.getStatusStr(BL_FIELD.LEVELDESC, "Dlvl:1");
@@ -4387,8 +4092,8 @@ function renderPromptModal(req: InputRequest): void {
         topLine.append(
           makeEl("strong", undefined, formatDisplayHeroTitle(heroTitle)),
           document.createTextNode(
-            ` · ${formatDisplayLevel(dlvl)} · ${tf("morgue.turn_tag", "Turn {turns}", { turns })} · ${totalGold} Au`
-          )
+            ` · ${formatDisplayLevel(dlvl)} · ${tf("morgue.turn_tag", "Turn {turns}", { turns })} · ${totalGold} Au`,
+          ),
         );
         const causeEl = makeEl("div", "morgue-cause", dispCause);
         causeEl.title = enHintTitle(cause);
@@ -4407,7 +4112,7 @@ function renderPromptModal(req: InputRequest): void {
         tip.className = "modal-subtitle";
         tip.textContent = t(
           "prompt.engrave_tip",
-          "Wiping and rewriting cleanly is recommended when refreshing eroded Elbereth."
+          "Wiping and rewriting cleanly is recommended when refreshing eroded Elbereth.",
         );
         el.appendChild(tip);
       }
@@ -4432,8 +4137,7 @@ function renderPromptModal(req: InputRequest): void {
         if (isPrimary) b.classList.add("active");
         b.onclick = () => {
           const isPossessionsPrompt =
-            isDisclosure &&
-            /possessions identified|what you had when you (?:died|quit)/i.test(metaYn.title);
+            isDisclosure && /possessions identified|what you had when you (?:died|quit)/i.test(metaYn.title);
           if (isPossessionsPrompt && ch === "q") {
             awaitingPossessionCapture = true;
             collectingIdentifiedMorgue = true;
@@ -4462,227 +4166,228 @@ function renderPromptModal(req: InputRequest): void {
   }
 
   if (req.reqType === WEB_REQ.GETLIN) {
-    const heroContext = `${activeHeroRaceRole} ${session.getStatusStr(BL_FIELD.TITLE, "")}`;
-    const rawAssist = buildGetlinAssist(req.str0 || "Enter value", heroContext);
-    const assist = localizeGetlinAssist(rawAssist);
-    const atlas = renderer.getAtlasMeta();
+    void import("./ui/getlinAssist").then(({ buildGetlinAssist, searchAllEntities, searchAllMonsters }) => {
+      if (session.currentReq !== req) return;
+      const heroContext = `${activeHeroRaceRole} ${session.getStatusStr(BL_FIELD.TITLE, "")}`;
+      const rawAssist = buildGetlinAssist(req.str0 || "Enter value", heroContext);
+      const assist = localizeGetlinAssist(rawAssist);
+      const atlas = renderer.getAtlasMeta();
 
-    showModal((el) => {
-      const h = document.createElement("h3");
-      h.className = "modal-title";
-      h.textContent = assist.title;
-      if (isLocalized() && h.textContent !== rawAssist.title) h.title = enHintTitle(rawAssist.title);
-      el.appendChild(h);
+      showModal((el) => {
+        const h = document.createElement("h3");
+        h.className = "modal-title";
+        h.textContent = assist.title;
+        if (isLocalized() && h.textContent !== rawAssist.title) h.title = enHintTitle(rawAssist.title);
+        el.appendChild(h);
 
-      if (assist.subtitle) {
-        const sub = document.createElement("p");
-        sub.className = "modal-subtitle";
-        sub.textContent = assist.subtitle;
-        el.appendChild(sub);
-      }
-
-      const isCallOrNamePrompt =
-        /^(?:call\s+(?:a|an|the)\b|what do you want to (?:call|name)\b|name\s+(?:a|an|the)\b)/i.test(
-          (req.str0 || "").trim()
-        );
-      const submitLine = (rawVal: string) => {
-        session.sendLine(isCallOrNamePrompt ? clampUtf8Bytes(rawVal, 62) : rawVal);
-      };
-
-      if (isCallOrNamePrompt) {
-        const recentLines = session.messages
-          .filter((l) => !isEngineNoiseMessage(l))
-          .slice(-4);
-        if (recentLines.length > 0) {
-          const box = document.createElement("div");
-          box.className = "modal-recent-log";
-          const hdr = document.createElement("div");
-          hdr.className = "modal-recent-log-hdr";
-          hdr.textContent = t("recent_log.hdr", "Recent Events");
-          box.appendChild(hdr);
-          recentLines.forEach((line, idx) => {
-            const row = document.createElement("div");
-            const cat = classifyLogCategory(line);
-            row.className = `msg-line cat-${cat}${idx === recentLines.length - 1 ? " latest" : ""}`;
-            row.textContent = formatDisplayMessage(formatLogLine(line, controlMode === "modern"));
-            box.appendChild(row);
-          });
-          el.appendChild(box);
+        if (assist.subtitle) {
+          const sub = document.createElement("p");
+          sub.className = "modal-subtitle";
+          sub.textContent = assist.subtitle;
+          el.appendChild(sub);
         }
-      }
 
-      const inp = document.createElement("input");
-      inp.className = "modal-input";
-      inp.type = "text";
-      inp.placeholder = assist.placeholder;
-      el.appendChild(inp);
-
-      if (assist.kind === "music_tune") {
-        const piano = document.createElement("div");
-        piano.className = "piano-keys";
-        for (const note of ["A", "B", "C", "D", "E", "F", "G"]) {
-          const k = document.createElement("button");
-          k.className = "piano-key";
-          k.textContent = note;
-          k.onclick = () => {
-            if (inp.value.length < 5) inp.value += note;
-          };
-          piano.appendChild(k);
-        }
-        const bk = document.createElement("button");
-        bk.textContent = "⌫";
-        bk.title = t("prompt.delete_note", "Delete last note");
-        bk.onclick = () => {
-          inp.value = inp.value.slice(0, -1);
-        };
-        piano.appendChild(bk);
-        el.appendChild(piano);
-      }
-
-      const listEl = document.createElement("div");
-      listEl.className = "menu-list";
-
-      const renderOptions = (filter: string) => {
-        listEl.replaceChildren();
-        const q = filter.trim().toLowerCase();
-        let rows: AssistOption[] = assist.options;
-
-        if (q) {
-          rows = assist.options.filter(
-            (o) =>
-              o.label.toLowerCase().includes(q) ||
-              o.value.toLowerCase().includes(q) ||
-              o.subtitle.toLowerCase().includes(q) ||
-              (o.badge && o.badge.toLowerCase() === q)
+        const isCallOrNamePrompt =
+          /^(?:call\s+(?:a|an|the)\b|what do you want to (?:call|name)\b|name\s+(?:a|an|the)\b)/i.test(
+            (req.str0 || "").trim(),
           );
-          if (assist.kind === "genocide_species" || assist.kind === "polyself") {
-            const existing = new Set(rows.map((r) => r.value.toLowerCase()));
-            const dyn = localizeGetlinAssist({
-              ...rawAssist,
-              options: searchAllMonsters(atlas, q, 20),
-            }).options;
-            for (const m of dyn) {
-              if (!existing.has(m.value.toLowerCase())) rows.push(m);
+        const submitLine = (rawVal: string) => {
+          session.sendLine(isCallOrNamePrompt ? clampUtf8Bytes(rawVal, 62) : rawVal);
+        };
+
+        if (isCallOrNamePrompt) {
+          const recentLines = session.messages.filter((l) => !isEngineNoiseMessage(l)).slice(-4);
+          if (recentLines.length > 0) {
+            const box = document.createElement("div");
+            box.className = "modal-recent-log";
+            const hdr = document.createElement("div");
+            hdr.className = "modal-recent-log-hdr";
+            hdr.textContent = t("recent_log.hdr", "Recent Events");
+            box.appendChild(hdr);
+            recentLines.forEach((line, idx) => {
+              const row = document.createElement("div");
+              const cat = classifyLogCategory(line);
+              row.className = `msg-line cat-${cat}${idx === recentLines.length - 1 ? " latest" : ""}`;
+              row.textContent = formatDisplayMessage(formatLogLine(line, controlMode === "modern"));
+              box.appendChild(row);
+            });
+            el.appendChild(box);
+          }
+        }
+
+        const inp = document.createElement("input");
+        inp.className = "modal-input";
+        inp.type = "text";
+        inp.placeholder = assist.placeholder;
+        el.appendChild(inp);
+
+        if (assist.kind === "music_tune") {
+          const piano = document.createElement("div");
+          piano.className = "piano-keys";
+          for (const note of ["A", "B", "C", "D", "E", "F", "G"]) {
+            const k = document.createElement("button");
+            k.className = "piano-key";
+            k.textContent = note;
+            k.onclick = () => {
+              if (inp.value.length < 5) inp.value += note;
+            };
+            piano.appendChild(k);
+          }
+          const bk = document.createElement("button");
+          bk.textContent = "⌫";
+          bk.title = t("prompt.delete_note", "Delete last note");
+          bk.onclick = () => {
+            inp.value = inp.value.slice(0, -1);
+          };
+          piano.appendChild(bk);
+          el.appendChild(piano);
+        }
+
+        const listEl = document.createElement("div");
+        listEl.className = "menu-list";
+
+        const renderOptions = (filter: string) => {
+          listEl.replaceChildren();
+          const q = filter.trim().toLowerCase();
+          let rows: AssistOption[] = assist.options;
+
+          if (q) {
+            rows = assist.options.filter(
+              (o) =>
+                o.label.toLowerCase().includes(q) ||
+                o.value.toLowerCase().includes(q) ||
+                o.subtitle.toLowerCase().includes(q) ||
+                (o.badge && o.badge.toLowerCase() === q),
+            );
+            if (assist.kind === "genocide_species" || assist.kind === "polyself") {
+              const existing = new Set(rows.map((r) => r.value.toLowerCase()));
+              const dyn = localizeGetlinAssist({
+                ...rawAssist,
+                options: searchAllMonsters(atlas, q, 20),
+              }).options;
+              for (const m of dyn) {
+                if (!existing.has(m.value.toLowerCase())) rows.push(m);
+              }
+            } else if (assist.kind === "encyclopedia") {
+              rows = localizeGetlinAssist({
+                ...rawAssist,
+                options: searchAllEntities(atlas, q, 20),
+              }).options;
             }
-          } else if (assist.kind === "encyclopedia") {
-            rows = localizeGetlinAssist({
-              ...rawAssist,
-              options: searchAllEntities(atlas, q, 20),
-            }).options;
           }
+
+          let lastGroup: string | undefined;
+          for (const opt of rows) {
+            if (opt.group && opt.group !== lastGroup) {
+              lastGroup = opt.group;
+              const gh = document.createElement("div");
+              gh.className = "menu-item-hdr";
+              gh.textContent = opt.group;
+              listEl.appendChild(gh);
+            }
+
+            const btn = document.createElement("button");
+            btn.className = opt.danger ? "menu-item-btn assist-danger" : "menu-item-btn";
+            const tid = findTileIdByName(atlas, opt.spriteLookup);
+            if (tid !== null) {
+              btn.appendChild(makeTileSpriteEl(tid, atlas));
+            }
+
+            const body = document.createElement("div");
+            body.className = "menu-opt-body";
+            const titleRow = document.createElement("div");
+            titleRow.className = "item-title-row";
+            const strong = document.createElement("strong");
+            strong.textContent = opt.label;
+            titleRow.appendChild(strong);
+            if (opt.badge) {
+              const bd = document.createElement("span");
+              bd.className = "pill pill-enchant";
+              bd.textContent = opt.badge;
+              titleRow.appendChild(bd);
+            }
+            body.appendChild(titleRow);
+
+            const sub = document.createElement("span");
+            sub.className = "menu-opt-sub";
+            sub.textContent = opt.subtitle;
+            body.appendChild(sub);
+
+            if (opt.danger) {
+              const warn = document.createElement("span");
+              warn.className = "assist-warn-text";
+              warn.textContent = opt.danger;
+              body.appendChild(warn);
+            }
+
+            btn.appendChild(body);
+            btn.onclick = () => session.sendLine(opt.value);
+            listEl.appendChild(btn);
+          }
+        };
+
+        if (
+          assist.options.length > 0 ||
+          assist.kind === "genocide_species" ||
+          assist.kind === "polyself" ||
+          assist.kind === "encyclopedia"
+        ) {
+          renderOptions("");
+          el.appendChild(listEl);
+          inp.oninput = () => renderOptions(inp.value);
         }
 
-        let lastGroup: string | undefined;
-        for (const opt of rows) {
-          if (opt.group && opt.group !== lastGroup) {
-            lastGroup = opt.group;
-            const gh = document.createElement("div");
-            gh.className = "menu-item-hdr";
-            gh.textContent = opt.group;
-            listEl.appendChild(gh);
-          }
-
-          const btn = document.createElement("button");
-          btn.className = opt.danger ? "menu-item-btn assist-danger" : "menu-item-btn";
-          const tid = findTileIdByName(atlas, opt.spriteLookup);
-          if (tid !== null) {
-            btn.appendChild(makeTileSpriteEl(tid, atlas));
-          }
-
-          const body = document.createElement("div");
-          body.className = "menu-opt-body";
-          const titleRow = document.createElement("div");
-          titleRow.className = "item-title-row";
-          const strong = document.createElement("strong");
-          strong.textContent = opt.label;
-          titleRow.appendChild(strong);
-          if (opt.badge) {
-            const bd = document.createElement("span");
-            bd.className = "pill pill-enchant";
-            bd.textContent = opt.badge;
-            titleRow.appendChild(bd);
-          }
-          body.appendChild(titleRow);
-
-          const sub = document.createElement("span");
-          sub.className = "menu-opt-sub";
-          sub.textContent = opt.subtitle;
-          body.appendChild(sub);
-
-          if (opt.danger) {
-            const warn = document.createElement("span");
-            warn.className = "assist-warn-text";
-            warn.textContent = opt.danger;
-            body.appendChild(warn);
-          }
-
-          btn.appendChild(body);
-          btn.onclick = () => session.sendLine(opt.value);
-          listEl.appendChild(btn);
+        const actions = document.createElement("div");
+        actions.className = "modal-actions";
+        for (const sec of assist.secondaryActions) {
+          const sb = document.createElement("button");
+          sb.textContent = sec.label;
+          sb.onclick = () => session.sendLine(sec.value);
+          actions.appendChild(sb);
         }
-      };
+        const cancel = document.createElement("button");
+        cancel.textContent = t("modal.cancel", "Cancel");
+        cancel.onclick = () => session.sendLine("\x1b");
+        const ok = document.createElement("button");
+        ok.className = "active";
+        ok.textContent = t("modal.confirm", "Submit");
+        ok.onclick = () => submitLine(inp.value);
+        actions.append(cancel, ok);
+        el.appendChild(actions);
 
-      if (
-        assist.options.length > 0 ||
-        assist.kind === "genocide_species" ||
-        assist.kind === "polyself" ||
-        assist.kind === "encyclopedia"
-      ) {
-        renderOptions("");
-        el.appendChild(listEl);
-        inp.oninput = () => renderOptions(inp.value);
-      }
-
-      const actions = document.createElement("div");
-      actions.className = "modal-actions";
-      for (const sec of assist.secondaryActions) {
-        const sb = document.createElement("button");
-        sb.textContent = sec.label;
-        sb.onclick = () => session.sendLine(sec.value);
-        actions.appendChild(sb);
-      }
-      const cancel = document.createElement("button");
-      cancel.textContent = t("modal.cancel", "Cancel");
-      cancel.onclick = () => session.sendLine("\x1b");
-      const ok = document.createElement("button");
-      ok.className = "active";
-      ok.textContent = t("modal.confirm", "Submit");
-      ok.onclick = () => submitLine(inp.value);
-      actions.append(cancel, ok);
-      el.appendChild(actions);
-
-      inp.onkeydown = (e) => {
-        if (isImeComposingCommit(e)) return;
-        if (e.key === "Escape") {
-          e.preventDefault();
-          e.stopPropagation();
-          session.sendLine("\x1b");
-          return;
-        }
-        if (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp") {
-          e.preventDefault();
-          e.stopPropagation();
-          const delta = e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
-          cycleContainerFocus(modalCardEl, delta);
-          return;
-        }
-        if (e.key === "Enter") {
-          e.preventDefault();
-          e.stopPropagation();
-          const focused = modalCardEl.querySelector<HTMLButtonElement>("button.kbd-focus");
-          if (
-            focused &&
-            !focused.classList.contains("active") &&
-            !focused.classList.contains("piano-key") &&
-            (focused.classList.contains("menu-item-btn") || Boolean(focused.closest(".modal-actions")))
-          ) {
-            focused.click();
-          } else {
-            submitLine(inp.value);
+        inp.onkeydown = (e) => {
+          if (isImeComposingCommit(e)) return;
+          if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            session.sendLine("\x1b");
+            return;
           }
-        }
-      };
-      setTimeout(() => inp.focus(), 10);
+          if (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            e.stopPropagation();
+            const delta = e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
+            cycleContainerFocus(modalCardEl, delta);
+            return;
+          }
+          if (e.key === "Enter") {
+            e.preventDefault();
+            e.stopPropagation();
+            const focused = modalCardEl.querySelector<HTMLButtonElement>("button.kbd-focus");
+            if (
+              focused &&
+              !focused.classList.contains("active") &&
+              !focused.classList.contains("piano-key") &&
+              (focused.classList.contains("menu-item-btn") || Boolean(focused.closest(".modal-actions")))
+            ) {
+              focused.click();
+            } else {
+              submitLine(inp.value);
+            }
+          }
+        };
+        setTimeout(() => inp.focus(), 10);
+      });
     });
     return;
   }
@@ -4698,18 +4403,21 @@ function renderPromptModal(req: InputRequest): void {
       const h = document.createElement("h3");
       h.className = "modal-title";
       const firstHeaderItem = (menu?.items || []).find(
-        (it) => (it.id === 0 || how === 0) && it.text.trim().length > 0 && !shouldHideTerminalHint(it.text)
+        (it) => (it.id === 0 || how === 0) && it.text.trim().length > 0 && !shouldHideTerminalHint(it.text),
       );
       const isInvCategoryHdr = Boolean(
         firstHeaderItem &&
           /^(Weapons|Armor|Comestibles|Scrolls|Spellbooks|Potions|Rings|Amulets|Wands|Tools|Gems\/Stones|Coins)$/i.test(
-            firstHeaderItem.text.trim()
-          )
+            firstHeaderItem.text.trim(),
+          ),
       );
       const cleanPrompt = (menu?.prompt || "").replace(/\s*\[[a-zA-Z0-9#?*-]+\]\s*$/, "").trim();
       const promotedTitle =
         !cleanPrompt && firstHeaderItem && !isInvCategoryHdr
-          ? firstHeaderItem.text.trim().replace(/\s*\[[a-zA-Z0-9#?*-]+\]\s*$/, "").trim()
+          ? firstHeaderItem.text
+              .trim()
+              .replace(/\s*\[[a-zA-Z0-9#?*-]+\]\s*$/, "")
+              .trim()
           : null;
       const rawSelectTitle =
         cleanPrompt ||
@@ -4718,10 +4426,10 @@ function renderPromptModal(req: InputRequest): void {
         rawSelectTitle === "Inventory"
           ? t("hud.inventory", "Inventory")
           : rawSelectTitle === "Dungeon Info"
-          ? t("menu.dungeon_info", "Dungeon Info")
-          : rawSelectTitle === "Choose an Option"
-          ? t("menu.choose_option", "Choose an Option")
-          : formatDisplayPrompt(rawSelectTitle);
+            ? t("menu.dungeon_info", "Dungeon Info")
+            : rawSelectTitle === "Choose an Option"
+              ? t("menu.choose_option", "Choose an Option")
+              : formatDisplayPrompt(rawSelectTitle);
       if (isLocalized() && h.textContent !== rawSelectTitle) h.title = enHintTitle(rawSelectTitle);
       el.appendChild(h);
 
@@ -4730,12 +4438,15 @@ function renderPromptModal(req: InputRequest): void {
       const isCursedBoHPrompt = /\bcursed\b/i.test(promptTitle) && isBoHPrompt;
       const isPutInPrompt = /\bput\b.*\bin\b/i.test(promptTitle);
       const isTakeOutPrompt = /\btake\b.*\bout\b/i.test(promptTitle);
-      if (isCursedBoHPrompt || (isTakeOutPrompt && /\bcursed\b.*\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
+      if (
+        isCursedBoHPrompt ||
+        (isTakeOutPrompt && /\bcursed\b.*\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))
+      ) {
         const banner = document.createElement("div");
         banner.className = "modal-safety-banner";
         banner.textContent = t(
           "safety.cursed_boh",
-          "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first."
+          "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first.",
         );
         el.appendChild(banner);
       } else if (isPutInPrompt && (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
@@ -4743,7 +4454,7 @@ function renderPromptModal(req: InputRequest): void {
         banner.className = "modal-safety-banner warn";
         banner.textContent = t(
           "safety.boh_put",
-          "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside."
+          "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside.",
         );
         el.appendChild(banner);
       }
@@ -4758,9 +4469,7 @@ function renderPromptModal(req: InputRequest): void {
         if (!confirmBtn) return;
         const n = selectedIds.size;
         confirmBtn.textContent =
-          n > 0
-            ? tf("menu.confirm_count", "Confirm ({count})", { count: n })
-            : t("modal.confirm", "Confirm");
+          n > 0 ? tf("menu.confirm_count", "Confirm ({count})", { count: n }) : t("modal.confirm", "Confirm");
         confirmBtn.disabled = n === 0;
       };
 
@@ -4845,14 +4554,13 @@ function renderPromptModal(req: InputRequest): void {
               sp.retentionPct === 0
                 ? "spell-mem-fill low"
                 : sp.retentionPct <= 30
-                ? "spell-mem-fill warn"
-                : "spell-mem-fill";
+                  ? "spell-mem-fill warn"
+                  : "spell-mem-fill";
             memFill.style.width = `${Math.max(0, Math.min(100, sp.retentionPct))}%`;
             memTrack.appendChild(memFill);
             const memLbl = document.createElement("span");
             memLbl.className = "spell-mem-lbl";
-            const retLabel =
-              sp.retentionLabel === "Forgotten" ? t("spell.forgotten", "Forgotten") : sp.retentionLabel;
+            const retLabel = sp.retentionLabel === "Forgotten" ? t("spell.forgotten", "Forgotten") : sp.retentionLabel;
             memLbl.textContent = tf("spell.memory", "Memory {label}", { label: retLabel });
             memWrap.append(memTrack, memLbl);
             body.appendChild(memWrap);
@@ -5000,14 +4708,13 @@ function renderPromptModal(req: InputRequest): void {
           if (promotedTitle && it === firstHeaderItem) continue;
           const row = document.createElement("div");
           const isHeading = it.attr !== 0 || it.text.trim().endsWith(":");
-          const fallbackTid =
-            isSkillEnhanceMenu
-              ? null
-              : it.tileId !== WEB_TILE_NONE
+          const fallbackTid = isSkillEnhanceMenu
+            ? null
+            : it.tileId !== WEB_TILE_NONE
               ? it.tileId
               : !isHeading && looksLikeItemLine(it.text)
-              ? resolveItemTileId(meta, it.text)
-              : null;
+                ? resolveItemTileId(meta, it.text)
+                : null;
           if (fallbackTid !== null) {
             row.className = "morgue-inv-row";
             row.appendChild(makeTileSpriteEl(fallbackTid, meta));
@@ -5021,7 +4728,7 @@ function renderPromptModal(req: InputRequest): void {
                   `inv.${hdrKey}`,
                   tMenuOptionLabel(rawHdr).label !== rawHdr
                     ? tMenuOptionLabel(rawHdr).label
-                    : formatDisplayMessage(rawHdr)
+                    : formatDisplayMessage(rawHdr),
                 )
               : t(`inv.${hdrKey}`, formatDisplayMessage(rawHdr));
             row.textContent = dispHdr;
@@ -5044,21 +4751,19 @@ function renderPromptModal(req: InputRequest): void {
           const resolvedTid = isSkillEnhanceMenu
             ? null
             : it.tileId !== WEB_TILE_NONE
-            ? it.tileId
-            : resolveItemTileId(meta, it.text);
+              ? it.tileId
+              : resolveItemTileId(meta, it.text);
           const hasExplicitTile = !isSkillEnhanceMenu && it.tileId !== WEB_TILE_NONE;
           if (resolvedTid !== null) {
             btn.appendChild(makeTileSpriteEl(resolvedTid, meta));
           }
           const opt = cleanMenuOption(
             it.text,
-            !isSkillEnhanceMenu && (hasExplicitTile || (resolvedTid !== null && looksLikeItemLine(it.text)))
+            !isSkillEnhanceMenu && (hasExplicitTile || (resolvedTid !== null && looksLikeItemLine(it.text))),
           );
           if (opt.parsedItem) {
             const slotCh = it.accel ? String.fromCharCode(it.accel) : "";
-            btn.appendChild(
-              renderParsedItemBlock(opt.parsedItem, slotCh && menuDupSlots.has(slotCh) ? slotCh : null)
-            );
+            btn.appendChild(renderParsedItemBlock(opt.parsedItem, slotCh && menuDupSlots.has(slotCh) ? slotCh : null));
           } else {
             const body = document.createElement("div");
             body.className = "menu-opt-body";
@@ -5086,8 +4791,7 @@ function renderPromptModal(req: InputRequest): void {
                 return;
               }
               const isBoHPut =
-                isPutInPrompt &&
-                (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")));
+                isPutInPrompt && (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")));
               const warn = checkItemActionSafety("put in", it.text, { isBagOfHoldingPut: isBoHPut });
               if (warn) {
                 showMisclickConfirmModal(warn, () => {
@@ -5104,12 +4808,11 @@ function renderPromptModal(req: InputRequest): void {
           } else {
             btn.onclick = () => {
               const isBoHPut =
-                isPutInPrompt &&
-                (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")));
+                isPutInPrompt && (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")));
               const warn = checkItemActionSafety(
                 isPutInPrompt ? "put in" : isTakeOutPrompt ? "take out" : promptTitle,
                 it.text,
-                { isBagOfHoldingPut: isBoHPut }
+                { isBagOfHoldingPut: isBoHPut },
               );
               if (warn) {
                 showMisclickConfirmModal(warn, () => session.sendMenuSelection([{ id: it.id, qty: -1 }]));
@@ -5130,9 +4833,7 @@ function renderPromptModal(req: InputRequest): void {
         const { safeIds, skippedHazardous } = selectSafeMultiMenuIds(selectableEntries, wearingGloves);
         if (safeIds.length > 0) {
           const allLabel =
-            skippedHazardous > 0
-              ? t("menu.select_safe", "Select Safe")
-              : t("menu.select_all", "Select All");
+            skippedHazardous > 0 ? t("menu.select_safe", "Select Safe") : t("menu.select_all", "Select All");
           const clearLabel = t("menu.clear_all", "Clear All");
           const allBtn = document.createElement("button");
           allBtn.textContent = allLabel;
@@ -5187,21 +4888,25 @@ function renderPromptModal(req: InputRequest): void {
       const gold = session.heroTelem?.gold ?? session.getStatusNum(BL_FIELD.GOLD, 0);
       const cause = extractDeathCause(session.messages, session.exitBanner);
       const info = parseTombstoneData(rawLines, heroTitle, gold, cause, dlvl);
-      showModal((el) => {
-        const stage = document.createElement("div");
-        stage.className = "prologue-stage memorial-stage";
-        stage.appendChild(buildCarvedTombstoneSvg(info));
-        const btn = document.createElement("button");
-        btn.className = "prologue-cta";
-        btn.textContent = t("msg.view_run_summary", "View Run Summary");
-        btn.onclick = (e) => {
-          e.stopPropagation();
-          session.sendKey(" ");
-        };
-        stage.appendChild(btn);
-        el.appendChild(stage);
-      }, true);
-      modalBackdropEl.onclick = () => session.sendKey(" ");
+      void import("./ui/cinematics").then(({ buildCarvedTombstoneSvg }) => {
+        if (session.currentReq !== req) return;
+        showModal((el) => {
+          const stage = document.createElement("div");
+          stage.className = "prologue-stage memorial-stage";
+          stage.appendChild(buildCarvedTombstoneSvg(info));
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "prologue-cta";
+          btn.textContent = t("msg.view_run_summary", "View Run Summary");
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            session.sendKey(" ");
+          };
+          stage.appendChild(btn);
+          el.appendChild(stage);
+        }, true);
+        modalBackdropEl.onclick = () => session.sendKey(" ");
+      });
       return;
     }
 
@@ -5211,15 +4916,18 @@ function renderPromptModal(req: InputRequest): void {
       const dlvl = session.getStatusStr(BL_FIELD.LEVELDESC, "Astral Plane");
       const gold = session.heroTelem?.gold ?? session.getStatusNum(BL_FIELD.GOLD, 0);
       const turns = session.heroTelem?.moves ?? session.getStatusNum(BL_FIELD.TIME, 1);
-      showModal((el) => {
-        renderCinematicAscension(
-          el,
-          { name: heroTitle, dlvl, gold, turns, year: String(new Date().getFullYear()) },
-          rawLines,
-          () => session.sendKey(" ")
-        );
-      }, true);
-      modalBackdropEl.onclick = () => session.sendKey(" ");
+      void import("./ui/cinematics").then(({ renderCinematicAscension }) => {
+        if (session.currentReq !== req) return;
+        showModal((el) => {
+          renderCinematicAscension(
+            el,
+            { name: heroTitle, dlvl, gold, turns, year: String(new Date().getFullYear()) },
+            rawLines,
+            () => session.sendKey(" "),
+          );
+        }, true);
+        modalBackdropEl.onclick = () => session.sendKey(" ");
+      });
       return;
     }
 
@@ -5275,16 +4983,17 @@ function renderPromptModal(req: InputRequest): void {
       const heroCell = session.getCell(session.heroX, session.heroY);
       const roleWord = activeHeroRaceRole.split(" ").pop() || "Valkyrie";
       const heroTid =
-        heroCell && heroCell.fgTile !== WEB_TILE_NONE
-          ? heroCell.fgTile
-          : findTileIdByName(meta, roleWord);
+        heroCell && heroCell.fgTile !== WEB_TILE_NONE ? heroCell.fgTile : findTileIdByName(meta, roleWord);
       const heroSprite = heroTid !== null ? makeTileSpriteEl(heroTid, meta) : null;
-      showModal((el) => {
-        renderCinematicPrologue(el, parsed.title, parsed.paragraphs, heroSprite, () => {
-          session.sendKey(" ");
-        });
-      }, true);
-      modalBackdropEl.onclick = () => session.sendKey(" ");
+      void import("./ui/cinematics").then(({ renderCinematicPrologue }) => {
+        if (session.currentReq !== req) return;
+        showModal((el) => {
+          renderCinematicPrologue(el, parsed.title, parsed.paragraphs, heroSprite, () => {
+            session.sendKey(" ");
+          });
+        }, true);
+        modalBackdropEl.onclick = () => session.sendKey(" ");
+      });
       return;
     }
 
@@ -5301,161 +5010,23 @@ function renderPromptModal(req: InputRequest): void {
         .filter((l) => l.length > 0 && l.replace(/:$/, "") !== parsed.title);
 
       // Structured native stat sheets for Attributes (Ctrl-X), Conducts (#conduct), and Dungeon Overview (Ctrl-O)
-      if (renderNativeInfoSheet(el, h, rawLines)) {
-        // rendered natively
-      } else if (isDiscoveriesWindow(parsed.title, rawLines)) {
-        const entries = parseDiscoveriesLines(rawLines);
-        h.textContent = t("codex.title", "Discoveries Codex");
-        const discovered = entries.filter((e) => !e.roleKnown);
-        const sub = document.createElement("p");
-        sub.className = "modal-subtitle";
-        sub.textContent = tf(
-          "codex.subtitle",
-          "{discovered} identified this run · {total} total known item types.",
-          { discovered: discovered.length, total: entries.length }
-        );
-        el.appendChild(sub);
-
-        let onlyRunDiscovered = discovered.length > 0;
-        const tabs = document.createElement("div");
-        tabs.className = "preset-chips";
-        const btnRun = document.createElement("button");
-        btnRun.textContent = tf("codex.this_run", "This Run ({count})", { count: discovered.length });
-        const btnAll = document.createElement("button");
-        btnAll.textContent = tf("codex.all_known", "All Known ({count})", { count: entries.length });
-        tabs.append(btnRun, btnAll);
-        el.appendChild(tabs);
-
-        const list = document.createElement("div");
-        list.className = "menu-list";
-        el.appendChild(list);
-
-        const renderCodex = () => {
-          btnRun.classList.toggle("active", onlyRunDiscovered);
-          btnAll.classList.toggle("active", !onlyRunDiscovered);
-          list.replaceChildren();
-          const shown = onlyRunDiscovered ? discovered : entries;
-          let lastCat = "";
-          for (const entry of shown) {
-            if (entry.category !== lastCat) {
-              lastCat = entry.category;
-              const hdr = document.createElement("div");
-              hdr.className = "menu-item-hdr";
-              hdr.textContent = t(`inv.${entry.category}`, entry.category);
-              list.appendChild(hdr);
-            }
-            const row = document.createElement("div");
-            row.className = "morgue-inv-row";
-            const tid = resolveItemTileId(meta, `${entry.name} ${entry.category}`);
-            if (tid !== null) row.appendChild(makeTileSpriteEl(tid, meta));
-
-            const body = document.createElement("div");
-            body.className = "inv-item-text";
-            const dispName = formatDisplayItem(entry.name);
-            const titleRow = document.createElement("div");
-            titleRow.className = "item-title-row";
-            titleRow.textContent = dispName.text;
-            if (dispName.hoverEn) titleRow.title = `English: ${dispName.hoverEn}`;
-            body.appendChild(titleRow);
-
-            const badges = document.createElement("div");
-            badges.className = "item-badges";
-            if (entry.appearance) {
-              const ap = document.createElement("span");
-              ap.className = "pill pill-enchant";
-              const dispAp = formatDisplayAppearance(entry.appearance);
-              ap.textContent = dispAp;
-              if (isLocalized() && dispAp !== entry.appearance) ap.title = enHintTitle(entry.appearance);
-              badges.appendChild(ap);
-            }
-            const src = document.createElement("span");
-            src.className = entry.roleKnown ? "pill pill-uncursed" : "pill pill-blessed";
-            src.textContent = entry.roleKnown
-              ? t("codex.role_known", "Role Known")
-              : t("codex.discovered", "Discovered");
-            badges.appendChild(src);
-            body.appendChild(badges);
-            row.appendChild(body);
-            list.appendChild(row);
-          }
-        };
-
-        btnRun.onclick = () => {
-          onlyRunDiscovered = true;
-          renderCodex();
-        };
-        btnAll.onclick = () => {
-          onlyRunDiscovered = false;
-          renderCodex();
-        };
-        renderCodex();
-      } else if (isItemListWindowTitle(parsed.title) && nonEmptyBody.length > 0) {
-        const promptTitle = parsed.title;
-      const isBoHPrompt = /\bbag of holding\b/i.test(promptTitle);
-      const isCursedBoHPrompt = /\bcursed\b/i.test(promptTitle) && isBoHPrompt;
-      const isPutInPrompt = /\bput\b.*\bin\b/i.test(promptTitle);
-      const isTakeOutPrompt = /\btake\b.*\bout\b/i.test(promptTitle);
-      if (isCursedBoHPrompt || (isTakeOutPrompt && /\bcursed\b.*\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
-        const banner = document.createElement("div");
-        banner.className = "modal-safety-banner";
-        banner.textContent = t(
-          "safety.cursed_boh",
-          "Cursed Bag of Holding warning: taking items out can permanently vanish them. Uncurse with Holy Water or Remove Curse first."
-        );
-        el.appendChild(banner);
-      } else if (isPutInPrompt && (isBoHPrompt || /\bbag of holding\b/i.test(session.messages.slice(-4).join(" ")))) {
-        const banner = document.createElement("div");
-        banner.className = "modal-safety-banner warn";
-        banner.textContent = t(
-          "safety.boh_put",
-          "Bag of Holding safety: never put a Wand of Cancellation, Bag of Tricks, or another Bag of Holding inside."
-        );
-        el.appendChild(banner);
-      }
-
-      const list = document.createElement("div");
-        list.className = "menu-list";
-        for (const line of nonEmptyBody) {
-          if (shouldHideTerminalHint(line)) continue;
-          const isSubHdr = line.endsWith(":");
-          if (isSubHdr) {
-            const hdr = document.createElement("div");
-            hdr.className = "menu-item-hdr";
-            const hdrKey = line.replace(/:$/, "").trim();
-            hdr.textContent = t(`inv.${hdrKey}`, formatDisplayMessage(line));
-            list.appendChild(hdr);
-            continue;
-          }
-          const row = document.createElement("div");
-          row.className = "morgue-inv-row";
-          const tid = resolveItemTileId(meta, line);
-          if (tid !== null) {
-            row.appendChild(makeTileSpriteEl(tid, meta));
-          }
-          row.appendChild(renderParsedItemBlock(parseItemDescription(line)));
-          list.appendChild(row);
-        }
-        el.appendChild(list);
-      } else if (parsed.mode === "prose" && parsed.paragraphs.length > 0) {
-        const prose = document.createElement("div");
-        prose.className = "lore-prose";
-        for (const para of parsed.paragraphs) {
-          const p = document.createElement("p");
-          p.textContent = formatDisplayMessage(para);
-          prose.appendChild(p);
-        }
-        el.appendChild(prose);
-      } else {
-        const pre = document.createElement("pre");
-        pre.className = "text-win-pre";
-        const rawBlock = parsed.rawText || rawLines.join("\n");
-        pre.textContent = isLocalized()
-          ? rawBlock
-              .split("\n")
-              .map((ln) => (/[-+|]{4,}|\S[ ]{3,}\S/.test(ln) ? ln : formatDisplayMessage(ln)))
-              .join("\n")
-          : rawBlock;
-        el.appendChild(pre);
+      if (!renderNativeInfoSheet(el, h, rawLines)) {
+        const bodyHost = document.createElement("div");
+        el.appendChild(bodyHost);
+        void import("./ui/modals/textWindowModal").then(({ renderTextWindowBody }) => {
+          if (!el.isConnected) return;
+          renderTextWindowBody({
+            el: bodyHost,
+            h,
+            parsed,
+            rawLines,
+            nonEmptyBody,
+            meta,
+            session,
+            makeTileSpriteEl,
+            renderParsedItemBlock,
+          });
+        });
       }
 
       const actions = document.createElement("div");
@@ -5500,405 +5071,23 @@ function showHallOfFameModal(onBack: () => void): void {
 }
 
 function showDeathSummaryModal(_exitCode: number): void {
-  const title = session.getStatusStr(BL_FIELD.TITLE, activeHeroName);
-  const dlvl = session.getStatusStr(BL_FIELD.LEVELDESC, "Dlvl:1");
-  const [hp, hpMax] = session.getHP();
-  const [pw, pwMax] = session.getPw();
-  const ac = session.getStatusStr(BL_FIELD.AC, "10");
-  const xp = session.getStatusNum(BL_FIELD.XP, 1);
-  const gold = session.getStatusNum(BL_FIELD.GOLD, 0);
-  const turns = session.getStatusNum(BL_FIELD.TIME, 1);
-  const align = session.getStatusStr(BL_FIELD.ALIGN, "");
-  const attrs = [
-    `St:${session.getStatusStr(BL_FIELD.STR, "-")}`,
-    `Dx:${session.getStatusStr(BL_FIELD.DX, "-")}`,
-    `Co:${session.getStatusStr(BL_FIELD.CO, "-")}`,
-    `In:${session.getStatusStr(BL_FIELD.IN, "-")}`,
-    `Wi:${session.getStatusStr(BL_FIELD.WI, "-")}`,
-    `Ch:${session.getStatusStr(BL_FIELD.CH, "-")}`,
-  ].join(" ");
-
-  const ripBlock = session.capturedDisclosures.find((d) => d.includes("REST") || d.includes("IN PEACE"));
-  const recentMsgs = session.messages.filter((m) => !isEngineNoiseMessage(m)).slice(-20);
-  const finalScore = extractFinalScore(session.messages);
-  const deathMsg = extractDeathCause(recentMsgs, session.exitBanner);
-  const ascended =
-    isAscensionNarration(recentMsgs) ||
-    /ascend to the status|demigod|gift of immortality|went to your reward/i.test(deathMsg);
-  const escaped =
-    !ascended &&
-    /escaped the dungeon|permits you to live|gains dominion/i.test(deathMsg);
-
-  const stoneInfo =
-    !ascended && !escaped
-      ? parseTombstoneData(ripBlock ? ripBlock.split("\n") : [], title, gold, deathMsg, dlvl)
-      : null;
-  const totalGold = resolveMorgueGold(gold, stoneInfo?.gold);
-
-  const hof = recordHallOfFame({
-    hero: title,
-    dlvl,
-    turns,
-    gold: totalGold,
-    xp,
-    score: finalScore ?? undefined,
-    ascended,
-    cause: deathMsg.slice(0, 80),
-    date: new Date().toISOString().slice(0, 10),
-  });
-
-  awaitingPossessionCapture = false;
-  collectingIdentifiedMorgue = false;
-
-  const hasIdentified = session.finalIdentifiedItems.length > 0;
-  const finalItems = parseInventoryItems(hasIdentified ? session.finalIdentifiedItems : session.inventory);
-  const finalContainers = session.finalIdentifiedContainers;
-  const vanquished = parseVanquishedWindow(session.finalVanquishedLines);
-  const finalAttrSections = parseAttributesWindow(session.finalAttributesLines).sections;
-  const finalConducts = parseConductsWindow(session.finalConductLines);
-  const finalGenocided = parseGenocidedWindow(session.finalGenocidedLines);
-  const meta = renderer.getAtlasMeta();
-
-  const morgueText = [
-    ascended
-      ? "=== NetHack 5.0.1 Ascension Record ==="
-      : escaped
-      ? "=== NetHack 5.0.1 Dungeon Escape Record ==="
-      : "=== NetHack 5.0.1 Run Morgue ===",
-    `Hero:   ${title} (${align})`,
-    `Outcome: ${deathMsg}`,
-    `Depth:  ${dlvl} | Turns: ${turns} | XP: ${xp} | Gold: ${totalGold} Au | Vanquished: ${vanquished.total}`,
-    `Vitals: HP ${hp}/${hpMax} | Pw ${pw}/${pwMax} | AC ${ac}`,
-    `Attrs:  ${attrs}`,
-    "",
-    ripBlock ? ripBlock + "\n" : "",
-    "Final Messages:",
-    ...recentMsgs.map((m) => `  - ${m}`),
-    "",
-    hasIdentified ? "Identified Possessions:" : "Final Inventory:",
-    ...(finalItems.length ? finalItems.map((it) => `  ${it.slot} - ${it.text}`) : ["  (empty)"]),
-    ...finalContainers.flatMap((c) => ["", `${c.title}:`, ...c.items.map((line) => `  - ${line}`)]),
-    ...(vanquished.entries.length
-      ? ["", `Vanquished Creatures (${vanquished.total}):`, ...vanquished.entries.map((v) => `  - ${v.raw}`)]
-      : []),
-    ...(finalAttrSections.length
-      ? [
-          "",
-          "Final Intrinsics & Attributes:",
-          ...finalAttrSections.flatMap((s) => [`  [${s.title}]`, ...s.items.map((i) => `    - ${i}`)]),
-        ]
-      : []),
-    ...(finalConducts.length ? ["", "Voluntary Conducts:", ...finalConducts.map((c) => `  - ${c}`)] : []),
-    ...(finalGenocided.length ? ["", "Genocided Species:", ...finalGenocided.map((g) => `  - ${g}`)] : []),
-  ].join("\n");
-
-  let morgueTab: "gear" | "vanquished" | "intrinsics" = "gear";
-
-  const renderMorgueModal = () =>
-    showModal((el) => {
-    const h = document.createElement("h3");
-    h.className = "modal-title";
-    h.textContent = ascended
-      ? t("morgue.ascended", "Victory! You Ascended!")
-      : escaped
-      ? t("morgue.escaped", "Escaped the Dungeon!")
-      : t("morgue.died", "You Have Perished");
-    el.appendChild(h);
-
-    const banner = document.createElement("div");
-    banner.className = ascended || escaped ? "morgue-banner ascended" : "morgue-banner";
-    const modeTag = ascended
-      ? t("morgue.mode.ascended", "Ascended to Demigodhood")
-      : escaped
-      ? t("morgue.mode.escaped", "Survived & Escaped")
-      : t("morgue.mode.permadeath", "Pure Permadeath");
-    const killTag =
-      vanquished.total > 0
-        ? tf("morgue.kill_tag", " · {count} Vanquished", { count: vanquished.total })
-        : "";
-    const bannerTop = document.createElement("div");
-    bannerTop.append(
-      makeEl("strong", undefined, formatDisplayHeroTitle(title)),
-      document.createTextNode(` · ${formatDisplayLevel(dlvl)}${killTag} · ${modeTag}`)
-    );
-    banner.append(bannerTop, makeEl("div", "morgue-cause", formatDisplayDeathCause(deathMsg)));
-    el.appendChild(banner);
-
-    const statGrid = document.createElement("div");
-    statGrid.className = "morgue-stats";
-    const displayHp = !ascended && !escaped ? 0 : hp;
-    const stats: Array<[string, string]> = [
-      [t("morgue.stat.depth", "Depth"), formatDisplayLevel(dlvl)],
-      [t("morgue.stat.turns", "Turns"), turns.toLocaleString("en-US")],
-      [t("morgue.stat.hp", "HP / Max"), `${displayHp} / ${hpMax}`],
-      [t("morgue.stat.pw", "Pw / Max"), `${pw} / ${pwMax}`],
-      [t("morgue.stat.ac", "Armor Class"), ac],
-      [t("morgue.stat.xp", "XP Level"), String(xp)],
-      [t("morgue.stat.gold", "Gold"), `${totalGold.toLocaleString("en-US")} Au`],
-      ...(finalScore !== null
-        ? [[t("morgue.stat.score", "Score"), finalScore.toLocaleString("en-US")] as [string, string]]
-        : []),
-      [t("morgue.stat.align", "Alignment"), align ? tAlignmentLabel(align) : "-"],
-    ];
-    for (const [lbl, val] of stats) {
-      const box = makeEl("div", "morgue-stat");
-      box.append(makeEl("div", "morgue-stat-lbl", lbl), makeEl("div", "morgue-stat-val", val));
-      statGrid.appendChild(box);
-    }
-
-    const parsedAttrs = parseMorgueAttributes(attrs);
-    const attrStrip = document.createElement("div");
-    if (parsedAttrs.length > 0) {
-      attrStrip.className = "morgue-attr-pills";
-      for (const a of parsedAttrs) {
-        const pill = makeEl("span", "morgue-attr-pill");
-        pill.append(makeEl("span", "morgue-attr-k", tStatAbbrev(a.label)), makeEl("span", "morgue-attr-v", a.value));
-        attrStrip.appendChild(pill);
-      }
-    } else {
-      attrStrip.className = "modal-subtitle";
-      attrStrip.style.marginBottom = "10px";
-      attrStrip.textContent = tf("morgue.attrs_line", "Attributes: {attrs}", { attrs });
-    }
-    const heroSplit = document.createElement("div");
-    heroSplit.className = "morgue-memorial-row";
-    if (ascended || escaped) {
-      heroSplit.appendChild(
-        buildAscensionCrestSvg({
-          name: title,
-          dlvl,
-          gold: totalGold,
-          turns,
-          year: String(new Date().getFullYear()),
-        })
-      );
-    } else if (stoneInfo) {
-      heroSplit.appendChild(buildCarvedTombstoneSvg(stoneInfo));
-    }
-    const rightCol = document.createElement("div");
-    rightCol.className = "morgue-memorial-stats";
-    rightCol.appendChild(statGrid);
-    rightCol.appendChild(attrStrip);
-    heroSplit.appendChild(rightCol);
-    el.appendChild(heroSplit);
-
-    const hasIntrinsicsOrConducts =
-      finalAttrSections.length > 0 || finalConducts.length > 0 || finalGenocided.length > 0;
-    const tabsRow = document.createElement("div");
-    tabsRow.className = "morgue-tabs";
-    const mkTab = (id: "gear" | "vanquished" | "intrinsics", label: string) => {
-      const b = document.createElement("button");
-      b.textContent = label;
-      if (morgueTab === id) b.classList.add("active");
-      b.onclick = () => {
-        morgueTab = id;
-        renderMorgueModal();
-      };
-      return b;
-    };
-    tabsRow.append(
-      mkTab("gear", t("morgue.tab.gear", "Gear & Moments")),
-      mkTab("vanquished", `${t("morgue.tab.vanquished", "Vanquished")} (${vanquished.total})`),
-      mkTab("intrinsics", t("morgue.tab.intrinsics", "Intrinsics & Conducts"))
-    );
-    el.appendChild(tabsRow);
-
-    if (morgueTab === "gear") {
-      if (finalItems.length > 0) {
-        const invHdr = document.createElement("div");
-        invHdr.className = "morgue-section-hdr";
-        invHdr.textContent = hasIdentified
-          ? tf("morgue.identified_possessions", "Identified Possessions ({count})", {
-              count: finalItems.length,
-            })
-          : tf("morgue.final_possessions", "Final Possessions ({count})", {
-              count: finalItems.length,
-            });
-        el.appendChild(invHdr);
-        const morgueDupSlots = findDuplicateItemSlots(
-          finalItems.map((it) => ({ slot: it.slot, name: it.parsed.name, customLabel: it.parsed.customLabel }))
-        );
-        const invBox = document.createElement("div");
-        invBox.className = "morgue-inv-grid";
-        for (const it of finalItems) {
-          const row = document.createElement("div");
-          row.className = "morgue-inv-row";
-          row.appendChild(makeTileSpriteEl(it.tileId, meta));
-          row.appendChild(renderParsedItemBlock(it.parsed, morgueDupSlots.has(it.slot) ? it.slot : null));
-          invBox.appendChild(row);
-        }
-        el.appendChild(invBox);
-      }
-
-      for (const c of finalContainers) {
-        if (c.items.length === 0) continue;
-        const cHdr = document.createElement("div");
-        cHdr.className = "morgue-section-hdr";
-        cHdr.textContent = `${formatDisplayStashSpot(c.title)} (${c.items.length})`;
-        el.appendChild(cHdr);
-        const cBox = document.createElement("div");
-        cBox.className = "morgue-inv-grid";
-        for (const rawLine of c.items) {
-          const row = document.createElement("div");
-          row.className = "morgue-inv-row";
-          row.appendChild(renderParsedItemBlock(parseItemDescription(rawLine)));
-          cBox.appendChild(row);
-        }
-        el.appendChild(cBox);
-      }
-
-      if (recentMsgs.length > 0) {
-        const logHdr = document.createElement("div");
-        logHdr.className = "morgue-section-hdr";
-        logHdr.textContent = t("morgue.final_moments", "Final Moments");
-        el.appendChild(logHdr);
-        const feed = document.createElement("div");
-        feed.className = "morgue-inv-grid";
-        for (const msg of recentMsgs.slice(-6)) {
-          const row = document.createElement("div");
-          row.className = `msg-line cat-${classifyLogCategory(msg)}`;
-          row.textContent = formatDisplayMessage(formatLogLine(msg));
-          feed.appendChild(row);
-        }
-        el.appendChild(feed);
-      }
-
-      if (hof.length > 0) {
-        const hofHdr = makeEl("div", "morgue-section-hdr", t("hof.title", "Local Hall of Fame"));
-        el.appendChild(hofHdr);
-        el.appendChild(buildHallOfFameTable(hof.slice(0, 5), 44));
-      }
-    } else if (morgueTab === "vanquished") {
-      const vHdr = document.createElement("div");
-      vHdr.className = "morgue-section-hdr";
-      vHdr.textContent = tf("info.vanquished_count", "Vanquished Creatures ({count})", {
-        count: vanquished.total,
-      });
-      el.appendChild(vHdr);
-      if (vanquished.entries.length === 0) {
-        const p = document.createElement("p");
-        p.className = "modal-subtitle";
-        p.textContent = t("info.vanquished_run_empty", "No creatures were vanquished during this run.");
-        el.appendChild(p);
-      } else {
-        const vBox = document.createElement("div");
-        vBox.className = "morgue-inv-grid";
-        for (const v of vanquished.entries) {
-          const row = document.createElement("div");
-          row.className = "morgue-vanq-row";
-          const nm = document.createElement("span");
-          const dispV = formatDisplayMonster(v.name);
-          nm.textContent = dispV.text;
-          if (dispV.hoverEn) nm.title = `English: ${dispV.hoverEn}`;
-          if (shouldShowVanquishedCountBadge(v)) {
-            const cnt = document.createElement("span");
-            cnt.className = "pill pill-enchant";
-            cnt.textContent = `×${v.count}`;
-            row.append(nm, cnt);
-          } else {
-            row.appendChild(nm);
-          }
-          vBox.appendChild(row);
-        }
-        el.appendChild(vBox);
-      }
-    } else {
-      if (!hasIntrinsicsOrConducts) {
-        const p = document.createElement("p");
-        p.className = "modal-subtitle";
-        p.textContent = t(
-          "morgue.no_intrinsics",
-          "No final intrinsics or conducts were captured for this run."
-        );
-        el.appendChild(p);
-      } else {
-        const sheet = document.createElement("div");
-        sheet.className = "stat-sheet morgue-stat-sheet";
-        for (const sec of finalAttrSections) {
-          const card = document.createElement("div");
-          card.className = "stat-sheet-card";
-          const st = document.createElement("div");
-          st.className = "stat-sheet-hdr";
-          st.textContent = formatDisplayAttrSectionTitle(sec.title);
-          card.appendChild(st);
-          const grid = document.createElement("div");
-          grid.className = "stat-trait-list";
-          for (const line of sec.items) {
-            const pill = document.createElement("span");
-            pill.className = "stat-trait-pill";
-            pill.textContent = formatDisplayAttributeLine(line);
-            if (isLocalized() && pill.textContent !== line) pill.title = enHintTitle(line);
-            grid.appendChild(pill);
-          }
-          card.appendChild(grid);
-          sheet.appendChild(card);
-        }
-        if (finalConducts.length > 0) {
-          const card = document.createElement("div");
-          card.className = "stat-sheet-card";
-          const st = document.createElement("div");
-          st.className = "stat-sheet-hdr";
-          st.textContent = t("morgue.conducts_hdr", "Voluntary Conducts & Achievements");
-          card.appendChild(st);
-          const grid = document.createElement("div");
-          grid.className = "stat-trait-list";
-          for (const c of finalConducts) {
-            if (/^[A-Za-z][A-Za-z\s]{2,32}:$/.test(c)) continue;
-            const pill = document.createElement("span");
-            pill.className = "stat-trait-pill";
-            pill.textContent = formatDisplayConductLine(c);
-            if (isLocalized() && pill.textContent !== c) pill.title = enHintTitle(c);
-            grid.appendChild(pill);
-          }
-          card.appendChild(grid);
-          sheet.appendChild(card);
-        }
-        if (finalGenocided.length > 0) {
-          const card = document.createElement("div");
-          card.className = "stat-sheet-card";
-          const st = document.createElement("div");
-          st.className = "stat-sheet-hdr";
-          st.textContent = t("morgue.genocided_hdr", "Genocided Species");
-          card.appendChild(st);
-          const grid = document.createElement("div");
-          grid.className = "stat-trait-list";
-          for (const g of finalGenocided) {
-            const pill = document.createElement("span");
-            pill.className = "pill pill-cursed";
-            const dispG = formatDisplayMonster(g);
-            pill.textContent = dispG.text;
-            if (dispG.hoverEn) pill.title = `English: ${dispG.hoverEn}`;
-            grid.appendChild(pill);
-          }
-          card.appendChild(grid);
-          sheet.appendChild(card);
-        }
-        el.appendChild(sheet);
-      }
-    }
-
-    const actions = document.createElement("div");
-    actions.className = "modal-actions";
-    const replayBtn = document.createElement("button");
-    replayBtn.id = "btn-morgue-replay";
-    replayBtn.textContent = t("morgue.replay_btn", "Replay & Export MP4");
-    replayBtn.onclick = () => showReplayModal(renderMorgueModal);
-    const copyBtn = document.createElement("button");
-    copyBtn.textContent = ascended
-      ? t("morgue.copy_ascension", "Copy Ascension Record")
-      : t("morgue.copy", "Copy Morgue Report");
-    copyBtn.onclick = () => {
-      navigator.clipboard?.writeText(morgueText).catch(() => {});
-      copyBtn.textContent = t("morgue.copied", "Copied!");
-    };
-    const againBtn = document.createElement("button");
-    againBtn.className = "active";
-    againBtn.textContent = t("morgue.new_game", "New Descent");
-    againBtn.onclick = () => showStartModal();
-    actions.append(replayBtn, copyBtn, againBtn);
-    el.appendChild(actions);
+  void import("./ui/modals/morgueModal").then(({ openDeathSummaryModal }) => {
+    openDeathSummaryModal({
+      session,
+      renderer,
+      activeHeroName,
+      recordHallOfFame,
+      clearCaptureFlags: () => {
+        awaitingPossessionCapture = false;
+        collectingIdentifiedMorgue = false;
+      },
+      makeTileSpriteEl,
+      renderParsedItemBlock,
+      showModal,
+      showReplayModal,
+      showStartModal,
     });
-  renderMorgueModal();
+  });
 }
 
 function showSaveExportModal(savedFiles: Record<string, Uint8Array>): void {
@@ -5928,175 +5117,42 @@ function showControlsGuideModal(): void {
 }
 
 function showStartModal(notice?: string): void {
-  clearAllWorldBubbles();
-  resetContextHints();
-  floorBarEl.classList.add("hidden");
-  lowHpVignetteEl.classList.add("hidden");
-  if (!self.crossOriginIsolated) {
-    showModal((el) => {
-      const h = document.createElement("h3");
-      h.className = "modal-title";
-      h.textContent = t("error.coi_title", "Cross-Origin Isolation Required");
-      el.appendChild(h);
-      const p = document.createElement("p");
-      p.className = "modal-subtitle";
-      p.textContent = t(
-        "error.coi_body",
-        "SharedArrayBuffer is unavailable because Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy headers are missing."
-      );
-      el.appendChild(p);
-    });
-    return;
-  }
-
-  showModal((el) => {
-    const hdrRow = document.createElement("div");
-    hdrRow.className = "start-modal-hdr";
-    const h = document.createElement("h3");
-    h.className = "modal-title";
-    h.textContent = t("start.title", "NetHack 5.0.1 · WebGL2 Shader-Core Edition");
-    hdrRow.appendChild(h);
-
-    const langBar = document.createElement("div");
-    langBar.id = "start-lang-switcher";
-    langBar.className = "lang-switcher";
-    langBar.setAttribute("role", "group");
-    langBar.setAttribute("aria-label", t("start.lang_aria", "Language"));
-    for (const loc of getSupportedLocales()) {
-      const lb = document.createElement("button");
-      lb.id = `btn-start-lang-${loc.code}`;
-      lb.textContent = loc.shortLabel;
-      lb.classList.toggle("active", getLocale() === loc.code);
-      lb.onclick = () => {
-        void setLocale(loc.code).then(() => showStartModal(notice));
-      };
-      langBar.appendChild(lb);
-    }
-    hdrRow.appendChild(langBar);
-    el.appendChild(hdrRow);
-
-    const p = document.createElement("p");
-    p.className = "modal-subtitle";
-    p.textContent =
-      notice ||
-      t(
-        "start.subtitle",
-        "Tap or click anywhere to move, attack, or open doors. Right-click or long-press any tile for context action bubbles. Classic keyboard shortcuts also work anytime."
-      );
-    el.appendChild(p);
-
-    const nameInput = document.createElement("input");
-    nameInput.className = "modal-input";
-    nameInput.value = activeHeroName;
-    nameInput.placeholder = t("start.hero_placeholder", "Hero name");
-    el.appendChild(nameInput);
-
-    const grid = document.createElement("div");
-    grid.className = "role-grid";
-    const atlas = renderer.getAtlasMeta();
-    for (const r of STARTER_ROLES) {
-      const btn = document.createElement("button");
-      btn.className = "role-btn";
-      if (isLocalized()) btn.title = enHintTitle(`${r.role} (${r.race} · ${r.tag})`);
-      const roleTid = findTileIdByName(atlas, r.spriteLookup || r.role);
-      if (roleTid !== null) {
-        btn.appendChild(makeTileSpriteEl(roleTid, atlas));
-      }
-      const txt = makeEl("div", "role-btn-text");
-      txt.append(
-        makeEl("strong", undefined, tRoleName(r.role)),
-        makeEl("span", undefined, `${tRaceName(r.race)} · ${tRoleTag(r.tag)}`)
-      );
-      btn.appendChild(txt);
-      btn.onclick = () => {
-        const isWizardQA = new URLSearchParams(window.location.search).get("wizard") === "1";
-        activeHeroName = isWizardQA ? "root" : nameInput.value.trim() || "Astrid";
-        activeHeroRaceRole = `${r.race} ${r.role}`;
-        skipEndgameMessagePause = false;
-        awaitingPossessionCapture = false;
-        collectingIdentifiedMorgue = false;
-        hideModal();
-        replayRecorder.reset(activeHeroName);
-        const argv = isWizardQA
-          ? ["-D", "-u", "root", "-p", r.role, "-r", r.race, "-@"]
-          : ["-u", activeHeroName, "-p", r.role, "-r", r.race, "-@"];
-        session.start(argv, pendingImportFiles);
-        pendingImportFiles = undefined;
-      };
-      grid.appendChild(btn);
-    }
-    el.appendChild(grid);
-
-    const actions = document.createElement("div");
-    actions.className = "modal-actions";
-
-    const importInput = document.createElement("input");
-    importInput.type = "file";
-    importInput.accept = ".nhsav,application/json";
-    importInput.className = "hidden";
-    importInput.onchange = async () => {
-      const file = importInput.files?.[0];
-      if (!file) return;
-      const parsed = JSON.parse(await file.text()) as {
-        hero?: string;
-        files: Record<string, string>;
-      };
-      const files: Record<string, Uint8Array> = {};
-      for (const [k, b64] of Object.entries(parsed.files)) {
-        const bin = atob(b64);
-        const u8 = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-        files[k] = u8;
-      }
-      activeHeroName = parsed.hero || activeHeroName;
-      skipEndgameMessagePause = false;
-      awaitingPossessionCapture = false;
-      collectingIdentifiedMorgue = false;
-      hideModal();
-      replayRecorder.heroName = activeHeroName;
-      void replayRecorder.restoreFromIndexedDb(activeHeroName);
-      session.start(["-u", activeHeroName], files);
-    };
-
-    const importBtn = document.createElement("button");
-    importBtn.textContent = t("start.import", "Import .nhsav");
-    importBtn.onclick = () => importInput.click();
-
-    const replayBtn = document.createElement("button");
-    replayBtn.id = "btn-watch-replay";
-    replayBtn.textContent = t("start.replay", "Watch Replay");
-    replayBtn.onclick = () => {
-      void replayRecorder.restoreFromIndexedDb().then(() => showReplayModal(() => showStartModal()));
-    };
-
-    const hofEntries = loadHallOfFame();
-    let hofBtn: HTMLButtonElement | null = null;
-    if (hofEntries.length > 0) {
-      hofBtn = document.createElement("button");
-      hofBtn.id = "btn-hall-of-fame";
-      hofBtn.textContent = t("start.hof", "Hall of Fame");
-      hofBtn.onclick = () => showHallOfFameModal(() => showStartModal());
-    }
-
-    const resumeBtn = document.createElement("button");
-    resumeBtn.textContent = t("start.resume", "Resume Browser Save");
-    resumeBtn.onclick = () => {
-      activeHeroName = nameInput.value.trim() || "Astrid";
-      skipEndgameMessagePause = false;
-      awaitingPossessionCapture = false;
-      collectingIdentifiedMorgue = false;
-      hideModal();
-      replayRecorder.heroName = activeHeroName;
-      void replayRecorder.restoreFromIndexedDb(activeHeroName);
-      session.start(["-u", activeHeroName]);
-    };
-
-    if (hofBtn) {
-      actions.append(importInput, importBtn, replayBtn, hofBtn, resumeBtn);
-    } else {
-      actions.append(importInput, importBtn, replayBtn, resumeBtn);
-    }
-    el.appendChild(actions);
+  void import("./ui/modals/startModal").then(({ openStartModal }) => {
+    openStartModal(
+      {
+        session,
+        renderer,
+        replayRecorder,
+        floorBarEl,
+        lowHpVignetteEl,
+        getActiveHeroName: () => activeHeroName,
+        setActiveHeroName: (name) => {
+          activeHeroName = name;
+        },
+        setActiveHeroRaceRole: (rr) => {
+          activeHeroRaceRole = rr;
+        },
+        consumePendingImportFiles: () => {
+          const files = pendingImportFiles;
+          pendingImportFiles = undefined;
+          return files;
+        },
+        resetEndgameFlags: () => {
+          skipEndgameMessagePause = false;
+          awaitingPossessionCapture = false;
+          collectingIdentifiedMorgue = false;
+        },
+        clearAllWorldBubbles,
+        resetContextHints,
+        loadHallOfFame,
+        makeTileSpriteEl,
+        showModal,
+        hideModal,
+        showReplayModal,
+        showHallOfFameModal,
+      },
+      notice,
+    );
   });
 }
 
@@ -6170,12 +5226,12 @@ function applyStaticLocaleChrome(): void {
   setAttr(
     'button[data-coop-mode="suggest"]',
     "title",
-    t("chrome.coop_suggest_tip", "AI highlights routes/actions for you to Accept or Dismiss")
+    t("chrome.coop_suggest_tip", "AI highlights routes/actions for you to Accept or Dismiss"),
   );
   setAttr(
     'button[data-coop-mode="coplay"]',
     "title",
-    t("chrome.coop_coplay_tip", "Shared relay; any keypress or click immediately returns control to you")
+    t("chrome.coop_coplay_tip", "Shared relay; any keypress or click immediately returns control to you"),
   );
   setAttr("#btn-coop-off", "title", t("chrome.coop_off_tip", "Disconnect AI Co-op Bridge"));
   setAttr("#hero-title", "title", t("chrome.hero_title_tip", "Toggle Equipped Gear & Intrinsics"));
@@ -6259,7 +5315,7 @@ function showReplayModal(returnTo?: () => void): void {
         hideModal,
         showStartModal,
       },
-      returnTo
+      returnTo,
     );
   });
 }
@@ -6291,7 +5347,11 @@ document.addEventListener("mousedown", (e) => {
   if (actionsDeckEl.classList.contains("hidden")) return;
   const target = e.target as Node | null;
   if (!target) return;
-  if (!actionsDeckEl.contains(target) && target !== document.getElementById("btn-actions") && !document.getElementById("btn-actions")!.contains(target)) {
+  if (
+    !actionsDeckEl.contains(target) &&
+    target !== document.getElementById("btn-actions") &&
+    !document.getElementById("btn-actions")!.contains(target)
+  ) {
     closeActionsDeck();
   }
 });
@@ -6451,14 +5511,16 @@ minimapCanvas.addEventListener("click", (e) => {
   const rect = minimapCanvas.getBoundingClientRect();
   const tx = Math.floor(((e.clientX - rect.left) / rect.width) * MAP_COLS);
   const ty = Math.floor(((e.clientY - rect.top) / rect.height) * MAP_ROWS);
-  const snapped = snapToNearestWalkable(
-    session.cells,
-    { x: tx, y: ty },
-    renderer.getAtlasMeta(),
-    2
-  );
+  const snapped = snapToNearestWalkable(session.cells, { x: tx, y: ty }, renderer.getAtlasMeta(), 2);
   if (!snapped) return;
-  executeContextAction({ id: "mini_walk", label: "Walk", icon: "", kind: "walk", targetX: snapped.x, targetY: snapped.y });
+  executeContextAction({
+    id: "mini_walk",
+    label: "Walk",
+    icon: "",
+    kind: "walk",
+    targetX: snapped.x,
+    targetY: snapped.y,
+  });
 });
 
 // =========================================================================
@@ -6515,18 +5577,22 @@ window.addEventListener("keydown", (e) => {
     if (activeTag === "INPUT" || activeTag === "TEXTAREA") {
       return;
     }
-    if (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    if (
+      e.key === "Tab" ||
+      e.key === "ArrowDown" ||
+      e.key === "ArrowUp" ||
+      e.key === "ArrowLeft" ||
+      e.key === "ArrowRight"
+    ) {
       e.preventDefault();
-      const delta =
-        e.key === "ArrowUp" || e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
+      const delta = e.key === "ArrowUp" || e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
       cycleContainerFocus(modalCardEl, delta);
       return;
     }
     if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
       const focused =
-        modalCardEl.querySelector<HTMLButtonElement>("button.kbd-focus") ||
-        getFocusableButtons(modalCardEl)[0];
+        modalCardEl.querySelector<HTMLButtonElement>("button.kbd-focus") || getFocusableButtons(modalCardEl)[0];
       focused?.click();
       return;
     }
@@ -6557,8 +5623,7 @@ window.addEventListener("keydown", (e) => {
     if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
       const focused =
-        contextBubbleEl.querySelector<HTMLButtonElement>("button.kbd-focus") ||
-        getFocusableButtons(contextBubbleEl)[0];
+        contextBubbleEl.querySelector<HTMLButtonElement>("button.kbd-focus") || getFocusableButtons(contextBubbleEl)[0];
       focused?.click();
       return;
     }
@@ -6598,10 +5663,15 @@ window.addEventListener("keydown", (e) => {
   }
 
   if (req.reqType === WEB_REQ.WAIT_DISPLAY) {
-    if (e.key === "Tab" || e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+    if (
+      e.key === "Tab" ||
+      e.key === "ArrowLeft" ||
+      e.key === "ArrowRight" ||
+      e.key === "ArrowUp" ||
+      e.key === "ArrowDown"
+    ) {
       e.preventDefault();
-      const delta =
-        e.key === "ArrowUp" || e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
+      const delta = e.key === "ArrowUp" || e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
       cycleContainerFocus(modalCardEl, delta);
       return;
     }
@@ -6625,10 +5695,15 @@ window.addEventListener("keydown", (e) => {
       session.sendMenuCancel();
       return;
     }
-    if (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    if (
+      e.key === "Tab" ||
+      e.key === "ArrowDown" ||
+      e.key === "ArrowUp" ||
+      e.key === "ArrowLeft" ||
+      e.key === "ArrowRight"
+    ) {
       e.preventDefault();
-      const delta =
-        e.key === "ArrowUp" || e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
+      const delta = e.key === "ArrowUp" || e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
       cycleContainerFocus(modalCardEl, delta);
       return;
     }
@@ -6639,8 +5714,7 @@ window.addEventListener("keydown", (e) => {
         return;
       }
       const focused =
-        modalCardEl.querySelector<HTMLButtonElement>("button.kbd-focus") ||
-        getFocusableButtons(modalCardEl)[0];
+        modalCardEl.querySelector<HTMLButtonElement>("button.kbd-focus") || getFocusableButtons(modalCardEl)[0];
       if (req.arg1 === 2 && e.key === "Enter") {
         // Multi-select menu: Enter submits checked items (or selects the focused item if none checked)
         const confirmBtn = modalCardEl.querySelector<HTMLButtonElement>('button[data-multi-confirm="1"]');
@@ -6690,8 +5764,14 @@ window.addEventListener("keydown", (e) => {
     // When Direction Pad is active ("In what direction?"), allow Arrow keys and Modern WASD!
     if (directionPromptActive) {
       const dirArrows: Record<string, string> = {
-        ArrowLeft: "h", ArrowDown: "j", ArrowUp: "k", ArrowRight: "l",
-        Home: "y", PageUp: "u", End: "b", PageDown: "n",
+        ArrowLeft: "h",
+        ArrowDown: "j",
+        ArrowUp: "k",
+        ArrowRight: "l",
+        Home: "y",
+        PageUp: "u",
+        End: "b",
+        PageDown: "n",
       };
       if (dirArrows[key]) {
         e.preventDefault();
@@ -6712,10 +5792,12 @@ window.addEventListener("keydown", (e) => {
     }
     // Unified Tab / Arrows + Space / Enter navigation across ALL YN dialog buttons (choices, item fallback, counts)
     const ynAllBtns = getFocusableButtons(modalCardEl);
-    if (ynAllBtns.length > 0 && (key === "Tab" || key === "ArrowRight" || key === "ArrowLeft" || key === "ArrowDown" || key === "ArrowUp")) {
+    if (
+      ynAllBtns.length > 0 &&
+      (key === "Tab" || key === "ArrowRight" || key === "ArrowLeft" || key === "ArrowDown" || key === "ArrowUp")
+    ) {
       e.preventDefault();
-      const delta =
-        key === "ArrowLeft" || key === "ArrowUp" || (key === "Tab" && e.shiftKey) ? -1 : 1;
+      const delta = key === "ArrowLeft" || key === "ArrowUp" || (key === "Tab" && e.shiftKey) ? -1 : 1;
       cycleContainerFocus(modalCardEl, delta);
       return;
     }
@@ -6745,7 +5827,7 @@ window.addEventListener("keydown", (e) => {
         e.preventDefault();
         if (isEndgameDisclosurePrompt(req.str0 || "")) {
           const isPossessionsPrompt = /possessions identified|what you had when you (?:died|quit)/i.test(
-            req.str0 || ""
+            req.str0 || "",
           );
           if (isPossessionsPrompt && k === "q") {
             awaitingPossessionCapture = true;
@@ -6784,8 +5866,14 @@ window.addEventListener("keydown", (e) => {
   };
   // Record target tile when stepping with vi-keys or arrow keys so boulder/door failure bubbles anchor directly on that tile!
   const keyToDelta: Record<string, [number, number]> = {
-    h: [-1, 0], l: [1, 0], k: [0, -1], j: [0, 1],
-    y: [-1, -1], u: [1, -1], b: [-1, 1], n: [1, 1],
+    h: [-1, 0],
+    l: [1, 0],
+    k: [0, -1],
+    j: [0, 1],
+    y: [-1, -1],
+    u: [1, -1],
+    b: [-1, 1],
+    n: [1, 1],
   };
   if (arrowMap[e.key]) {
     e.preventDefault();
@@ -6965,9 +6053,8 @@ function handleSmartTileClick(tx: number, ty: number): void {
   }
   // If NetHack is waiting for a direction ("In what direction?"), clicking ANY tile aims along that vector!
   if (directionPromptActive) {
-    const dir = tx === session.heroX && ty === session.heroY
-      ? "."
-      : deltaToDirKey(tx - session.heroX, ty - session.heroY);
+    const dir =
+      tx === session.heroX && ty === session.heroY ? "." : deltaToDirKey(tx - session.heroX, ty - session.heroY);
     if (dir) {
       armZapDirection(dir);
       session.sendKey(dir);
@@ -7001,8 +6088,8 @@ function handleSmartTileClick(tx: number, ty: number): void {
         session.heroY,
         meta,
         session.heroTelem?.terrainTyp,
-        session.heroTelem?.terrainFlags ?? 0
-      )
+        session.heroTelem?.terrainFlags ?? 0,
+      ),
     );
     return;
   }
@@ -7062,8 +6149,7 @@ function handleSmartTileClick(tx: number, ty: number): void {
       if (
         isDiag &&
         !isCellHostile(cell) &&
-        (isDoorCell(session.cells, session.heroX, session.heroY, meta) ||
-          isDoorCell(session.cells, tx, ty, meta))
+        (isDoorCell(session.cells, session.heroX, session.heroY, meta) || isDoorCell(session.cells, tx, ty, meta))
       ) {
         const detour = findPathAStar(
           session.cells,
@@ -7071,7 +6157,7 @@ function handleSmartTileClick(tx: number, ty: number): void {
           { x: tx, y: ty },
           meta,
           false,
-          shouldForbidDiagonalSqueeze(meta)
+          shouldForbidDiagonalSqueeze(meta),
         );
         if (detour.length > 0) {
           clearActionQueue();
@@ -7105,14 +6191,8 @@ function handleSmartTileClick(tx: number, ty: number): void {
 
   // Misclick guardrail: confirm before walking directly onto a visible trap, pit, or liquid hazard
   const hazardTile = resolveCellHazardTile(cell, meta);
-  const rawTileName = hazardTile?.rawName
-    ? formatTileDisplayName(hazardTile.rawName, hazardTile.tileId)
-    : "Trap";
-  const hazardWarn = checkMapClickHazard(
-    rawTileName,
-    hazardTile?.kind ?? null,
-    isHeroLevitating(session.condMask)
-  );
+  const rawTileName = hazardTile?.rawName ? formatTileDisplayName(hazardTile.rawName, hazardTile.tileId) : "Trap";
+  const hazardWarn = checkMapClickHazard(rawTileName, hazardTile?.kind ?? null, isHeroLevitating(session.condMask));
   if (hazardWarn && !isCellHostile(cell)) {
     showMisclickConfirmModal(hazardWarn, proceedWalkOrStep);
     return;
@@ -7167,8 +6247,8 @@ function handleContextTileRequest(clientX: number, clientY: number): void {
       session.heroTelem?.terrainTyp,
       session.heroTelem?.terrainFlags ?? 0,
       isKnownLocked,
-      unlockTool
-    )
+      unlockTool,
+    ),
   );
 }
 
@@ -7214,15 +6294,11 @@ glCanvas.addEventListener("mousemove", (e) => {
     if (dx !== 0 || dy !== 0) {
       const promptStr = session.currentReq?.str0 || "";
       const allowBounce = !/throw|shoot|fire|kick|open|close|force|untrap/i.test(promptStr);
-      renderer.aimRay = traceLineOfFire(
-        session.cells,
-        session.heroX,
-        session.heroY,
-        dx,
-        dy,
-        renderer.getAtlasMeta(),
-        { maxRange: allowBounce ? 11 : 8, allowBounce, monsters: session.monsters.values() }
-      );
+      renderer.aimRay = traceLineOfFire(session.cells, session.heroX, session.heroY, dx, dy, renderer.getAtlasMeta(), {
+        maxRange: allowBounce ? 11 : 8,
+        allowBounce,
+        monsters: session.monsters.values(),
+      });
     } else {
       renderer.aimRay = null;
     }
@@ -7245,7 +6321,7 @@ glCanvas.addEventListener("mousemove", (e) => {
           { x: session.heroX, y: session.heroY },
           { x: tile.x, y: tile.y },
           renderer.getAtlasMeta(),
-          28
+          28,
         );
       }
     }
@@ -7259,8 +6335,8 @@ glCanvas.addEventListener("mousemove", (e) => {
     const attLbl = isPet
       ? t("inspect.pet", "Pet")
       : isPeaceful
-      ? t("inspect.peaceful", "Peaceful")
-      : t("inspect.hostile", "Hostile");
+        ? t("inspect.peaceful", "Peaceful")
+        : t("inspect.hostile", "Hostile");
     const barColor = isPet ? "#4cd964" : isPeaceful ? "#ffbe55" : "#f24b62";
     const pct = Math.max(0, Math.min(100, (mon.hp / Math.max(1, mon.hpmax)) * 100));
     const enName = mon.name
@@ -7283,7 +6359,7 @@ glCanvas.addEventListener("mousemove", (e) => {
     const hdr = makeEl("div", "inspect-hdr");
     hdr.append(
       makeEl("span", "inspect-name", dispMon.text),
-      makeEl("span", `pill ${attCls}`, `${attLbl} · Lv ${mon.level}`)
+      makeEl("span", `pill ${attCls}`, `${attLbl} · Lv ${mon.level}`),
     );
     card.appendChild(hdr);
     if (dispMon.hoverEn) {
@@ -7291,7 +6367,7 @@ glCanvas.addEventListener("mousemove", (e) => {
     }
     const hpRow = makeEl("div", "inspect-hp-row");
     hpRow.appendChild(
-      makeEl("span", undefined, `HP ${mon.hp}/${mon.hpmax} · ${tf("inspect.dist", "Dist {dist}", { dist })}`)
+      makeEl("span", undefined, `HP ${mon.hp}/${mon.hpmax} · ${tf("inspect.dist", "Dist {dist}", { dist })}`),
     );
     const hpTrack = makeEl("div", "inspect-hp-track");
     const hpFill = makeEl("div", "inspect-hp-fill");
@@ -7309,11 +6385,13 @@ glCanvas.addEventListener("mousemove", (e) => {
       const threatBox = makeEl("div", `inspect-threat sev-${threat.severity}`);
       threatBox.append(
         makeEl("div", "inspect-threat-hdr", dispThreat.headline),
-        makeEl("div", "inspect-threat-tip", dispThreat.tip)
+        makeEl("div", "inspect-threat-tip", dispThreat.tip),
       );
       card.appendChild(threatBox);
     }
-    card.appendChild(makeEl("div", "inspect-hint", t("inspect.mon_hint", "Click to interact · Right-click for actions")));
+    card.appendChild(
+      makeEl("div", "inspect-hint", t("inspect.mon_hint", "Click to interact · Right-click for actions")),
+    );
     tooltipEl.replaceChildren(card);
     tooltipEl.style.left = `${Math.min(window.innerWidth - 260, e.clientX + 14)}px`;
     tooltipEl.style.top = `${Math.min(window.innerHeight - (threat ? 165 : 115), e.clientY + 14)}px`;
@@ -7415,7 +6493,7 @@ glCanvas.addEventListener(
       }, 320);
     }
   },
-  { passive: true }
+  { passive: true },
 );
 
 glCanvas.addEventListener(
@@ -7457,14 +6535,20 @@ glCanvas.addEventListener(
         touchPanning = true;
       }
       if (touchPanning) {
-        renderer.panByPixels(touch.clientX - touchLastX, touch.clientY - touchLastY, session.cells, session.heroX, session.heroY);
+        renderer.panByPixels(
+          touch.clientX - touchLastX,
+          touch.clientY - touchLastY,
+          session.cells,
+          session.heroX,
+          session.heroY,
+        );
         syncRecenterPill();
       }
       touchLastX = touch.clientX;
       touchLastY = touch.clientY;
     }
   },
-  { passive: true }
+  { passive: true },
 );
 
 const finishTouchGesture = (e: TouchEvent) => {
@@ -7515,7 +6599,7 @@ async function boot(): Promise<void> {
       session.heroY,
       session.levelEpoch,
       renderer.getAtlasMeta(),
-      session.heroTelem ? { typ: session.heroTelem.terrainTyp, flags: session.heroTelem.terrainFlags } : undefined
+      session.heroTelem ? { typ: session.heroTelem.terrainTyp, flags: session.heroTelem.terrainFlags } : undefined,
     );
     return {
       ...snap,
@@ -7545,7 +6629,5 @@ window.addEventListener("beforeunload", () => session.stop());
 
 boot().catch((err) => {
   const errMsg = formatDisplayReplayError(err instanceof Error ? err.message : String(err));
-  showStartModal(
-    tf("error.webgl_init", "Failed to initialize WebGL2 client: {msg}", { msg: errMsg })
-  );
+  showStartModal(tf("error.webgl_init", "Failed to initialize WebGL2 client: {msg}", { msg: errMsg }));
 });

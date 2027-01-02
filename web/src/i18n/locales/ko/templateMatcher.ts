@@ -226,6 +226,112 @@ export function interpolateKoTemplate(
   });
 }
 
+export interface IndexedKoRule {
+  order: number;
+  rule: KoPatternRule;
+}
+
+export interface KoPatternIndex {
+  byTwoWord: Map<string, IndexedKoRule[]>;
+  byFirstWord: Map<string, IndexedKoRule[]>;
+  byQuote: IndexedKoRule[];
+  wildcard: IndexedKoRule[];
+  totalRules: number;
+}
+
+function extractStaticPrefix(re: RegExp): { kind: "two" | "one" | "quote" | "wild"; key: string } {
+  const src = re.source;
+  if (!src.startsWith("^")) return { kind: "wild", key: "" };
+  const body = src.slice(1);
+  if (body.startsWith('"') || body.startsWith('\\"')) {
+    return { kind: "quote", key: '"' };
+  }
+  // Match two static leading words like `You feel `, `You don't `, `The scroll `
+  const twoM = body.match(/^([A-Za-z][A-Za-z'-]*)(?:\\s\+| )([A-Za-z][A-Za-z'-]*)(?=\\s| |[.!?,:;]|$)/);
+  if (twoM) {
+    return { kind: "two", key: `${twoM[1].toLowerCase()} ${twoM[2].toLowerCase()}` };
+  }
+  // Match a single static leading word like `You `, `Your `, `The `, `Somehow,`
+  const oneM = body.match(/^([A-Za-z][A-Za-z'-]*)(?=\\s| |[,.:;!?]|$)/);
+  if (oneM) {
+    return { kind: "one", key: oneM[1].toLowerCase() };
+  }
+  return { kind: "wild", key: "" };
+}
+
+export function compileKoPatternIndex(rules: readonly KoPatternRule[]): KoPatternIndex {
+  const byTwoWord = new Map<string, IndexedKoRule[]>();
+  const byFirstWord = new Map<string, IndexedKoRule[]>();
+  const byQuote: IndexedKoRule[] = [];
+  const wildcard: IndexedKoRule[] = [];
+
+  for (let i = 0; i < rules.length; i++) {
+    const entry: IndexedKoRule = { order: i, rule: rules[i] };
+    const pref = extractStaticPrefix(rules[i][0]);
+    if (pref.kind === "two") {
+      let arr = byTwoWord.get(pref.key);
+      if (!arr) {
+        arr = [];
+        byTwoWord.set(pref.key, arr);
+      }
+      arr.push(entry);
+    } else if (pref.kind === "one") {
+      let arr = byFirstWord.get(pref.key);
+      if (!arr) {
+        arr = [];
+        byFirstWord.set(pref.key, arr);
+      }
+      arr.push(entry);
+    } else if (pref.kind === "quote") {
+      byQuote.push(entry);
+    } else {
+      wildcard.push(entry);
+    }
+  }
+  return { byTwoWord, byFirstWord, byQuote, wildcard, totalRules: rules.length };
+}
+
+export function runKoPatternIndex(
+  input: string,
+  index: KoPatternIndex,
+  tr: KoSlotTranslators
+): string | null {
+  const lists: IndexedKoRule[][] = [index.wildcard];
+  if (input.startsWith('"')) {
+    if (index.byQuote.length > 0) lists.push(index.byQuote);
+  } else {
+    const m = input.match(/^([A-Za-z][A-Za-z'-]*)(?:\s+([A-Za-z][A-Za-z'-]*))?/);
+    if (m) {
+      const w1 = m[1].toLowerCase();
+      const b1 = index.byFirstWord.get(w1);
+      if (b1) lists.push(b1);
+      if (m[2]) {
+        const b2 = index.byTwoWord.get(`${w1} ${m[2].toLowerCase()}`);
+        if (b2) lists.push(b2);
+      }
+    }
+  }
+
+  // Merge-walk candidate buckets in exact original priority order (zero behavior drift)
+  const cursors = new Array<number>(lists.length).fill(0);
+  while (true) {
+    let bestBucket = -1;
+    let bestOrder = Number.MAX_SAFE_INTEGER;
+    for (let b = 0; b < lists.length; b++) {
+      const c = cursors[b];
+      if (c < lists[b].length && lists[b][c].order < bestOrder) {
+        bestOrder = lists[b][c].order;
+        bestBucket = b;
+      }
+    }
+    if (bestBucket === -1) return null;
+    const [re, handler] = lists[bestBucket][cursors[bestBucket]++].rule;
+    const m = input.match(re);
+    if (!m) continue;
+    return typeof handler === "function" ? handler(m, tr) : interpolateKoTemplate(handler, m, tr);
+  }
+}
+
 export function runKoPatternRules(
   input: string,
   rules: readonly KoPatternRule[],

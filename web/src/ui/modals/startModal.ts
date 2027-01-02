@@ -1,0 +1,252 @@
+import type { NetHackBrowserSession } from "../../engine/session";
+import {
+  enHintTitle,
+  getLocale,
+  getSupportedLocales,
+  isLocalized,
+  setLocale,
+  t,
+  tRaceName,
+  tRoleName,
+  tRoleTag,
+} from "../../i18n/index";
+import type { AtlasMeta, WebGL2DungeonRenderer } from "../../render/webgl2";
+import type { ReplayRecorder } from "../../replay/recorder";
+import { makeEl, type HallOfFameEntry } from "../domHelpers";
+import { findTileIdByName } from "../tileLookup";
+
+const STARTER_ROLES: ReadonlyArray<{
+  role: string;
+  race: string;
+  gender: string;
+  align: string;
+  tag: string;
+  spriteLookup?: string;
+}> = [
+  { role: "Valkyrie", race: "dwarf", gender: "female", align: "lawful", tag: "Best starter" },
+  { role: "Barbarian", race: "human", gender: "male", align: "neutral", tag: "High HP melee" },
+  { role: "Samurai", race: "human", gender: "male", align: "lawful", tag: "Katana + bow" },
+  { role: "Wizard", race: "elf", gender: "female", align: "chaotic", tag: "Spells + cloak" },
+  { role: "Rogue", race: "human", gender: "male", align: "chaotic", tag: "Daggers + stealth" },
+  { role: "Archeologist", race: "dwarf", gender: "male", align: "lawful", tag: "Pick-axe + whip" },
+  { role: "Knight", race: "human", gender: "male", align: "lawful", tag: "Lance + jump" },
+  { role: "Monk", race: "human", gender: "female", align: "lawful", tag: "Martial arts + spells" },
+  { role: "Priest", race: "human", gender: "male", align: "neutral", tag: "BUC sense + mace" },
+  { role: "Healer", race: "gnome", gender: "female", align: "neutral", tag: "Healing + stethoscope" },
+  { role: "Ranger", race: "elf", gender: "female", align: "chaotic", tag: "Bow + cloak" },
+  {
+    role: "Caveman",
+    race: "human",
+    gender: "male",
+    align: "lawful",
+    tag: "Club + sling",
+    spriteLookup: "cave dweller",
+  },
+  { role: "Tourist", race: "human", gender: "male", align: "neutral", tag: "Camera + gold" },
+];
+
+export interface StartModalDeps {
+  session: NetHackBrowserSession;
+  renderer: WebGL2DungeonRenderer;
+  replayRecorder: ReplayRecorder;
+  floorBarEl: HTMLElement;
+  lowHpVignetteEl: HTMLElement;
+  getActiveHeroName: () => string;
+  setActiveHeroName: (name: string) => void;
+  setActiveHeroRaceRole: (rr: string) => void;
+  consumePendingImportFiles: () => Record<string, Uint8Array> | undefined;
+  resetEndgameFlags: () => void;
+  clearAllWorldBubbles: () => void;
+  resetContextHints: () => void;
+  loadHallOfFame: () => HallOfFameEntry[];
+  makeTileSpriteEl: (tileId: number, meta: AtlasMeta | null) => HTMLElement;
+  showModal: (contentFn: (el: HTMLElement) => void, frameless?: boolean) => void;
+  hideModal: () => void;
+  showReplayModal: (returnTo?: () => void) => void;
+  showHallOfFameModal: (onBack: () => void) => void;
+}
+
+export function openStartModal(deps: StartModalDeps, notice?: string): void {
+  const {
+    session,
+    renderer,
+    replayRecorder,
+    floorBarEl,
+    lowHpVignetteEl,
+    getActiveHeroName,
+    setActiveHeroName,
+    setActiveHeroRaceRole,
+    consumePendingImportFiles,
+    resetEndgameFlags,
+    clearAllWorldBubbles,
+    resetContextHints,
+    loadHallOfFame,
+    makeTileSpriteEl,
+    showModal,
+    hideModal,
+    showReplayModal,
+    showHallOfFameModal,
+  } = deps;
+
+  clearAllWorldBubbles();
+  resetContextHints();
+  floorBarEl.classList.add("hidden");
+  lowHpVignetteEl.classList.add("hidden");
+  if (!self.crossOriginIsolated) {
+    showModal((el) => {
+      el.appendChild(makeEl("h3", "modal-title", t("error.coi_title", "Cross-Origin Isolation Required")));
+      el.appendChild(
+        makeEl(
+          "p",
+          "modal-subtitle",
+          t(
+            "error.coi_body",
+            "SharedArrayBuffer is unavailable because Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy headers are missing."
+          )
+        )
+      );
+    });
+    return;
+  }
+
+  showModal((el) => {
+    const hdrRow = makeEl("div", "start-modal-hdr");
+    hdrRow.appendChild(makeEl("h3", "modal-title", t("start.title", "NetHack 5.0.1 · WebGL2 Shader-Core Edition")));
+
+    const langBar = makeEl("div", "lang-switcher");
+    langBar.id = "start-lang-switcher";
+    langBar.setAttribute("role", "group");
+    langBar.setAttribute("aria-label", t("start.lang_aria", "Language"));
+    for (const loc of getSupportedLocales()) {
+      const lb = makeEl("button", undefined, loc.shortLabel);
+      lb.type = "button";
+      lb.id = `btn-start-lang-${loc.code}`;
+      lb.classList.toggle("active", getLocale() === loc.code);
+      lb.onclick = () => {
+        void setLocale(loc.code).then(() => openStartModal(deps, notice));
+      };
+      langBar.appendChild(lb);
+    }
+    hdrRow.appendChild(langBar);
+    el.appendChild(hdrRow);
+
+    el.appendChild(
+      makeEl(
+        "p",
+        "modal-subtitle",
+        notice ||
+          t(
+            "start.subtitle",
+            "Tap or click anywhere to move, attack, or open doors. Right-click or long-press any tile for context action bubbles. Classic keyboard shortcuts also work anytime."
+          )
+      )
+    );
+
+    const nameInput = document.createElement("input");
+    nameInput.className = "modal-input";
+    nameInput.value = getActiveHeroName();
+    nameInput.placeholder = t("start.hero_placeholder", "Hero name");
+    el.appendChild(nameInput);
+
+    const grid = makeEl("div", "role-grid");
+    const atlas = renderer.getAtlasMeta();
+    for (const r of STARTER_ROLES) {
+      const btn = makeEl("button", "role-btn");
+      btn.type = "button";
+      if (isLocalized()) btn.title = enHintTitle(`${r.role} (${r.race} · ${r.tag})`);
+      const roleTid = findTileIdByName(atlas, r.spriteLookup || r.role);
+      if (roleTid !== null) {
+        btn.appendChild(makeTileSpriteEl(roleTid, atlas));
+      }
+      const txt = makeEl("div", "role-btn-text");
+      txt.append(
+        makeEl("strong", undefined, tRoleName(r.role)),
+        makeEl("span", undefined, `${tRaceName(r.race)} · ${tRoleTag(r.tag)}`)
+      );
+      btn.appendChild(txt);
+      btn.onclick = () => {
+        const isWizardQA = new URLSearchParams(window.location.search).get("wizard") === "1";
+        const heroName = isWizardQA ? "root" : nameInput.value.trim() || "Astrid";
+        setActiveHeroName(heroName);
+        setActiveHeroRaceRole(`${r.race} ${r.role}`);
+        resetEndgameFlags();
+        hideModal();
+        replayRecorder.reset(heroName);
+        const argv = isWizardQA
+          ? ["-D", "-u", "root", "-p", r.role, "-r", r.race, "-@"]
+          : ["-u", heroName, "-p", r.role, "-r", r.race, "-@"];
+        session.start(argv, consumePendingImportFiles());
+      };
+      grid.appendChild(btn);
+    }
+    el.appendChild(grid);
+
+    const actions = makeEl("div", "modal-actions");
+
+    const importInput = document.createElement("input");
+    importInput.type = "file";
+    importInput.accept = ".nhsav,application/json";
+    importInput.className = "hidden";
+    importInput.onchange = async () => {
+      const file = importInput.files?.[0];
+      if (!file) return;
+      const parsed = JSON.parse(await file.text()) as {
+        hero?: string;
+        files: Record<string, string>;
+      };
+      const files: Record<string, Uint8Array> = {};
+      for (const [k, b64] of Object.entries(parsed.files)) {
+        const bin = atob(b64);
+        const u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        files[k] = u8;
+      }
+      const heroName = parsed.hero || getActiveHeroName();
+      setActiveHeroName(heroName);
+      resetEndgameFlags();
+      hideModal();
+      replayRecorder.heroName = heroName;
+      void replayRecorder.restoreFromIndexedDb(heroName);
+      session.start(["-u", heroName], files);
+    };
+
+    const importBtn = makeEl("button", undefined, t("start.import", "Import .nhsav"));
+    importBtn.type = "button";
+    importBtn.onclick = () => importInput.click();
+
+    const replayBtn = makeEl("button", undefined, t("start.replay", "Watch Replay"));
+    replayBtn.type = "button";
+    replayBtn.id = "btn-watch-replay";
+    replayBtn.onclick = () => {
+      void replayRecorder.restoreFromIndexedDb().then(() => showReplayModal(() => openStartModal(deps)));
+    };
+
+    const hofEntries = loadHallOfFame();
+    let hofBtn: HTMLButtonElement | null = null;
+    if (hofEntries.length > 0) {
+      hofBtn = makeEl("button", undefined, t("start.hof", "Hall of Fame"));
+      hofBtn.type = "button";
+      hofBtn.id = "btn-hall-of-fame";
+      hofBtn.onclick = () => showHallOfFameModal(() => openStartModal(deps));
+    }
+
+    const resumeBtn = makeEl("button", undefined, t("start.resume", "Resume Browser Save"));
+    resumeBtn.type = "button";
+    resumeBtn.onclick = () => {
+      const heroName = nameInput.value.trim() || "Astrid";
+      setActiveHeroName(heroName);
+      resetEndgameFlags();
+      hideModal();
+      replayRecorder.heroName = heroName;
+      void replayRecorder.restoreFromIndexedDb(heroName);
+      session.start(["-u", heroName]);
+    };
+
+    if (hofBtn) {
+      actions.append(importInput, importBtn, replayBtn, hofBtn, resumeBtn);
+    } else {
+      actions.append(importInput, importBtn, replayBtn, resumeBtn);
+    }
+    el.appendChild(actions);
+  });
+}

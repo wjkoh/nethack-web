@@ -309,6 +309,7 @@ export class NetHackBrowserSession {
   public prevHeroY = 10;
   public heroStepAt = 0;
   public levelEpoch = 0;
+  public renderRev = 0;
   public currentReq: InputRequest | null = null;
   public running = false;
 
@@ -397,6 +398,7 @@ export class NetHackBrowserSession {
       if (msg.type === "flush") {
         const events = decodeCommandBatch(msg.bytes as Uint8Array);
         this.applyEvents(events);
+        this.renderRev++;
         this.cb.onUpdate();
       } else if (msg.type === "input_req") {
         this.currentReq = {

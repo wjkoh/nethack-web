@@ -151,7 +151,7 @@ export function openReplayStudioModal(deps: ReplayModalDeps, returnTo?: () => vo
         renderer.panY = 0;
         renderer.hoverTile = null;
         renderer.activePath = [];
-        renderer.render(view as unknown as NetHackBrowserSession, performance.now());
+        renderer.render(view as unknown as NetHackBrowserSession, performance.now(), true);
         pCtx.fillStyle = "#0a0d14";
         pCtx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
         pCtx.drawImage(

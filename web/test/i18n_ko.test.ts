@@ -77,6 +77,9 @@ import { checkMapClickHazard, getMonsterThreatProfile } from "../src/ui/threatGu
 import { deducePriceCandidates } from "../src/ui/priceId.ts";
 
 import { readAllAppSources } from "./helpers.ts";
+import { compileKoPatternIndex, runKoPatternIndex, runKoPatternRules } from "../src/i18n/locales/ko/templateMatcher.ts";
+import { KO_MESSAGE_PACKS } from "../src/i18n/locales/ko/messages/index.ts";
+import { collectKoPatternRules } from "../src/i18n/locales/ko/templateMatcher.ts";
 
 test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (207-223)", () => {
   const mainSrc = readAllAppSources();
@@ -1199,7 +1202,33 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
       }
     }
 
-    // Lazy-loading guardrail: i18n/index.ts must only dynamically import locales/ko, never statically
+    // Prefix-indexed pattern matcher must produce identical results to linear scan and index >50% of rules
+  {
+    const allRules = collectKoPatternRules(KO_MESSAGE_PACKS, "patterns");
+    const idx = compileKoPatternIndex(allRules);
+    assert.ok(idx.wildcard.length < idx.totalRules * 0.65, `Expected prefix index to bucket >35% of rules (wild=${idx.wildcard.length}/${idx.totalRules})`);
+    const slotTr = {
+      withJosa,
+      mon: translateMonsterNameKo,
+      item: translateItemNameKo,
+      terr: translateTerrainNameKo,
+      spell: translateSpellNameKo,
+      deity: (raw: string) => raw,
+    };
+    const samples = [
+      "The goblin drops a dagger.",
+      "You feel rather warm.",
+      "The scroll catches fire and you burn your hands.",
+      "The guardian Angel of Tyr knocks the fire ant backward with a powerful blow!",
+      "Your magic marker can't create braille text.",
+      '"Come back when you have more gold!"',
+    ];
+    for (const sample of samples) {
+      assert.equal(runKoPatternIndex(sample, idx, slotTr), runKoPatternRules(sample, allRules, slotTr), `Index mismatch on: ${sample}`);
+    }
+  }
+
+  // Lazy-loading guardrail: i18n/index.ts must only dynamically import locales/ko, never statically
     const routerSrc = fs.readFileSync(nodePath.resolve("web/src/i18n/index.ts"), "utf8");
     assert.ok(
       !/from\s+["']\.\/(?:koEngine|locales\/ko)/.test(routerSrc),

@@ -17,6 +17,7 @@ build/
 dist/
 node_modules/
 web/dist/
+web/.sourcemaps/
 web/node_modules/
 engine/build/
 engine/out/

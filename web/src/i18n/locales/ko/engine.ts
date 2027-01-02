@@ -1,7 +1,8 @@
 import {
   collectKoPatternRules,
+  compileKoPatternIndex,
   mergeKoExactMaps,
-  runKoPatternRules,
+  runKoPatternIndex,
   translateBodyPartKo,
   type KoSlotTranslators,
 } from "./templateMatcher";
@@ -13,9 +14,13 @@ import { EXACT_MSG_KO, EXACT_PROMPT_KO } from "./data/exactMessages";
 export { ITEM_BASE_KO, MONSTER_KO, TERRAIN_KO };
 
 const PACK_EXACT_KO = mergeKoExactMaps(KO_MESSAGE_PACKS, "exact");
-const PACK_PATTERNS_KO = collectKoPatternRules(KO_MESSAGE_PACKS, "patterns");
+const PACK_PATTERNS_INDEX_KO = compileKoPatternIndex(
+  collectKoPatternRules(KO_MESSAGE_PACKS, "patterns")
+);
 const PACK_PROMPT_EXACT_KO = mergeKoExactMaps(KO_MESSAGE_PACKS, "promptExact");
-const PACK_PROMPT_PATTERNS_KO = collectKoPatternRules(KO_MESSAGE_PACKS, "promptPatterns");
+const PACK_PROMPT_PATTERNS_INDEX_KO = compileKoPatternIndex(
+  collectKoPatternRules(KO_MESSAGE_PACKS, "promptPatterns")
+);
 
 function getKoSlotTranslators(): KoSlotTranslators {
   return {
@@ -779,7 +784,7 @@ export function translateEnginePromptKo(raw: string): string {
     return `어떤 ${translateItemNameKo(m[1])} 항목을 선택하시겠습니까?`;
   }
 
-  const packPromptPat = runKoPatternRules(clean, PACK_PROMPT_PATTERNS_KO, getKoSlotTranslators());
+  const packPromptPat = runKoPatternIndex(clean, PACK_PROMPT_PATTERNS_INDEX_KO, getKoSlotTranslators());
   if (packPromptPat) return packPromptPat;
 
   return clean;
@@ -2441,7 +2446,7 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
 
   // Modular C-corpus topic packs (declarative pattern templates)
-  const packPat = runKoPatternRules(s, PACK_PATTERNS_KO, getKoSlotTranslators());
+  const packPat = runKoPatternIndex(s, PACK_PATTERNS_INDEX_KO, getKoSlotTranslators());
   if (packPat) return packPat;
 
   // Multi-sentence fallback: translate each sentence independently when NetHack combines two clauses on one line

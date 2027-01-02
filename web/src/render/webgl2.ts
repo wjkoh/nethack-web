@@ -402,6 +402,9 @@ export class WebGL2DungeonRenderer {
   private lungeStartAt = 0;
   private shakeIntensity = 0;
   private shakeEndAt = 0;
+  private lastRenderSig = "";
+  private lastRenderAt = 0;
+  private dirty = true;
 
   constructor(glCanvas: HTMLCanvasElement, hudCanvas: HTMLCanvasElement) {
     this.glCanvas = glCanvas;
@@ -560,6 +563,10 @@ export class WebGL2DungeonRenderer {
     };
   }
 
+  public markDirty(): void {
+    this.dirty = true;
+  }
+
   public isCameraPanned(): boolean {
     return Math.hypot(this.panX, this.panY) > 0.35;
   }
@@ -567,6 +574,7 @@ export class WebGL2DungeonRenderer {
   public recenterCamera(): void {
     this.panX = 0;
     this.panY = 0;
+    this.dirty = true;
   }
 
   public panByPixels(
@@ -589,6 +597,7 @@ export class WebGL2DungeonRenderer {
     this.panY = clamped.panY;
     this.camX = heroX + this.panX;
     this.camY = heroY + this.panY;
+    this.dirty = true;
   }
 
   public addCallout(c: FloatingCallout): void {
@@ -661,12 +670,13 @@ export class WebGL2DungeonRenderer {
     }
   }
 
-  public render(session: NetHackBrowserSession, nowMs: number): void {
+  public render(session: NetHackBrowserSession, nowMs: number, force = false): boolean {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = this.glCanvas.getBoundingClientRect();
     const w = Math.max(1, Math.floor(rect.width * dpr));
     const h = Math.max(1, Math.floor(rect.height * dpr));
-    if (this.glCanvas.width !== w || this.glCanvas.height !== h) {
+    const resized = this.glCanvas.width !== w || this.glCanvas.height !== h;
+    if (resized) {
       this.glCanvas.width = w;
       this.glCanvas.height = h;
       this.hudCanvas.width = w;
@@ -676,13 +686,42 @@ export class WebGL2DungeonRenderer {
     // Smooth camera follow toward hero + free-look pan offset, snapping on level transitions or teleports
     const targetCamX = session.heroX + this.panX;
     const targetCamY = session.heroY + this.panY;
-    if (Math.hypot(targetCamX - this.camX, targetCamY - this.camY) > 6) {
+    const camDist = Math.hypot(targetCamX - this.camX, targetCamY - this.camY);
+    const cameraMoving = camDist > 0.004;
+    if (camDist > 6) {
       this.camX = targetCamX;
       this.camY = targetCamY;
-    } else {
+    } else if (cameraMoving) {
       this.camX += (targetCamX - this.camX) * 0.18;
       this.camY += (targetCamY - this.camY) * 0.18;
+    } else {
+      this.camX = targetCamX;
+      this.camY = targetCamY;
     }
+
+    const hasActiveAnim =
+      cameraMoving ||
+      this.particles.length > 0 ||
+      this.callouts.length > 0 ||
+      this.zapEffects.length > 0 ||
+      this.hitFlashes.length > 0 ||
+      this.searchPulses.length > 0 ||
+      nowMs < this.shakeEndAt ||
+      nowMs - this.lungeStartAt < 180;
+
+    const hoverSig = this.hoverTile ? `${this.hoverTile.x},${this.hoverTile.y}` : "";
+    const sig = `${session.renderRev}|${session.levelEpoch}|${session.heroX},${session.heroY}|${this.mode}|${this.zoom}|${this.panX.toFixed(2)},${this.panY.toFixed(2)}|${w}x${h}|${hoverSig}|${this.hoverPath.length}|${this.activePath.length}|${this.aimRay ? this.aimRay.points.length : 0}`;
+    const stateChanged = force || resized || this.dirty || sig !== this.lastRenderSig;
+
+    if (!stateChanged && !hasActiveAnim) {
+      // Idle-aware rendering: save mobile battery when static (throttle CRT ambient torch flicker to ~12 FPS)
+      if (this.mode !== "crt" || nowMs - this.lastRenderAt < 83) {
+        return false;
+      }
+    }
+    this.dirty = false;
+    this.lastRenderSig = sig;
+    this.lastRenderAt = nowMs;
 
     const tileSize = this.atlasMeta?.tileSize || 24;
     const tilePx = tileSize * this.zoom * dpr;
@@ -703,7 +742,7 @@ export class WebGL2DungeonRenderer {
 
     if (this.mode === "ascii" || !this.gl || !this.atlasMeta) {
       this.renderAscii(session, w, h, tilePx, camLeft, camTop, nowMs);
-      return;
+      return true;
     }
 
     const gl = this.gl;
@@ -1059,6 +1098,7 @@ export class WebGL2DungeonRenderer {
     }
 
     this.renderOverlay(session, w, h, tilePx, camLeft, camTop, nowMs, true, interpHeroX, interpHeroY);
+    return true;
   }
 
   private renderAscii(

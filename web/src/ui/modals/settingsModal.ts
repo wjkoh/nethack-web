@@ -10,14 +10,23 @@ import {
 import type { DungeonAudio } from "../../render/audio";
 import type { RenderMode, WebGL2DungeonRenderer } from "../../render/webgl2";
 import type { ReplayRecorder } from "../../replay/recorder";
-import type { CoopBridgeClient } from "../coopClient";
+import type { CoopMode } from "../coopClient";
+
+export interface CoopClientLike {
+  readonly mode: CoopMode;
+  readonly url: string;
+  readonly connected: boolean;
+  readonly lastStatusText: string;
+  setMode: (mode: CoopMode) => void;
+  setUrl: (url: string) => void;
+}
 
 export interface SettingsModalDeps {
   session: NetHackBrowserSession;
   renderer: WebGL2DungeonRenderer;
   audio: DungeonAudio;
   replayRecorder: ReplayRecorder;
-  coopClient: CoopBridgeClient;
+  coopClient: CoopClientLike;
   modalBackdropEl: HTMLElement;
   getControlMode: () => "modern" | "classic";
   applyControlMode: (mode: "modern" | "classic") => void;

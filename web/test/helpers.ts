@@ -116,6 +116,10 @@ export function readWebFile(relPath: string): string {
 
 export function readAllAppSources(): string {
   const parts = [fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8")];
+  const extraFiles = [nodePath.resolve("web/src/ui/deckActions.ts")];
+  for (const f of extraFiles) {
+    if (fs.existsSync(f)) parts.push(fs.readFileSync(f, "utf8"));
+  }
   const modalsDir = nodePath.resolve("web/src/ui/modals");
   if (fs.existsSync(modalsDir)) {
     for (const f of fs.readdirSync(modalsDir).sort()) {

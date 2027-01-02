@@ -35,6 +35,25 @@ if (!fs.existsSync(DIST_DIR)) {
   process.exit(1);
 }
 
+// Move hidden production sourcemaps out of web/dist so .map files are never published publicly
+const SOURCEMAP_ARCHIVE_DIR = path.resolve(__dirname, "../web/.sourcemaps");
+let movedMaps = 0;
+function stripSourceMaps(dir) {
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) stripSourceMaps(full);
+    else if (ent.name.endsWith(".map")) {
+      fs.mkdirSync(SOURCEMAP_ARCHIVE_DIR, { recursive: true });
+      fs.renameSync(full, path.join(SOURCEMAP_ARCHIVE_DIR, ent.name));
+      movedMaps++;
+    }
+  }
+}
+stripSourceMaps(DIST_DIR);
+if (movedMaps > 0) {
+  console.log(`Moved ${movedMaps} hidden sourcemap(s) out of web/dist into web/.sourcemaps`);
+}
+
 const files = walk(DIST_DIR).sort();
 let totalRaw = 0;
 let totalBr = 0;
