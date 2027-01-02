@@ -2997,10 +2997,10 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
 
   // Synthetic combat & silent-zap world bubbles (formatBubbleText & describeSilentZapOutcome)
-  if ((m = s.match(/^Slain (.+?)!$/i))) {
+  if ((m = s.match(/^Slain (?:the |a |an )?(.+?)!?$/i))) {
     return `${translateMonsterNameKo(m[1])} 처치!`;
   }
-  if ((m = s.match(/^Hit (.+?)!$/i))) {
+  if ((m = s.match(/^Hit (?:the |a |an )?(.+?)!?$/i))) {
     return `${translateMonsterNameKo(m[1])} 명중!`;
   }
   if ((m = s.match(/^(.+?)\s+(?:(just|barely)\s+)?missed$/i))) {
@@ -3028,10 +3028,10 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   if ((m = s.match(/^You hit (?:the |a |an )?(.+?)([!.])$/i))) {
     return `${withJosa(translateMonsterNameKo(m[1]), "을/를")} 명중시켰습니다${m[2]}`;
   }
-  if ((m = s.match(/^You barely miss (?:the |a |an )?(.+?)[!.]$/i))) {
+  if ((m = s.match(/^You barely miss (?:the |a |an )?(.+?)[!.]?$/i))) {
     return `${translateMonsterNameKo(m[1])} 공격이 아슬아슬하게 빗나갔습니다.`;
   }
-  if ((m = s.match(/^You miss (?:the |a |an )?(.+?)[!.]$/i))) {
+  if ((m = s.match(/^You miss (?:the |a |an )?(.+?)[!.]?$/i))) {
     return `${translateMonsterNameKo(m[1])} 공격이 빗나갔습니다.`;
   }
   if ((m = s.match(/^You swing (.+?) through thin air\.$/i))) {

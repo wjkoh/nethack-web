@@ -5064,6 +5064,14 @@ assert.ok(
     translateEngineMessageKo("Unknown command '^M'."),
     "알 수 없는 명령 '^M'입니다."
   );
+  assert.equal(translateEngineMessageKo("You miss the newt"), "도롱뇽 공격이 빗나갔습니다.");
+  assert.equal(translateEngineMessageKo("Slain the Newt!"), "도롱뇽 처치!");
+  assert.equal(translateEngineMessageKo("Hit Newt! ×2"), "도롱뇽 명중! ×2");
+  // Regression guardrail: coalesced world bubbles in main.ts must never assign raw prev.text to span.textContent
+  assert.ok(
+    !mainSrc.includes("span.textContent = prev.text"),
+    "coalesceCombatBubble in main.ts must render localized lines via updateWorldBubbleDomText"
+  );
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");

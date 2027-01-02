@@ -732,6 +732,20 @@ function pushTravelAbortBubble(reason: string): void {
   pushSyntheticHeroBubble(reason, "alert");
 }
 
+function renderWorldBubbleDisplayText(rawText: string): string {
+  return rawText
+    .split("\n")
+    .map((ln) => formatDisplayMessage(ln))
+    .join("\n");
+}
+
+function updateWorldBubbleDomText(el: HTMLElement, rawText: string): void {
+  const span = el.querySelector("span");
+  const rendered = renderWorldBubbleDisplayText(rawText);
+  if (span) span.textContent = rendered;
+  el.title = isKorean() && rendered !== rawText ? `EN: ${rawText}` : isKorean() ? "클릭하여 닫기" : "Click to dismiss";
+}
+
 function pushSyntheticHeroBubble(text: string, tone: "alert" | "lore" = "alert"): void {
   const now = performance.now();
   const existingIdx = worldBubbles.findIndex((b) => b.anchorKey === "hero");
@@ -991,8 +1005,7 @@ const session = new NetHackBrowserSession({
         if (coalesceCombatBubble(prev, bubble)) {
           const prevEl = bubbleDomMap.get(prev.id);
           if (prevEl) {
-            const span = prevEl.querySelector("span");
-            if (span) span.textContent = prev.text;
+            updateWorldBubbleDomText(prevEl, prev.text);
           }
           syncWorldBubbles(now);
           return;
@@ -1016,8 +1029,7 @@ const session = new NetHackBrowserSession({
             prev.durationMs = Math.max(prev.durationMs, bubble.durationMs);
             const prevEl = bubbleDomMap.get(prev.id);
             if (prevEl) {
-              const span = prevEl.querySelector("span");
-              if (span) span.textContent = prev.text.split("\n").map((ln) => formatDisplayMessage(ln)).join("\n");
+              updateWorldBubbleDomText(prevEl, prev.text);
               prevEl.className = `world-bubble tone-${prev.tone}${prev.persistent ? " persistent" : ""}`;
             }
             syncWorldBubbles(now);
@@ -1037,8 +1049,7 @@ const session = new NetHackBrowserSession({
             prev.durationMs = Math.max(prev.durationMs, bubble.durationMs + 700);
             const prevEl = bubbleDomMap.get(prev.id);
             if (prevEl) {
-              const span = prevEl.querySelector("span");
-              if (span) span.textContent = prev.text.split("\n").map((ln) => formatDisplayMessage(ln)).join("\n");
+              updateWorldBubbleDomText(prevEl, prev.text);
               prevEl.className = `world-bubble tone-${prev.tone}`;
             }
             syncWorldBubbles(now);
@@ -1943,15 +1954,8 @@ function syncWorldBubbles(nowMs: number): void {
         bubbleDomMap.delete(b.id);
       };
       const span = document.createElement("span");
-      const renderedBubble = b.text
-        .split("\n")
-        .map((ln) => formatDisplayMessage(ln))
-        .join("\n");
-      span.textContent = renderedBubble;
-      if (isKorean() && renderedBubble !== b.text) {
-        el.title = `EN: ${b.text}`;
-      }
       el.appendChild(span);
+      updateWorldBubbleDomText(el, b.text);
       if (b.quickAction) {
         const qa = b.quickAction;
         const btn = document.createElement("button");
