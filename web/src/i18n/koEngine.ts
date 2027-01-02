@@ -2500,6 +2500,8 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "low hp — auto-explore paused.": "체력이 낮아 자동 탐험을 중단했습니다.",
     "low hp — travel paused.": "체력이 낮아 이동을 중단했습니다.",
     "weak from hunger — auto-explore paused.": "허기로 기력이 떨어져 자동 탐험을 중단했습니다.",
+    "blinded — auto-explore paused.": "실명 상태가 되어 자동 탐험을 중단했습니다.",
+    "you cannot auto-explore while blind.": "실명 상태에서는 자동 탐험을 할 수 없습니다.",
     "weak from hunger — travel paused.": "허기로 기력이 떨어져 이동을 중단했습니다.",
     "carrying too much to squeeze diagonally.": "짐이 너무 무거워 대각선 틈을 통과할 수 없습니다.",
     "path blocked by boulders — push one to pass.": "바위가 길을 막고 있습니다. 바위를 밀어 길을 여세요.",

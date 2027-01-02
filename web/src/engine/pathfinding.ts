@@ -503,7 +503,8 @@ export function findAutoExploreTarget(
   start: GridPoint,
   meta: AtlasMeta | null,
   skipClosedDoors?: ReadonlySet<string>,
-  forbidDiagonalSqueeze = false
+  forbidDiagonalSqueeze = false,
+  skipFrontierCoords?: ReadonlySet<string>
 ): GridPoint | null {
   const idx = (x: number, y: number) => y * MAP_COLS + x;
   const inBounds = (x: number, y: number) =>
@@ -530,10 +531,16 @@ export function findAutoExploreTarget(
       const nIdx = idx(nx, ny);
       const nCell = cells[nIdx];
       // If current walkable cell touches an unseen cell, it is an exploration frontier
-      // (ignore unseen rock diagonally across two solid corner walls)
+      // (ignore unseen rock diagonally across two solid corner walls, and skip already-tried
+      // frontiers that failed to reveal new tiles so Auto-Explore can never ping-pong).
       if (!nCell.seen) {
         if (isTightCorner) continue;
-        if (cur.x !== start.x || cur.y !== start.y) return cur;
+        if (
+          (cur.x !== start.x || cur.y !== start.y) &&
+          !(skipFrontierCoords && skipFrontierCoords.has(`${cur.x},${cur.y}`))
+        ) {
+          return cur;
+        }
         continue;
       }
       // Or if it's a closed door adjacent to explored space, explore it — unless already known locked!
@@ -750,12 +757,14 @@ export function getPathAbortReason(opts: {
   hostileNearby: boolean;
   stopOnHostile: boolean;
   isExplore?: boolean;
+  blind?: boolean;
 }): string | null {
   const mode = opts.isExplore ? "Auto-Explore" : "travel";
   if (opts.hp < opts.peakHp) return `Took damage — ${mode} paused.`;
   if (opts.hpMax > 0 && opts.hp / opts.hpMax <= 0.35) {
     return `Low HP — ${mode} paused.`;
   }
+  if (opts.isExplore && opts.blind) return "Blinded — Auto-Explore paused.";
   if (opts.uhs >= 3) return `Weak from hunger — ${mode} paused.`;
   if (opts.stopOnHostile && opts.hostileNearby) {
     return `Hostile monster nearby — ${mode} paused.`;

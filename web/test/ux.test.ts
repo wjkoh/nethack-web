@@ -5205,6 +5205,68 @@ assert.ok(
     translateEngineMessageKo("Wait!  That chest is really a small mimic!"),
     "잠깐! 저 상자는 사실 소형 미믹입니다!"
   );
+  assert.equal(
+    translateEngineMessageKo("You cannot auto-explore while blind."),
+    "실명 상태에서는 자동 탐험을 할 수 없습니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("Blinded — Auto-Explore paused."),
+    "실명 상태가 되어 자동 탐험을 중단했습니다."
+  );
+  // Regression test: Auto-Explore must abort when blind and never oscillate between two visited frontiers
+  assert.equal(
+    getPathAbortReason({
+      hp: 20,
+      hpMax: 20,
+      peakHp: 20,
+      uhs: 1,
+      hostileNearby: false,
+      stopOnHostile: true,
+      isExplore: true,
+      blind: true,
+    }),
+    "Blinded — Auto-Explore paused."
+  );
+  assert.equal(
+    getPathAbortReason({
+      hp: 20,
+      hpMax: 20,
+      peakHp: 20,
+      uhs: 1,
+      hostileNearby: false,
+      stopOnHostile: true,
+      isExplore: false,
+      blind: true,
+    }),
+    null,
+    "Direct click-to-walk on known tiles should still work while blind"
+  );
+  {
+    const blindCells: MapCell[] = Array.from({ length: MAP_COLS * MAP_ROWS }, (_, i) => ({
+      x: i % MAP_COLS,
+      y: Math.floor(i / MAP_COLS),
+      fgTile: WEB_TILE_NONE,
+      bgTile: WEB_TILE_NONE,
+      glyph: 0,
+      mgFlags: 0,
+      seen: false,
+    }));
+    const floorIdxA = 5 * MAP_COLS + 10;
+    const floorIdxB = 5 * MAP_COLS + 11;
+    blindCells[floorIdxA].seen = true;
+    blindCells[floorIdxA].fgTile = 1272;
+    blindCells[floorIdxB].seen = true;
+    blindCells[floorIdxB].fgTile = 1272;
+    const t1 = findAutoExploreTarget(blindCells, { x: 10, y: 5 }, null, undefined, false, new Set(["10,5"]));
+    assert.deepEqual(t1, { x: 11, y: 5 });
+    const t2 = findAutoExploreTarget(blindCells, { x: 11, y: 5 }, null, undefined, false, new Set(["10,5", "11,5"]));
+    assert.equal(t2, null, "Must not ping-pong back to already-visited frontier tile when no new tiles were revealed");
+  }
+  assert.ok(
+    mainSrc.includes('pushSyntheticHeroBubble("You cannot auto-explore while blind."') &&
+      mainSrc.includes("visitedExploreFrontiers"),
+    "main.ts must block Auto-Explore while blind and track visitedExploreFrontiers to prevent oscillation"
+  );
   } finally {
     setLocale("en");
   }

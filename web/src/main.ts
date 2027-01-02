@@ -821,6 +821,8 @@ type QueuedStep =
       onArrive?: ContextAction;
       stopOnHostile: boolean;
       continuousExplore?: number;
+      visitedExploreFrontiers?: Set<string>;
+      lastSeenCount?: number;
     }
   | { type: "extcmd"; name: string; thenDir?: string };
 
@@ -1565,6 +1567,7 @@ function pumpActionQueue(): void {
       hostileNearby: head.stopOnHostile ? hasNearbyHostile(7) : false,
       stopOnHostile: head.stopOnHostile,
       isExplore: head.continuousExplore !== undefined,
+      blind: (session.condMask & 0x00000002) !== 0,
     });
     if (pathAbort) {
       clearActionQueue();
@@ -1576,6 +1579,8 @@ function pumpActionQueue(): void {
     if (head.points.length === 0) {
       const follow = head.onArrive;
       const remainingExplore = head.continuousExplore ?? 0;
+      const prevVisitedFrontiers = head.visitedExploreFrontiers;
+      const prevSeenCount = head.lastSeenCount ?? 0;
       actionQueue.shift();
       renderer.activePath = [];
       if (follow) {
@@ -1586,12 +1591,20 @@ function pumpActionQueue(): void {
         if (isExploreInterestingCell(heroCell, meta, session.floorItems.length)) {
           return;
         }
+        let curSeenCount = 0;
+        for (let i = 0; i < session.cells.length; i++) {
+          if (session.cells[i].seen) curSeenCount++;
+        }
+        const nextVisitedFrontiers =
+          curSeenCount > prevSeenCount ? new Set<string>() : new Set<string>(prevVisitedFrontiers);
+        nextVisitedFrontiers.add(`${session.heroX},${session.heroY}`);
         const nextTarget = findAutoExploreTarget(
           session.cells,
           { x: session.heroX, y: session.heroY },
           meta,
           getLockedDoorCoordsForCurrentLevel(),
-          shouldForbidDiagonalSqueeze(meta)
+          shouldForbidDiagonalSqueeze(meta),
+          nextVisitedFrontiers
         );
         if (!nextTarget) {
           deadEndSearchPos = { levelEpoch: session.levelEpoch, x: session.heroX, y: session.heroY };
@@ -1631,6 +1644,8 @@ function pumpActionQueue(): void {
             points: nextPath,
             stopOnHostile: true,
             continuousExplore: Math.max(0, remainingExplore - nextPath.length),
+            visitedExploreFrontiers: nextVisitedFrontiers,
+            lastSeenCount: curSeenCount,
           });
           pumpActionQueue();
         }
@@ -1791,6 +1806,10 @@ function executeContextAction(act: ContextAction): void {
   }
 
   if (act.kind === "auto_explore") {
+    if ((session.condMask & 0x00000002) !== 0) {
+      pushSyntheticHeroBubble("You cannot auto-explore while blind.", "alert");
+      return;
+    }
     const [hp, hpMax] = session.getHP();
     if (hpMax > 0 && hp / hpMax <= 0.35) {
       pushSyntheticHeroBubble("Low HP — heal before Auto-Exploring.", "alert");
@@ -1844,12 +1863,18 @@ function executeContextAction(act: ContextAction): void {
       shouldForbidDiagonalSqueeze(meta)
     );
     if (path.length > 0) {
+      let curSeenCount = 0;
+      for (let i = 0; i < session.cells.length; i++) {
+        if (session.cells[i].seen) curSeenCount++;
+      }
       renderer.activePath = path;
       actionQueue.push({
         type: "path",
         points: path,
         stopOnHostile: true,
         continuousExplore: Math.max(0, 60 - path.length),
+        visitedExploreFrontiers: new Set<string>([`${session.heroX},${session.heroY}`]),
+        lastSeenCount: curSeenCount,
       });
       pumpActionQueue();
     }
