@@ -43,7 +43,7 @@ const SURFACE_OR_TRAP_KO: Readonly<Record<string, string>> = {
   drawbridge: "도개교",
   portcullis: "철격자 문",
   fountain: "분수",
-  sink: "세면대",
+  sink: "개수대",
   throne: "왕좌",
   "opulent throne": "화려한 왕좌",
   altar: "제단",
@@ -65,7 +65,7 @@ const SURFACE_OR_TRAP_KO: Readonly<Record<string, string>> = {
   pipe: "배관",
   faucet: "수도꼭지",
   tap: "수도꼭지",
-  basin: "세면대",
+  basin: "개수대",
   chest: "상자",
   "large box": "큰 상자",
   box: "상자",
@@ -96,7 +96,7 @@ const SURFACE_OR_TRAP_KO: Readonly<Record<string, string>> = {
   "spider web": "거미줄",
   "statue trap": "석상 함정",
   "magic trap": "마법 함정",
-  "anti-magic field": "반마법 장",
+  "anti-magic field": "반마법장",
   "polymorph trap": "변이 함정",
   "rolling boulder trap": "굴러오는 바위 함정",
   "sleeping gas trap": "수면 가스 함정",
@@ -171,8 +171,8 @@ const ACTION_KO: Readonly<Record<string, string>> = {
   force: "억지로 열기",
   forcing: "억지로 열기",
   "forcing the lock": "자물쇠 부수기",
-  engrave: "바닥 글씨 새기기",
-  engraving: "바닥 글씨 새기기",
+  engrave: "글씨 새기기",
+  engraving: "글씨 새기기",
   write: "글씨 쓰기",
   writing: "글씨 쓰기",
   "writing in the dust": "먼지에 글씨 쓰기",
@@ -183,11 +183,11 @@ const ACTION_KO: Readonly<Record<string, string>> = {
   freeze: "얼리기",
   frost: "서리 새기기",
   scratch: "긁기",
-  scratched: "긁어 새겨진",
-  written: "적힌",
-  burned: "불태워 새겨진",
-  melted: "녹여 새겨진",
-  engraved: "새겨진",
+  scratched: "긁어 새겨져",
+  written: "적혀",
+  burned: "불태워 새겨져",
+  melted: "녹여 새겨져",
+  engraved: "새겨져",
   remove: "제거",
   disarm: "해체",
   untrap: "함정 해체",
@@ -241,7 +241,11 @@ const STATE_ADJ_KO: Readonly<Record<string, string>> = {
   trapped: "갇혀 있습니다",
   entangled: "휘감겨 있습니다",
   oriented: "방향 감각이 또렷해집니다",
+  disoriented: "방향 감각을 잃었습니다",
   centered: "마음이 가라앉습니다",
+  dry: "말랐습니다",
+  wet: "젖었습니다",
+  destroyed: "파괴되었습니다",
   "all frosty": "온통 서리가 낄 것입니다",
   "too dirty": "너무 더러워질 것입니다",
   "too heavy": "너무 무겁습니다",
@@ -394,15 +398,15 @@ export const trapsDungeonPack: KoMessagePack = {
     "oh wow... like a kaleidoscope!": "와... 마치 만화경 같습니다!",
     "you may look for an object, monster, or special map symbol.": "아이템, 몬스터 또는 특수 지도 기호를 찾을 수 있습니다.",
     "the vision is unclear.": "환영이 흐릿해 잘 보이지 않습니다.",
-    "you see the wizard of yendor gazing out at you.": "엔도르의 마법사가 당신을 응시하는 모습이 보입니다.",
-    "you sense your surroundings.": "주변의 지형을 감지했습니다.",
-    "its mouth opens!": "그 입이 벌어집니다!",
-    "you feel an unseen monster!": "눈에 보이지 않는 몬스터의 기척이 느껴집니다!",
-    "what are you looking for? the exit?": "무엇을 찾고 계십니까? 출구라도 찾으십니까?",
-    "you are too disoriented for this.": "정신이 너무 혼미해 이를 수행할 수 없습니다.",
+    "you see the wizard of yendor gazing out at you.": "옌도르의 마법사가 당신을 응시하는 모습이 보입니다.",
+    "you sense your surroundings.": "주변 지형을 감지했습니다.",
+    "its mouth opens!": "입이 벌어집니다!",
+    "you feel an unseen monster!": "보이지 않는 몬스터의 기척이 느껴집니다!",
+    "what are you looking for? the exit?": "무엇을 찾으십니까? 출구라도 찾고 계십니까?",
+    "you are too disoriented for this.": "정신이 너무 혼미해 지금은 할 수 없습니다.",
 
     // === dig.c (35) ===
-    "crash! the ceiling collapses around you!": "우르릉! 천장이 당신 주위로 무너져 내립니다!",
+    "crash! the ceiling collapses around you!": "우르릉! 주변 천장이 무너져 내립니다!",
     "the altar is too hard to break apart.": "제단이 너무 단단해 부술 수 없습니다.",
     "the ladder resists your effort.": "사다리는 끄떡도 하지 않습니다.",
     "the throne is too hard to break apart.": "왕좌가 너무 단단해 부술 수 없습니다.",
@@ -410,30 +414,30 @@ export const trapsDungeonPack: KoMessagePack = {
     "your swing misses its mark.": "휘두른 일격이 빗나갔습니다.",
     "the debris from your digging comes to life!": "파낸 잔해가 갑자기 살아 움직입니다!",
     "you are jerked back by your pet!": "반려동물이 당신을 뒤로 확 잡아당겼습니다!",
-    "the drawbridge seems too hard to dig through.": "도개교가 너무 단단해 파고들 수 없습니다.",
+    "the drawbridge seems too hard to dig through.": "도개교가 너무 단단해 파낼 수 없습니다.",
     "you feel like a despicable grave-robber!": "비열한 도굴꾼이 된 기분이 듭니다!",
     "you disturb the honorable dead!": "고귀한 망자의 안식을 깨뜨렸습니다!",
     "you have violated the sanctity of this grave!": "이 무덤의 신성함을 더럽혔습니다!",
     "you unearth a corpse.": "시체 한 구를 파냈습니다.",
     "the grave is unoccupied. strange...": "무덤이 비어 있습니다. 이상합니다...",
-    "you don't have enough leverage.": "힘을 실을 지렛대 공간이 부족합니다.",
+    "you don't have enough leverage.": "힘을 실을 공간이 부족합니다.",
     "clash!": "챙!",
     "there is a spider web there!": "거기에 거미줄이 있습니다!",
     "clang!": "쨍그랑!",
     "splash!": "첨벙!",
     "you need an axe to cut down a tree.": "나무를 베려면 도끼가 필요합니다.",
     "you need a pick to dig rock.": "바위를 파려면 곡괭이가 필요합니다.",
-    "you clear some debris from between the pits.": "구덩이 사이의 잔해를 일부 치웠습니다.",
+    "you clear some debris from between the pits.": "구덩이 사이의 잔해를 조금 치웠습니다.",
     "\"halt, vandal! you're under arrest!\"": "\"멈춰라, 파괴범! 체포하겠다!\"",
     "you hear crashing rock.": "바위가 부서지는 소리가 들립니다.",
-    "you feel an unexpected draft.": "뜻밖의 바람이 불어오는 것이 느껴집니다.",
-    "you feel a draft.": "바람이 불어오는 것이 느껴집니다.",
+    "you feel an unexpected draft.": "뜻밖의 바람이 느껴집니다.",
+    "you feel a draft.": "어디선가 바람이 불어옵니다.",
     "the door is razed!": "문이 산산조각 났습니다!",
     "the wall glows then fades.": "벽이 잠시 빛났다가 사그라집니다.",
     "the tree shudders but is unharmed.": "나무가 흔들렸지만 멀쩡합니다.",
     "the rock glows then fades.": "바위가 잠시 빛났다가 사그라집니다.",
     "the iron ball gets buried!": "쇠공이 땅속에 파묻혔습니다!",
-    "you feel a sensation like falling into a trap!": "함정에 빠져드는 듯한 감각이 엄습합니다!",
+    "you feel a sensation like falling into a trap!": "함정에 빠지는 듯한 감각이 엄습합니다!",
     "you attempt a teleport spell.": "순간이동 주문을 시도합니다.",
     "no objects here or adjacent to bury.": "여기나 인접한 칸에 묻을 아이템이 없습니다.",
     "no objects buried.": "묻힌 아이템이 없습니다.",
@@ -443,20 +447,20 @@ export const trapsDungeonPack: KoMessagePack = {
 
     // === engrave.c (18) ===
     "what would you write? \"jonah was here\"?": "무엇을 쓰시겠습니까? \"요나 여기 다녀감\"이라도 쓰시겠습니까?",
-    "you can't write here.": "여기에는 바닥 글씨를 쓸 수 없습니다.",
+    "you can't write here.": "여기에는 글씨를 쓸 수 없습니다.",
     "you can't even hold anything!": "아무것도 손에 쥘 수 없는 상태입니다!",
-    "you can't engrave with such a large object!": "그렇게 큰 물건으로는 바닥 글씨를 새길 수 없습니다!",
+    "you can't engrave with such a large object!": "그렇게 큰 물건으로는 글씨를 새길 수 없습니다!",
     "the wand is too worn out to engrave.": "마법봉이 너무 닳아서 글씨를 새길 수 없습니다.",
-    "that is a bit difficult to engrave with, don't you think?": "그것으로 글씨를 새기기는 좀 어렵지 않겠습니까?",
-    "your marker has dried out.": "매직 마커가 말라 버렸습니다.",
-    "you wipe out the message here.": "여기 적힌 바닥 글씨를 지웠습니다.",
-    "writing a poison pen letter?": "독설 편지라도 쓰시는 겁니까?",
+    "that is a bit difficult to engrave with, don't you think?": "그런 것으로 글씨를 새기기는 좀 어렵지 않겠습니까?",
+    "your marker has dried out.": "마법 마커가 말라 버렸습니다.",
+    "you wipe out the message here.": "여기에 적힌 글씨를 지웠습니다.",
+    "writing a poison pen letter?": "독설 섞인 편지라도 쓰시는 겁니까?",
     "your message dissolves...": "적은 글씨가 스르르 녹아 사라집니다...",
-    "you will overwrite the current message.": "기존 바닥 글씨 위에 덮어쓰게 됩니다.",
+    "you will overwrite the current message.": "기존 글씨 위에 덮어쓰게 됩니다.",
     "there is no room to add anything else here.": "여기에 더 이상 글씨를 덧붙일 공간이 없습니다.",
     "you are blinded by the flash!": "섬광에 눈이 멀었습니다!",
-    "you are unable to continue engraving.": "더 이상 바닥 글씨를 새길 수 없습니다.",
-    "your marker dries out.": "매직 마커가 말라 버렸습니다.",
+    "you are unable to continue engraving.": "더 이상 글씨를 새길 수 없습니다.",
+    "your marker dries out.": "마법 마커가 말라 버렸습니다.",
     "you run out of room to write.": "더 쓸 공간이 부족합니다.",
     "you cannot write any more.": "더 이상 글씨를 쓸 수 없습니다.",
     "you disturb the undead!": "언데드의 잠을 깨웠습니다!",
@@ -464,24 +468,24 @@ export const trapsDungeonPack: KoMessagePack = {
     // === fountain.c (11) ===
     "you feel the presence of evil.": "사악한 기운이 느껴집니다.",
     "you hear a seductive voice.": "매혹적인 목소리가 들립니다.",
-    "you hear a loud pop.": "커다란 뻥 소리가 들립니다.",
+    "you hear a loud pop.": "크게 뻥 터지는 소리가 들립니다.",
     "you feel a gem here!": "여기서 보석이 만져집니다!",
     "\"hey, stop using that fountain!\"": "\"이봐, 그 분수 그만 써!\"",
-    "you hear clanking from the pipes...": "배관에서 쇳소리가 덜컹거립니다...",
+    "you hear clanking from the pipes...": "배관에서 덜컹거리는 쇳소리가 들립니다...",
     "you hear snatches of song from among the sewers...": "하수구 너머에서 노랫소리가 끊길 듯 말 듯 들려옵니다...",
-    "from the murky drain, a hand reaches up... --oops--": "탁한 배수구에서 손 하나가 쑥 뻗어 나옵니다... --이런--",
-    "it leaves an oily film on the basin.": "세면대 수조에 기름 막이 남았습니다.",
+    "from the murky drain, a hand reaches up... --oops--": "탁한 배수구에서 손이 쑥 뻗어 나옵니다... 이런!",
+    "it leaves an oily film on the basin.": "개수대에 기름 막이 남았습니다.",
     "you hear a sucking sound.": "무언가 빨려 들어가는 소리가 들립니다.",
-    "you see a ring shining in its midst.": "그 한가운데서 반지 하나가 반짝이는 것이 보입니다.",
+    "you see a ring shining in its midst.": "한가운데서 반지 하나가 반짝이고 있습니다.",
 
     // === hack.c (39) ===
     "you eat the boulder.": "바위를 먹어 치웠습니다.",
     "you crash to the floor!": "바닥으로 쾅 떨어졌습니다!",
-    "you try to ooze under the door, but can't squeeze your possessions through.": "문 밑으로 스며들려 했지만 소지품을 함께 통과시킬 수 없습니다.",
+    "you try to ooze under the door, but can't squeeze your possessions through.": "문 밑으로 스며들려 했지만 소지품까지 통과시킬 수는 없습니다.",
     "that door is closed.": "그 문은 닫혀 있습니다.",
     "you stop, unsure which way to go.": "어느 방향으로 갈지 몰라 걸음을 멈췄습니다.",
     "(tip: use the #enhance command to advance them.)": "(도움말: #enhance 명령으로 기술 숙련도를 올릴 수 있습니다.)",
-    "(tip: perhaps #untrap would help?)": "(도움말: #untrap 명령으로 함정을 해체해 보십시오.)",
+    "(tip: perhaps #untrap would help?)": "(도움말: #untrap 명령으로 함정을 해체해 보세요.)",
     "you feel guilty about losing your pet like this.": "반려동물을 이렇게 잃어 죄책감이 듭니다.",
     "you tumble in place.": "제자리에서 데굴데굴 구릅니다.",
     "you can't control your movements very well.": "몸을 제대로 가누기 어렵습니다.",
@@ -491,7 +495,7 @@ export const trapsDungeonPack: KoMessagePack = {
     "you pass out from exertion!": "탈진해 정신을 잃었습니다!",
     "you can't levitate in here.": "이곳에서는 공중부양할 수 없습니다.",
     "you can't fly in here.": "이곳에서는 날 수 없습니다.",
-    "you start flying.": "비행을 시작합니다.",
+    "you start flying.": "날기 시작합니다.",
     "you pop into an air bubble.": "공기 방울 속으로 쏙 들어갔습니다.",
     "you slowly rise above the surface.": "수면 위로 천천히 떠오릅니다.",
     "you enter a leprechaun hall!": "레프러콘의 홀에 들어섰습니다!",
@@ -505,7 +509,7 @@ export const trapsDungeonPack: KoMessagePack = {
     "you can't reach the bottom to pick things up.": "바닥까지 손이 닿지 않아 물건을 주울 수 없습니다.",
     "you would burn to a crisp trying to pick things up.": "물건을 주우려다가는 바싹 타 죽을 것입니다.",
     "the plumbing connects it to the floor.": "배관이 바닥에 고정되어 있습니다.",
-    "you don't need a gravestone. yet.": "묘비는 아직 필요 없습니다. 적어도 지금은요.",
+    "you don't need a gravestone. yet.": "묘비는 아직 필요 없습니다. 적어도 지금은 아닙니다.",
     "moving the altar would be a very bad idea.": "제단을 옮기는 것은 매우 위험한 생각입니다.",
     "you cannot reach the bottom of the pit.": "구덩이 바닥까지 손이 닿지 않습니다.",
     "you cannot reach anything here.": "여기서는 아무것에도 손이 닿지 않습니다.",
@@ -546,8 +550,8 @@ export const trapsDungeonPack: KoMessagePack = {
     "you feel able to breathe.": "이제 숨을 쉴 수 있습니다.",
 
     // === sit.c (49) ===
-    "you notice you have no gold!": "가진 금화가 하나도 없다는 것을 깨달았습니다!",
-    "you feel much, much better!": "몸 상태가 훨씬 더 좋아졌습니다!",
+    "you notice you have no gold!": "가진 금화가 한 푼도 없다는 걸 깨달았습니다!",
+    "you feel much, much better!": "몸 상태가 훨씬 좋아졌습니다!",
     "you feel your luck is changing.": "행운이 달라지는 기분이 듭니다.",
     "a voice echoes:": "목소리가 울려 퍼집니다:",
     "\"a curse upon thee for sitting upon this most holy throne!\"": "\"이 지극히 신성한 왕좌에 감히 앉은 자에게 저주가 내릴지어다!\"",
@@ -559,7 +563,7 @@ export const trapsDungeonPack: KoMessagePack = {
     "you feel very comfortable here.": "이곳이 매우 편안하게 느껴집니다.",
     "you feel somehow out of place...": "어쩐지 이곳에 어울리지 않는 기분이 듭니다...",
     "the throne disintegrates, having spent its power.": "힘을 다한 왕좌가 산산이 부서져 사라집니다.",
-    "sitting on the throne was a terrible experience.": "왕좌에 앉은 것은 끔찍한 경험이었습니다.",
+    "sitting on the throne was a terrible experience.": "왕좌에 앉은 건 끔찍한 경험이었습니다.",
     "a greasy liquid sprays all over you!": "기름진 액체가 온몸에 뿜어져 나옵니다!",
     "the throne somehow seems to be amused.": "왕좌가 어쩐지 즐거워하는 듯합니다.",
     "you feel extremely disoriented for a moment.": "잠시 극심한 현기증을 느낍니다.",
@@ -567,11 +571,11 @@ export const trapsDungeonPack: KoMessagePack = {
     "the throne seems to be calling for help!": "왕좌가 도움을 청하는 듯합니다!",
     "you feel unworthy.": "스스로가 자격 미달처럼 느껴집니다.",
     "this throne was not meant for those such as you!": "이 왕좌는 당신 같은 자를 위한 자리가 아닙니다!",
-    "you feel a change coming over you.": "몸에 변화가 찾아오는 것이 느껴집니다.",
+    "you feel a change coming over you.": "몸에 변화가 찾아옵니다.",
     "the throne is covered in acid!": "왕좌가 산성액으로 뒤덮여 있습니다!",
     "as you sit on the throne, your body and mind start to warp.": "왕좌에 앉자 몸과 정신이 뒤틀리기 시작합니다.",
     "you don't have enough energy to lay an egg.": "알을 낳을 기력이 부족합니다.",
-    "a splash tetra you are not.": "당신은 물 밖으로 알을 낳는 물고기가 아닙니다.",
+    "a splash tetra you are not.": "물 밖으로 알을 낳는 물고기가 아닙니다.",
     "you yearn for the sargasso sea.": "사르가소 해가 그리워집니다.",
     "there are no seats in here!": "이 안에는 앉을 자리가 없습니다!",
     "you are sitting on air.": "허공에 앉아 있습니다.",
@@ -603,27 +607,27 @@ export const trapsDungeonPack: KoMessagePack = {
     "you can't speak. you're choking!": "숨이 막혀 말을 할 수 없습니다!",
     "they won't hear you out there.": "그쪽까지는 목소리가 닿지 않을 것입니다.",
     "your speech is unintelligible underwater.": "물속에서는 말을 알아들을 수 없습니다.",
-    "you discover that your other head makes boring conversation.": "다른 쪽 머리는 대화가 영 재미없다는 사실을 깨달았습니다.",
+    "you discover that your other head makes boring conversation.": "다른 쪽 머리는 대화가 영 재미없다는 걸 깨달았습니다.",
     "talking to yourself is a bad habit for a dungeoneer.": "혼잣말은 던전 탐험가에게 좋지 않은 버릇입니다.",
     "it's like talking to a wall.": "벽에 대고 말하는 기분입니다.",
-    "the lout here doesn't acknowledge you...": "여기 있는 무례한 자는 당신을 거들떠보지도 않습니다...",
+    "the lout here doesn't acknowledge you...": "여기 있는 무례한 자는 거들떠보지도 않습니다...",
 
     // === teleport.c (18) ===
     "your leash goes slack.": "목줄이 느슨해졌습니다.",
-    "a mysterious force prevents you from teleporting!": "신비로운 힘이 당신의 순간이동을 막습니다!",
+    "a mysterious force prevents you from teleporting!": "신비로운 힘이 순간이동을 막습니다!",
     "you feel disoriented for a moment.": "잠시 방향 감각을 잃었습니다.",
     "being unconscious, you cannot control your teleport.": "의식이 없어 순간이동을 제어할 수 없습니다.",
-    "this is a vault teleport, usable once only.": "이것은 한 번만 쓸 수 있는 금고 순간이동 장치입니다.",
+    "this is a vault teleport, usable once only.": "한 번만 쓸 수 있는 금고 순간이동 장치입니다.",
     "you feel very disoriented for a moment.": "잠시 극심하게 방향 감각을 잃었습니다.",
     "oops...": "이런...",
-    "you cease to exist.": "당신의 존재가 사라졌습니다.",
+    "you cease to exist.": "존재 자체가 사라져 버렸습니다.",
     "an energized cloud of dust begins to coalesce.": "전기를 띤 먼지 구름이 한데 뭉치기 시작합니다.",
     "you arrive in heaven.": "천국에 도착했습니다.",
     "\"thou art early, but we'll admit thee.\"": "\"일찍 왔구나, 그래도 들여보내 주마.\"",
     "you feel deliriously happy.": "황홀할 만큼 행복해집니다.",
     "(in fact, you're on cloud 9!)": "(말 그대로 천국에 온 기분입니다!)",
-    "you are now high above the clouds...": "당신은 이제 구름 훨씬 위에 떠 있습니다...",
-    "unfortunately, you don't know how to fly.": "불행히도 당신은 나는 법을 모릅니다.",
+    "you are now high above the clouds...": "이제 구름 훨씬 위에 떠 있습니다...",
+    "unfortunately, you don't know how to fly.": "불행히도 나는 법을 모릅니다.",
     "you plummet a few thousand feet to your death.": "수천 피트 아래로 추락해 목숨을 잃었습니다.",
     "you feel dizzy for a moment, but nothing happens...": "잠시 어지러웠지만 아무 일도 일어나지 않았습니다...",
     "you feel nostalgic for the great smoky mountains.": "그레이트 스모키 산맥이 문득 그리워집니다.",
@@ -647,7 +651,7 @@ export const trapsDungeonPack: KoMessagePack = {
     "up, up, and awaaaay! you're walking on air!": "위로, 더 위로! 허공을 걷고 있습니다!",
     "you gain control over your movements.": "움직임을 다시 제어할 수 있게 되었습니다.",
     "you are no longer able to control your flight.": "더 이상 비행을 제어할 수 없습니다.",
-    "you have stopped levitating and are now flying.": "공중부양을 멈추고 이제 날고 있습니다.",
+    "you have stopped levitating and are now flying.": "공중부양을 멈추고 날기 시작합니다.",
     "you begin to tumble in place.": "제자리에서 구르기 시작합니다.",
     "you feel heavier.": "몸이 무거워졌습니다.",
     "bummer! you've crashed.": "이런! 추락하고 말았습니다.",
@@ -656,8 +660,8 @@ export const trapsDungeonPack: KoMessagePack = {
     "you smell paper burning.": "종이 타는 냄새가 납니다.",
     "you hear a deafening roar!": "귀청이 터질 듯한 굉음이 들립니다!",
     "you feel rankled.": "마음이 뒤틀리고 불쾌해집니다.",
-    "you hear a low hum.": "낮은 웅웅거림이 들립니다.",
-    "you can see yourself again!": "이제 자기 모습이 다시 보입니다!",
+    "you hear a low hum.": "낮게 웅웅거리는 소리가 들립니다.",
+    "you can see yourself again!": "이제 자신의 모습이 다시 보입니다!",
     "you can't see through yourself anymore.": "더 이상 자신의 몸이 투명하게 비치지 않습니다.",
     "your pack shakes violently!": "배낭이 격렬하게 흔들립니다!",
     "you feel tired.": "피로가 몰려옵니다.",
@@ -677,7 +681,7 @@ export const trapsDungeonPack: KoMessagePack = {
     "you smell charred flesh.": "살 타는 냄새가 납니다.",
 
     // === timeout.c countdowns ===
-    "your extremities are stiffening.": "몸 끝부분이 뻣뻣하게 굳어가고 있습니다.",
+    "your extremities are stiffening.": "몸 끝부분이 뻣뻣하게 굳어 가고 있습니다.",
     "your extremities have turned to stone.": "몸 끝부분이 돌로 변해 버렸습니다.",
     "you are feeling mildly nauseated.": "속이 살짝 메스꺼워집니다.",
     "you feel slightly confused.": "약간 혼란스러운 기분이 듭니다.",
@@ -696,8 +700,8 @@ export const trapsDungeonPack: KoMessagePack = {
     "you suffocate.": "질식하고 말았습니다.",
     "your blood is having trouble reaching your brain.": "뇌로 혈액이 제대로 공급되지 않고 있습니다.",
     "your consciousness is fading.": "의식이 희미해져 갑니다.",
-    "your illness feels worse.": "병세가 더 악화되는 느낌이 듭니다.",
-    "your sickness feels worse.": "병세가 더 악화되는 느낌이 듭니다.",
+    "your illness feels worse.": "병세가 점점 악화됩니다.",
+    "your sickness feels worse.": "병세가 점점 악화됩니다.",
     "your illness is severe.": "병세가 심각합니다.",
     "your sickness is severe.": "병세가 심각합니다.",
     "your extremities are getting oozy.": "몸 끝부분이 끈적한 점액으로 녹아내립니다!",
@@ -714,10 +718,10 @@ export const trapsDungeonPack: KoMessagePack = {
     "whoa! everything looks different.": "와! 모든 것이 달라 보입니다.",
     "whoa! everything seems different.": "와! 모든 것이 다르게 느껴집니다.",
     "you are surrounded by twisty little passages, all alike.": "똑같이 생긴 꼬불꼬불한 작은 통로들에 둘러싸여 있습니다.",
-    "gee, this looks like uncle conan's place...": "이런, 코난 삼촌네 집처럼 보이는데요...",
-    "gee, this seems like uncle conan's place...": "이런, 코난 삼촌네 집처럼 느껴지는데요...",
-    "the ice seems very soft and slushy.": "얼음이 매우 물러지고 질척해 보입니다.",
-    "you feel the ice shift beneath you!": "발밑의 얼음이 움직이는 것이 느껴집니다!",
+    "gee, this looks like uncle conan's place...": "이런, 코난 삼촌네 집처럼 보입니다...",
+    "gee, this seems like uncle conan's place...": "이런, 코난 삼촌네 집처럼 느껴집니다...",
+    "the ice seems very soft and slushy.": "얼음이 아주 무르고 질척해 보입니다.",
+    "you feel the ice shift beneath you!": "발밑에서 얼음이 흔들립니다!",
     "the ice, is gonna break!": "얼음이 곧 깨질 것 같습니다!",
     "you scatter the coins!": "동전들을 사방으로 흩어 버렸습니다!",
     "you send coins flying in all directions!": "동전들이 사방팔방으로 날아갔습니다!",
@@ -730,11 +734,11 @@ export const trapsDungeonPack: KoMessagePack = {
     "you feel like marching.": "행군하고 싶은 기분이 듭니다.",
     "you feel like protesting.": "항의 시위를 하고 싶은 기분이 듭니다.",
     "you feel like fleeing.": "도망치고 싶은 기분이 듭니다.",
-    "you feel a malignant aura surround the magic-absorbing blade.": "마력 흡수 검 주위로 사악한 기운이 감도는 것이 느껴집니다.",
-    "you feel extremely out of place.": "이곳이 극도로 어색하고 어울리지 않는 기분이 듭니다.",
-    "you're back, but you still feel dead inside.": "돌아오셨지만 여전히 속이 죽은 듯 공허합니다.",
-    "you're back, but you still feel condemned inside.": "돌아오셨지만 여전히 속으로 파멸을 예감합니다.",
-    "you're back, but you still feel empty inside.": "돌아오셨지만 여전히 속이 텅 빈 듯 공허합니다.",
+    "you feel a malignant aura surround the magic-absorbing blade.": "마력 흡수 검 주위로 사악한 기운이 감돕니다.",
+    "you feel extremely out of place.": "이곳이 몹시 어색하고 어울리지 않게 느껴집니다.",
+    "you're back, but you still feel dead inside.": "돌아왔지만 여전히 속이 죽은 듯 공허합니다.",
+    "you're back, but you still feel condemned inside.": "돌아왔지만 여전히 속으로 파멸을 예감합니다.",
+    "you're back, but you still feel empty inside.": "돌아왔지만 여전히 속이 텅 빈 듯 공허합니다.",
     "nethack is filmed in front of an undead studio audience.": "넷핵은 언데드 방청객 앞에서 녹화되었습니다.",
   },
 
@@ -744,7 +748,7 @@ export const trapsDungeonPack: KoMessagePack = {
     // =========================================================================
     [
       /^You're turning (.+?)\.$/i,
-      (m) => `안색이 ${colorLightKo(m[1])}으로 변해 가고 있습니다.`,
+      (m, tr) => `안색이 ${tr.withJosa(colorLightKo(m[1]), "으로/로")} 변해 가고 있습니다.`,
     ],
     [
       /^Your (.+?) is becoming constricted\.$/i,
@@ -756,11 +760,11 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^You are at Death's door\.\s+(?:He|She|They|It)\s+(?:is|are)\s+inviting you in\.$/i,
-      "죽음의 문턱에 다다랐습니다. 저승사자가 당신을 안으로 손짓해 부르고 있습니다.",
+      "죽음의 문턱에 다다랐습니다. 저승사자가 안으로 손짓해 부르고 있습니다.",
     ],
     [
       /^You are turning a little (.+?)\.$/i,
-      (m) => `몸이 조금씩 ${colorLightKo(m[1])}으로 변해 가고 있습니다.`,
+      (m, tr) => `몸이 조금씩 ${tr.withJosa(colorLightKo(m[1]), "으로/로")} 변해 가고 있습니다.`,
     ],
     [
       /^You are turning into (?:a |an )?(.+?)\.$/i,
@@ -779,7 +783,7 @@ export const trapsDungeonPack: KoMessagePack = {
     // =========================================================================
     [
       /^You notice some gold between your (.+?)[.!]?$/i,
-      (m) => `${translateBodyPartKo(m[1])} 사이에서 금화가 반짝이는 것을 발견했습니다.`,
+      (m) => `${translateBodyPartKo(m[1])} 사이에서 금화를 발견했습니다.`,
     ],
     [
       /^You sense a lack of (.+?) nearby[.!]?$/i,
@@ -892,7 +896,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^Your danger sense causes you to take a second (.+?)[.!]?$/i,
-      () => "위험 감지 본능에 따라 주변을 다시 한번 살펴봅니다.",
+      () => "위험을 감지하고 주변을 다시 한번 살펴봅니다.",
     ],
     [
       /^Showing (.+?) only\.\.\.$/i,
@@ -915,7 +919,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^There isn't enough room to (.+?) here[.!]?$/i,
-      (m, tr) => `여기는 ${tr.withJosa(trAct(m[1], tr), "을/를")} 하기에 공간이 부족합니다.`,
+      (m, tr) => `여기서는 ${tr.withJosa(trAct(m[1], tr), "을/를")} 할 공간이 부족합니다.`,
     ],
     [
       /^The stairs are too hard to (.+?)[.!]?$/i,
@@ -949,12 +953,12 @@ export const trapsDungeonPack: KoMessagePack = {
       /^Ouch!\s+(.+?)\s+and\s+(\S+)\s+you!$/i,
       (m, tr) => {
         const obj = m[1].replace(/\s+bounces?$/i, "").trim();
-        return `아야! ${tr.withJosa(trEnt(obj, tr), "이/가")} 튕겨 나와 당신을 때렸습니다!`;
+        return `아야! ${tr.withJosa(trEnt(obj, tr), "이/가")} 튕겨 나와 당신을 맞혔습니다!`;
       },
     ],
     [
       /^(.+?)\s+bounces?\s+and\s+\S+\s+(.+?)!$/i,
-      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "이/가")} 튕겨 나와 ${tr.withJosa(trEnt(m[2], tr), "을/를")} 때렸습니다!`,
+      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "이/가")} 튕겨 나와 ${tr.withJosa(trEnt(m[2], tr), "을/를")} 맞혔습니다!`,
     ],
     [
       /^Bang! You hit with the broad side of (.+?)!$/i,
@@ -1034,7 +1038,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^You hit yourself with (.+?)[.!]?$/i,
-      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "으로/로")} 자기 자신을 때렸습니다.`,
+      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "으로/로")} 스스로를 때렸습니다.`,
     ],
     [
       /^(.+?) entangled in the web[.!]?$/i,
@@ -1081,7 +1085,11 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^You feel like you are (.+?)[.!]?$/i,
-      (m, tr) => `마치 ${trState(m[1], tr)} 같은 기분이 듭니다.`,
+      (m, tr) => {
+        const clean = (m[1] || "").trim().toLowerCase();
+        if (STATE_ADJ_KO[clean]) return `어쩐지 ${STATE_ADJ_KO[clean]}.`;
+        return `마치 ${tr.withJosa(trEnt(m[1], tr), "이/가")} 된 기분이 듭니다.`;
+      },
     ],
     [
       /^You feel like (.+?)[.!]?$/i,
@@ -1101,7 +1109,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^It falls on your (.+?)!$/i,
-      (m) => `그것이 ${translateBodyPartKo(m[1])} 위로 떨어졌습니다!`,
+      (m) => `${translateBodyPartKo(m[1])} 위로 떨어졌습니다!`,
     ],
     [
       /^You owe (.+?) (\d+) (.+?) for burying merchandise[.!]?$/i,
@@ -1109,7 +1117,21 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^Your (.+?) (\S+) away[.!a]?$/i,
-      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "이/가")} 썩어 사라졌습니다!`,
+      (m, tr) => {
+        const v = m[2].toLowerCase();
+        const act = v.startsWith("rust")
+          ? "녹슬어"
+          : v.startsWith("corrode")
+            ? "부식되어"
+            : v.startsWith("burn")
+              ? "불타"
+              : v.startsWith("melt")
+                ? "녹아"
+                : v.startsWith("fade")
+                  ? "희미해져"
+                  : "썩어";
+        return `${tr.withJosa(trEnt(m[1], tr), "이/가")} ${act} 사라졌습니다!`;
+      },
     ],
     [
       /^The (.+?) opens up, but (.+?) is not swallowed!$/i,
@@ -1161,7 +1183,20 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^Some text has been (.+?) into the (.+?) here[.!]?$/i,
-      (m, tr) => `여기 ${trEnt(m[2], tr)}에 어떤 글귀가 ${trAct(m[1], tr)} 있습니다.`,
+      (m, tr) => {
+        const raw = (m[1] || "").trim().toLowerCase();
+        const verb =
+          raw === "scratched"
+            ? "긁어 새겨져"
+            : raw === "written"
+              ? "적혀"
+              : raw === "burned"
+                ? "불태워 새겨져"
+                : raw === "melted"
+                  ? "녹여 새겨져"
+                  : "새겨져";
+        return `여기 ${trEnt(m[2], tr)}에 어떤 글귀가 ${verb} 있습니다.`;
+      },
     ],
     [
       /^There's some graffiti on the (.+?) here[.!]?$/i,
@@ -1169,7 +1204,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^You (.+?):\s*"([^"]*)"(.*)$/i,
-      (m) => `바닥 글씨를 확인했습니다: "${m[2]}"`,
+      (m) => `글씨를 확인했습니다: "${m[2]}"`,
     ],
     [
       /^You can't write on the (.+?)!$/i,
@@ -1208,7 +1243,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^(.+?) can't wipe out this engraving[.!]?$/i,
-      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "은/는")} 이 바닥 글씨를 지울 수 없습니다.`,
+      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "은/는")} 이 글씨를 지울 수 없습니다.`,
     ],
     [
       /^You have no free (.+?) to write with!$/i,
@@ -1232,7 +1267,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^The engraving now reads:\s*"([^"]*)"[.!]?$/i,
-      (m) => `바닥 글씨가 이제 다음과 같이 보입니다: "${m[1]}"`,
+      (m) => `새겨진 글씨가 이제 다음과 같이 보입니다: "${m[1]}"`,
     ],
     [
       /^(.+?) (.*?)turns? to dust[.!]?$/i,
@@ -1244,11 +1279,24 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^You wipe out the message that was (.+?) here[.!]?$/i,
-      (m, tr) => `여기에 ${trAct(m[1], tr)} 있던 바닥 글씨를 지웠습니다.`,
+      (m) => {
+        const raw = (m[1] || "").trim().toLowerCase();
+        const verb =
+          raw === "scratched"
+            ? "긁어 새겨져"
+            : raw === "written"
+              ? "적혀"
+              : raw === "burned"
+                ? "불태워 새겨져"
+                : raw === "melted"
+                  ? "녹여 새겨져"
+                  : "새겨져";
+        return `여기에 ${verb} 있던 글씨를 지웠습니다.`;
+      },
     ],
     [
       /^You cannot wipe out the message that is (.+?) the (.+?) here[.!]?$/i,
-      (m, tr) => `여기 ${trEnt(m[2], tr)}에 새겨진 바닥 글씨는 지울 수 없습니다.`,
+      (m, tr) => `여기 ${trEnt(m[2], tr)}에 새겨진 글씨는 지울 수 없습니다.`,
     ],
     [
       /^You (\S+) the (.+?) with your (.+?)[.!]?$/i,
@@ -1284,7 +1332,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^Grateful for (.+?) release, (.+?) grants you a wish!$/i,
-      (m, tr) => `풀려난 것에 감사하며 ${tr.withJosa(trEnt(m[2], tr), "이/가")} 소원 하나를 들어줍니다!`,
+      (m, tr) => `풀려난 데 감사하며 ${tr.withJosa(trEnt(m[2], tr), "이/가")} 소원 하나를 들어줍니다!`,
     ],
     [
       /^(.+?) yells:$/i,
@@ -1344,11 +1392,49 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^You take a sip of (.+?) (.+?)[.!]?$/i,
-      (m, tr) => `${trEnt(m[1], tr)} ${tr.withJosa(trEnt(m[2], tr), "을/를")} 한 모금 마십니다.`,
+      (m, tr) => {
+        const rawAdj = m[1].trim().toLowerCase();
+        if (/^(?:the|a|an|some|this|that)$/.test(rawAdj)) {
+          return `${tr.withJosa(trEnt(m[2], tr), "을/를")} 한 모금 마십니다.`;
+        }
+        const adjMap: Record<string, string> = {
+          cold: "차가운",
+          cool: "시원한",
+          warm: "따뜻한",
+          hot: "뜨거운",
+          tepid: "미지근한",
+          lukewarm: "미지근한",
+          foul: "고약한",
+          clear: "맑은",
+          murky: "탁한",
+          dirty: "더러운",
+          icy: "얼음처럼 차가운",
+          boiling: "펄펄 끓는",
+        };
+        const adj = adjMap[rawAdj] || trEnt(m[1], tr);
+        return `${adj} ${tr.withJosa(trEnt(m[2], tr), "을/를")} 한 모금 마십니다.`;
+      },
     ],
     [
       /^Some (.+?) liquid flows from the faucet[.!]?$/i,
-      (m, tr) => `수도꼭지에서 ${trEnt(m[1], tr)} 액체가 흘러나옵니다.`,
+      (m, tr) => {
+        const rawAdj = m[1].trim().toLowerCase();
+        const adjMap: Record<string, string> = {
+          clear: "투명한",
+          milky: "우윳빛",
+          fizzy: "거품 이는",
+          bubbly: "거품 이는",
+          dirty: "더러운",
+          foul: "고약한",
+          oily: "기름진",
+          viscous: "끈적한",
+          syrupy: "끈적한",
+          murky: "탁한",
+          sparkling: "반짝이는",
+        };
+        const adj = adjMap[rawAdj] || trEnt(m[1], tr);
+        return `수도꼭지에서 ${adj} 액체가 흘러나옵니다.`;
+      },
     ],
     [
       /^Some dirty (.+?) backs up in the drain[.!]?$/i,
@@ -1508,7 +1594,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^\(Tip: use '([^']+)' prefix to step in if you really want to\.\)$/i,
-      (m) => `(도움말: 정말 들어가려면 '${m[1]}' 접두 키를 사용하십시오.)`,
+      (m) => `(도움말: 정말 들어가려면 '${m[1]}' 접두 키를 사용하세요.)`,
     ],
     [
       /^You avoid (.+?) into the (.+?)[.!]?$/i,
@@ -1528,7 +1614,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^You (\S+) ineffectually at some of the strands[.!]?$/i,
-      () => "거미줄 가닥을 헛되이 건드렸을 뿐입니다.",
+      () => "거미줄 가닥을 헛되이 휘저었을 뿐입니다.",
     ],
     [
       /^You (\S+) through the web[.!]?$/i,
@@ -1544,7 +1630,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^You stop\. (.+?) won't fit into the same spot that you're at[.!]?$/i,
-      (m, tr) => `걸음을 멈췄습니다. ${tr.withJosa(trEnt(m[1], tr), "은/는")} 당신이 있는 자리에 들어갈 수 없습니다.`,
+      (m, tr) => `걸음을 멈췄습니다. ${tr.withJosa(trEnt(m[1], tr), "은/는")} 지금 서 있는 자리에 들어갈 수 없습니다.`,
     ],
     [
       /^You stop\. (.+?) won't fit through[.!]?$/i,
@@ -1576,7 +1662,10 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^You feel a strange vibration (.+?)[.!]?$/i,
-      (m) => `발밑에서 기묘한 진동이 느껴집니다${trNearness(m[1])}.`,
+      (m) => {
+        const near = trNearness(m[1]).trim();
+        return near ? `${near} 기묘한 진동이 느껴집니다.` : "발밑에서 기묘한 진동이 느껴집니다.";
+      },
     ],
     [
       /^You leave the (.+?)\.\.\.$/i,
@@ -1596,7 +1685,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^Its blow glances off your (.+?)[.!]?$/i,
-      (m, tr) => `그 일격이 ${trEnt(m[1], tr)}에 스치고 빗나갔습니다.`,
+      (m, tr) => `일격이 ${trEnt(m[1], tr)}에 스치고 빗나갔습니다.`,
     ],
     [
       /^You are almost hit by (.+?)!$/i,
@@ -1664,7 +1753,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^However, you (.+?)[.!]?$/i,
-      (m, tr) => `하지만 당신은 ${trEnt(m[1], tr)} 상태입니다.`,
+      (m, tr) => `하지만 ${trEnt(m[1], tr)} 상태입니다.`,
     ],
 
     // =========================================================================
@@ -1682,7 +1771,7 @@ export const trapsDungeonPack: KoMessagePack = {
       /^You succeed in disarming the trap\. The (.+?) is still (.*?)locked[.!]?$/i,
       (m, tr) => {
         const unlocked = m[2].trim().toLowerCase().startsWith("un");
-        return `함정 해체에 성공했습니다. ${tr.withJosa(trEnt(m[1], tr), "은/는")} 여전히 ${unlocked ? "잠금이 풀려" : "잠겨"} 있습니다.`;
+        return `함정을 해체했습니다. ${tr.withJosa(trEnt(m[1], tr), "은/는")} 여전히 ${unlocked ? "잠금이 풀려" : "잠겨"} 있습니다.`;
       },
     ],
     [
@@ -1691,15 +1780,23 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^You succeed in (.+?)[.!]?$/i,
-      (m, tr) => `${trAct(m[1], tr)}에 성공했습니다.`,
+      (m, tr) => {
+        const act = m[1].trim().toLowerCase();
+        if (act.includes("picking") || act.includes("pick")) return "자물쇠를 땄습니다.";
+        if (act.includes("forcing") || act.includes("force")) return "자물쇠를 억지로 열었습니다.";
+        if (act.includes("unlock")) return "잠금을 해제했습니다.";
+        if (act.includes("lock")) return "잠갔습니다.";
+        if (act.includes("disarm")) return "함정을 해체했습니다.";
+        return `${tr.withJosa(trAct(m[1], tr), "을/를")} 해냈습니다.`;
+      },
     ],
     [
       /^In fact, you've totally destroyed (.+?)[.!]?$/i,
-      (m, tr) => `아니, 사실상 ${tr.withJosa(trEnt(m[1], tr), "을/를")} 완전히 박살 내고 말았습니다.`,
+      (m, tr) => `사실상 ${tr.withJosa(trEnt(m[1], tr), "을/를")} 완전히 박살 내고 말았습니다.`,
     ],
     [
       /^You owe (\d+) (.+?) for objects destroyed[.!]?$/i,
-      (m, tr) => `파손한 물건 대가로 ${m[1]} ${tr.withJosa(trEnt(m[2], tr), "을/를")} 변상해야 합니다.`,
+      (m, tr) => `파손한 물건 값으로 ${m[1]} ${tr.withJosa(trEnt(m[2], tr), "을/를")} 변상해야 합니다.`,
     ],
     [
       /^.+?our (.+?) broke!$/i,
@@ -1774,7 +1871,7 @@ export const trapsDungeonPack: KoMessagePack = {
         if (rest.includes("locked")) return "이 문은 잠겨 있습니다.";
         if (rest.includes("broken")) return "이 문은 부서져 있습니다.";
         if (rest.includes("resists")) return "이 문은 꿈쩍도 하지 않습니다.";
-        return `이 문: ${trState(m[1], tr)}.`;
+        return `이 문은 ${trState(m[1], tr)}.`;
       },
     ],
     [
@@ -1833,7 +1930,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^(.+?) is burning your (.+?)!$/i,
-      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "이/가")} 당신의 ${tr.withJosa(translateBodyPartKo(m[2]), "을/를")} 태우고 있습니다!`,
+      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "이/가")} ${tr.withJosa(translateBodyPartKo(m[2]), "을/를")} 태우고 있습니다!`,
     ],
     [
       /^(.+?) coughs!$/i,
@@ -1971,7 +2068,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^(.+?) boasts about (.+?) gem collection[.!]?$/i,
-      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "이/가")} 자신의 보석 수집품을 자랑합니다.`,
+      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "이/가")} 보석 수집품을 자랑합니다.`,
     ],
     [
       /^"Just the facts, (.+?)\."$/i,
@@ -1991,7 +2088,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^They won't hear you (.+?) there[.!]?$/i,
-      () => "그곳에서는 당신의 목소리가 들리지 않을 것입니다.",
+      () => "거기서는 목소리가 들리지 않을 것입니다.",
     ],
     [
       /^The wall (.+)$/i,
@@ -2083,7 +2180,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^You and (.+?) teleport together[.!]?$/i,
-      (m, tr) => `당신과 ${tr.withJosa(trEnt(m[1], tr), "이/가")} 함께 순간이동했습니다.`,
+      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "와/과")} 함께 순간이동했습니다.`,
     ],
     [
       /^(.+?) vanishes and reappears(.*?)[.!]?$/i,
@@ -2264,7 +2361,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^You succeed in removing (.+?) web[.!]?$/i,
-      () => "거미줄을 제거하는 데 성공했습니다.",
+      () => "거미줄을 제거했습니다.",
     ],
     [
       /^(.+?) (\S+) through (.+?) web!$/i,
@@ -2315,11 +2412,18 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^(.+?) bear trap closes on your (.+?)!$/i,
-      (m, tr) => `곰 덫이 당신의 ${tr.withJosa(translateBodyPartKo(m[2]), "을/를")} 꽉 물었습니다!`,
+      (m, tr) => `곰 덫이 ${tr.withJosa(translateBodyPartKo(m[2]), "을/를")} 꽉 물었습니다!`,
     ],
     [
       /^(.+?) bear trap closes on (.+?) (.+?)!$/i,
-      (m, tr) => `곰 덫이 ${trEnt(m[2], tr)}의 ${tr.withJosa(translateBodyPartKo(m[3]), "을/를")} 꽉 물었습니다!`,
+      (m, tr) => {
+        const ownerRaw = m[2].trim();
+        if (/^(?:his|her|its|their)$/i.test(ownerRaw)) {
+          return `곰 덫이 ${tr.withJosa(translateBodyPartKo(m[3]), "을/를")} 꽉 물었습니다!`;
+        }
+        const owner = trEnt(ownerRaw.replace(/(?:'s|s')$/i, ""), tr);
+        return `곰 덫이 ${owner}의 ${tr.withJosa(translateBodyPartKo(m[3]), "을/를")} 꽉 물었습니다!`;
+      },
     ],
     [
       /^(.+?) is caught in (.+?) bear trap!$/i,
@@ -2343,7 +2447,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^(.+?) you on the (.+?)!$/i,
-      (m, tr) => `물줄기가 당신의 ${tr.withJosa(translateBodyPartKo(m[2]), "을/를")} 강타했습니다!`,
+      (m, tr) => `물줄기가 ${tr.withJosa(translateBodyPartKo(m[2]), "을/를")} 강타했습니다!`,
     ],
     [
       /^(.+?) your left (.+?)!$/i,
@@ -2363,11 +2467,17 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^(.+?)\s+(\S+)\s+on the (.+?)!$/i,
-      (m, tr) => `물줄기가 ${trEnt(m[2], tr)}의 ${tr.withJosa(translateBodyPartKo(m[3]), "을/를")} 강타했습니다!`,
+      (m, tr) => {
+        const tgtRaw = m[2].trim();
+        if (/^(?:him|her|it|them)$/i.test(tgtRaw)) {
+          return `물줄기가 ${tr.withJosa(translateBodyPartKo(m[3]), "을/를")} 강타했습니다!`;
+        }
+        return `물줄기가 ${trEnt(tgtRaw, tr)}의 ${tr.withJosa(translateBodyPartKo(m[3]), "을/를")} 강타했습니다!`;
+      },
     ],
     [
       /^You see a (.+?) erupt from the (.+?)!$/i,
-      (m, tr) => `${trEnt(m[2], tr)}에서 ${tr.withJosa(trEnt(m[1], tr), "이/가")} 솟구치는 것이 보입니다!`,
+      (m, tr) => `${trEnt(m[2], tr)}에서 ${tr.withJosa(trEnt(m[1], tr), "이/가")} 솟구치는 모습이 보입니다!`,
     ],
     [
       /^A (.+?) erupts from the (.+?) under (.+?)!$/i,
@@ -2443,7 +2553,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^The air currents set (.+?) off!$/i,
-      (m, tr) => `기류에 의해 ${tr.withJosa(trEnt(m[1], tr), "이/가")} 터졌습니다!`,
+      (m, tr) => `기류가 ${tr.withJosa(trEnt(m[1], tr), "을/를")} 터뜨렸습니다!`,
     ],
     [
       /^Kaablamm!\s+(.+?) an explosion in the distance!$/i,
@@ -2559,7 +2669,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^Startled, (.+?) can no longer hold you!$/i,
-      (m, tr) => `놀란 ${tr.withJosa(trEnt(m[1], tr), "이/가")} 더 이상 당신을 붙잡지 못합니다!`,
+      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "이/가")} 깜짝 놀라 당신을 놓치고 말았습니다!`,
     ],
     [
       /^Bummer! You've (.+?)[.!]?$/i,
@@ -2623,7 +2733,12 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^The potion\S* (\S+)!$/i,
-      () => "물약이 끓어올라 증발했습니다!",
+      (m) => {
+        const v = m[1].toLowerCase();
+        if (v.startsWith("freez")) return "물약이 얼어붙었습니다!";
+        if (v.startsWith("shatter") || v.startsWith("break")) return "물약이 산산조각 났습니다!";
+        return "물약이 끓어올라 증발했습니다!";
+      },
     ],
     [
       /^The grease on (.+?) washes off[.!]?$/i,
@@ -2631,11 +2746,11 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^Some (.+?) gets into your (.+?)!$/i,
-      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "이/가")} 당신의 ${trEnt(m[2], tr)} 안으로 스며들었습니다!`,
+      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "이/가")} ${trEnt(m[2], tr)} 안으로 스며들었습니다!`,
     ],
     [
       /^The (.+?) cannot get into your (.+?)[.!]?$/i,
-      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "은/는")} 당신의 ${trEnt(m[2], tr)} 안으로 들어가지 못합니다.`,
+      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "은/는")} ${trEnt(m[2], tr)} 안으로 들어가지 못합니다.`,
     ],
     [
       /^Your (.+?) (\S+) further[.!]?$/i,
@@ -2671,7 +2786,11 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^(.+?) is difficult to (.+?)[.!]?$/i,
-      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "은/는")} ${trAct(m[2], tr)}하기 어렵습니다.`,
+      (m, tr) => {
+        const act = trAct(m[2], tr);
+        const phrase = act.endsWith("기") ? `${act}가` : `${act}하기`;
+        return `${tr.withJosa(trEnt(m[1], tr), "은/는")} ${phrase} 어렵습니다.`;
+      },
     ],
     [
       /^You extract (.+?) from (.+?) (.+?)[.!]?$/i,
@@ -2687,7 +2806,10 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^You disarm (.+?) trap[.!]?$/i,
-      (m, tr) => `${trEnt(m[1], tr)} 함정을 해체했습니다.`,
+      (m, tr) => {
+        if (/^(?:a|an|the|this|that|your)$/i.test(m[1].trim())) return "함정을 해체했습니다.";
+        return `${trEnt(m[1], tr)} 함정을 해체했습니다.`;
+      },
     ],
     [
       /^You cannot disable (.+?) trap[.!]?$/i,
@@ -2707,7 +2829,11 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^You grab the trapped (.+?) using your bare (.+?)[.!]?$/i,
-      (m, tr) => `맨${tr.withJosa(translateBodyPartKo(m[2]), "으로/로")} 갇힌 ${tr.withJosa(trEnt(m[1], tr), "을/를")} 붙잡았습니다.`,
+      (m, tr) => {
+        const part = translateBodyPartKo(m[2]);
+        const barePart = part === "양손" || part === "손" || part === "맨손" ? "맨손" : part.startsWith("맨") ? part : `맨 ${part}`;
+        return `${tr.withJosa(barePart, "으로/로")} 갇힌 ${tr.withJosa(trEnt(m[1], tr), "을/를")} 붙잡았습니다.`;
+      },
     ],
     [
       /^You try to grab (.+?), but cannot get a firm grasp[.!]?$/i,
@@ -2774,7 +2900,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^(.+?) item\S* in your inventory (.+?) been destroyed[.!]?$/i,
-      () => "소지품 중 일부 아이템이 파괴되었습니다.",
+      () => "소지품 중 일부가 파괴되었습니다.",
     ],
     [
       /^(.+?) triggers a trap but nothing happens[.!]?$/i,
@@ -2819,7 +2945,7 @@ export const trapsDungeonPack: KoMessagePack = {
     // Real runtime patterns for remaining dig/engrave/hack/teleport/trap C templates
     [
       /^Your (.+?) bounces? and hits? (.+?)!$/i,
-      "당신의 {1:item:이/가} 튕겨 나가 {2:mon:을/를} 맞혔습니다!",
+      "{1:item:이/가} 튕겨 나가 {2:mon:을/를} 맞혔습니다!",
     ],
     [
       /^The (.+?) glows?, then fades?\.$/i,
@@ -2860,7 +2986,7 @@ export const trapsDungeonPack: KoMessagePack = {
     [
       /^(Your|The|.+?(?:'s|s')) (.+?) (rusts?|corrodes?|burns?|rots?)( further| completely)?!$/i,
       (m, tr) => {
-        const who = /^your$/i.test(m[1]) ? "당신의 " : /^the$/i.test(m[1]) ? "" : `${tr.mon(m[1].replace(/(?:'s|s')$/i, ""))}의 `;
+        const who = /^(?:your|the)$/i.test(m[1]) ? "" : `${tr.mon(m[1].replace(/(?:'s|s')$/i, ""))}의 `;
         const adv = m[4] ? (/completely/i.test(m[4]) ? "완전히 " : "더욱 ") : "";
         const v = m[3].toLowerCase();
         const act = v.startsWith("rust") ? "녹슬었습니다" : v.startsWith("corrode") ? "부식되었습니다" : v.startsWith("burn") ? "불에 탔습니다" : "썩었습니다";
@@ -2870,7 +2996,7 @@ export const trapsDungeonPack: KoMessagePack = {
     [
       /^(Your|The|.+?(?:'s|s')) (.+?) (?:(rusts?|corrodes?|burns?|rots?) away|shatters?)!$/i,
       (m, tr) => {
-        const who = /^your$/i.test(m[1]) ? "당신의 " : /^the$/i.test(m[1]) ? "" : `${tr.mon(m[1].replace(/(?:'s|s')$/i, ""))}의 `;
+        const who = /^(?:your|the)$/i.test(m[1]) ? "" : `${tr.mon(m[1].replace(/(?:'s|s')$/i, ""))}의 `;
         if (!m[3]) return `${who}${tr.withJosa(tr.item(m[2]), "이/가")} 산산조각 났습니다!`;
         const v = m[3].toLowerCase();
         const act = v.startsWith("rust") ? "녹슬어" : v.startsWith("corrode") ? "부식되어" : v.startsWith("burn") ? "불타" : "썩어";
@@ -2886,7 +3012,7 @@ export const trapsDungeonPack: KoMessagePack = {
     ],
     [
       /^Your (.+?) (?:is|are) protected by the layer of grease!$/i,
-      "당신의 {1:item:은/는} 기름 막 덕분에 보호되었습니다!",
+      "{1:item:은/는} 기름 막 덕분에 보호되었습니다!",
     ],
     [
       /^(?:The |A |An )?(.+?)(?:'s|s') (.+?) (?:is|are) protected by the layer of grease!$/i,
@@ -2929,14 +3055,28 @@ export const trapsDungeonPack: KoMessagePack = {
     [/^The goblin daggerdaggerdagger!$/, "고블린이 갑자기 나타났습니다!"],
     [/^The goblin dagger daggerdagger!$/, "장비가 부식되었습니다!"],
     [/^The goblin dagger dagger!$/, "장비가 산산조각 났습니다!"],
-    [/^Your dagger dagger dagger$/, "당신의 장비는 기름 막 덕분에 보호되었습니다!"],
+    [/^Your dagger dagger dagger$/, "장비는 기름 막 덕분에 보호되었습니다!"],
     [/^The goblin's dagger dagger dagger$/, "고블린의 장비는 기름 막 덕분에 보호되었습니다!"],
     [/^The goblindagger dagger!$/, "물약이 폭발했습니다!"],
     [/^You dagger dagger of dagger\.$/, "정신을 차려 보니 물 위에 있습니다."],
     [/^You dagger in dagger\.$/, "정신을 차려 보니 허공에 떠 있습니다."],
     [
       /^(.+?) (\S+) up!$/i,
-      (m, tr) => `${tr.withJosa(trEnt(m[1], tr), "이/가")} 불타올랐습니다!`,
+      (m, tr) => {
+        const v = m[2].toLowerCase();
+        const act = v.startsWith("dri") || v.startsWith("dry")
+          ? "말라 버렸습니다"
+          : v.startsWith("blow") || v.startsWith("blew")
+            ? "폭발했습니다"
+            : v.startsWith("open")
+              ? "열렸습니다"
+              : v.startsWith("light") || v.startsWith("lit")
+                ? "환하게 밝혀졌습니다"
+                : v.startsWith("heat") || v.startsWith("warm")
+                  ? "달아올랐습니다"
+                  : "불타올랐습니다";
+        return `${tr.withJosa(trEnt(m[1], tr), "이/가")} ${act}!`;
+      },
     ],
   ],
 };

@@ -45,7 +45,7 @@ const MISC_NOUN_KO: Readonly<Record<string, string>> = {
   rat: "쥐",
   cloak: "망토",
   robe: "로브",
-  mummy: "붕대",
+  mummy: "미라",
   "mummy wrapping": "미라 붕대",
   "opera cloak": "오페라 망토",
   "ornamental cope": "장식용 망토",
@@ -73,7 +73,7 @@ const STATE_ADJ_KO: Readonly<Record<string, string>> = {
   "burned completely": "완전히 불타 버렸습니다",
   destroyed: "파괴되었습니다",
   killed: "쓰러졌습니다",
-  regurgitated: "토해져 나왔습니다",
+  regurgitated: "밖으로 뱉어졌습니다",
   released: "풀려났습니다",
   expelled: "방출되었습니다",
   cursed: "저주받았습니다",
@@ -97,7 +97,7 @@ const STATE_ADJ_KO: Readonly<Record<string, string>> = {
   fried: "타 버렸습니다",
   frozen: "얼어붙었습니다",
   frostbitten: "동상에 걸렸습니다",
-  chilled: "오한에 떨었습니다",
+  chilled: "한기에 떨었습니다",
   shocked: "감전되었습니다",
   blasted: "폭발에 휘말렸습니다",
   dazzled: "눈이 부셨습니다",
@@ -145,6 +145,32 @@ function translateOwnerKo(raw: string, tr: KoSlotTranslators): string {
   return `${clean}의`;
 }
 
+function prefixOwnerKo(raw: string, tr: KoSlotTranslators, omitYour = false): string {
+  const low = stripPossessive(raw).toLowerCase();
+  if (omitYour && (low === "your" || low === "you")) return "";
+  return `${translateOwnerKo(raw, tr)} `;
+}
+
+function withRagoKo(word: string, tr: KoSlotTranslators): string {
+  const hasBatchim = tr.withJosa(word, "이/가").endsWith("이");
+  return `"${word}"${hasBatchim ? "이라고" : "라고"}`;
+}
+
+function withRaneunKo(word: string, tr: KoSlotTranslators): string {
+  const hasBatchim = tr.withJosa(word, "이/가").endsWith("이");
+  return `"${word}"${hasBatchim ? "이라는" : "라는"}`;
+}
+
+function withQuotedEuroKo(word: string, tr: KoSlotTranslators): string {
+  const particle = tr.withJosa(word, "으로/로").slice(word.length);
+  return `"${word}"${particle}`;
+}
+
+function withIyaKo(word: string, tr: KoSlotTranslators): string {
+  const hasBatchim = tr.withJosa(word, "이/가").endsWith("이");
+  return `${word}${hasBatchim ? "이야" : "야"}`;
+}
+
 function translateFlexibleEntityKo(raw: string, tr: KoSlotTranslators): string {
   const clean = raw
     .trim()
@@ -172,9 +198,9 @@ function translateDbridgeSubjectKo(
   tr: KoSlotTranslators
 ): string {
   const cleaned = raw.trim().replace(verbStripRe, "").trim();
-  if (/^you$/i.test(cleaned)) return "당신은";
+  if (/^you$/i.test(cleaned)) return "";
   const ent = translateFlexibleEntityKo(cleaned, tr);
-  return tr.withJosa(ent, "이/가");
+  return `${tr.withJosa(ent, "이/가")} `;
 }
 
 function translateStatusTagListKo(raw: string): string {
@@ -199,6 +225,11 @@ function translateGlowColorKo(raw: string): string {
     faintly: "은은하게",
     vividly: "선명하게",
     strangely: "기묘하게",
+    bright: "눈부시게",
+    dark: "어둡게",
+    pale: "창백하게",
+    glowing: "환하게",
+    flickering: "일렁이며",
     black: "검게",
     white: "하얗게",
     red: "붉게",
@@ -206,8 +237,18 @@ function translateGlowColorKo(raw: string): string {
     green: "초록빛으로",
     yellow: "노랗게",
     orange: "주황빛으로",
-    violet: "보라빛으로",
-    purple: "보라빛으로",
+    violet: "보랏빛으로",
+    purple: "보랏빛으로",
+    indigo: "남빛으로",
+    gray: "회색빛으로",
+    grey: "회색빛으로",
+    brown: "갈색빛으로",
+    pink: "분홍빛으로",
+    magenta: "자홍빛으로",
+    crimson: "진홍빛으로",
+    emerald: "에메랄드빛으로",
+    azure: "하늘빛으로",
+    octarine: "옥타린빛으로",
     silver: "은빛으로",
     gold: "금빛으로",
     golden: "황금빛으로",
@@ -216,7 +257,7 @@ function translateGlowColorKo(raw: string): string {
   };
   if (map[clean]) return map[clean];
   const col = translateColorKo(clean);
-  return col !== clean ? `${col}으로` : `${raw.trim()} 빛으로`;
+  return col !== clean ? `${col} 빛으로` : `${raw.trim()} 빛으로`;
 }
 
 export const promptsMiscPack: KoMessagePack = {
@@ -234,31 +275,31 @@ export const promptsMiscPack: KoMessagePack = {
     "you hear a crushing sound.": "무언가 으스러지는 소리가 들립니다.",
     "you tumble towards the closed portcullis!": "닫힌 성문 격자 쪽으로 굴러떨어졌습니다!",
     "you pass through it!": "그대로 통과해 버렸습니다!",
-    "the drawbridge closes in...": "도개교가 다가오며 닫히고 있습니다...",
+    "the drawbridge closes in...": "도개교가 서서히 닫히고 있습니다...",
     "you hear chains rattling and gears turning.":
       "쇠사슬이 덜컹거리고 톱니바퀴가 돌아가는 소리가 들립니다.",
     "you hear smashing and crushing.": "부서지고 으스러지는 소리가 들립니다.",
     "you hear gears turning and chains rattling.":
       "톱니바퀴가 돌아가고 쇠사슬이 덜컹거리는 소리가 들립니다.",
-    "you hear a loud *splash*!": "요란한 *첨벙* 소리가 들립니다!",
-    "you hear a loud *crash*!": "요란한 *우르릉* 붕괴음이 들립니다!",
+    "you hear a loud *splash*!": "요란하게 첨벙 하는 소리가 들립니다!",
+    "you hear a loud *crash*!": "요란하게 쾅 하고 무너지는 소리가 들립니다!",
 
     // do_name.c
     "you would never recognize it anyway.": "어차피 알아보지 못할 것입니다.",
     "i see no monster there.": "그곳에는 몬스터가 보이지 않습니다.",
     "you would never recognize another one.": "다른 것을 봐도 알아보지 못할 것입니다.",
-    "you know those as well as you ever will.": "그 물건에 대해서는 이미 알 만큼 다 알고 있습니다.",
+    "you know those as well as you ever will.": "그 물건은 이미 알 만큼 다 알고 있습니다.",
 
     // explode.c
     "you hear a blast.": "폭발음이 들립니다.",
     "you are unharmed!": "아무런 피해도 입지 않았습니다!",
-    "it is fatal.": "치명적인 일격이었습니다.",
+    "it is fatal.": "치명적이었습니다.",
     "the chain shatters!": "쇠사슬이 산산조각 났습니다!",
     "you hear stone breaking.": "돌이 깨지는 소리가 들립니다.",
     "you hear stone crumbling.": "돌이 무너져 내리는 소리가 들립니다.",
 
     // insight.c
-    "no chronicled events.": "기록된 연대기 사건이 없습니다.",
+    "no chronicled events.": "연대기에 기록된 사건이 없습니다.",
     "chronicle was turned off during compile-time.":
       "연대기 기록 기능이 컴파일 시점에 비활성화되었습니다.",
 
@@ -266,14 +307,14 @@ export const promptsMiscPack: KoMessagePack = {
     '"excuse me."': '"실례합니다."',
     '"this place\'s too crowded. i\'m outta here."': '"여긴 너무 붐비네. 난 이만 가야겠어."',
     '"catch!"': '"받으세요!"',
-    "unfortunately you cannot see what it says.": "아쉽지만 무엇이라 적혀 있는지 볼 수 없습니다.",
+    "unfortunately you cannot see what it says.": "안타깝게도 무슨 내용인지 볼 수 없습니다.",
     "it reads:": "다음과 같이 적혀 있습니다:",
-    "it appears to be all gibberish.": "온통 알 수 없는 횡설수설뿐인 것 같습니다.",
+    "it appears to be all gibberish.": "온통 알아볼 수 없는 횡설수설뿐인 것 같습니다.",
 
     // mhitm.c
     "but nothing happens.": "하지만 아무 일도 일어나지 않았습니다.",
     "your leash falls slack.": "가죽끈이 힘없이 느슨해졌습니다.",
-    "you are subjected to a freakish metamorphosis.": "기괴한 변형에 휘말렸습니다.",
+    "you are subjected to a freakish metamorphosis.": "기괴한 변신을 겪었습니다.",
     "you feel an unnatural urge coming on.": "부자연스러운 충동이 밀려옵니다.",
     "you feel a natural urge coming on.": "자연스러운 충동이 밀려옵니다.",
 
@@ -285,10 +326,10 @@ export const promptsMiscPack: KoMessagePack = {
 
     // rumors.c
     "rumors not accessible.": "소문 데이터를 불러올 수 없습니다.",
-    "what a pity that you cannot read it!": "안타깝게도 그것을 읽을 수 없습니다!",
+    "what a pity that you cannot read it!": "안타깝게도 읽을 수 없습니다!",
     "there is no one here to consult.": "이곳에는 조언을 구할 사람이 없습니다.",
     "you have no gold.": "금화를 한 푼도 가지고 있지 않습니다.",
-    "you don't even have enough gold for that!": "그것을 내기에는 금화조차 부족합니다!",
+    "you don't even have enough gold for that!": "그만한 금화도 가지고 있지 않습니다!",
 
     // were.c
     "you feel purified.": "몸과 마음이 정화되는 기분이 듭니다.",
@@ -301,9 +342,9 @@ export const promptsMiscPack: KoMessagePack = {
     "you are already as experienced as you can get.": "이미 도달할 수 있는 최고 레벨입니다.",
     "pick a monster to hurtle.": "밀쳐낼 몬스터를 선택하세요.",
     "the fuzz tester will make nethack execute random keypresses.":
-      "무작위 입력 테스트는 NetHack이 무작위 키 입력을 실행하도록 합니다.",
+      "무작위 입력 테스트를 시작하면 NetHack이 임의의 키 입력을 자동으로 실행합니다.",
     "there is no conventional way out of this mode.":
-      "이 모드에서 빠져나가는 일반적인 방법은 없습니다.",
+      "이 모드에서 빠져나갈 정상적인 방법은 없습니다.",
     "you are incapable of detecting odors in your present form.":
       "현재 모습으로는 냄새를 맡을 수 없습니다.",
     "you can move the cursor to a monster that you want to smell.":
@@ -322,23 +363,23 @@ export const promptsMiscPack: KoMessagePack = {
 
     // write.c
     "you need hands to be able to write!": "글을 쓰려면 손이 있어야 합니다!",
-    "you can't write that!": "그것은 적을 수 없습니다!",
+    "you can't write that!": "적을 수 없습니다!",
     "it's obscene!": "지나치게 외설적인 내용입니다!",
-    "you give up on the idea.": "그 생각은 접어 두었습니다.",
-    "you tear it up.": "그것을 갈기갈기 찢어 버렸습니다.",
+    "you give up on the idea.": "그 생각은 접었습니다.",
+    "you tear it up.": "갈기갈기 찢어 버렸습니다.",
     "no mere dungeon adventurer could write that.":
       "평범한 던전 모험가가 적을 수 있는 내용이 아닙니다.",
     "unfortunately you don't have enough information to go on.":
       "아쉽지만 계속 진행하기에 정보가 부족합니다.",
-    "your marker is too dry to write that!": "마법 펜이 너무 말라서 그것을 적을 수 없습니다!",
-    "your marker dries out!": "마법 펜의 잉크가 완전히 말라 버렸습니다!",
+    "your marker is too dry to write that!": "마법 마커가 너무 말라서 적을 수 없습니다!",
+    "your marker dries out!": "마법 마커의 잉크가 완전히 말라 버렸습니다!",
     "the spellbook is left unfinished and your writing fades.":
-      "마법서 집필이 미완성으로 끝나며 적은 글씨가 흐려져 사라졌습니다.",
-    "the scroll is now useless and disappears!": "두루마리는 이제 쓸모가 없어져 사라졌습니다!",
+      "마법서를 완성하지 못해 적은 글씨가 흐려지며 사라졌습니다.",
+    "the scroll is now useless and disappears!": "두루마리가 쓸모없어지며 사라졌습니다!",
     'you write in your best handwriting: "my diary", but it quickly fades.':
       '정성스러운 필체로 "나의 일기"라고 적었지만 금세 희미해져 사라졌습니다.',
     "you fail to write the scroll correctly and it disappears.":
-      "두루마리를 올바르게 작성하는 데 실패해 두루마리가 사라졌습니다.",
+      "두루마리를 제대로 적지 못해 그대로 사라져 버렸습니다.",
   },
 
   patterns: [
@@ -370,7 +411,7 @@ export const promptsMiscPack: KoMessagePack = {
       (m) => {
         const low = m[1].toLowerCase();
         const adj = low === "strange" ? "기묘한" : low === "normal" ? "평범한" : m[1];
-        return `${adj} 힘이 당신을 멀리 순간이동시킵니다...`;
+        return `${adj} 힘에 이끌려 멀리 순간이동합니다...`;
       },
     ],
     [
@@ -388,22 +429,22 @@ export const promptsMiscPack: KoMessagePack = {
     [
       /^(.+?)\s+crushed underneath the drawbridge\.$/i,
       (m, tr) =>
-        `${translateDbridgeSubjectKo(m[1], /\s+(?:is|are|was|were)$/i, tr)} 도개교 아래에 짓눌렸습니다.`,
+        `${translateDbridgeSubjectKo(m[1], /\s+(?:is|are|was|were)$/i, tr)}도개교 아래에 짓눌렸습니다.`,
     ],
     [
       /^(.+?)\s+crushed by the falling portcullis!$/i,
       (m, tr) =>
-        `${translateDbridgeSubjectKo(m[1], /\s+(?:is|are|was|were)$/i, tr)} 떨어지는 성문 격자에 짓눌렸습니다!`,
+        `${translateDbridgeSubjectKo(m[1], /\s+(?:is|are|was|were)$/i, tr)}떨어지는 성문 격자에 짓눌렸습니다!`,
     ],
     [
       /^(.+?)\s+behind the drawbridge\.$/i,
       (m, tr) =>
-        `${translateDbridgeSubjectKo(m[1], /\s+disappears?$/i, tr)} 도개교 뒤로 사라졌습니다.`,
+        `${translateDbridgeSubjectKo(m[1], /\s+disappears?$/i, tr)}도개교 뒤로 사라졌습니다.`,
     ],
     [
       /^(.+?)\s+from the bridge\.$/i,
       (m, tr) =>
-        `${translateDbridgeSubjectKo(m[1], /\s+falls?$/i, tr)} 다리에서 떨어졌습니다.`,
+        `${translateDbridgeSubjectKo(m[1], /\s+falls?$/i, tr)}다리에서 떨어졌습니다.`,
     ],
     [
       /^You see a drawbridge (.+?)\s+up!$/i,
@@ -426,17 +467,17 @@ export const promptsMiscPack: KoMessagePack = {
     [
       /^(.+?)\s+blown apart by flying debris\.$/i,
       (m, tr) =>
-        `${translateDbridgeSubjectKo(m[1], /\s+(?:is|are|was|were)$/i, tr)} 날아온 파편에 산산조각 났습니다.`,
+        `${translateDbridgeSubjectKo(m[1], /\s+(?:is|are|was|were)$/i, tr)}날아온 파편에 산산조각 났습니다.`,
     ],
     [
       /^(.+?)\s+into some heavy metal!$/i,
       (m, tr) =>
-        `${translateDbridgeSubjectKo(m[1], /\s+(?:gets?|runs?|crashes?)$/i, tr)} 무거운 쇠붙이에 부딪혔습니다!`,
+        `${translateDbridgeSubjectKo(m[1], /\s+(?:gets?|runs?|crashes?)$/i, tr)}무거운 쇠붙이에 부딪혔습니다!`,
     ],
     [
       /^(.+?)\s+hit by a huge chunk of metal!$/i,
       (m, tr) =>
-        `${translateDbridgeSubjectKo(m[1], /\s+(?:is|are|was|were|gets?)$/i, tr)} 거대한 금속 덩어리에 맞았습니다!`,
+        `${translateDbridgeSubjectKo(m[1], /\s+(?:is|are|was|were|gets?)$/i, tr)}거대한 금속 덩어리에 맞았습니다!`,
     ],
 
     // do_name.c
@@ -453,7 +494,7 @@ export const promptsMiscPack: KoMessagePack = {
     ],
     [
       /^(.+?)\s+is already called (.+)\.$/i,
-      '{1:mon:은/는} 이미 "{2}"(이)라고 불리고 있습니다.',
+      (m, tr) => `${tr.withJosa(tr.mon(m[1]), "은/는")} 이미 ${withRagoKo(m[2], tr)} 불리고 있습니다.`,
     ],
     [
       /^(.+?)\s+doesn't like being called names!$/i,
@@ -461,19 +502,19 @@ export const promptsMiscPack: KoMessagePack = {
     ],
     [
       /^(.+?)\s+doesn't like being called (.+)\.$/i,
-      '{1:mon:은/는} "{2}"(이)라고 불리는 것을 싫어합니다.',
+      (m, tr) => `${tr.withJosa(tr.mon(m[1]), "은/는")} ${withRagoKo(m[2], tr)} 불리는 것을 싫어합니다.`,
     ],
     [
       /^This (.+?)\s+creature is called (.+?)\s+and cannot be renamed\.$/i,
-      "이 존재의 이름은 {2}이며 이름을 바꿀 수 없습니다.",
+      "이 존재의 이름은 {2}입니다. 이름은 바꿀 수 없습니다.",
     ],
     [
       /^"I'm (.+?),\s*not (.+)\."$/i,
-      (m, tr) => `"나는 ${tr.withJosa(m[2], "이/가")} 아니라 ${m[1]}이야."`,
+      (m, tr) => `"나는 ${tr.withJosa(m[2], "이/가")} 아니라 ${withIyaKo(m[1], tr)}."`,
     ],
     [
       /^(.+?)\s+will not accept the name (.+)\.$/i,
-      '{1:mon:은/는} "{2}"이라는 이름을 받아들이지 않습니다.',
+      (m, tr) => `${tr.withJosa(tr.mon(m[1]), "은/는")} ${withRaneunKo(m[2], tr)} 이름을 받아들이지 않습니다.`,
     ],
     [
       /^(.+?)\s+already has a published name\.$/i,
@@ -490,7 +531,8 @@ export const promptsMiscPack: KoMessagePack = {
     ],
     [
       /^You engrave:\s*"(.*)"\.$/i,
-      '바닥에 "{1}"(이)라고 새겼습니다.',
+      (m, tr) =>
+        m[1].trim() ? `바닥에 ${withRagoKo(m[1], tr)} 새겼습니다.` : "바닥에 아무것도 새기지 않았습니다.",
     ],
     [
       /^There doesn't seem to be any object (.+)\.$/i,
@@ -498,7 +540,10 @@ export const promptsMiscPack: KoMessagePack = {
     ],
     [
       /^(.+?)\s+\S+\s+to call you "(.+)\."$/i,
-      '{1:ent:이/가} 당신을 "{2}"(이)라고 부르기로 했습니다.',
+      (m, tr) => {
+        const ent = translateFlexibleEntityKo(m[1], tr);
+        return `${tr.withJosa(ent, "이/가")} 당신을 ${withRagoKo(m[2], tr)} 부르기로 했습니다.`;
+      },
     ],
     [
       /^(.+?)\s+can't be assigned a type name\.$/i,
@@ -517,7 +562,7 @@ export const promptsMiscPack: KoMessagePack = {
     ],
     [
       /^You remember this level as (.+)\.$/i,
-      '이 층을 "{1}"(으)로 기억해 두었습니다.',
+      (m, tr) => `이 층을 ${withQuotedEuroKo(m[1], tr)} 기억해 두었습니다.`,
     ],
 
     // explode.c (specific before broader)
@@ -608,7 +653,7 @@ export const promptsMiscPack: KoMessagePack = {
     ],
     [
       /^Hark!\s*"(.+)"$/i,
-      '들어보라! "{1}"',
+      '들어 보라! "{1}"',
     ],
     [
       /^There is a(\S*)\s+message on this scroll\.$/i,
@@ -619,7 +664,7 @@ export const promptsMiscPack: KoMessagePack = {
     ],
     [
       /^This message is from '(.+)'\.$/i,
-      "이 메시지는 '{1}'에게서 왔습니다.",
+      "{1}에게서 온 메시지입니다.",
     ],
     [
       /^"dagger"dagger$/i,
@@ -652,7 +697,7 @@ export const promptsMiscPack: KoMessagePack = {
         const sud = m[2] ? "갑자기 " : "";
         const where = m[3]
           ? /next to you/i.test(m[3])
-            ? " 당신 곁에"
+            ? " 바로 곁에"
             : " 가까운 곳에"
           : "";
         const punct = m[4] === "!" ? "!" : ".";
@@ -678,14 +723,15 @@ export const promptsMiscPack: KoMessagePack = {
             : vLow === "becomes"
               ? "되었습니다"
               : "변했습니다";
-        return `${tr.withJosa(tr.mon(m[1]), "이/가")} ${tr.withJosa(tr.mon(m[3]), "으로/로")} ${verb}.`;
+        const josa = vLow === "becomes" ? "이/가" : "으로/로";
+        return `${tr.withJosa(tr.mon(m[1]), "이/가")} ${tr.withJosa(tr.mon(m[3]), josa)} ${verb}.`;
       },
     ],
 
     // mhitm.c
     [
       /^(.+?)\s+releases you!$/i,
-      "{1:mon:이/가} 당신을 놓아 주었습니다!",
+      "{1:mon:이/가} 놓아 주었습니다!",
     ],
     [
       /^(.+?)\s+tries to move (.+?)\s+out of (.+?)\s+way\.$/i,
@@ -710,31 +756,31 @@ export const promptsMiscPack: KoMessagePack = {
     [
       /^(.+?)\s+attempt to engulf (.+?)\s+is futile\.$/i,
       (m, tr) =>
-        `${translateOwnerKo(m[1], tr)} ${tr.mon(m[2])} 삼키기 시도는 허사로 돌아갔습니다.`,
+        `${prefixOwnerKo(m[1], tr, true)}${tr.withJosa(tr.mon(m[2]), "을/를")} 삼키려던 시도가 헛수고로 돌아갔습니다.`,
     ],
     [
       /^(.+?)\s+\S+\s+attempt\s+(.+?)\s+([^!\s]+)!$/i,
       (m, tr) => {
-        const owner = translateOwnerKo(m[1], tr);
+        const owner = prefixOwnerKo(m[1], tr, true);
         const target = tr.mon(m[3]);
         if (/passes right through/i.test(m[2])) {
-          return `${owner} 공격 시도가 ${tr.withJosa(target, "을/를")} 그대로 통과했습니다!`;
+          return `${owner}공격 시도가 ${tr.withJosa(target, "을/를")} 그대로 통과했습니다!`;
         }
         if (/fails to hold/i.test(m[2])) {
-          return `${owner} 붙잡기 시도가 ${tr.withJosa(target, "을/를")} 잡지 못했습니다!`;
+          return `${owner}붙잡기 시도가 ${tr.withJosa(target, "을/를")} 잡지 못했습니다!`;
         }
-        return `${owner} 공격 시도가 ${target}에게 닿지 않았습니다!`;
+        return `${owner}공격 시도가 ${target}에게 닿지 않았습니다!`;
       },
     ],
     [
       /^(.+?(?:'s|'))\s+(.+?)\s+sears (.+)!$/i,
       (m, tr) =>
-        `${translateOwnerKo(m[1], tr)} ${tr.withJosa(tr.item(m[2]), "이/가")} ${tr.withJosa(tr.mon(m[3]), "을/를")} 지졌습니다!`,
+        `${prefixOwnerKo(m[1], tr, true)}${tr.withJosa(tr.item(m[2]), "이/가")} ${tr.withJosa(tr.mon(m[3]), "을/를")} 불태웠습니다!`,
     ],
     [
       /^(.+?)\s+(\S+)\s+sears (.+)!$/i,
       (m, tr) =>
-        `${translateOwnerKo(m[1], tr)} ${tr.withJosa(tr.item(m[2]), "이/가")} ${tr.withJosa(tr.mon(m[3]), "을/를")} 지졌습니다!`,
+        `${prefixOwnerKo(m[1], tr, true)}${tr.withJosa(tr.item(m[2]), "이/가")} ${tr.withJosa(tr.mon(m[3]), "을/를")} 불태웠습니다!`,
     ],
     [
       /^(.+?)\s+doesn't seem to notice that (\S+)\s+gaze was reflected\.$/i,
@@ -746,7 +792,7 @@ export const promptsMiscPack: KoMessagePack = {
     ],
     [
       /^It turns into (.+)\.$/i,
-      "그것은 {1:mon:으로/로} 변했습니다.",
+      "{1:mon:으로/로} 변했습니다.",
     ],
     [
       /^(.+?)\s+shudders!$/i,
@@ -764,7 +810,7 @@ export const promptsMiscPack: KoMessagePack = {
       /^(.+?)\s+is splashed by (.+?)\s+(\S+)!$/i,
       (m, tr) => {
         const liq = translateFlexibleEntityKo(m[3], tr);
-        return `${tr.withJosa(tr.mon(m[1]), "이/가")} ${translateOwnerKo(m[2], tr)} ${liq}에 튀어 맞았습니다!`;
+        return `${tr.withJosa(tr.mon(m[1]), "이/가")} ${translateOwnerKo(m[2], tr)} ${tr.withJosa(liq, "을/를")} 뒤집어썼습니다!`;
       },
     ],
     [
@@ -778,7 +824,7 @@ export const promptsMiscPack: KoMessagePack = {
     ],
     [
       /^(.+?)\s+is frozen by (.+)\.$/i,
-      "{1:mon:이/가} {2:mon}에 의해 얼어붙었습니다.",
+      "{2:mon:이/가} {1:mon:을/를} 얼려 버렸습니다.",
     ],
     [
       /^(.+?)\s+emerges from hiding\.$/i,
@@ -786,7 +832,7 @@ export const promptsMiscPack: KoMessagePack = {
     ],
     [
       /^(.+?)\s+grip relaxes\.$/i,
-      (m, tr) => `${translateOwnerKo(m[1], tr)} 손아귀 힘이 풀렸습니다.`,
+      (m, tr) => `${prefixOwnerKo(m[1], tr, true)}손아귀 힘이 풀렸습니다.`,
     ],
     [
       /^(.+?)\s+is mildly chilly\.$/i,
@@ -862,11 +908,11 @@ export const promptsMiscPack: KoMessagePack = {
     // pline.c & report.c
     [
       /^Please report these messages to (.+)\.$/i,
-      "이 메시지들을 {1}로 제보해 주세요.",
+      "이 메시지를 {1:raw:으로/로} 제보해 주세요.",
     ],
     [
       /^Alternatively, contact local support:\s*(.+)$/i,
-      "또는 지역 지원 창구로 문의하세요: {1}",
+      "또는 담당 지원처로 문의하세요: {1}",
     ],
     [
       /^Unable to send bug report\. Please visit (.+?) instead\.$/i,
@@ -918,13 +964,13 @@ export const promptsMiscPack: KoMessagePack = {
     // wizcmds.c
     [
       /^You surreptitiously sniff under your (.+)\.$/i,
-      "슬쩍 {1:body} 아래의 냄새를 맡아 보았습니다.",
+      "슬쩍 {1:body} 밑 냄새를 맡아 보았습니다.",
     ],
     [
       /^(.+?)\s+to not give off any smell\.$/i,
       (m, tr) => {
         const low = m[1].trim().toLowerCase();
-        if (low.startsWith("you")) return "당신에게서는 아무런 냄새도 나지 않는 것 같습니다.";
+        if (low.startsWith("you")) return "몸에서 아무런 냄새도 나지 않는 것 같습니다.";
         if (low.startsWith("that monster")) {
           return "저 몬스터에게서는 아무런 냄새도 나지 않는 것 같습니다.";
         }
@@ -934,11 +980,11 @@ export const promptsMiscPack: KoMessagePack = {
     ],
     [
       /^Timeout for (.+?)\s+(increased by|set to|\S+)\s+(\d+)\.$/i,
-      (m) => {
+      (m, tr) => {
         const act =
           m[2].toLowerCase() === "increased by"
             ? `${m[3]}만큼 증가했습니다.`
-            : `${m[3]}(으)로 설정되었습니다.`;
+            : `${tr.withJosa(m[3], "으로/로")} 설정되었습니다.`;
         return `${m[1]} 지속 시간이 ${act}`;
       },
     ],
@@ -954,7 +1000,7 @@ export const promptsMiscPack: KoMessagePack = {
     // worm.c
     [
       /^Part of (.+?)\s+tail has been cut off\.$/i,
-      (m, tr) => `${translateOwnerKo(m[1], tr)} 꼬리 일부가 잘려 나갔습니다.`,
+      (m, tr) => `${prefixOwnerKo(m[1], tr, true)}꼬리 일부가 잘려 나갔습니다.`,
     ],
     [
       /^You cut part of the tail off of (.+)\.$/i,
@@ -973,7 +1019,7 @@ export const promptsMiscPack: KoMessagePack = {
     [
       /^(.+?)\s+(\S+)\s+(\S+)\s+(\S+)\s+for a moment\.$/i,
       (m, tr) =>
-        `${translateOwnerKo(m[1], tr)} ${tr.withJosa(translateFlexibleEntityKo(m[2], tr), "이/가")} 잠시 ${translateGlowColorKo(m[4])} 빛났습니다.`,
+        `${prefixOwnerKo(m[1], tr, true)}${tr.withJosa(translateFlexibleEntityKo(m[2], tr), "이/가")} 잠시 ${translateGlowColorKo(m[4])} 빛났습니다.`,
     ],
     [
       /^(.+?)\s+begins to shine (.+)\.$/i,
@@ -1029,45 +1075,45 @@ export const promptsMiscPack: KoMessagePack = {
     ],
     [
       /^(.+?)\s+saddle falls off\.$/i,
-      (m, tr) => `${translateOwnerKo(m[1], tr)} 안장이 떨어져 나갔습니다.`,
+      (m, tr) => `${prefixOwnerKo(m[1], tr, true)}안장이 떨어져 나갔습니다.`,
     ],
     [
       /^(.+?(?:'s|'))\s+(.+?)\s+falls, unsupported!$/i,
       (m, tr) =>
-        `${translateOwnerKo(m[1], tr)} ${tr.withJosa(translateFlexibleEntityKo(m[2], tr), "이/가")} 지탱하지 못하고 떨어졌습니다!`,
+        `${prefixOwnerKo(m[1], tr, true)}${tr.withJosa(translateFlexibleEntityKo(m[2], tr), "이/가")} 고정되지 못하고 떨어졌습니다!`,
     ],
     [
       /^(.+?)\s+(\S+)\s+falls, unsupported!$/i,
       (m, tr) =>
-        `${translateOwnerKo(m[1], tr)} ${tr.withJosa(translateFlexibleEntityKo(m[2], tr), "이/가")} 지탱하지 못하고 떨어졌습니다!`,
+        `${prefixOwnerKo(m[1], tr, true)}${tr.withJosa(translateFlexibleEntityKo(m[2], tr), "이/가")} 고정되지 못하고 떨어졌습니다!`,
     ],
     [
       /^(.+?(?:'s|'))\s+(.+?)\s+falls off!$/i,
       (m, tr) =>
-        `${translateOwnerKo(m[1], tr)} ${tr.withJosa(translateFlexibleEntityKo(m[2], tr), "이/가")} 벗겨져 떨어졌습니다!`,
+        `${prefixOwnerKo(m[1], tr, true)}${tr.withJosa(translateFlexibleEntityKo(m[2], tr), "이/가")} 벗겨져 떨어졌습니다!`,
     ],
     [
       /^(.+?)\s+(\S+)\s+falls off!$/i,
       (m, tr) =>
-        `${translateOwnerKo(m[1], tr)} ${tr.withJosa(translateFlexibleEntityKo(m[2], tr), "이/가")} 벗겨져 떨어졌습니다!`,
+        `${prefixOwnerKo(m[1], tr, true)}${tr.withJosa(translateFlexibleEntityKo(m[2], tr), "이/가")} 벗겨져 떨어졌습니다!`,
     ],
     [
       /^(.+?(?:'s|'))\s+(.+?)\s+tears apart!$/i,
       (m, tr) =>
-        `${translateOwnerKo(m[1], tr)} ${tr.withJosa(translateFlexibleEntityKo(m[2], tr), "이/가")} 갈기갈기 찢어졌습니다!`,
+        `${prefixOwnerKo(m[1], tr, true)}${tr.withJosa(translateFlexibleEntityKo(m[2], tr), "이/가")} 갈기갈기 찢어졌습니다!`,
     ],
     [
       /^(.+?)\s+(\S+)\s+tears apart!$/i,
       (m, tr) =>
-        `${translateOwnerKo(m[1], tr)} ${tr.withJosa(translateFlexibleEntityKo(m[2], tr), "이/가")} 갈기갈기 찢어졌습니다!`,
+        `${prefixOwnerKo(m[1], tr, true)}${tr.withJosa(translateFlexibleEntityKo(m[2], tr), "이/가")} 갈기갈기 찢어졌습니다!`,
     ],
     [
       /^(.+?)\s+shirt rips to shreds!$/i,
-      (m, tr) => `${translateOwnerKo(m[1], tr)} 셔츠가 갈기갈기 찢어졌습니다!`,
+      (m, tr) => `${prefixOwnerKo(m[1], tr, true)}셔츠가 갈기갈기 찢어졌습니다!`,
     ],
     [
       /^(.+?)\s+armor falls around (.+)!$/i,
-      (m, tr) => `${translateOwnerKo(m[1], tr)} 갑옷이 바닥으로 헐겁게 흘러내렸습니다!`,
+      (m, tr) => `${prefixOwnerKo(m[1], tr, true)}갑옷이 바닥으로 스르르 흘러내렸습니다!`,
     ],
     [
       /^(.+?)\s+shrinks out of (\S+)\s+(.+)!$/i,
@@ -1096,15 +1142,15 @@ export const promptsMiscPack: KoMessagePack = {
     [
       /^(.+?)\s+helmet falls to the (.+)!$/i,
       (m, tr) =>
-        `${translateOwnerKo(m[1], tr)} 투구가 ${translateFlexibleEntityKo(m[2], tr)}에 떨어졌습니다!`,
+        `${prefixOwnerKo(m[1], tr, true)}투구가 ${translateFlexibleEntityKo(m[2], tr)}에 떨어졌습니다!`,
     ],
     [
       /^(.+?)\s+boots fall away!$/i,
-      (m, tr) => `${translateOwnerKo(m[1], tr)} 장화가 벗겨져 떨어졌습니다!`,
+      (m, tr) => `${prefixOwnerKo(m[1], tr, true)}장화가 벗겨져 떨어졌습니다!`,
     ],
     [
       /^(.+?)\s+boots (.+?)\s+off (\S+)\s+feet!$/i,
-      (m, tr) => `${translateOwnerKo(m[1], tr)} 장화가 발에서 벗겨졌습니다!`,
+      (m, tr) => `${prefixOwnerKo(m[1], tr, true)}장화가 발에서 벗겨졌습니다!`,
     ],
 
     // write.c
@@ -1160,12 +1206,12 @@ export const promptsMiscPack: KoMessagePack = {
       /^You (.+?)\s+to write that\.$/i,
       (m) =>
         /don't know how/i.test(m[1])
-          ? "그것을 어떻게 적는지 모릅니다."
-          : "그것을 적는 데 실패했습니다.",
+          ? "어떻게 적는지 모릅니다."
+          : "제대로 적지 못했습니다.",
     ],
     [
       /^You write "(.+)" and the scroll disappears\.$/i,
-      '"{1}"(이)라고 적자 두루마리가 사라졌습니다.',
+      (m, tr) => `${withRagoKo(m[1], tr)} 적자 두루마리가 사라졌습니다.`,
     ],
     [
       /^The spellbook warps strangely, then turns (.+)\.$/i,
@@ -1176,7 +1222,7 @@ export const promptsMiscPack: KoMessagePack = {
       /^(.+?)\s+from your (.+)\.$/i,
       (m, tr) => {
         const subj = m[1].trim().replace(/\s+slips?$/i, "").trim();
-        return `${tr.withJosa(translateFlexibleEntityKo(subj, tr), "이/가")} 당신의 ${translateBodyPartKo(m[2])}에서 미끄러져 떨어졌습니다.`;
+        return `${tr.withJosa(translateFlexibleEntityKo(subj, tr), "이/가")} ${translateBodyPartKo(m[2])}에서 미끄러져 떨어졌습니다.`;
       },
     ],
 
@@ -1184,7 +1230,7 @@ export const promptsMiscPack: KoMessagePack = {
     [
       /^(.+?)\s+into the (.+)\.$/i,
       (m, tr) =>
-        `${translateDbridgeSubjectKo(m[1], /\s+(?:falls?|plunges?|drops?|tumbles?|slides?)$/i, tr)} ${translateFlexibleEntityKo(m[2], tr)} 속으로 떨어졌습니다.`,
+        `${translateDbridgeSubjectKo(m[1], /\s+(?:falls?|plunges?|drops?|tumbles?|slides?)$/i, tr)}${translateFlexibleEntityKo(m[2], tr)} 속으로 떨어졌습니다.`,
     ],
     [
       /^(.+?)\s+apart\.$/i,
@@ -1268,7 +1314,7 @@ export const promptsMiscPack: KoMessagePack = {
       "다음 층으로 이동시킬 무작위 몬스터 수를 입력하세요 (기본 0):",
     "to what level do you want to teleport?": "몇 층으로 순간이동할까요?",
     "in what direction do you want to chop?": "어느 방향으로 베어 낼까요?",
-    "loot in what direction?": "어느 방향의 물건을 뒤질까요?",
+    "loot in what direction?": "어느 방향을 뒤질까요?",
     "do what?": "무엇을 할까요?",
     "what do you want to grease?": "무엇에 기름을 바를까요?",
     "for what do you wish (enter 'help' for assistance)?": "무엇을 소원으로 빌까요?",
@@ -1283,7 +1329,10 @@ export const promptsMiscPack: KoMessagePack = {
   promptPatterns: [
     [
       /^Reordering spells;\s*swap '([^']+)' with$/i,
-      "마법 순서 변경: '{1:raw}'와 바꿀 슬롯을 선택하세요",
+      (m, tr) => {
+        const particle = tr.withJosa(m[1], "과/와").slice(m[1].length);
+        return `주문 순서 변경: '${m[1]}'${particle} 바꿀 슬롯을 선택하세요`;
+      },
     ],
     [
       /^Reading (.+?) will violate "(.+?)" conduct\.\s*Read anyway\?$/i,

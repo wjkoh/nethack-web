@@ -32,12 +32,12 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "app.title": "NetHack 5.0.1 · 한국어 WebGL2 에디션",
   "start.title": "NetHack 5.0.1 · WebGL2 셰이더 코어",
   "start.subtitle":
-    "타일을 클릭해 이동·공격·문 열기를 조작하고, 우클릭이나 길게 누르기로 상황별 행동 버블을 여세요. 기존 넷핵 단축키도 언제든 그대로 작동합니다.",
+    "타일을 클릭해 이동·공격·문 열기를 바로 실행하고, 우클릭이나 길게 누르기로 상황별 행동 메뉴를 여세요. 기존 NetHack 단축키도 그대로 작동합니다.",
   "start.hero_placeholder": "영웅 이름",
   "start.import": ".nhsav 불러오기",
   "start.replay": "리플레이 보기",
   "start.hof": "명예의 전당",
-  "start.resume": "브라우저 저장 이어하기",
+  "start.resume": "저장된 모험 이어하기",
   "start.lang_aria": "언어 선택",
 
   // 13 Starter Roles
@@ -59,7 +59,7 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "race.elf": "엘프",
   "race.gnome": "노움",
   "roleTag.Best starter": "초보자 추천",
-  "roleTag.High HP melee": "높은 체력 근접",
+  "roleTag.High HP melee": "높은 체력 · 근접",
   "roleTag.Katana + bow": "카타나 + 활",
   "roleTag.Spells + cloak": "마법 + 망토",
   "roleTag.Daggers + stealth": "단검 + 은신",
@@ -99,22 +99,22 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "tip.explore.classic": "가장 가까운 미탐험 구역 자동 탐험",
   "tip.inv.classic": "가방 열기 (i)",
   "chrome.threat_aria": "시야 내 위협 몬스터",
-  "chrome.log_open": "사건 연대기 열기",
-  "chrome.log_copy": "사건 연대기 복사",
+  "chrome.log_open": "모험 기록 열기",
+  "chrome.log_copy": "모험 기록 복사",
   "chrome.minimap_tip": "클릭하여 던전 지도 및 보관함 열기",
   "chrome.atlas_tip": "던전 지도 및 보관함 검색",
-  "chrome.recenter_tip": "카메라를 내 캐릭터 위치로 되돌리기",
+  "chrome.recenter_tip": "내 위치로 카메라 되돌리기",
   "chrome.zoom_aria": "지도 확대/축소",
   "chrome.zoom_out": "지도 축소 (-)",
   "chrome.zoom_in": "지도 확대 (+)",
   "chrome.coop_aria": "AI 협동 브리지",
   "chrome.coop_modes_aria": "협동 권한 모드",
   "chrome.coop_observe_tip": "읽기 전용 전술 조언 모드",
-  "chrome.coop_suggest_tip": "AI가 경로와 행동을 제안하면 직접 수락하거나 닫습니다",
+  "chrome.coop_suggest_tip": "AI가 제안한 경로와 행동을 직접 수락하거나 닫을 수 있습니다",
   "chrome.coop_coplay_tip": "공동 조작 모드 · 키 입력이나 클릭 시 즉시 제어권이 돌아옵니다",
   "chrome.coop_off_tip": "AI 협동 브리지 연결 해제",
-  "chrome.hero_title_tip": "장착 장비 및 고유 특성 열기",
-  "chrome.hero_sheet_tip": "장착 장비 및 고유 특성",
+  "chrome.hero_title_tip": "착용 장비 및 특성 열기",
+  "chrome.hero_sheet_tip": "착용 장비 및 특성",
   "chrome.dpad_aria": "터치 이동 패드",
   "chrome.dpad.y": "북서쪽 이동",
   "chrome.dpad.k": "북쪽 이동",
@@ -186,14 +186,14 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "settings.language": "언어 · Language",
   "settings.language_desc": "화면 UI, 프롬프트, 전투 기록을 한국어 또는 영어로 즉시 전환합니다. (?lang=ko 공유 지원)",
   "settings.controls": "키보드 조작",
-  "settings.controls_desc": "모던은 WASD + Space/Tab을, 클래식은 전통 넷핵 hjkl 단축키를 사용합니다.",
+  "settings.controls_desc": "모던은 WASD + Space/Tab을, 클래식은 전통 NetHack hjkl 단축키를 사용합니다.",
   "settings.modern": "모던",
   "settings.classic": "클래식",
   "settings.visual": "화면 스타일",
   "settings.visual_desc": "셰이더 코어 CRT, 선명한 픽셀 아트, 네오 ASCII 중 선택합니다.",
   "settings.clean": "클린",
   "settings.sound": "효과음",
-  "settings.sound_desc": "발소리, 전투, 문, 아이템 사용 시 절차적 던전 효과음을 재생합니다.",
+  "settings.sound_desc": "발소리, 전투, 문, 아이템 사용에 맞춰 던전 효과음을 재생합니다.",
   "settings.on": "켜짐",
   "settings.muted": "음소거",
   "settings.dpad": "8방향 터치 패드",
@@ -204,8 +204,8 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "settings.replay_desc": "최근 {count}턴 저장됨 (최대 {max}턴) · MP4 시청 및 다운로드",
   "settings.replay_btn": "리플레이 스튜디오",
   "settings.coop": "AI 협동 브리지",
-  "settings.coop_desc": "이 브라우저 탭을 MCP 에이전트와 공유합니다 (task mcp:coop). 상태: {status}.",
-  "settings.coop_url_tip": "agent/coop-mcp-server.mjs가 여는 로컬 WebSocket 주소",
+  "settings.coop_desc": "이 브라우저 탭을 MCP 에이전트와 공유합니다 (task mcp:coop). 현재 상태: {status}",
+  "settings.coop_url_tip": "agent/coop-mcp-server.mjs가 실행하는 로컬 WebSocket 주소",
   "settings.coop_off": "끔",
   "settings.coop_observe": "관찰",
   "settings.coop_suggest": "제안",
@@ -213,7 +213,7 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "settings.done": "완료",
 
   // Actions Deck Categories & Labels
-  "actions.empty": "일치하는 행동이 없습니다",
+  "actions.empty": "일치하는 행동이 없습니다.",
   "cat.Combat": "전투",
   "cat.Items": "아이템",
   "cat.Dungeon": "던전",
@@ -223,7 +223,7 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "act.Cast Spell": "주문 시전",
   "act.Zap Wand": "마법봉 발사",
   "act.Swap Weapons": "무기 교체",
-  "act.Two-Weapon Mode": "쌍수 모드",
+  "act.Two-Weapon Mode": "쌍수 전투 모드",
   "act.Kick": "발차기",
   "act.Jump": "도약",
   "act.Teleport": "순간이동",
@@ -247,7 +247,7 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "act.Rub Lamp / Stone": "램프·돌 문지르기",
   "act.Invoke Artifact": "유물 발동",
   "act.Loot Container": "상자·가방 열기",
-  "act.Empty Container": "가방 비우기",
+  "act.Empty Container": "상자·가방 비우기",
   "act.Drop Items": "아이템 버리기",
   "act.Name / Call": "이름·별칭 붙이기",
   "act.Auto-Explore": "자동 탐험",
@@ -257,7 +257,7 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "act.Go to Stairs Up": "올라가는 계단으로 이동",
   "act.Open Door": "문 열기",
   "act.Close Door": "문 닫기",
-  "act.Force Lock": "자물쇠 강제 개방",
+  "act.Force Lock": "자물쇠 부수기",
   "act.Untrap": "함정 해제",
   "act.Pray to God": "신께 기도",
   "act.Offer Sacrifice": "제물 바치기",
@@ -270,11 +270,11 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "act.Skills / Enhance": "숙련도 강화",
   "act.Attributes": "능력치·특성",
   "act.Dungeon Atlas & Stash": "던전 지도 및 보관함",
-  "act.Discoveries": "감정된 발견 목록",
+  "act.Discoveries": "발견 도감",
   "act.Dungeon Overview": "던전 개요",
   "act.Conducts": "수행 기록",
   "act.Vanquished": "처치한 몬스터",
-  "act.Event Journal": "전체 기록",
+  "act.Event Journal": "모험 기록",
   "act.Encyclopedia": "백과사전",
   "act.Controls & Guide": "조작 안내",
   "act.Toggle Autopickup": "자동 줍기 전환",
@@ -283,7 +283,7 @@ export const KO_UI: Readonly<Record<string, string>> = {
 
   // Inventory Categories, Pills & Verbs
   "item.slot": "슬롯 {slot}",
-  "item.slot_tip": "가방 슬롯 {slot} — 턴이 지나도 이 아이템에 고정됩니다",
+  "item.slot_tip": "가방 슬롯 {slot} · 턴이 지나도 이 아이템에 고정됩니다",
   "item.named_tip": "명칭: \"{label}\"",
   "item.unpaid": "미결제",
   "item.blessed": "축복",
@@ -338,7 +338,7 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "verb.Use / Apply": "사용",
   "verb.Open": "열기",
   "verb.Loot": "열기",
-  "verb.Open / Loot": "열기 / 루팅",
+  "verb.Open / Loot": "열기 / 뒤지기",
   "verb.Put In": "넣기",
   "verb.Take Out": "꺼내기",
   "verb.Drop": "버리기",
@@ -351,17 +351,17 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "verb.Call": "별칭",
   "verb.Call / Name": "별칭 붙이기",
   "verb.Rename": "이름 변경",
-  "verb.Light": "점화",
-  "verb.Extinguish": "끄기",
+  "verb.Light": "불 켜기",
+  "verb.Extinguish": "불 끄기",
 
   // Floor Bar & Context Actions
-  "floor.levitating_tip": "바닥 위로 떠 있습니다. 부유를 해제하세요 · English: {name}",
+  "floor.levitating_tip": "공중에 떠 있습니다. 부유 상태를 해제하세요 · English: {name}",
   "floor.more_capped": "외 {count}+개",
   "floor.more": "외 {count}개",
   "floor.Ascend": "올라가기",
   "floor.Descend": "내려가기",
-  "floor.Drink Fountain": "분수 마시기",
-  "floor.Drink Sink": "세면대 마시기",
+  "floor.Drink Fountain": "분수 물 마시기",
+  "floor.Drink Sink": "세면대 물 마시기",
   "floor.Dip": "담그기",
   "floor.Offer Amulet": "아뮬렛 바치기",
   "floor.Offer Corpse": "시체 바치기",
@@ -371,7 +371,7 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "floor.Pick Up": "줍기",
   "floor.Eat": "먹기",
   "floor.Read": "읽기",
-  "floor.Open / Loot": "열기 / 루팅",
+  "floor.Open / Loot": "열기 / 뒤지기",
   "floor.Untrap": "함정 해제",
   "floor.Struggle Free": "빠져나오기",
   "floor.Remove Towel": "수건 벗기",
@@ -388,7 +388,7 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "floor.Go to Stairs Down": "내려가는 계단으로",
   "floor.Go to Stairs Up": "올라가는 계단으로",
   "floor.Stash in Bag": "가방에 넣기",
-  "floor.Drop Items": "물건 버리기",
+  "floor.Drop Items": "아이템 버리기",
   "floor.Write Elbereth": "엘베레스 새기기",
   "floor.Pay Bill": "계산하기",
   "floor.Light Lamp": "램프 켜기",
@@ -450,7 +450,7 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "sheet.slot_tip": "{name} · 클릭하여 가방 열기",
   "sheet.slot_tip_en": "English: {en} · 클릭하여 가방 열기",
   "sheet.empty": "비어 있음",
-  "sheet.no_intrinsics": "아직 확인된 저항력이나 특수 특성이 없습니다.",
+  "sheet.no_intrinsics": "아직 확인된 저항력이나 고유 특성이 없습니다.",
   "sheet.intrinsic_tip": "English: {en} · 출처: {source}",
   "atlas.title": "던전 지도 및 보관함",
   "atlas.branches": "탐험한 분기",
@@ -462,13 +462,13 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "atlas.go_portal": "포털로 이동",
   "atlas.empty": "던전을 탐험하면 방문한 분기와 층이 자동으로 기록됩니다.",
   "atlas.stash_no_match": "\"{query}\"에 해당하는 보관 아이템이 없습니다.",
-  "atlas.stash_empty": "바닥 아이템을 밟거나 상자·가방을 열면 층별 보관함이 자동으로 기록됩니다.",
+  "atlas.stash_empty": "바닥 아이템 위를 지나가거나 상자·가방을 열면 층별 보관함에 자동으로 기록됩니다.",
   "atlas.walk_there": "이동하기",
-  "atlas.nh_overview": "넷핵 던전 개요 (Ctrl+O)",
+  "atlas.nh_overview": "NetHack 던전 개요 (Ctrl+O)",
 
   // Native Info Sheets
   "info.attributes": "영웅 능력치 및 특성",
-  "info.conducts": "자발적 수행 기록",
+  "info.conducts": "수행 기록",
   "info.conduct_active": "유지 중",
   "info.conduct_note": "참고",
   "info.overview": "던전 탐험 개요",
@@ -481,7 +481,7 @@ export const KO_UI: Readonly<Record<string, string>> = {
     "저주받은 차원의 가방 주의: 물건을 꺼낼 때 영구히 사라질 수 있습니다. 먼저 성수나 저주 해제로 저주를 푸세요.",
   "safety.boh_put":
     "차원의 가방 안전 주의: 무효화의 마법봉, 속임수 가방, 다른 차원의 가방은 절대 넣지 마세요.",
-  "prompt.no_matching_items": "가방에 해당하는 물건이 없습니다.",
+  "prompt.no_matching_items": "해당하는 아이템이 가방에 없습니다.",
   "prompt.bare_hands": "맨손",
   "prompt.show_all_items": "전체 보기",
   "prompt.letter_sub": "새 아이템 슬롯 문자를 선택하거나 취소를 눌러 기존 슬롯을 유지하세요.",
@@ -492,8 +492,8 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "menu.dungeon_info": "던전 정보",
   "menu.choose_option": "항목을 선택하세요",
   "menu.confirm_count": "선택 확인 ({count})",
-  "menu.more_actions": "추가 행동 더 보기 ({count}) ▸",
-  "menu.hide_actions": "추가 행동 접기 ▾",
+  "menu.more_actions": "행동 더 보기 ({count}) ▸",
+  "menu.hide_actions": "행동 접기 ▾",
   "menu.select_safe": "안전 항목 선택",
   "menu.select_all": "전체 선택",
   "menu.clear_all": "선택 해제",
@@ -503,7 +503,7 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "spell.memory": "기억 {label}",
   "spell.sort": "주문 정렬",
   "codex.title": "발견 도감",
-  "codex.subtitle": "이번 모험에서 {discovered}종 감정됨 · 전체 {total}종 알려짐",
+  "codex.subtitle": "이번 모험에서 {discovered}종 감정 · 전체 {total}종 확인",
   "codex.this_run": "이번 모험 ({count})",
   "codex.all_known": "전체 ({count})",
   "codex.role_known": "기본 지식",
@@ -524,8 +524,8 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "morgue.ascended": "승천 달성! 불멸의 전당에 올랐습니다!",
   "morgue.escaped": "던전 탈출 성공!",
   "morgue.ended": "모험 종료",
-  "morgue.died": "전사하였습니다",
-  "morgue.turn_tag": "턴 {turns}",
+  "morgue.died": "전사했습니다",
+  "morgue.turn_tag": "{turns}턴",
   "morgue.mode.ascended": "반신의 경지 달성",
   "morgue.mode.escaped": "생존 및 탈출",
   "morgue.mode.permadeath": "영구 사망 모드",
@@ -534,7 +534,7 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "morgue.stat.turns": "턴 수",
   "morgue.stat.hp": "체력 / 최대",
   "morgue.stat.pw": "마력 / 최대",
-  "morgue.stat.ac": "방어력 (AC)",
+  "morgue.stat.ac": "방어도 (AC)",
   "morgue.stat.xp": "경험치 레벨",
   "morgue.stat.gold": "금화",
   "morgue.stat.score": "점수",
@@ -543,18 +543,18 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "morgue.identified_possessions": "감정된 최종 소지품 ({count})",
   "morgue.final_possessions": "최종 소지품 ({count})",
   "morgue.final_moments": "마지막 순간",
-  "morgue.no_intrinsics": "이번 모험의 최종 특성이나 수행 기록이 수집되지 않았습니다.",
-  "morgue.conducts_hdr": "자발적 수행 및 업적",
+  "morgue.no_intrinsics": "이번 모험에서 기록된 특성이나 수행 내역이 없습니다.",
+  "morgue.conducts_hdr": "수행 기록 및 업적",
   "morgue.genocided_hdr": "멸종시킨 몬스터 종",
   "morgue.replay_btn": "리플레이 및 MP4 내보내기",
   "morgue.tab.gear": "장비 및 기록",
   "morgue.tab.vanquished": "처치한 적",
   "morgue.tab.intrinsics": "특성 및 수행",
-  "morgue.copy": "모르그 기록 복사",
+  "morgue.copy": "모험 결산 복사",
   "morgue.copy_ascension": "승천 기록 복사",
   "morgue.copied": "복사됨!",
   "morgue.new_game": "새 모험 시작",
-  "hof.title": "로컬 명예의 전당",
+  "hof.title": "명예의 전당 (로컬)",
   "hof.empty": "아직 기록된 모험이 없습니다.",
   "hof.col.hero": "영웅",
   "hof.col.depth": "층수",
@@ -613,14 +613,14 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "guide.row.pad.k": "터치 패드",
   "guide.row.pad.v": "모바일 8방향 조작 패드 (설정)",
   "guide.row.classic.k": "클래식 키 모드",
-  "guide.row.classic.v": "전통 넷핵 hjkl 및 a~z 슬롯 단축키",
+  "guide.row.classic.v": "전통 NetHack hjkl 및 a~z 슬롯 단축키",
 
   // Replay Studio & Cinema HUD
   "replay.title": "리플레이 스튜디오 및 영상 내보내기",
-  "replay.summary_has": "{hero}의 연속 {turns}턴 기록됨 · 예상 영상 길이 {sec}초 ({frames}프레임 @ 30fps)",
+  "replay.summary_has": "{hero}의 {turns}턴 기록됨 · 예상 길이 {sec}초 ({frames}프레임, 30fps)",
   "replay.summary_empty":
-    "아직 기록된 턴이 없습니다. 몇 턴 플레이하거나 .nhrep 리플레이 파일을 불러와 영상을 시청·내보내기 하세요.",
-  "replay.preview_empty": ".nhrep 파일을 불러오거나 게임을 플레이해 WebGL2 리플레이를 미리 보세요",
+    "아직 기록된 턴이 없습니다. 몇 턴 플레이하거나 .nhrep 리플레이 파일을 불러와 영상을 시청하거나 내보내세요.",
+  "replay.preview_empty": "게임을 플레이하거나 .nhrep 파일을 불러와 WebGL2 리플레이를 미리 보세요",
   "replay.play": "재생",
   "replay.pause": "일시정지",
   "replay.frame_badge": "{turn}턴 · {dlvl} ({cur}/{total})",
@@ -633,7 +633,7 @@ export const KO_UI: Readonly<Record<string, string>> = {
   "replay.load_btn": ".nhrep 불러오기",
   "replay.save_btn": ".nhrep 저장",
   "replay.export_btn": "MP4 영상 다운로드",
-  "replay.init_encoder": "클라이언트 H.264 인코더 초기화 중…",
+  "replay.init_encoder": "브라우저 H.264 인코더 초기화 중…",
   "replay.downloaded": "다운로드 완료: {fname} ({w}×{h}, {sec}초, {mb} MB, {codec})",
   "replay.export_err": "영상 내보내기 실패: {err}",
   "replay.hud_badge": "{dlvl}  ·  {turn}턴",
@@ -693,7 +693,7 @@ const CONTEXT_ACTION_KO: Readonly<Record<string, string>> = {
   "Unpaid Items": "미결제 물건",
   "Inspect": "살펴보기",
   "Skip This": "건너뛰기",
-  "Open Full Morgue": "전체 모르그 보기",
+  "Open Full Morgue": "전체 결산 보기",
   "No (Wipe & Rewrite)": "아니오 (지우고 새로 쓰기)",
   "Yes (Append)": "예 (덧붙이기)",
   "Right Hand": "오른손",
@@ -724,7 +724,7 @@ const CONTEXT_ACTION_KO: Readonly<Record<string, string>> = {
   "Unwield": "무기 해제",
   "Offer Sacrifice": "제물 바치기",
   "Buy Item": "아이템 구매",
-  "Invoke Power": "유물 힘 발동",
+  "Invoke Power": "유물 능력 발동",
   "Dip Item in Potion": "물약에 담그기",
   "Fire / Shoot": "사격 / 발사",
   "Fire Quivered": "화살통 사격",
@@ -744,7 +744,7 @@ const CONTEXT_ACTION_KO: Readonly<Record<string, string>> = {
   "Flip a coin": "동전 던지기",
   "Arm this trap": "함정 설치",
   "Show something its reflection": "거울 비추기",
-  "Listen through stethoscope": "청진기로 듣기",
+  "Listen through stethoscope": "청진기로 소리 듣기",
   // Tile context actions
   "Walk Here": "여기로 이동",
   "Walk Through": "통과하기",
@@ -765,8 +765,8 @@ const CONTEXT_ACTION_KO: Readonly<Record<string, string>> = {
   "Throw Weapon": "무기 던지기",
   "Cast Spell": "주문 시전",
   "Apply": "사용하기",
-  "Apply Key / Pick": "열쇠·따개 사용",
-  "Unlock with Key/Pick": "열쇠·따개로 열기",
+  "Apply Key / Pick": "열쇠·자물쇠 따개 사용",
+  "Unlock with Key/Pick": "열쇠·자물쇠 따개로 열기",
   "Dip Item": "아이템 담그기",
   "Dip Item in Fountain": "분수에 담그기",
   "Kick Fountain": "분수 발로 차기",
@@ -793,13 +793,13 @@ const CONTEXT_ACTION_KO: Readonly<Record<string, string>> = {
   "Descend": "내려가기",
   "Ascend": "올라가기",
   "Drink": "마시기",
-  "Drink Fountain": "분수 마시기",
+  "Drink Fountain": "분수 물 마시기",
   "Dip": "담그기",
   "Offer": "제물 바치기",
   "Pray": "기도하기",
   "Sit": "앉기",
-  "Loot": "열기 / 루팅",
-  "Open / Loot": "열기 / 루팅",
+  "Loot": "열기 / 뒤지기",
+  "Open / Loot": "열기 / 뒤지기",
   "Untrap": "함정 해제",
   "Force Lock": "자물쇠 부수기",
   "Push Boulder": "바위 밀기",
@@ -871,9 +871,9 @@ function translateContextActionLabelKo(enLabel: string): string {
   if (/^do nothing\b/.test(low)) return "아무것도 안 하기";
   if (/^already wearing\b/.test(low)) return "이미 착용 중";
   if (/^already wielding\b/.test(low)) return "이미 장착 중";
-  if (/^both ring (?:fingers|claws|tentacles) in use$/i.test(low)) return "양손 반지 슬롯이 모두 사용 중";
+  if (/^both ring (?:fingers|claws|tentacles) in use$/i.test(low)) return "양손에 이미 반지를 끼고 있음";
   if (/^hit yourself with this cream pie$/i.test(low)) return "자신에게 크림 파이 던지기";
-  if (/^attach (?:this|these) to your candelabrum/i.test(low)) return "촛대에 장착 또는 점화/끄기";
+  if (/^attach (?:this|these) to your candelabrum/i.test(low)) return "촛대에 꽂기 또는 불 켜기/끄기";
   if (/^clean yourself/i.test(low)) return "수건으로 얼굴·몸 닦기";
   if (/^wipe the floor with this towel$/i.test(low)) return "수건으로 바닥 닦기";
   if (/^scribble graffiti on the floor$/i.test(low)) return "바닥에 낙서하기";
@@ -1021,7 +1021,7 @@ function translateMenuOptionLabelKo(enLabel: string, enSub?: string): { label: s
     "unpaid items already used up": "이미 사용한 미결제 아이템",
     "items known to be blessed": "축복으로 확인된 아이템",
     "items known to be cursed": "저주로 확인된 아이템",
-    "items known to be uncursed": "일반(비저주)으로 확인된 아이템",
+    "items known to be uncursed": "일반 상태로 확인된 아이템",
     "items of unknown bless/curse status": "축복·저주 미확인 아이템",
     "items you just picked up": "방금 주운 아이템",
     "by casting letter": "주문 단축키순",
@@ -1089,7 +1089,7 @@ function translateMenuOptionLabelKo(enLabel: string, enSub?: string): { label: s
       knife: "나이프",
       axe: "도끼",
       "pick-axe": "곡괭이",
-      "short sword": "단검류 (숏소드)",
+      "short sword": "숏소드",
       "broad sword": "브로드소드",
       broadsword: "브로드소드",
       "long sword": "장검",
@@ -1097,7 +1097,7 @@ function translateMenuOptionLabelKo(enLabel: string, enSub?: string): { label: s
       scimitar: "시미터",
       saber: "세이버",
       club: "곤봉",
-      mace: "철퇴",
+      mace: "메이스",
       "morning star": "모닝스타",
       flail: "도리깨",
       hammer: "전투 망치",
@@ -1144,7 +1144,7 @@ function translateCustomLabelKo(itemBaseName: string, customLabel: string): stri
     const probe = `${pref}${low}`;
     const ko = translateItemNameKo(probe);
     if (ko.toLowerCase() !== probe) {
-      return ko.replace(/\s*(두루마리|물약|마법봉|반지|아뮬렛|마법서)$/, "").replace(/의$/, "").trim() || ko;
+      return ko.replace(/\s*(두루마리|물약|마법봉|지팡이|반지|아뮬렛|마법서)$/, "").replace(/의$/, "").trim() || ko;
     }
   }
   return raw;
@@ -1195,14 +1195,14 @@ const ITEM_STATUS_TAG_KO: Readonly<Record<string, string>> = {
   "in quiver": "화살통",
   "in quiver pouch": "화살통 주머니",
   "at the ready": "화살통 준비",
-  lit: "점화됨",
+  lit: "불 켜짐",
   free: "무료",
   empty: "비어 있음",
   tethered: "묶여 있음",
   "tethered to right hand": "오른손에 묶임",
   "tethered to left hand": "왼손에 묶임",
   locked: "잠김",
-  unlocked: "열림",
+  unlocked: "잠금 해제",
   broken: "부서짐",
   "partly eaten": "먹다 남음",
   "partially eaten": "먹다 남음",
@@ -1335,7 +1335,7 @@ function translatePriceIdKo(hint: PriceIdHint): { summary: string; tooltip: stri
     spellbook: "마법서",
   };
   const stripClassWord = (ko: string) =>
-    ko.replace(/\s*(두루마리|물약|마법봉|반지|아뮬렛|마법서)$/, "").replace(/의$/, "").trim();
+    ko.replace(/\s*(두루마리|물약|마법봉|지팡이|반지|아뮬렛|마법서)$/, "").replace(/의$/, "").trim();
   const translateCandidate = (cand: string): string => {
     const low = cand.trim().toLowerCase();
     const pref = classPrefix[hint.itemClass] || "";
@@ -1372,36 +1372,36 @@ function translateMisclickWarningKo(warn: MisclickWarning): MisclickWarning {
   }
   if (warn.title === "Bag of Holding Explosion Risk!") {
     return {
-      title: "보관의 가방 폭발 위험!",
-      body: "마법 무효화 마법봉이나 다른 보관의 가방, 요술 가방을 보관의 가방에 넣으면 마법 폭발로 안의 모든 물건이 파괴됩니다.",
+      title: "차원의 가방 폭발 위험!",
+      body: "무효화의 마법봉, 속임수 가방, 다른 차원의 가방을 차원의 가방에 넣으면 마법 폭발이 일어나 안의 모든 물건이 파괴됩니다.",
       confirmLabel: "그래도 넣기",
     };
   }
   if (warn.title === "Open Cursed Bag of Holding?") {
     return {
-      title: "저주받은 보관의 가방을 열까요?",
-      body: "저주받은 보관의 가방에서 물건을 꺼내면 아이템이 영구히 사라질 수 있습니다. 먼저 성수나 저주 해제로 저주를 푸세요.",
+      title: "저주받은 차원의 가방을 열까요?",
+      body: "저주받은 차원의 가방에서 물건을 꺼내면 아이템이 영구히 사라질 수 있습니다. 먼저 성수나 저주 해제로 저주를 푸세요.",
       confirmLabel: "그래도 열기",
     };
   }
   if (warn.title === "Equip Cursed Item?") {
     return {
       title: "저주받은 장비를 착용할까요?",
-      body: "저주받은 장비로 확인된 아이템입니다. 착용하면 저주를 풀기 전까지 벗을 수 없습니다.",
+      body: "저주에 걸린 장비입니다. 착용하면 저주를 풀기 전까지 벗을 수 없습니다.",
       confirmLabel: "그래도 착용",
     };
   }
   if (warn.title === "Pray in Gehennom?") {
     return {
       title: "게헤놈에서 기도할까요?",
-      body: "현재 게헤놈에 있어 당신의 신이 기도를 들 수 없습니다. 여기서 기도하면 몰로크의 분노를 사게 됩니다.",
+      body: "게헤놈에서는 수호신이 기도를 들을 수 없습니다. 여기서 기도하면 몰로크의 분노를 사게 됩니다.",
       confirmLabel: "그래도 기도",
     };
   }
   if (warn.title === "Touch Petrifying Corpse Bare-Handed?") {
     return {
-      title: "맨손으로 석화 시체를 만질까요?",
-      body: "장갑 없이 코카트리스 시체를 만지거나 먹으면 즉시 석화되어 사망합니다.",
+      title: "맨손으로 석화 위험 시체를 만질까요?",
+      body: "장갑 없이 코카트리스 계열 시체를 만지면 즉시 석화되어 사망합니다.",
       confirmLabel: "그래도 진행",
     };
   }
@@ -1411,12 +1411,12 @@ function translateMisclickWarningKo(warn: MisclickWarning): MisclickWarning {
 function localizeGetlinAssistKo(assist: GetlinAssistModel): GetlinAssistModel {
   const kindCopy: Record<string, { title?: string; subtitle?: string; placeholder?: string }> = {
     genocide_class: {
-      title: "축복받은 멸종 — 몬스터 종족군 선택",
+      title: "축복받은 멸종 · 몬스터 종족군 선택",
       subtitle: "아래에서 멸종시킬 몬스터 무리를 선택하거나 이름·기호로 검색하세요.",
       placeholder: "종족군 검색 또는 기호 입력 (예: L, ;, R)...",
     },
     genocide_species: {
-      title: "멸종 — 몬스터 종 선택",
+      title: "멸종 · 몬스터 종 선택",
       subtitle: "고위험 몬스터를 선택하거나 NetHack 전체 392종 중 영문명으로 검색하세요.",
       placeholder: "몬스터 검색 (예: arch-lich, master mind flayer, nurse)...",
     },
@@ -1426,28 +1426,28 @@ function localizeGetlinAssistKo(assist: GetlinAssistModel): GetlinAssistModel {
       placeholder: "예: blessed greased +2 silver dragon scale mail",
     },
     polyself: {
-      title: "변신 제어 — 몬스터 형태 선택",
-      subtitle: "인기 변신 형태를 고르거나 NetHack 전체 몬스터 중 검색하세요.",
+      title: "변신 제어 · 몬스터 형태 선택",
+      subtitle: "추천 변신 형태를 고르거나 NetHack 전체 몬스터에서 검색하세요.",
       placeholder: "변신할 몬스터 검색 (예: silver dragon, xorn, vampire leader)...",
     },
     write_scroll: {
-      title: "마법 펜 — 두루마리 작성",
+      title: "마법 마커 · 두루마리 작성",
       subtitle: "빈 종이에 적을 두루마리를 선택하세요.",
       placeholder: "두루마리 이름 검색 또는 입력...",
     },
     write_book: {
-      title: "마법 펜 — 마법서 작성",
+      title: "마법 마커 · 마법서 작성",
       subtitle: "빈 마법서에 적을 주문을 선택하세요.",
       placeholder: "마법서 이름 검색 또는 입력...",
     },
     music_tune: {
       title: "악기 연주",
-      subtitle: "성채 도개교 암호 등 5개 음표(A–G)를 눌러 연주하세요.",
+      subtitle: "성채 도개교 암호 등 5개 음표(A~G)를 눌러 연주하세요.",
       placeholder: "5음표 입력 (A~G), 예: CDEFG",
     },
     level_teleport: {
-      title: "층간 순간이동 — 목적지 선택",
-      subtitle: "빠른 이동을 선택하거나 이동할 층 번호를 직접 입력하세요.",
+      title: "층간 순간이동 · 목적지 선택",
+      subtitle: "빠른 목적지를 선택하거나 이동할 층 번호를 직접 입력하세요.",
       placeholder: "층 번호 입력 (예: 1, 10, -1, +3)...",
     },
     vault_guard: {
@@ -1474,7 +1474,7 @@ function localizeGetlinAssistKo(assist: GetlinAssistModel): GetlinAssistModel {
   };
 
   const groupMap: Record<string, string> = {
-    "Top Threats": "최고 위험군",
+    "Top Threats": "최우선 위협",
     "Cursed Reverse-Genocide": "저주받은 역멸종 추천",
   };
   const secMap: Record<string, string> = {
@@ -1483,15 +1483,15 @@ function localizeGetlinAssistKo(assist: GetlinAssistModel): GetlinAssistModel {
   };
   const classOptMap: Record<string, { label: string; subtitle: string }> = {
     L: { label: "리치 계열", subtitle: "리치, 데미리치, 마스터 리치, 아크 리치 · 후반 최강 위협" },
-    ";": { label: "바다 괴물", subtitle: "전기 뱀장어, 거대 뱀장어, 크라켄, 피라냐 · 즉사 익사" },
+    ";": { label: "바다 괴물", subtitle: "전기 뱀장어, 거대 뱀장어, 크라켄, 피라냐 · 익사 즉사 위험" },
     h: { label: "마인드 플레이어 및 드워프", subtitle: "마인드 플레이어, 마스터 마인드 플레이어, 드워프, 버그베어" },
     R: { label: "녹 괴물 및 강화 해제자", subtitle: "녹 괴물, 강화 해제자 · 방어구·무기 강화 수치 손상" },
-    c: { label: "코카트리스 계열", subtitle: "치카트리스, 코카트리스, 파이롤리스크 · 즉사 석화" },
+    c: { label: "코카트리스 계열", subtitle: "치카트리스, 코카트리스, 파이롤리스크 · 석화 즉사 위험" },
     V: { label: "뱀파이어 계열", subtitle: "뱀파이어, 뱀파이어 지도자, 뱀파이어 마법사 · 레벨 흡수" },
     n: { label: "님프 계열", subtitle: "숲·물·산 님프 · 착용 장비 절도" },
     D: { label: "드래곤 계열", subtitle: "검은·은·회색·붉은 드래곤 · 분해 및 원소 브레스" },
     T: { label: "트롤 계열", subtitle: "트롤, 얼음 트롤, 바위 트롤, 올로그하이 · 지속 부활" },
-    P: { label: "푸딩 및 슬라임", subtitle: "그린 슬라임, 검은 푸딩, 회색 수액 · 슬라임화 및 분열" },
+    P: { label: "푸딩 및 슬라임", subtitle: "그린 슬라임, 검은 푸딩, 회색 점액 · 슬라임화 및 분열" },
     e: { label: "눈 및 구체 계열", subtitle: "떠다니는 눈, 빙결·화염 구체 · 장기 마비" },
     a: { label: "개미 및 곤충", subtitle: "병정 개미, 불개미, 거대 개미 · 초반 무리 위협" },
     m: { label: "미믹 계열", subtitle: "소형·대형·거대 미믹 · 매복 함정" },
@@ -1500,16 +1500,16 @@ function localizeGetlinAssistKo(assist: GetlinAssistModel): GetlinAssistModel {
   const subExact: Record<string, string> = {
     "Brain-eating & amnesia · Safe for Dwarves": "뇌 흡수 및 기억 상실 · 드워프도 안전",
     "Intelligence drain · Safe for Dwarves": "지능 흡수 · 드워프도 안전",
-    "Curse items, summon nasties, touch of death": "장비 저주, 강력한 소환, 죽음의 손길",
+    "Curse items, summon nasties, touch of death": "장비 저주, 강적 소환, 죽음의 손길",
     "High-level undead spellcaster": "고위 언데드 주문 시전자",
     "Curses gear and teleports to stairs": "장비 저주 및 계단 순간이동",
     "Cold touch and summoning": "냉기 접촉 및 몬스터 소환",
     "Drains enchantment off weapons & armor": "무기·방어구 강화 수치 감소",
     "Corrodes iron weapons and armor": "철제 무기·방어구 부식",
-    "Hissing petrification hazard": "쉬익거리는 석화 위협",
+    "Hissing petrification hazard": "쉬익거리는 소리와 석화 위협",
     "Fatal sliming attack": "치명적인 슬라임 변이 공격",
     "Disintegration breath": "분해 브레스",
-    "Instant drowning in water levels": "수중 층 즉사 익사 위협",
+    "Instant drowning in water levels": "수중 층 익사 즉사 위험",
     "Shock & drowning on Medusa / Plane of Water": "메두사·물의 차원 감전 및 익사",
     "Long paralysis gaze in melee": "근접 공격 시 장기 마비 시선",
     "Fast poisonous swarm killer": "빠른 맹독 무리 공격",
@@ -1522,11 +1522,11 @@ function localizeGetlinAssistKo(assist: GetlinAssistModel): GetlinAssistModel {
     "Permanent Very Fast speed": "영구 초가속 이동 속도",
     "Sets Strength to 25": "힘(STR) 능력치를 25로 고정",
     "Boosts Intelligence & Wisdom": "지능(INT) 및 지혜(WIS) 상승",
-    "Reduces pack weight dramatically": "소지품 무게를 획기적으로 경감",
+    "Reduces pack weight dramatically": "소지품 무게 대폭 경감",
     "Write custom scrolls like Genocide or Enchant Armor": "멸종·방어구 강화 등 원하는 두루마리 작성",
     "Recharge your Wand of Wishing": "소원의 마법봉 재충전",
     "Revives you once upon fatal blow": "치명상 시 1회 자동 부활",
-    "Protects against spells & traps": "주문과 함정으로부터 보호",
+    "Protects against spells & traps": "주문과 함정 피해 방어",
     "Telepathy, psychic blast, tentacles": "텔레파시, 정신 폭발, 촉수 공격",
     "Reflection, flight, frost breath, lays silver scales": "반사, 비행, 냉기 브레스, 은룡 비늘 생성",
     "Magic resistance, flight, magic missile breath": "마법 저항, 비행, 마법 화살 브레스",
@@ -1534,7 +1534,7 @@ function localizeGetlinAssistKo(assist: GetlinAssistModel): GetlinAssistModel {
     "Phases freely through solid dungeon rock walls": "단단한 던전 암벽을 자유롭게 통과",
     "Digs tunnels through rock and confuses enemies": "암벽 굴착 및 적 혼란 유발",
     "Eats iron items to gain nutrition and intrinsics": "철제 아이템을 먹어 포만감 및 특성 획득",
-    "Flying powerhouse with blinding light and high AC": "비행, 실명 빛, 높은 방어도의 최강 전투 형태",
+    "Flying powerhouse with blinding light and high AC": "비행, 눈부신 빛, 높은 방어도를 갖춘 최강 전투 형태",
     "Steals items cleanly from shopkeepers and monsters": "상점 주인과 몬스터에게서 아이템 절도",
     "Immune to fire and moves rapidly": "화염 면역 및 고속 이동",
     "Erase a monster species or class": "특정 몬스터 종 또는 종족군을 영구 제거",
@@ -1542,7 +1542,7 @@ function localizeGetlinAssistKo(assist: GetlinAssistModel): GetlinAssistModel {
     "Boost armor AC and fireproof gear": "방어구 강화 및 방화 처리",
     "Upgrade wielded weapon bonus": "장착한 무기의 강화 수치 상승",
     "Reveal item types, BUC, and charges": "아이템 정체, 축복/저주, 충전량 감정",
-    "Uncurse stuck gear and inventory": "장착 장비와 소지품의 저주 해제",
+    "Uncurse stuck gear and inventory": "착용 장비와 소지품의 저주 해제",
     "Reveal the entire current dungeon level": "현재 층 전체 지도 공개",
     "Escape danger or level-teleport when confused": "위기 탈출, 혼란 상태에서 읽으면 층간 이동",
     "Protective sanctuary tile on the floor": "바닥에 두면 몬스터 접근 차단",
@@ -1554,7 +1554,7 @@ function localizeGetlinAssistKo(assist: GetlinAssistModel): GetlinAssistModel {
     "Restore large HP and cure blindness": "대량 체력 회복 및 실명 치료",
     "Uncurse items on demand": "필요할 때마다 아이템 저주 해제",
     "Tame powerful dungeon monsters": "강력한 던전 몬스터 길들이기",
-    "Map entire Gehennom mazes": "게헤놈 미로 전체 즉시 탐색",
+    "Map entire Gehennom mazes": "게헤놈 미로 전체 지도 즉시 공개",
     "Banish tough enemies across the floor": "강적을 층 반대편으로 날려 보내기",
     "Instant-kill beam against non-resistant foes": "저항 없는 적을 즉사시키는 광선",
     "Return to the top entrance floor": "던전 입구 1층으로 즉시 복귀",
@@ -1660,7 +1660,7 @@ function translateReplayProgressKo(detail: string): string {
 }
 
 function translateReplayErrorKo(rawMsg: string): string {
-  if (/No gameplay turns recorded yet to export/i.test(rawMsg)) return "내보낼 기록된 게임 턴이 아직 없습니다.";
+  if (/No gameplay turns recorded yet to export/i.test(rawMsg)) return "아직 내보낼 게임 기록이 없습니다.";
   if (/Replay timeline is empty/i.test(rawMsg)) return "리플레이 타임라인이 비어 있습니다.";
   if (/Export cancelled/i.test(rawMsg)) return "내보내기가 취소되었습니다.";
   if (/Neither WebCodecs VideoEncoder nor MediaRecorder/i.test(rawMsg)) {
@@ -1691,10 +1691,10 @@ export const koLocalePack: LocalePack = {
   translatePrologue: translatePrologueKo,
   translateAscensionLines() {
     return [
-      "당신은 옌도르의 아뮬렛을 대제단에 바쳤습니다.",
+      "옌도르의 아뮬렛을 대제단에 바쳤습니다.",
       "보이지 않는 천상의 합창이 울려 퍼지며 신의 목소리가 들려옵니다.",
       '"필멸의 영웅이여, 그대의 헌신에 보답하여 불멸의 영광을 내리노라!"',
-      "당신은 반신의 경지에 올라 영원한 전설이 되었습니다!",
+      "반신의 경지에 올라 영원한 전설이 되었습니다!",
     ];
   },
   translateSpellName: translateSpellNameKo,

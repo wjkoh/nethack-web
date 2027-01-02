@@ -623,7 +623,7 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
         body: "...",
         confirmLabel: "Put In Anyway",
       });
-      assert.equal(koWarn.title, "보관의 가방 폭발 위험!");
+      assert.equal(koWarn.title, "차원의 가방 폭발 위험!");
       assert.equal(koWarn.confirmLabel, "그래도 넣기");
       assert.equal(translateSpellNameKo("force bolt"), "역장 화살");
       assert.equal(translateSpellNameKo("magic missile"), "마법 화살");

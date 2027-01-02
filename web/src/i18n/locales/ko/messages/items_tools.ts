@@ -146,8 +146,8 @@ const NOUN_KO: Readonly<Record<string, string>> = {
   "land mine": "지뢰",
   web: "거미줄",
   "beartrap": "곰 덫",
-  "ring-finger": "반지 손가락",
-  "ring-fingers": "반지 손가락",
+  "ring-finger": "약지",
+  "ring-fingers": "약지",
   "gloved fingers": "장갑 낀 손가락",
   "gloved hand": "장갑 낀 손",
   "gloved hands": "장갑 낀 양손",
@@ -165,7 +165,7 @@ const NOUN_KO: Readonly<Record<string, string>> = {
   belly: "뱃속",
   gut: "뱃속",
   crop: "모이주머니",
-  "attempted acquisition": "집어 들려는 시도",
+  "attempted acquisition": "집어 들려는 손길",
   touch: "손길",
   "perm_invent": "상시 소지품창",
 };
@@ -212,9 +212,9 @@ const VERB_KO: Readonly<Record<string, string>> = {
   light: "불을 붙일",
   break: "부술",
   snap: "부러뜨릴",
-  steal: "훔치려",
-  snatch: "낚아채려",
-  grab: "움켜쥐려",
+  steal: "훔칠",
+  snatch: "낚아챌",
+  grab: "움켜쥘",
   push: "밀",
   pull: "당길",
   open: "열",
@@ -259,7 +259,7 @@ const STATE_ADJ_KO: Readonly<Record<string, string>> = {
   engulfed: "집어삼켜진 상태라",
   "stuck in the floor": "바닥에 박혀 있습니다",
   "attached to the buried ball": "묻힌 철구에 묶여 있습니다",
-  "rough and dry": "거칠고 메말라 보입니다",
+  "rough and dry": "거칠고 메마른 느낌입니다",
   "freshly picked": "갓 딴 것처럼 느껴집니다",
   rustling: "바스락거리는",
   chuckling: "낄낄거리는",
@@ -274,7 +274,7 @@ const STATE_ADJ_KO: Readonly<Record<string, string>> = {
   handsome: "멋져",
   ugly: "못생겨",
   hideous: "흉측해",
-  attractive: "매력적이어",
+  attractive: "매력 있어",
   unattractive: "볼품없어",
   undernourished: "영양실조에 걸린 모습",
   "cock-eyed": "삐뚤어지게",
@@ -303,7 +303,7 @@ const STATE_ADJ_KO: Readonly<Record<string, string>> = {
   "too far away to see": "너무 멀어 어둠 속에서 보이지 않습니다",
   "has nothing written in it": "아무것도 적혀 있지 않습니다",
   "doesn't have much of a plot": "별다른 줄거리가 없어 보입니다",
-  "still fresh": "아직 생생합니다",
+  "still fresh": "아직 선명합니다",
   "slightly faded": "약간 바랬습니다",
   "moderately faded": "꽤 바랬습니다",
   "faded": "바랬습니다",
@@ -325,25 +325,25 @@ const ITEM_CLASS_SYM_KO: Readonly<Record<string, string>> = {
   "(": "도구",
   "*": "보석",
   "$": "금화",
-  "`": "바위·석상",
+  "`": "바위와 석상",
   "0": "철구",
   "_": "철사슬",
 };
 
 const QUANT_WORD_KO: Readonly<Record<string, string>> = {
-  an: "하나의",
-  a: "하나의",
-  another: "또 다른",
-  two: "두 개의",
-  "a few": "몇 개의",
-  several: "여러 개의",
-  many: "많은",
-  "two more": "두 개의 추가",
-  "a few more": "몇 개의 추가",
-  "several more": "여러 개의 추가",
-  "many more": "많은 추가",
-  no: "아무런",
-  "no more": "더 이상",
+  an: "물건이 하나",
+  a: "물건이 하나",
+  another: "또 다른 물건이",
+  two: "물건이 두 개",
+  "a few": "물건이 몇 개",
+  several: "물건이 여러 개",
+  many: "물건이 많이",
+  "two more": "물건이 두 개 더",
+  "a few more": "물건이 몇 개 더",
+  "several more": "물건이 여러 개 더",
+  "many more": "물건이 훨씬 더 많이",
+  no: "물건이 전혀",
+  "no more": "더 이상 물건이",
 };
 
 function stripLeadingArticle(raw: string): string {
@@ -422,8 +422,13 @@ function trVerb(raw: string, fallback = "다룰"): string {
   return VERB_KO[low] || fallback;
 }
 
-function trSym(sym: string): string {
-  return ITEM_CLASS_SYM_KO[sym] ? `${ITEM_CLASS_SYM_KO[sym]}('${sym}')` : `'${sym}' 유형 물건`;
+function trSymWithJosa(sym: string, tr: KoSlotTranslators, pair: "을/를" | "이/가"): string {
+  const label = ITEM_CLASS_SYM_KO[sym];
+  if (label) {
+    const suffixed = tr.withJosa(label, pair);
+    return `${label}('${sym}')${suffixed.slice(label.length)}`;
+  }
+  return tr.withJosa(`'${sym}' 유형 물건`, pair);
 }
 
 function trState(raw: string, tr: KoSlotTranslators): string {
@@ -450,23 +455,23 @@ export const itemsToolsPack: KoMessagePack = {
     "you can't hear anything!": "아무 소리도 들리지 않습니다!",
     "you hear faint splashing.": "희미한 물장구 소리가 들립니다.",
     "you hear the crackling of hellfire.": "지옥불이 타닥거리는 소리가 들립니다.",
-    "you hear your heart beat.": "자신의 심장 박동 소리가 들립니다.",
+    "you hear your heart beat.": "심장 박동 소리가 들립니다.",
     "you hear a faint typing noise.": "희미한 타자 소리가 들립니다.",
     "the invisible monster must have moved.": "보이지 않던 몬스터가 자리를 옮긴 것 같습니다.",
     "your leash falls slack.": "목줄이 힘없이 늘어졌습니다.",
     "you cannot leash any more pets.": "더 이상 애완동물에게 목줄을 채울 수 없습니다.",
-    "leash yourself? very funny...": "자기 자신에게 목줄을 채운다고요? 참 재미있군요...",
+    "leash yourself? very funny...": "스스로에게 목줄을 채운다고요? 참 재미있군요...",
     "there is no creature there.": "그곳에는 아무 생물도 없습니다.",
     "the leash would just fall off.": "목줄을 채워도 그냥 벗겨질 것입니다.",
     "this leash is not attached to that creature.": "이 목줄은 그 생물에게 채워져 있지 않습니다.",
     "the leash would not come off!": "목줄이 풀리지 않습니다!",
     "you pull on the leash.": "목줄을 당겼습니다.",
-    "you stiffen momentarily under your gaze.": "자신의 시선에 잠시 몸이 굳어졌습니다.",
+    "you stiffen momentarily under your gaze.": "스스로의 시선에 잠시 몸이 굳었습니다.",
     "yikes! you've frozen yourself!": "으악! 스스로를 얼려 버렸습니다!",
     "you don't have a reflection.": "거울에 모습이 비치지 않습니다.",
     "huh? that doesn't look like you!": "어라? 저건 당신 모습이 아닌 것 같습니다!",
-    "you feel a bit silly gesturing the mirror in that direction.": "그 방향으로 거울을 내미는 것이 조금 우스꽝스럽게 느껴집니다.",
-    "but the sound is muffled.": "하지만 소리가 먹먹하게 묻혀 버렸습니다.",
+    "you feel a bit silly gesturing the mirror in that direction.": "그쪽으로 거울을 내미니 조금 우스꽝스럽게 느껴집니다.",
+    "but the sound is muffled.": "하지만 소리가 먹먹하게 묻힙니다.",
     "but it makes no sound.": "하지만 아무 소리도 나지 않습니다.",
     "things open around you...": "주변의 것들이 열리기 시작합니다...",
     "you cannot make fire under water.": "물속에서는 불을 피울 수 없습니다.",
@@ -487,7 +492,7 @@ export const itemsToolsPack: KoMessagePack = {
     "you swish around a little.": "물속에서 살짝 휘저어 보았습니다.",
     "this calls for swimming, not jumping!": "여기서는 도약이 아니라 헤엄을 쳐야 합니다!",
     "you flail around a little.": "허공에서 살짝 버둥거렸습니다.",
-    "you don't have enough traction to jump.": "발을 디딜 마찰력이 부족해 도약할 수 없습니다.",
+    "you don't have enough traction to jump.": "발이 미끄러워 도약할 수 없습니다.",
     "you are carrying too much to jump!": "짐이 너무 무거워 도약할 수 없습니다!",
     "you lack the strength to jump!": "힘이 부족해 도약할 수 없습니다!",
     "where do you want to jump?": "어디로 도약하시겠습니까?",
@@ -497,13 +502,13 @@ export const itemsToolsPack: KoMessagePack = {
     "you seem to be out of tins.": "빈 깡통이 다 떨어진 것 같습니다.",
     "\"yes... but war does not preserve its enemies...\"": "\"그렇지... 하지만 전쟁은 적을 보존하지 않는다...\"",
     "the corpse evades your grasp.": "시체가 손아귀에서 빠져나갔습니다.",
-    "that's too insubstantial to tin.": "너무 실체가 없어 통조림으로 만들 수 없습니다.",
+    "that's too insubstantial to tin.": "실체가 희미해 통조림으로 만들 수 없습니다.",
     "you don't have enough room in here.": "이곳에는 공간이 충분하지 않습니다.",
     "you cannot put the figurine there.": "그곳에는 작은 조각상을 놓을 수 없습니다.",
     "you cannot fit the figurine on the boulder.": "바위 위에는 작은 조각상을 올려놓을 수 없습니다.",
-    "you feel something shatter.": "무언가 산산조각 나는 감촉이 느껴집니다.",
+    "you feel something shatter.": "무언가 산산조각 나는 것이 느껴집니다.",
     "oh, wow, look at the pretty shards.": "와, 저 예쁜 조각들 좀 보세요.",
-    "oh wow, man: fractals!": "와 대단해, 프랙탈이잖아!",
+    "oh wow, man: fractals!": "와, 대단합니다! 프랙탈입니다!",
     "you must think this is a wetstone, do you?": "이걸 숫돌이라고 생각하신 건가요?",
     "your trap setting attempt fails.": "함정 설치에 실패했습니다.",
     "you miss.": "빗나갔습니다.",
@@ -516,10 +521,10 @@ export const itemsToolsPack: KoMessagePack = {
     "too close!": "너무 가깝습니다!",
     "the blade doesn't reach there!": "칼날이 거기까지 닿지 않습니다!",
     "shkinng!": "챙강!",
-    "you miss; there is no one there to hit.": "빗나갔습니다. 그곳에는 맞출 대상이 없습니다.",
+    "you miss; there is no one there to hit.": "빗나갔습니다. 그곳에는 맞힐 대상이 없습니다.",
     "you give yourself a facial.": "얼굴에 그대로 팩을 하고 말았습니다.",
-    "you hook yourself!": "자기 자신을 갈고리에 걸어 버렸습니다!",
-    "a wall of force smashes down around you!": "거대한 역장의 벽이 주변으로 내리쳤습니다!",
+    "you hook yourself!": "갈고리에 스스로 걸리고 말았습니다!",
+    "a wall of force smashes down around you!": "거대한 역장의 벽이 주변을 내리쳤습니다!",
     "you aren't able to use or apply tools in your current form.": "현재 모습으로는 도구를 사용할 수 없습니다.",
     "it rings! ... but no-one answers.": "벨이 울립니다! ...하지만 아무도 받지 않습니다.",
     "you don't want to get the pages even more soggy, do you?": "책장이 더 눅눅해지는 건 원치 않으시겠죠?",
@@ -537,7 +542,7 @@ export const itemsToolsPack: KoMessagePack = {
     "plop!": "풍덩!",
     "you hear a shattering noise.": "무언가 깨지는 소리가 들립니다.",
     "the sink vanishes.": "세면대가 사라졌습니다.",
-    "the ring is regurgitated!": "반지가 배수구에서 도로 뱉어져 나왔습니다!",
+    "the ring is regurgitated!": "반지가 배수구에서 도로 튀어나왔습니다!",
     "the sink quivers upward for a moment.": "세면대가 잠시 위로 들썩였습니다.",
     "static electricity surrounds the sink.": "세면대 주위에 정전기가 감돕니다.",
     "several flies buzz around the sink.": "파리 몇 마리가 세면대 주위를 윙윙거리며 날아다닙니다.",
@@ -548,19 +553,19 @@ export const itemsToolsPack: KoMessagePack = {
     "the sink seems to blend into the floor for a moment.": "세면대가 잠시 바닥에 스며들어 투명해 보였습니다.",
     "the sink looks nothing like a fountain.": "세면대는 분수와 전혀 닮지 않았습니다.",
     "the sink looks like it is being beamed aboard somewhere.": "세면대가 어딘가로 전송되는 것처럼 보입니다.",
-    "the sink momentarily looks like a regularly erupting geyser.": "세면대가 잠시 규칙적으로 뿜어져 나오는 간헐천처럼 보였습니다.",
+    "the sink momentarily looks like a regularly erupting geyser.": "세면대가 잠시 규칙적으로 분출하는 간헐천처럼 보였습니다.",
     "you hear the ring bouncing down the drainpipe.": "반지가 배수관을 타고 통통 튀며 내려가는 소리가 들립니다.",
     "you have nothing to drop.": "버릴 물건이 없습니다.",
-    "your latent levitation ceases.": "잠재되어 있던 공중 부양이 멈췄습니다.",
+    "your latent levitation ceases.": "잠재된 공중 부양 효과가 사라졌습니다.",
     "you fly out of hiding.": "은신처에서 날아올랐습니다.",
     "you are standing at the gate to gehennom.": "게헤놈으로 향하는 관문 앞에 서 있습니다.",
     "unspeakable cruelty and harm lurk down there.": "이루 말할 수 없는 잔혹함과 위험이 아래에 도사리고 있습니다.",
-    "so be it.": "그렇다면 좋습니다.",
+    "so be it.": "뜻대로 하십시오.",
     "(monster in hero's way)": "(몬스터가 길을 막고 있습니다)",
     "a mysterious force momentarily surrounds you...": "신비로운 힘이 잠시 당신을 감쌉니다...",
     "a mysterious force prevents you from descending.": "신비로운 힘이 아래로 내려가는 것을 막고 있습니다.",
     "you arrive at the valley of the dead...": "죽은 자들의 계곡에 도착했습니다...",
-    "the odor of burnt flesh and decay pervades the air.": "살 타는 냄새와 부패한 악취가 공기를 가득 채우고 있습니다.",
+    "the odor of burnt flesh and decay pervades the air.": "살 타는 냄새와 썩은 악취가 사방에 진동합니다.",
     "you hear groans and moans everywhere.": "사방에서 신음 소리와 탄식이 들려옵니다.",
     "you have penetrated a high security area!": "삼엄한 보안 구역에 침입했습니다!",
     "you enter what seems to be an older, more primitive world.": "더 오래되고 원시적인 세계로 들어선 듯합니다.",
@@ -590,11 +595,11 @@ export const itemsToolsPack: KoMessagePack = {
     "you have no feet...": "발이 없습니다...",
     "you narrowly avoid losing all chance at your goal.": "목표를 달성할 기회를 영영 잃을 뻔했으나 간신히 피했습니다.",
     "you are suddenly overcome with shame and change your mind.": "갑자기 부끄러움이 밀려와 마음을 바꿨습니다.",
-    "you cannot make the ring stick to your body.": "반지를 몸에 끼울 수가 없습니다.",
-    "you can't wear that!": "그것은 착용할 수 없습니다!",
+    "you cannot make the ring stick to your body.": "반지를 몸에 끼울 수 없습니다.",
+    "you can't wear that!": "착용할 수 없습니다!",
     "don't even bother.": "애초에 시도할 필요도 없습니다.",
     "you are already wearing a full complement of armor.": "이미 모든 부위에 방어구를 빠짐없이 착용하고 있습니다.",
-    "the ring is stuck.": "반지가 빠져나오지 않습니다.",
+    "the ring is stuck.": "반지가 빠지지 않습니다.",
     "you are no longer wielding either weapon.": "더 이상 어느 무기도 들고 있지 않습니다.",
     "you no longer have ammunition readied.": "더 이상 준비된 탄약이 없습니다.",
     "you are not wearing anything.": "아무것도 착용하고 있지 않습니다.",
@@ -609,7 +614,7 @@ export const itemsToolsPack: KoMessagePack = {
     "you are not wielding anything.": "무기를 들고 있지 않습니다.",
     "you are not wearing rings.": "반지를 끼고 있지 않습니다.",
     "you are not wearing a blindfold.": "안대를 쓰고 있지 않습니다.",
-    "that was all.": "그것이 전부였습니다.",
+    "that was all.": "그게 전부였습니다.",
     "no applicable objects.": "해당하는 물건이 없습니다.",
     "choose an item; use esc to decline.": "물건을 선택하세요. 취소하려면 ESC를 누르세요.",
     "persistent inventory ('perm_invent' option) is not presently enabled.": "상시 소지품창('perm_invent' 옵션)이 현재 비활성화되어 있습니다.",
@@ -620,7 +625,7 @@ export const itemsToolsPack: KoMessagePack = {
     "you have no money.": "가진 돈이 없습니다.",
     "you are not wearing or wielding anything.": "착용하거나 들고 있는 장비가 없습니다.",
     "select an inventory slot letter.": "소지품 칸의 알파벳을 선택하세요.",
-    "your pack is too full.": "배낭이 너무 가득 찼습니다.",
+    "your pack is too full.": "배낭이 가득 찼습니다.",
 
     // mkobj.c (3 unique static)
     "you see parts of the floor melting!": "바닥 일부가 녹아내리는 것이 보입니다!",
@@ -651,10 +656,10 @@ export const itemsToolsPack: KoMessagePack = {
     "it develops a huge set of teeth and bites you!": "갑자기 거대한 이빨이 돋아나 당신을 물었습니다!",
     "being confused, you find nothing to loot.": "혼란스러워 뒤질 물건을 찾지 못했습니다.",
     "you need to dig up the grave to effectively loot it...": "무덤을 제대로 뒤지려면 먼저 파헤쳐야 합니다...",
-    "you have to be at a container to loot it.": "용기 바로 옆이나 위에 있어야 뒤질 수 있습니다.",
+    "you have to be at a container to loot it.": "상자나 가방 바로 옆이나 위에 있어야 뒤질 수 있습니다.",
     "ok, now there is loot here.": "좋습니다. 이제 이곳에 전리품이 생겼습니다.",
     "\"thank you for your contribution to reduce the debt.\"": "\"빚을 갚는 데 보태 주셔서 감사합니다.\"",
-    "the exchequer accepts your contribution.": "국고에서 당신의 납부를 수령했습니다.",
+    "the exchequer accepts your contribution.": "국고에서 헌납금을 수령했습니다.",
     "you can't do that without limbs.": "팔다리 없이는 그렇게 할 수 없습니다.",
     "you must be kidding.": "농담이시겠죠.",
     "that would be an interesting topological exercise.": "그건 참 흥미로운 위상수학 실습이 되겠군요.",
@@ -662,7 +667,7 @@ export const itemsToolsPack: KoMessagePack = {
 
     // steal.c (2 unique static)
     "your purse feels lighter.": "지갑이 가벼워진 느낌입니다.",
-    "somebody tries to rob you, but finds nothing to steal.": "누군가 당신을 털려 했지만 훔칠 물건을 찾지 못했습니다.",
+    "somebody tries to rob you, but finds nothing to steal.": "누군가 물건을 털려 했지만 훔칠 것이 없었습니다.",
 
     // wield.c (8 unique static)
     "you secure the tether.": "연결 줄을 단단히 묶었습니다.",
@@ -781,26 +786,26 @@ export const itemsToolsPack: KoMessagePack = {
       (m) =>
         /vibration/i.test(m[1])
           ? "고주파 진동을 일으켰습니다."
-          : "높은 윙윙거리는 소리를 냈습니다.",
+          : "날카롭게 윙윙거리는 소리를 냈습니다.",
     ],
     [
       /^You fail to (.*?)leash something\.$/i,
       (m) =>
         /^un/i.test(m[1])
-          ? "무언가의 목줄을 푸는 데 실패했습니다."
-          : "무언가에게 목줄을 채우는 데 실패했습니다.",
+          ? "무언가의 목줄을 풀지 못했습니다."
+          : "무언가에게 목줄을 채우지 못했습니다.",
     ],
     [
       /^(.+?) (cannot be|is not|\S+) leashed!$/i,
       (m, tr) => {
         const mon = trNoun(m[1], tr, "mon");
         if (/^is not$/i.test(m[2])) return `${tr.withJosa(mon, "은/는")} 목줄에 묶여 있지 않습니다!`;
-        return `${tr.withJosa(mon, "은/는")} 목줄을 채울 수 없습니다!`;
+        return `${mon}에게는 목줄을 채울 수 없습니다!`;
       },
     ],
     [
       /^This (.+?) is already leashed\.$/i,
-      (m, tr) => `이 ${tr.withJosa(trNoun(m[1], tr, "mon"), "은/는")} 이미 목줄이 채워져 있습니다.`,
+      (m, tr) => `이 ${trNoun(m[1], tr, "mon")}에게는 이미 목줄이 채워져 있습니다.`,
     ],
     [
       /^(.+?) has no extremities the leash would fit\.$/i,
@@ -879,7 +884,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^(.+?) fails to notice your (.+?)\.$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "은/는")} 당신의 ${tr.withJosa(trNoun(m[2], tr, "item"), "을/를")} 알아차리지 못했습니다.`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "은/는")} ${tr.withJosa(trNoun(m[2], tr, "item"), "을/를")} 알아차리지 못했습니다.`,
     ],
     [
       /^(.+?) (?:is|are) too far away to see in the dark\.$/i,
@@ -907,23 +912,23 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^(.+?) admires (?:himself|herself|itself) in your (.+?)\.$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 당신의 ${trNoun(m[2], tr, "item")} 속 자기 모습에 감탄합니다.`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} ${trNoun(m[2], tr, "item")}에 비친 자기 모습에 감탄합니다.`,
     ],
     [
       /^(?!You\b|Oh,\s+look\b)(?!.+\bis no longer in your clutches\.$)(?!.+\bis not interested in your\b)(.+?) in your (.+?)\.$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 당신의 ${trNoun(m[2], tr, "item")} 속 모습을 들여다봅니다.`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} ${trNoun(m[2], tr, "item")}에 비친 모습을 들여다봅니다.`,
     ],
     [
       /^(.+?) takes it!$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 그것을 가져갔습니다!`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 가져갔습니다!`,
     ],
     [
       /^It steals your (.+?)!$/i,
-      (m, tr) => `그것이 당신의 ${tr.withJosa(trNoun(m[1], tr, "item"), "을/를")} 훔쳐 갔습니다!`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "을/를")} 훔쳐 갔습니다!`,
     ],
     [
       /^You discern no obvious reaction from (.+?)\.$/i,
-      (m, tr) => `${trNoun(m[1], tr, "mon")}에게서 별다른 반응을 찾아볼 수 없습니다.`,
+      (m, tr) => `${trNoun(m[1], tr, "mon")}에게서 별다른 반응이 보이지 않습니다.`,
     ],
     [
       /^(.+?) is frightened by its reflection\.$/i,
@@ -1033,15 +1038,15 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^"You burn (.+?), you bought (.+?)!"$/i,
-      () => `"태워 버렸으니 값을 치러야 하오!"`,
+      () => `"태워 버렸으니 값을 치르셔야 합니다!"`,
     ],
     [
       /^"You \S+ (.+?), you bought (.+?)!"$/i,
-      () => `"사용했으니 값을 치러야 하오!"`,
+      () => `"사용했으니 값을 치르셔야 합니다!"`,
     ],
     [
       /^"That's in addition to the cost of (.+?), of course\."$/i,
-      (m, tr) => `"물론 ${trNoun(m[1].replace(/\s+(?:itself|themselves)$/i, ""), tr, "item")} 값은 별도요."`,
+      (m, tr) => `"물론 ${trNoun(m[1].replace(/\s+(?:itself|themselves)$/i, ""), tr, "item")} 값은 별도입니다."`,
     ],
     [
       /^(.+?) now has seven(?: lit|\S*)? candles attached\.$/i,
@@ -1129,7 +1134,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^You cannot tin (.+?) which is partly eaten\.$/i,
-      (m, tr) => `이미 일부 먹은 ${tr.withJosa(trNoun(m[1], tr, "item"), "은/는")} 통조림으로 만들 수 없습니다.`,
+      (m, tr) => `이미 일부를 먹은 ${tr.withJosa(trNoun(m[1], tr, "item"), "은/는")} 통조림으로 만들 수 없습니다.`,
     ],
     [
       /^You tin (.+?) without wearing gloves\.$/i,
@@ -1137,11 +1142,16 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^Tinning (.+?) without wearing gloves is a fatal mistake\.\.\.$/i,
-      (m, tr) => `장갑 없이 ${tr.withJosa(trNoun(m[1], tr, "item"), "을/를")} 통조림으로 만드는 것은 치명적인 실수였습니다...`,
+      (m, tr) => `장갑 없이 ${tr.withJosa(trNoun(m[1], tr, "item"), "을/를")} 통조림으로 만든 것은 치명적인 실수였습니다...`,
     ],
     [
       /^You suddenly feel (.+?)\.$/i,
-      (m, tr) => `갑자기 ${trState(m[1], tr)} 느낌이 듭니다.`,
+      (m, tr) => {
+        const st = trState(m[1], tr);
+        if (st.endsWith("다")) return `갑자기 ${st}.`;
+        if (st.endsWith("해")) return `갑자기 ${st}진 느낌이 듭니다.`;
+        return `갑자기 ${st} 느낌이 듭니다.`;
+      },
     ],
     [
       /^You feel (.+?) \S+ from your pack!$/i,
@@ -1201,7 +1211,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^(.+?)(?:\s+slips?)? from your (.+?)([.!])?$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 당신의 ${trBodyOrHand(m[2], tr)}에서 미끄러져 떨어졌습니다${m[3] === "!" ? "!" : "."}`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} ${trBodyOrHand(m[2], tr)}에서 미끄러져 떨어졌습니다${m[3] === "!" ? "!" : "."}`,
     ],
     [
       /^(.+?)(?:\s+(?:is|are))? empty\.$/i,
@@ -1264,7 +1274,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^You aren't very skilled at reaching from (.+?)\.$/i,
-      (m, tr) => `${trNoun(m[1], tr, "mon")} 위에서 손을 뻗어 다루는 데에는 아직 서툽니다.`,
+      (m, tr) => `${trNoun(m[1], tr, "mon")} 위에서 손을 뻗어 다루기에는 아직 서툽니다.`,
     ],
     [
       /^You drop (.+?)!$/i,
@@ -1304,7 +1314,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^(.+?) welded to (.+?) (\S+)[.!a-z]?$/i,
-      (m, tr) => `그것은 상대의 ${trNoun(m[3], tr, "body")}에 단단히 달라붙어 있습니다!`,
+      (m, tr) => `상대의 ${trNoun(m[3], tr, "body")}에 단단히 달라붙어 있습니다!`,
     ],
     [
       /^You yank (.+?) from (.+?) (\S+)!$/i,
@@ -1430,13 +1440,13 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^It slips between your (.+?)\.$/i,
-      (m, tr) => `그것이 ${trNoun(m[1], tr, "body")} 사이로 빠져나갔습니다.`,
+      (m, tr) => `${trNoun(m[1], tr, "body")} 사이로 빠져나갔습니다.`,
     ],
     [
       /^It comes up (.+?)\.$/i,
-      (m) => {
+      (m, tr) => {
         const side = STATE_ADJ_KO[m[1].toLowerCase()] || "앞면";
-        return `${side}이 나왔습니다.`;
+        return `${tr.withJosa(side, "이/가")} 나왔습니다.`;
       },
     ],
 
@@ -1451,7 +1461,7 @@ export const itemsToolsPack: KoMessagePack = {
       /^You hear a.* splash\.$/i,
       (m) =>
         /sizzling/i.test(m[0])
-          ? "치이익 거리는 물보라 소리가 들립니다."
+          ? "치이익거리는 물보라 소리가 들립니다."
           : "첨벙하는 물보라 소리가 들립니다.",
     ],
     [
@@ -1516,7 +1526,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^You thought (.+?) got lost in the sink, but there it is!$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "을/를")} 세면대에 잃어버린 줄 알았는데, 거기에 그대로 있습니다!`,
+      (m, tr) => `세면대에 빠뜨려 잃어버린 줄 알았던 ${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 그대로 있습니다!`,
     ],
     [
       /^You smell rotten (.+?)\.$/i,
@@ -1605,7 +1615,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^The leash is tied around your (.+?)\.$/i,
-      (m, tr) => `목줄이 당신의 ${trNoun(m[1], tr, "body")}에 묶여 있습니다.`,
+      (m, tr) => `목줄이 ${trNoun(m[1], tr, "body")}에 묶여 있습니다.`,
     ],
     [
       /^(.+?)(?:\s+(?:is|are))? instantly digested!$/i,
@@ -1727,12 +1737,12 @@ export const itemsToolsPack: KoMessagePack = {
       /^You feel .*less hassled\.$/i,
       (m) =>
         /much\s+less/i.test(m[0])
-          ? "한결 덜 성가셔진 기분이 듭니다."
-          : "조금 덜 성가셔진 기분이 듭니다.",
+          ? "한결 덜 성가신 기분이 듭니다."
+          : "조금 덜 성가신 기분이 듭니다.",
     ],
     [
       /^(.+?) doesn't feel like a good idea right now\.$/i,
-      () => "지금은 그렇게 하는 게 좋은 생각 같지 않습니다.",
+      () => "지금은 그리 좋은 생각 같지 않습니다.",
     ],
     [
       /^Your (.+?) (?:is|are|\S+) in no shape for (.+?)\.$/i,
@@ -1830,7 +1840,11 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^You (?:now wield|are wielding|wield|\S+) (.+?) in your bare (.+?)\.$/i,
-      (m, tr) => `맨${trNoun(m[2], tr, "body")}으로 ${tr.withJosa(trNoun(m[1], tr, "item"), "을/를")} 들었습니다.`,
+      (m, tr) => {
+        const rawPart = trNoun(m[2], tr, "body");
+        const barePart = rawPart.startsWith("맨") ? rawPart : `맨${rawPart}`;
+        return `${tr.withJosa(barePart, "으로/로")} ${tr.withJosa(trNoun(m[1], tr, "item"), "을/를")} 들었습니다.`;
+      },
     ],
     [
       /^(.+?) \S+ to shine (.+?)!$/i,
@@ -1847,8 +1861,14 @@ export const itemsToolsPack: KoMessagePack = {
     [
       /^You are suddenly very (.+?)!$/i,
       (m) => {
-        const st = STATE_ADJ_KO[m[1].toLowerCase()] || "묘한 기분이 듭니다";
-        return `갑자기 몸이 아주 ${st}!`;
+        const low = m[1].toLowerCase();
+        if (low === "hot") return "갑자기 몹시 더워집니다!";
+        if (low === "cold") return "갑자기 몹시 추워집니다!";
+        if (low === "warm") return "갑자기 아주 따뜻해집니다!";
+        if (low === "cool") return "갑자기 아주 서늘해집니다!";
+        const st = STATE_ADJ_KO[low];
+        if (st?.endsWith("다")) return `갑자기 몹시 ${st}!`;
+        return "갑자기 묘한 기분이 듭니다!";
       },
     ],
     [
@@ -1857,7 +1877,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^Your (.+?) is no longer constricted!$/i,
-      (m, tr) => `이제 ${tr.withJosa(trNoun(m[1], tr, "body"), "이/가")} 더 이상 조여지지 않습니다!`,
+      (m, tr) => `이제 ${tr.withJosa(trNoun(m[1], tr, "body"), "이/가")} 더 이상 조이지 않습니다!`,
     ],
     [
       /^Your body seems to unfade.*\.$/i,
@@ -1870,12 +1890,12 @@ export const itemsToolsPack: KoMessagePack = {
       /^You can't take that off(.*)\.$/i,
       (m) =>
         /embedded/i.test(m[1])
-          ? "그것은 피부에 박혀 있어 벗을 수 없습니다."
-          : "그것은 벗을 수 없습니다.",
+          ? "피부에 박혀 있어 벗을 수 없습니다."
+          : "벗을 수 없습니다.",
     ],
     [
       /^The (.+?) merged with your skin!$/i,
-      (m, tr) => `${tr.withJosa(trNoun(stripTrailingVerb(m[1], /\s+(?:is|are)$/i), tr, "item"), "이/가")} 당신의 피부와 하나로 융합되었습니다!`,
+      (m, tr) => `${tr.withJosa(trNoun(stripTrailingVerb(m[1], /\s+(?:is|are)$/i), tr, "item"), "이/가")} 피부와 하나로 융합되었습니다!`,
     ],
     [
       /^You can't\. (?:It is|They are|\S+) cursed\.$/i,
@@ -1931,7 +1951,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^You can't wear that over your (.+?)\.$/i,
-      (m, tr) => `${trNoun(m[1], tr, "item")} 위에는 그것을 입을 수 없습니다.`,
+      (m, tr) => `${trNoun(m[1], tr, "item")} 위에는 입을 수 없습니다.`,
     ],
     [
       /^You cannot wear armor over a (.+?)\.$/i,
@@ -1943,15 +1963,15 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^Your (.+?) are too slippery to remove, so you cannot put on the ring\.$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 너무 미끄러워 벗을 수 없으므로 반지를 낄 수 없습니다.`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 너무 미끄러워 벗지 못해 반지를 낄 수 없습니다.`,
     ],
     [
       /^You cannot remove your (.+?) to put on the ring\.$/i,
-      (m, tr) => `반지를 끼기 위해 ${tr.withJosa(trNoun(m[1], tr, "item"), "을/를")} 벗을 수 없습니다.`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "을/를")} 벗을 수 없어 반지를 낄 수 없습니다.`,
     ],
     [
       /^You cannot free your weapon (.+?) to put on the ring\.$/i,
-      (m, tr) => `반지를 끼기 위해 무기를 쥔 ${tr.withJosa(trNoun(m[1], tr, "body"), "을/를")} 비울 수 없습니다.`,
+      (m, tr) => `무기를 쥔 ${tr.withJosa(trNoun(m[1], tr, "body"), "을/를")} 비울 수 없어 반지를 낄 수 없습니다.`,
     ],
     [
       /^You have no head to wear (.+?) on\.$/i,
@@ -1971,7 +1991,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^You cannot (.+?) to remove the ring\.$/i,
-      () => "반지를 빼기 위한 동작을 할 수 없습니다.",
+      () => "반지를 뺄 수 없는 상태입니다.",
     ],
     [
       /^You are unable to take off your (.+?) while wielding that (.+?)\.$/i,
@@ -1987,7 +2007,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^You cannot (.+?) to take off (.+?)\.$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[2], tr, "item"), "을/를")} 벗기 위한 동작을 할 수 없습니다.`,
+      (m, tr) => `${tr.withJosa(trNoun(m[2], tr, "item"), "을/를")} 벗을 수 없는 상태입니다.`,
     ],
     [
       /^You .*no longer (wielding two weapons at once|have a second weapon readied|\S+)\.$/i,
@@ -2046,7 +2066,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^Use the '([^']+)' command to (\S+) (.+?)\.$/i,
-      (m) => `그것을 ${trVerb(m[2])} 때는 '${m[1]}' 명령을 사용하세요.`,
+      (m) => `${trVerb(m[2])} 때는 '${m[1]}' 명령을 사용하세요.`,
     ],
     [
       /^You have nothing to (.+?)\.$/i,
@@ -2054,7 +2074,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^You don't have any (.)'s\.$/i,
-      (m) => `${trSym(m[1])}을 가지고 있지 않습니다.`,
+      (m, tr) => `${trSymWithJosa(m[1], tr, "을/를")} 가지고 있지 않습니다.`,
     ],
     [
       /^You have already identified (.+?) of your possessions\.$/i,
@@ -2075,8 +2095,8 @@ export const itemsToolsPack: KoMessagePack = {
       /^No used-up objects(.*)\.$/i,
       (m) =>
         /bill/i.test(m[1])
-          ? "계산서에 사용 완료된 물건은 없습니다."
-          : "사용 완료된 물건이 없습니다.",
+          ? "계산서에 다 써 버린 물건은 없습니다."
+          : "다 써 버린 물건이 없습니다.",
     ],
     [
       /^You have no .*objects.*\.$/i,
@@ -2100,8 +2120,11 @@ export const itemsToolsPack: KoMessagePack = {
     [
       /^There are (.+?) objects here\.$/i,
       (m) => {
-        const q = QUANT_WORD_KO[m[1].trim().toLowerCase()];
-        return q ? `이곳에 ${q} 물건이 있습니다.` : "이곳에 여러 물건이 있습니다.";
+        const key = m[1].trim().toLowerCase();
+        if (key === "no") return "이곳에는 물건이 없습니다.";
+        if (key === "no more") return "이곳에는 더 이상 물건이 없습니다.";
+        const q = QUANT_WORD_KO[key];
+        return q ? `이곳에 ${q} 있습니다.` : "이곳에 여러 물건이 있습니다.";
       },
     ],
     [
@@ -2122,7 +2145,11 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^You touched (.+?) with your bare (.+?)\.$/i,
-      (m, tr) => `맨${trNoun(m[2], tr, "body")}으로 ${tr.withJosa(trNoun(m[1], tr, "item"), "을/를")} 만졌습니다.`,
+      (m, tr) => {
+        const rawPart = trNoun(m[2], tr, "body");
+        const barePart = rawPart.startsWith("맨") ? rawPart : `맨${rawPart}`;
+        return `${tr.withJosa(barePart, "으로/로")} ${tr.withJosa(trNoun(m[1], tr, "item"), "을/를")} 만졌습니다.`;
+      },
     ],
     [
       /^Touching (.+?) is a fatal mistake(?:\.\.\.|\.)?$/i,
@@ -2158,7 +2185,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^(.+?) needs a terminal that is at least (\d+)x(\d+), yours is (\d+)x(\d+)\.$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "은/는")} 최소 ${m[2]}×${m[3]} 터미널 크기가 필요합니다(현재 ${m[4]}×${m[5]}).`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "은/는")} 최소 ${m[2]}×${m[3]} 크기의 터미널이 필요하지만, 현재 크기는 ${m[4]}×${m[5]}입니다.`,
     ],
 
     // =========================================================================
@@ -2166,15 +2193,15 @@ export const itemsToolsPack: KoMessagePack = {
     // =========================================================================
     [
       /^There are no (.)'s (.+?)\.$/i,
-      (m) => `그곳에는 ${trSym(m[1])}이 없습니다.`,
+      (m, tr) => `그곳에는 ${trSymWithJosa(m[1], tr, "이/가")} 없습니다.`,
     ],
     [
       /^You have no (.)'s\.$/i,
-      (m) => `${trSym(m[1])}을 가지고 있지 않습니다.`,
+      (m, tr) => `${trSymWithJosa(m[1], tr, "을/를")} 가지고 있지 않습니다.`,
     ],
     [
       /^At your (.+?), the corpse suddenly moves\.\.\.$/i,
-      (m, tr) => `당신의 ${trNoun(m[1], tr, "body")}에 시체가 갑자기 꿈틀거립니다...`,
+      (m, tr) => `${trNoun(m[1], tr, "body")}에 시체가 갑자기 꿈틀거립니다...`,
     ],
     [
       /^You can't pick (.+?) up\.$/i,
@@ -2263,7 +2290,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^You can't\. The saddle seems to be stuck to (.+?)\.$/i,
-      (m, tr) => `할 수 없습니다. 안장이 ${trNoun(m[1], tr, "mon")}에게 달라붙은 것 같습니다.`,
+      (m, tr) => `벗길 수 없습니다. 안장이 ${trNoun(m[1], tr, "mon")}에게 달라붙은 것 같습니다.`,
     ],
     [
       /^You take (.+?) off of (.+?)\.$/i,
@@ -2271,7 +2298,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^The stones?\S* won't leave your person\.$/i,
-      () => "그 돌이 몸에서 떨어지려 하지 않습니다.",
+      () => "그 돌이 몸에서 떨어지지 않습니다.",
     ],
     [
       /^(.+?) cannot be confined in such trappings\.$/i,
@@ -2291,11 +2318,11 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^You (?:see|notice|\S+) (.+?) disappear!$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 사라지는 것을 확인했습니다!`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 사라지는 것이 보입니다!`,
     ],
     [
       /^You think (.+?) brushed your (.+?)\.$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 당신의 ${tr.withJosa(trNoun(m[2], tr, "body"), "을/를")} 스치고 지나간 것 같습니다.`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} ${tr.withJosa(trNoun(m[2], tr, "body"), "을/를")} 스치고 지나간 것 같습니다.`,
     ],
     [
       /^(.+?) inside the box is still alive!$/i,
@@ -2347,11 +2374,11 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^(.+?) tries to rob you, but isn't interested in gold\.$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 당신을 털려 했지만 금화에는 관심이 없습니다.`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 물건을 털려 했지만 금화에는 관심이 없습니다.`,
     ],
     [
       /^(.+?) tries to rob you, but there is nothing to steal!$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 당신을 털려 했지만 훔칠 것이 아무것도 없습니다!`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 물건을 털려 했지만 훔칠 것이 아무것도 없습니다!`,
     ],
     [
       /^(.+?) tries to \S+ (.+?) but gives up\.$/i,
@@ -2359,11 +2386,11 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^(.+?) pulls (.+?) away from you and absorbs (?:it|them|\S+)!$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 당신에게서 ${tr.withJosa(trNoun(m[2], tr, "item"), "을/를")} 끌어당겨 흡수했습니다!`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} ${tr.withJosa(trNoun(m[2], tr, "item"), "을/를")} 끌어당겨 흡수했습니다!`,
     ],
     [
       /^(.+?) (?:is|are|\S+) pulled from your (.+?)!$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 당신의 ${trNoun(m[2], tr, "body")}에서 강하게 끌려 나갔습니다!`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} ${trNoun(m[2], tr, "body")}에서 강하게 끌려 나갔습니다!`,
     ],
     [
       /^(.+?) absorbs (.+?)!$/i,
@@ -2390,19 +2417,19 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^(.+?) \S+ "You be careful with my (.+?)!"$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} "내 ${trNoun(m[2], tr, "item")} 조심해서 다루시오!"라고 외칩니다.`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} "내 ${tr.withJosa(trNoun(m[2], tr, "item"), "을/를")} 조심해서 다루세요!"라고 외칩니다.`,
     ],
     [
       /^(.+?) looks apprehensive about your wielding (?:his|her|its|their|\S+) (.+?)\.$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 당신이 자신의 ${tr.withJosa(trNoun(m[2], tr, "item"), "을/를")} 드는 것을 불안하게 쳐다봅니다.`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 자신의 ${tr.withJosa(trNoun(m[2], tr, "item"), "을/를")} 드는 모습을 불안하게 쳐다봅니다.`,
     ],
     [
       /^(?!.+\brattle of battle gear being\b)(.+?) (?:remains?|\S+) readied\.$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 준비된 상태로 유지됩니다.`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 그대로 준비되어 있습니다.`,
     ],
     [
       /^(.+?) (?:remains?|\S+) wielded\.$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 장착된 상태로 유지됩니다.`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 그대로 장착되어 있습니다.`,
     ],
     [
       /^(.+?) (?:remains?|\S+) as secondary weapon\.$/i,
@@ -2410,7 +2437,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^You cannot (\S+) that!$/i,
-      (m) => `그것은 ${trVerb(m[1])} 수 없습니다!`,
+      (m) => `${trVerb(m[1])} 수 없습니다!`,
     ],
     [
       /^You can't (\S+) (.+?) while wearing (?:it|them|\S+)\.$/i,
@@ -2433,7 +2460,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^(.+?)(?:\s+resists?)? being held second to another weapon!$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 다른 무기의 보조로 들리기를 거부합니다!`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 다른 무기의 보조 무기로 쓰이길 거부합니다!`,
     ],
     [
       /^Your (.+?) spasms and drops (.+?)!$/i,
@@ -2475,7 +2502,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^(.+?)(?:\s+suddenly vibrates?)? unexpectedly\.$/i,
-      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 뜻밖에 갑자기 진동합니다.`,
+      (m, tr) => `${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 느닷없이 진동합니다.`,
     ],
     [
       /^You are already (empty-handed|bare-handed|covered by a towel|wearing a blindfold|wearing lenses|\S+)\.$/i,
@@ -2494,6 +2521,7 @@ export const itemsToolsPack: KoMessagePack = {
     [
       /^You are (empty-handed|bare-handed|cursed)\.$/i,
       (m) => {
+        if (m[1].toLowerCase() === "cursed") return "저주에 걸린 상태입니다.";
         const st = STATE_ADJ_KO[m[1].toLowerCase()] || "빈손입니다";
         return `${st}${st.endsWith("다") ? "." : "입니다."}`;
       },
@@ -2504,7 +2532,7 @@ export const itemsToolsPack: KoMessagePack = {
     // =========================================================================
     [
       /^"You \S+ .+, you pay for (?:it|them|\S+)!"$/i,
-      () => `"손을 댔으니 값을 치러야 하오!"`,
+      () => `"손을 댔으니 값을 치르셔야 합니다!"`,
     ],
     [
       /^(.+?) (?:becomes|seems|\S+)(?: slightly)? lighter\.$/i,
@@ -2552,6 +2580,7 @@ export const itemsToolsPack: KoMessagePack = {
       /^(.+?) altar\.$/i,
       (m) => {
         const align = stripLeadingArticle(m[1]).toLowerCase();
+        if (align === "unaligned") return "어느 신에도 속하지 않은 제단입니다.";
         const ko = STATE_ADJ_KO[align];
         return ko ? `${ko}의 제단입니다.` : "제단입니다.";
       },
@@ -2577,7 +2606,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^For a moment, you feel (.+?) in your (.+?), but it disappears!$/i,
-      (m, tr) => `잠시 ${trNoun(m[2], tr, "body")}에 ${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 쥐어진 듯했으나 곧 사라져 버렸습니다!`,
+      (m, tr) => `잠시 ${trNoun(m[2], tr, "body")}에 ${tr.withJosa(trNoun(m[1], tr, "item"), "이/가")} 잡힌 듯했으나 곧 사라져 버렸습니다!`,
     ],
 
     // Specific safe runtime patterns for the remaining generic C-formatters (crackles/flickers, shines brighter, killed/destroyed)
@@ -2599,7 +2628,9 @@ export const itemsToolsPack: KoMessagePack = {
     [
       /^(.+?) is (destroyed|killed|cursed)!$/i,
       (m, tr) => {
-        const st = STATE_ADJ_KO[m[2].toLowerCase()] || "파괴되었습니다";
+        const low = m[2].toLowerCase();
+        if (low === "cursed") return `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} 저주에 걸렸습니다!`;
+        const st = STATE_ADJ_KO[low] || "파괴되었습니다";
         const suffix = st.endsWith("다") ? "!" : "입니다!";
         return `${tr.withJosa(trNoun(m[1], tr, "mon"), "이/가")} ${st}${suffix}`;
       },
@@ -2622,7 +2653,7 @@ export const itemsToolsPack: KoMessagePack = {
     ],
     [
       /^(.+?) disarms (.+?)\.$/i,
-      "{1:mon:이/가} {2:item:을/를} 무장 해제시켰습니다.",
+      "{1:mon:이/가} {2:item:을/를} 무장 해제했습니다.",
     ],
     [
       /^(.+?) removes (.+?)\.$/i,
