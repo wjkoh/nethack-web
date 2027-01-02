@@ -28,3 +28,6 @@ web/public/wasm/nethack.data
 coverage/
 playwright-report/
 test-results/
+
+# Local playthrough saves, replay archives, and exported videos
+saves/
