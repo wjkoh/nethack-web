@@ -4838,6 +4838,14 @@ assert.ok(
   assert.equal(translateThreatProfileKo("Astral Rider", "").headline, "종말의 기수");
   assert.equal(translateThreatProfileKo("Fast & Poisonous", "").headline, "고속 이동 · 맹독");
   assert.equal(
+    translateEngineMessageKo("With great effort you move the boulder."),
+    "온 힘을 다해 바위를 밀어 움직였습니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("The boulder falls into and plugs a hole in the floor!"),
+    "바위가 떨어져 바닥의 구멍을 메웠습니다!"
+  );
+  assert.equal(
     translateEngineMessageKo('"In return for thy service, I grant thee the gift of Immortality!"'),
     '"그대의 충성에 보답하여 불멸의 축복을 내리노라!"'
   );

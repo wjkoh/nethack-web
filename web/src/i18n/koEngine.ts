@@ -2078,6 +2078,22 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "hostile monster nearby — travel paused.": "근처에 적대 몬스터가 있어 이동을 멈췄습니다.",
     "cannot reach that tile from here.": "현재 위치에서 해당 타일로 이동할 수 없습니다.",
     "you are already standing there.": "이미 그 위치에 서 있습니다.",
+    // Boulder & Sokoban messages (hack.c dopush / moverock_core)
+    "with great effort you move the boulder.": "온 힘을 다해 바위를 밀어 움직였습니다.",
+    "with great effort you move the next boulder.": "온 힘을 다해 다음 바위를 밀어 움직였습니다.",
+    "with little effort you move the boulder.": "가볍게 바위를 밀어 움직였습니다.",
+    "with little effort you move the next boulder.": "가볍게 다음 바위를 밀어 움직였습니다.",
+    "there is a boulder in your way.": "바위가 길을 막고 있습니다.",
+    "you don't have enough leverage to push the boulder.": "힘을 줄 발판이 없어 바위를 밀 수 없습니다.",
+    "you try to move the next boulder, but in vain.": "다음 바위를 밀어 보았지만 꿈쩍도 하지 않습니다.",
+    "perhaps that's why you cannot move it.": "아마 그래서 움직이지 않는 것 같습니다.",
+    "you push the boulder and suddenly it disappears!": "바위를 밀자 갑자기 사라졌습니다!",
+    "however, you can squeeze yourself into a small opening.": "그래도 좁은 틈으로 몸을 비집고 지나갈 수 있습니다.",
+    "that feels like a boulder.": "바위가 만져집니다.",
+    "the boulder falls apart.": "바위가 산산조각 나 무너졌습니다.",
+    "kadoom! the boulder falls in!": "쿠궁! 바위가 아래로 떨어졌습니다!",
+    "the boulder fills the pit.": "바위가 구덩이를 메웠습니다.",
+    "the boulder falls into the pit.": "바위가 구덩이에 빠졌습니다.",
     // High-frequency eating, potion, shop, prayer, trap & fountain messages
     "delicious! must be a macintosh!": "정말 맛있습니다! 매킨토시 사과인가 봅니다!",
     "this tastes just like chicken!": "닭고기 맛이 납니다!",
@@ -2617,6 +2633,20 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^You zap (.+)\.$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "을/를")} 발사했습니다.`;
+  }
+  if ((m = s.match(/^With (great|little) effort you move (?:the )?(.+?)\.$/i))) {
+    const adv = m[1].toLowerCase() === "little" ? "가볍게" : "온 힘을 다해";
+    return `${adv} ${withJosa(translateItemNameKo(m[2]), "을/를")} 밀어 움직였습니다.`;
+  }
+  if ((m = s.match(/^The (?:next )?boulder (?:falls into|triggers) and plugs a (hole|trap door) in the .+?!/i))) {
+    const kind = m[1].toLowerCase() === "trap door" ? "함정 문을" : "구멍을";
+    return `바위가 떨어져 바닥의 ${kind} 메웠습니다!`;
+  }
+  if ((m = s.match(/^The (?:next )?boulder won't roll diagonally on this .+?\.$/i))) {
+    return "이곳 바닥에서는 바위를 대각선으로 밀 수 없습니다.";
+  }
+  if ((m = s.match(/^There's (?:a |an |the )?(.+?) on the other side\.$/i))) {
+    return `반대편에 ${withJosa(translateMonsterNameKo(m[1]), "이/가")} 있습니다.`;
   }
   if ((m = s.match(/^You push the boulder\.$/i))) {
     return "바위를 밀어 움직였습니다.";
