@@ -66,6 +66,35 @@ export interface StartModalDeps {
   showHallOfFameModal: (onBack: () => void) => void;
 }
 
+function createGlobeSvgIcon(): SVGSVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "lang-globe-icon");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("width", "14");
+  svg.setAttribute("height", "14");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.4");
+  svg.setAttribute("aria-hidden", "true");
+  const circle = document.createElementNS(ns, "circle");
+  circle.setAttribute("cx", "8");
+  circle.setAttribute("cy", "8");
+  circle.setAttribute("r", "6.2");
+  const ellipse = document.createElementNS(ns, "ellipse");
+  ellipse.setAttribute("cx", "8");
+  ellipse.setAttribute("cy", "8");
+  ellipse.setAttribute("rx", "2.8");
+  ellipse.setAttribute("ry", "6.2");
+  const line = document.createElementNS(ns, "line");
+  line.setAttribute("x1", "1.8");
+  line.setAttribute("y1", "8");
+  line.setAttribute("x2", "14.2");
+  line.setAttribute("y2", "8");
+  svg.append(circle, ellipse, line);
+  return svg;
+}
+
 export function openStartModal(deps: StartModalDeps, notice?: string): void {
   const {
     session,
@@ -114,28 +143,30 @@ export function openStartModal(deps: StartModalDeps, notice?: string): void {
     hdrRow.appendChild(makeEl("h3", "modal-title", t("start.title", "NetHack 5.0.1 · WebGL2 Shader-Core Edition")));
     el.appendChild(hdrRow);
 
-    const langRow = makeEl("div", "start-lang-row");
-    const langLbl = makeEl("span", "start-lang-label", `🌐 ${t("start.lang_aria", "Language")}`);
-    langRow.appendChild(langLbl);
-
-    const langBar = makeEl("div", "lang-switcher");
-    langBar.id = "start-lang-switcher";
-    langBar.setAttribute("role", "group");
-    langBar.setAttribute("aria-label", t("start.lang_aria", "Language"));
-    for (const loc of getSupportedLocales()) {
-      const isCurrent = getLocale() === loc.code;
-      const lb = makeEl("button", undefined, loc.nativeLabel);
-      lb.type = "button";
-      lb.id = `btn-start-lang-${loc.code}`;
-      lb.classList.toggle("active", isCurrent);
-      lb.setAttribute("aria-pressed", String(isCurrent));
-      lb.onclick = () => {
-        void setLocale(loc.code).then(() => openStartModal(deps, notice));
-      };
-      langBar.appendChild(lb);
+    const otherLocales = getSupportedLocales().filter((loc) => loc.code !== getLocale());
+    if (otherLocales.length > 0) {
+      const langBar = makeEl("div", "lang-callout-bar");
+      langBar.id = "start-lang-switcher";
+      langBar.setAttribute("role", "group");
+      langBar.setAttribute("aria-label", t("start.lang_aria", "Language"));
+      for (const loc of otherLocales) {
+        const lb = document.createElement("button");
+        lb.type = "button";
+        lb.id = `btn-start-lang-${loc.code}`;
+        lb.className = "lang-callout-link";
+        lb.setAttribute("lang", loc.bcp47);
+        lb.append(
+          createGlobeSvgIcon(),
+          makeEl("span", "lang-callout-text", loc.switchPrompt || loc.nativeLabel),
+          makeEl("span", "lang-callout-arrow", "→"),
+        );
+        lb.onclick = () => {
+          void setLocale(loc.code).then(() => openStartModal(deps, notice));
+        };
+        langBar.appendChild(lb);
+      }
+      el.appendChild(langBar);
     }
-    langRow.appendChild(langBar);
-    el.appendChild(langRow);
 
     el.appendChild(
       makeEl(
