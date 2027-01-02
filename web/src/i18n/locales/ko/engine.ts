@@ -1,5 +1,6 @@
 import {
   HAWAIIAN_MOTIF_KO,
+  TINTXT_KO,
   collectKoPatternRules,
   compileKoPatternIndex,
   mergeKoExactMaps,
@@ -566,6 +567,7 @@ export function translateItemNameKo(raw: string): string {
       [/^very rotted\s+/i, "심하게 낡은"],
       [/^rotted\s+/i, "낡은"],
       [/^rotten\s+/i, "썩은"],
+      [/^homemade\s+/i, "수제"],
       [/^thoroughly tattered\s+/i, "완전히 해진"],
       [/^very tattered\s+/i, "심하게 해진"],
       [/^tattered\s+/i, "해진"],
@@ -612,6 +614,12 @@ export function translateItemNameKo(raw: string): string {
   } else if (/^statues?\s+of\s+(?:a|an|the)\s+(.+)$/i.test(low)) {
     const m = low.match(/^statues?\s+of\s+(?:a|an|the)\s+(.+)$/i)!;
     coreKo = `${translateMonsterNameKo(m[1])} 석상`;
+  } else if (/^figurines?\s+of\s+(?:a|an|the)\s+(.+)$/i.test(low)) {
+    const m = low.match(/^figurines?\s+of\s+(?:a|an|the)\s+(.+)$/i)!;
+    coreKo = `${translateMonsterNameKo(m[1])} 조각상`;
+  } else if (/^(.+?)\s+eggs?$/i.test(low)) {
+    const m = low.match(/^(.+?)\s+eggs?$/i)!;
+    coreKo = `${translateMonsterNameKo(m[1])} 알`;
   } else if (/^scrolls?\s+labeled\s+(.+)$/i.test(s)) {
     const m = s.match(/^scrolls?\s+labeled\s+(.+)$/i)!;
     coreKo = `${m[1]} 두루마리`;
@@ -633,9 +641,21 @@ export function translateItemNameKo(raw: string): string {
   } else if (/^spellbooks?\s+of\s+(.+)$/i.test(low)) {
     const m = low.match(/^spellbooks?\s+of\s+(.+)$/i)!;
     coreKo = ITEM_BASE_KO[`spellbook of ${m[1]}`] || `${m[1]} 마법서`;
-  } else if (/^tins?\s+of\s+(.+?)\s+meat$/i.test(low)) {
-    const m = low.match(/^tins?\s+of\s+(.+?)\s+meat$/i)!;
-    coreKo = `${translateMonsterNameKo(m[1])} 통조림`;
+  } else if (/^tins?\s+of\s+spinach$/i.test(low)) {
+    coreKo = "시금치 통조림";
+  } else if (/^tins?\s+of\s+(.+)$/i.test(low)) {
+    const m = low.match(/^tins?\s+of\s+(.+)$/i)!;
+    let bodyTin = m[1].replace(/\s+meat$/i, "").trim();
+    const prepM = bodyTin.match(
+      /^(rotten|homemade|soup made from|french fried|pickled|boiled|smoked|dried|deep fried|szechuan|broiled|stir fried|sauteed|candied|pureed)\s+(.+)$/i,
+    );
+    if (prepM) {
+      const prepKey = prepM[1].toLowerCase();
+      const monKo = translateMonsterNameKo(prepM[2].trim());
+      coreKo = prepKey === "soup made from" ? `${monKo} 수프 통조림` : `${TINTXT_KO[prepKey]} ${monKo} 통조림`;
+    } else {
+      coreKo = `${translateMonsterNameKo(bodyTin)} 통조림`;
+    }
   } else {
     // Unidentified appearance like "smoky potion", "sky blue potion", "hexagonal wand", "copper ring"
     const appM = low.match(/^(.+?)\s+(potions?|scrolls?|wands?|rings?|amulets?|spellbooks?|gems?|stones?|boots|gloves|cloak|helm|shield|lamp|lantern|key|flute|horn|harp|drum|whistle)$/);

@@ -1418,5 +1418,18 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
       translateEngineMessageKo("It features palm trees on an abstract background."),
       "추상적인 바탕에 야자수 무늬가 그려져 있습니다.",
     );
+
+    // 228. Tin varieties (spinach, deep fried, homemade, soup, vegetarian), figurines, eggs, Popeye
+    assert.equal(translateItemNameKo("a tin of spinach"), "시금치 통조림");
+    assert.equal(translateItemNameKo("Tin of Spinach"), "시금치 통조림");
+    assert.equal(translateItemNameKo("a tin of deep fried newt meat"), "바삭하게 튀긴 도롱뇽 통조림");
+    assert.equal(translateItemNameKo("a homemade tin of kobold meat"), "수제 코볼트 통조림");
+    assert.equal(translateItemNameKo("a tin of pickled lichen"), "절인 이끼 괴물 통조림");
+    assert.equal(translateItemNameKo("a tin of soup made from giant rat meat"), "거대 쥐 수프 통조림");
+    assert.equal(translateItemNameKo("a figurine of an archon"), "아르콘 조각상");
+    assert.equal(translateItemNameKo("a cockatrice egg"), "코카트리스 알");
+    assert.equal(translateEngineMessageKo("You consume deep fried newt."), "바삭하게 튀긴 도롱뇽을 먹어 치웠습니다.");
+    assert.equal(translateEngineMessageKo("This makes you feel like Popeye!"), "뽀빠이가 된 듯한 기분이 듭니다!");
+    assert.equal(translateEngineMessageKo("It smells like chicken."), "닭고기 냄새가 납니다.");
   }
 });

@@ -2,6 +2,7 @@ import type { KoMessagePack, KoSlotTranslators } from "../templateMatcher";
 import {
   HAWAIIAN_BG_KO,
   HAWAIIAN_MOTIF_KO,
+  TINTXT_KO,
   translateBodyPartKo,
   translateColorKo,
   translateDirKo,
@@ -436,24 +437,6 @@ const KEY_HEAT_KO: Readonly<Record<string, string>> = {
   hot: "뜨겁게",
   "very hot": "매우 뜨겁게",
   "like fire": "불처럼 뜨겁게",
-};
-
-const TINTXT_KO: Readonly<Record<string, string>> = {
-  rotten: "썩은",
-  homemade: "수제",
-  "soup made from": "수프로 끓인",
-  "french fried": "기름에 튀긴",
-  pickled: "절인",
-  boiled: "삶은",
-  smoked: "훈제",
-  dried: "말린",
-  "deep fried": "바삭하게 튀긴",
-  szechuan: "사천식",
-  broiled: "석쇠에 구운",
-  "stir fried": "볶은",
-  sauteed: "살짝 볶은",
-  candied: "설탕에 절인",
-  pureed: "으깬",
 };
 
 const FOODWORD_KO: Readonly<Record<string, string>> = {
@@ -1081,8 +1064,26 @@ export const magicConsumablesPack: KoMessagePack = {
       (m, tr) => `${translatePossessiveSubjectKo(m[1], tr)} 마지막 의식이 사라져 갑니다...`,
     ],
     [/^You can't resist the temptation to mimic (.+?)\.$/i, "{1:ent:을/를} 흉내 내고 싶은 유혹을 참을 수 없습니다."],
-    [/^It's full of (.+?)\.$/i, "{1:ent:이/가} 가득 들어 있습니다."],
-    [/^It smells like (.+?)\.$/i, "{1:ent} 냄새가 납니다."],
+    [
+      /^It's full of (.+?)\.$/i,
+      (m, tr) => {
+        const raw = m[1].trim().toLowerCase();
+        const special: Record<string, string> = {
+          "air elemental souffle": "공기 정령 수플레",
+          "dehydrated water": "건조수",
+        };
+        const ko = special[raw] || translateEntKo(m[1], tr);
+        return `${tr.withJosa(ko, "이/가")} 가득 들어 있습니다.`;
+      },
+    ],
+    [
+      /^It smells like (.+?)\.$/i,
+      (m, tr) => {
+        const raw = m[1].trim().toLowerCase();
+        const ko = raw === "chicken" ? "닭고기" : translateEntKo(m[1], tr);
+        return `${ko} 냄새가 납니다.`;
+      },
+    ],
     [
       /^You consume (rotten|homemade|soup made from|french fried|pickled|boiled|smoked|dried|deep fried|szechuan|broiled|stir fried|sauteed|candied|pureed) (.+?)\.$/i,
       (m, tr) => {
@@ -1109,7 +1110,18 @@ export const magicConsumablesPack: KoMessagePack = {
         `${TINTXT_KO[m[1].trim().toLowerCase()] || translateTokenKo(m[1], tr)} 음식을 먹어 ${tr.withJosa(translateBodyPartKo(m[2]), "이/가")} 미끄러워졌습니다.`,
     ],
     [/^It contains some decaying(.*?) substance\.$/i, "부패해 가는 정체불명의 물질이 들어 있습니다."],
-    [/^This makes you feel like (.+?)!$/i, "{1:ent:이/가} 된 듯한 기분이 듭니다!"],
+    [
+      /^This makes you feel like (.+?)!$/i,
+      (m, tr) => {
+        const raw = m[1].trim().toLowerCase();
+        const heroMap: Record<string, string> = {
+          popeye: "뽀빠이",
+          "swee'pea": "스위피",
+        };
+        const ko = heroMap[raw] || translateEntKo(m[1], tr);
+        return `${tr.withJosa(ko, "이/가")} 된 듯한 기분이 듭니다!`;
+      },
+    ],
     [/^Using (.+?) you try to open the tin\.$/i, "{1:item:으로/로} 통조림을 따려 합니다."],
     [/^The tin slips from your (.+?)\.$/i, "통조림이 {1:body}에서 미끄러졌습니다."],
     [/^Blecch!\s+(.+?)!$/i, (m, tr) => `우웩! ${translateTokenKo(m[1], tr)}입니다!`],

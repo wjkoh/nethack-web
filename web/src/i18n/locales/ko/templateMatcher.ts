@@ -212,6 +212,24 @@ export const HAWAIIAN_BG_KO: Readonly<Record<string, string>> = {
   naturalistic: "자연풍",
 };
 
+export const TINTXT_KO: Readonly<Record<string, string>> = {
+  rotten: "썩은",
+  homemade: "수제",
+  "soup made from": "수프로 끓인",
+  "french fried": "기름에 튀긴",
+  pickled: "절인",
+  boiled: "삶은",
+  smoked: "훈제",
+  dried: "말린",
+  "deep fried": "바삭하게 튀긴",
+  szechuan: "사천식",
+  broiled: "석쇠에 구운",
+  "stir fried": "볶은",
+  sauteed: "살짝 볶은",
+  candied: "설탕에 절인",
+  pureed: "으깬",
+};
+
 export function translateBodyPartKo(raw: string): string {
   const clean = raw.trim().replace(/^(?:your|his|her|its|the|a|an)\s+/i, "").toLowerCase();
   return BODY_PART_KO[clean] || raw.trim();
