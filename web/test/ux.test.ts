@@ -5469,6 +5469,16 @@ assert.ok(
     "물벽에 빠지지 않도록 발걸음을 피했습니다."
   );
 
+  // #untrap / disarm cluster
+  assert.equal(translateEngineMessageKo("You cannot disable that trap."), "그 함정은 해제할 수 없습니다.");
+  assert.equal(translateEngineMessageKo("You cannot disable this trap."), "이 함정은 해제할 수 없습니다.");
+  assert.equal(translateEngineMessageKo("Try filling the pit instead."), "대신 구덩이를 메워 보세요.");
+  assert.equal(translateEngineMessageKo("You disarm the bear trap."), "곰 덫을 해제했습니다.");
+  assert.equal(translateEngineMessageKo("You repair the squeaky board."), "삐걱이는 널빤지를 수리했습니다.");
+  assert.equal(translateEngineMessageKo("That bear trap is difficult to disarm."), "그 곰 덫은 해제하기 어렵습니다.");
+  assert.equal(translateEngineMessageKo("You disarm it!"), "함정을 해제했습니다!");
+  assert.equal(translateEngineMessageKo("You set it off!"), "함정을 작동시키고 말았습니다!");
+
   // Parameterized tf() interpolation in EN and KO
   assert.equal(tf("item.slot", "Slot {slot}", { slot: "a" }), "Slot a");
   setLocale("ko", { syncUrl: false });

@@ -2044,6 +2044,15 @@ export function translateEnginePromptKo(raw: string): string {
   if ((m = clean.match(/^Check (?:the |a |an |your )?(.+) for a trap\?$/i))) {
     return `${translateItemNameKo(m[1])}에 함정이 있는지 확인하시겠습니까?`;
   }
+  if ((m = clean.match(/^There is (.+?) here\.\s+Check it for traps\?$/i))) {
+    return `이곳에 ${withJosa(translateItemNameKo(m[1]), "이/가")} 있습니다. 함정이 있는지 확인하시겠습니까?`;
+  }
+  if ((m = clean.match(/^Disarm this (.+?)\?$/i))) {
+    return `이 ${translateItemNameKo(m[1])}의 함정을 해제하시겠습니까?`;
+  }
+  if (/^What do you want to untrap with\?$/i.test(clean)) {
+    return "무엇으로 함정을 해제하시겠습니까?";
+  }
   if ((m = clean.match(/^There is (.+?) here;\s*(unlock|lock|pick)\s+(?:it|its lock)\?$/i))) {
     const act =
       m[2].toLowerCase() === "unlock"
@@ -2389,7 +2398,30 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "the lock is broken.": "자물쇠가 이미 망가져 있습니다.",
     "you hear a click.": "딸깍 소리가 났습니다.",
     "you disarm the trap!": "함정을 해제했습니다!",
+    "you disarm the trap.": "함정을 해제했습니다.",
+    "you disarm your trap.": "직접 설치한 함정을 해제했습니다.",
+    "you disarm it!": "함정을 해제했습니다!",
     "you fail to disarm the trap.": "함정 해제에 실패했습니다.",
+    "you cannot disable that trap.": "그 함정은 해제할 수 없습니다.",
+    "you cannot disable this trap.": "이 함정은 해제할 수 없습니다.",
+    "you set it off!": "함정을 작동시키고 말았습니다!",
+    "you trigger a trap!": "함정이 작동했습니다!",
+    "you disarm the bear trap.": "곰 덫을 해제했습니다.",
+    "you disarm your bear trap.": "직접 설치한 곰 덫을 해제했습니다.",
+    "you disarm the land mine.": "지뢰를 해제했습니다.",
+    "you disarm your land mine.": "직접 설치한 지뢰를 해제했습니다.",
+    "you cut through the web.": "거미줄을 베어 냈습니다.",
+    "you cut through your web.": "직접 친 거미줄을 베어 냈습니다.",
+    "you succeed in removing the web.": "거미줄을 제거했습니다.",
+    "you succeed in removing your web.": "직접 친 거미줄을 제거했습니다.",
+    "try filling the pit instead.": "대신 구덩이를 메워 보세요.",
+    "you are already on the edge of the pit.": "이미 구덩이 가장자리에 서 있습니다.",
+    "you find a trap on the door!": "문에서 함정을 발견했습니다!",
+    "you find no traps on the door.": "문에서 함정이 발견되지 않았습니다.",
+    "you feel no door there.": "그곳에는 문이 만져지지 않습니다.",
+    "there are no other chests or boxes here.": "이곳에는 다른 상자가 없습니다.",
+    "you feel that you did the right thing.": "옳은 일을 했다는 기분이 듭니다.",
+    "the perils lurking there are beyond your grasp.": "그곳에 도사린 위험은 손이 닿지 않습니다.",
     "you find no traps.": "함정이 발견되지 않았습니다.",
     "you succeed in picking the lock.": "자물쇠를 따는 데 성공했습니다.",
     "you fail to pick the lock.": "자물쇠를 따지 못했습니다.",
@@ -4068,6 +4100,36 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if ((m = s.match(/^You find a trap on (?:the |a |an )?(.+?)!$/i))) {
     return `${translateItemNameKo(m[1])}에서 함정을 발견했습니다!`;
+  }
+  if ((m = s.match(/^There's a trap on (?:the |a |an )?(.+?)\.$/i))) {
+    return `${translateItemNameKo(m[1])}에 함정이 설치되어 있습니다.`;
+  }
+  if ((m = s.match(/^You know (?:the |a |an )?(.+?)\s+is not trapped\.$/i))) {
+    return `${translateItemNameKo(m[1])}에는 함정이 없다는 것을 알고 있습니다.`;
+  }
+  if ((m = s.match(/^That (.+?)\s+was not trapped\.$/i))) {
+    return `그 ${translateItemNameKo(m[1])}에는 함정이 없었습니다.`;
+  }
+  if ((m = s.match(/^(This|That|Your)\s+(.+?)\s+is difficult to (disarm|remove)\.$/i))) {
+    const det = m[1].toLowerCase() === "your" ? "설치한" : m[1].toLowerCase() === "this" ? "이" : "그";
+    const act = m[3].toLowerCase() === "remove" ? "제거하기" : "해제하기";
+    return `${det} ${withJosa(translateTerrainNameKo(m[2]), "은/는")} ${act} 어렵습니다.`;
+  }
+  if ((m = s.match(/^You cannot deal with (?:the |a |an )?(.+?)\s+while trapped(?: in it)?!$/i))) {
+    return `함정에 걸린 상태에서는 ${withJosa(translateTerrainNameKo(m[1]), "을/를")} 다룰 수 없습니다!`;
+  }
+  if ((m = s.match(/^You extract (?:the |a |an |your )?(.+?)\s+from (?:the |your )?(bear trap|web)\.$/i))) {
+    const trapKo = m[2].toLowerCase() === "web" ? "거미줄" : "곰 덫";
+    return `${withJosa(translateMonsterNameKo(m[1]), "을/를")} ${trapKo}에서 풀어 주었습니다.`;
+  }
+  if ((m = s.match(/^You pull (?:the |a |an |your )?(.+?)\s+out of the pit\.$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "을/를")} 구덩이에서 끌어올렸습니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+is grateful\.$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} 고마워합니다.`;
+  }
+  if ((m = s.match(/^(?:The |A |An |Your )?(.+?)\s+isn't trapped\.$/i))) {
+    return `${withJosa(translateMonsterNameKo(m[1]), "은/는")} 함정에 걸려 있지 않습니다.`;
   }
   if ((m = s.match(/^You (?:unlock|lock) (?:the |a |an )?(.+?)\.$/i))) {
     const act = /^You unlock/i.test(s) ? "잠금을 해제했습니다." : "잠갔습니다.";
