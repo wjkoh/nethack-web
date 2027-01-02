@@ -36,6 +36,30 @@ export function isCrossAlignedAltar(terrainFlags: number, heroAlign: string): bo
   return Boolean(altarAlign && hero && altarAlign !== hero);
 }
 
+export type AltarFloorActionMode = "offer_amulet" | "offer_corpse" | "offer_cross" | "pray";
+
+/**
+ * Choose primary altar floor-bar action priority:
+ * 1. Co-aligned High Altar + Amulet of Yendor -> Offer Amulet (never promote on cross-aligned High Altars!)
+ * 2. Floor or carried corpse -> Offer Corpse
+ * 3. Cross-aligned altar -> Offer (avoid angering rival deity with Pray)
+ * 4. Default co-aligned altar -> Pray
+ */
+export function resolveAltarFloorActionMode(opts: {
+  terrainFlags: number;
+  heroAlign: string;
+  hasAmuletOfYendor: boolean;
+  hasFloorCorpse: boolean;
+  hasCarriedCorpse: boolean;
+}): AltarFloorActionMode {
+  const crossAligned = isCrossAlignedAltar(opts.terrainFlags, opts.heroAlign);
+  const isHighAltar = (opts.terrainFlags & ALTAR_FLAG.SANCTUM) !== 0;
+  if (isHighAltar && !crossAligned && opts.hasAmuletOfYendor) return "offer_amulet";
+  if (opts.hasFloorCorpse || opts.hasCarriedCorpse) return "offer_corpse";
+  if (crossAligned) return "offer_cross";
+  return "pray";
+}
+
 function describeHeroTerrain(terrainTyp?: number, terrainFlags = 0, fallbackBg?: string): string {
   if (terrainTyp === TERRAIN_TYP.STAIRS) {
     return (terrainFlags & LADDER_FLAG.UP) !== 0 ? "Stairs Up" : "Stairs Down";
@@ -1009,11 +1033,12 @@ export function computeFloorBarPosition(input: FloorBarAnchorInput): { left: num
   const defaultTop = heroScreenY + tilePx * 0.65;
 
   let southRowOccupied = false;
+  let southSecondRowOccupied = false;
   const halfSpanTiles = Math.max(1, Math.ceil(barWidth / (2 * Math.max(1, tilePx))));
   for (const m of monsters) {
-    if (m.y === heroY + 1 && Math.abs(m.x - heroX) <= halfSpanTiles) {
-      southRowOccupied = true;
-      break;
+    if (Math.abs(m.x - heroX) <= halfSpanTiles) {
+      if (m.y === heroY + 1) southRowOccupied = true;
+      else if (m.y === heroY + 2) southSecondRowOccupied = true;
     }
   }
 
@@ -1021,13 +1046,16 @@ export function computeFloorBarPosition(input: FloorBarAnchorInput): { left: num
   if (!southRowOccupied) {
     top = Math.max(56, Math.min(maxTop, defaultTop));
   } else {
-    // Clear the entire south-adjacent tile `[+0.5*tilePx, +1.5*tilePx]` so the monster sprite and HP bar stay visible
+    // Clear the entire south-adjacent tile `[+0.5*tilePx, +1.5*tilePx]` so the monster sprite and HP bar stay visible.
+    // If a second row south is also crowded (combat swarm), flip cleanly above the hero instead.
     const shiftedBelow = heroScreenY + tilePx * 1.72;
-    if (shiftedBelow <= maxTop) {
+    const shiftedAbove = heroScreenY - tilePx * 0.65 - barHeight;
+    if (southSecondRowOccupied && shiftedAbove >= 56) {
+      top = Math.min(maxTop, shiftedAbove);
+    } else if (shiftedBelow <= maxTop) {
       top = Math.max(56, shiftedBelow);
     } else {
       // Fallback near the bottom viewport edge: tuck cleanly above the hero tile
-      const shiftedAbove = heroScreenY - tilePx * 0.65 - barHeight;
       top = Math.max(56, Math.min(maxTop, shiftedAbove));
     }
   }

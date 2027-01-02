@@ -53,6 +53,7 @@ function openReplayDb(): Promise<IDBDatabase> {
 export class ReplayRecorder {
   public heroName = "Adventurer";
   public frames: ReplayFrame[] = [];
+  public maxFrames = MAX_FRAMES;
   private shadow: ShadowCell[] = makeEmptyShadow();
   private lastCaptureAt = 0;
   private lastLevelEpoch = -1;
@@ -149,7 +150,6 @@ export class ReplayRecorder {
       this.pendingZaps.length > 0;
 
     if (!stateChanged) return false;
-    if (this.frames.length >= MAX_FRAMES) return false;
 
     // If a player reloaded an earlier .nhsav checkpoint (turn went backwards),
     // prune the discarded future branch so the replay stays strictly chronological.
@@ -159,6 +159,28 @@ export class ReplayRecorder {
       }
       this.shadow = makeEmptyShadow();
       this.lastLevelEpoch = -1;
+    }
+
+    // Rolling retention window: when marathon runs exceed maxFrames (60,000), drop the oldest
+    // chunk up to the next keyframe so later endgame floors (Elemental & Astral Planes) are never lost.
+    if (this.frames.length >= this.maxFrames) {
+      const targetDrop = Math.max(1, Math.floor(this.maxFrames * 0.05));
+      let cutIdx = -1;
+      for (let i = targetDrop; i < this.frames.length; i++) {
+        if (this.frames[i].keyframe) {
+          cutIdx = i;
+          break;
+        }
+      }
+      if (cutIdx > 0) {
+        this.frames.splice(0, cutIdx);
+      } else {
+        // Fallback if no later keyframe exists inside window: keep latest half and force next frame keyframe
+        this.frames.splice(0, targetDrop);
+        if (this.frames.length > 0 && !this.frames[0].keyframe) {
+          this.frames[0] = { ...this.frames[0], keyframe: true };
+        }
+      }
     }
 
     const isKeyframe =

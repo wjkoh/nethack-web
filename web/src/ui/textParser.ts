@@ -675,6 +675,111 @@ export function isEndgameDisclosurePrompt(question: string): boolean {
   );
 }
 
+export type EndgameDisclosureKind =
+  | "container"
+  | "vanquished"
+  | "genocided"
+  | "conducts"
+  | "attributes"
+  | "possessions";
+
+/**
+ * Classify a NetHack post-run disclosure window delivered via either SELECT_MENU or WAIT_DISPLAY.
+ */
+export function classifyEndgameDisclosureWindow(
+  rawLines: ReadonlyArray<string>,
+  hasMenuInventoryShape = false
+): EndgameDisclosureKind | null {
+  const nonEmpty = rawLines.map((l) => l.trim()).filter(Boolean);
+  if (nonEmpty.length === 0) return null;
+  const first = nonEmpty[0];
+  if (/^Contents of .+:$/i.test(first)) return "container";
+  if (
+    /^Vanquished creatures:?$/i.test(first) ||
+    nonEmpty.some((l) => /\bcreatures?\s+vanquished\.?$/i.test(l))
+  ) {
+    return "vanquished";
+  }
+  if (
+    /^(?:Genocided|Extinct)(?:\s+or\s+(?:genocided|extinct))?\s+species:?$/i.test(first) ||
+    nonEmpty.some((l) => /^\d+\s+species\s+(?:genocided|extinct)\b/i.test(l))
+  ) {
+    return "genocided";
+  }
+  if (/^Voluntary challenges:?$/i.test(first) || isConductsWindow(rawLines)) return "conducts";
+  if (/^(?:Final |Base )?Attributes:?$/i.test(first) || isAttributesWindow(rawLines)) return "attributes";
+  if (hasMenuInventoryShape && !/^Dungeon Overview/i.test(first)) return "possessions";
+  return null;
+}
+
+/**
+ * Filter NetHack's "Genocided or extinct species:" disclosure down to clean species lines.
+ */
+export function parseGenocidedWindow(lines: ReadonlyArray<string>): string[] {
+  return lines
+    .map((l) => l.trim())
+    .filter(
+      (l) =>
+        l.length > 0 &&
+        !/^(?:Genocided|Extinct)(?:\s+or\s+(?:genocided|extinct))?\s+species:?$/i.test(l) &&
+        !/^\d+\s+species\s+(?:genocided|extinct)\b/i.test(l)
+    );
+}
+
+/**
+ * Return false when a vanquished entry already encodes its kill count inline (e.g. "Wizard of Yendor (5 times)").
+ */
+export function shouldShowVanquishedCountBadge(entry: Pick<VanquishedEntry, "name" | "count">): boolean {
+  if (entry.count === 1 && /\(\d+\s+times?\)\s*$/i.test(entry.name.trim())) return false;
+  return true;
+}
+
+export interface HallOfFameEntry {
+  hero: string;
+  dlvl: string;
+  turns: number;
+  gold: number;
+  xp: number;
+  score?: number;
+  ascended?: boolean;
+  cause: string;
+  date: string;
+}
+
+/**
+ * Insert or update a Local Hall of Fame entry, deduplicating identical-turn entries and
+ * collapsing repeated non-ascension reload deaths within 10 turns on the same depth.
+ */
+export function upsertHallOfFameEntry(
+  existing: ReadonlyArray<HallOfFameEntry>,
+  entry: HallOfFameEntry,
+  maxEntries = 10
+): HallOfFameEntry[] {
+  const isAsc = (r: HallOfFameEntry) =>
+    Boolean(r.ascended) || /ascend to the status|demigod|gift of immortality/i.test(r.cause);
+  const entryAsc = isAsc(entry);
+  const list = existing.filter((r) => {
+    if (r.hero === entry.hero && r.dlvl === entry.dlvl && r.turns === entry.turns) return false;
+    if (
+      !entryAsc &&
+      !isAsc(r) &&
+      r.hero === entry.hero &&
+      r.dlvl === entry.dlvl &&
+      Math.abs(r.turns - entry.turns) <= 10
+    ) {
+      return false;
+    }
+    return true;
+  });
+  list.unshift({ ...entry, ascended: entryAsc });
+  const rankScore = (r: HallOfFameEntry) => {
+    const base = typeof r.score === "number" && r.score > 0 ? r.score : r.gold + r.turns * 5 + r.xp * 100;
+    return isAsc(r) ? base + 1_000_000_000 : base;
+  };
+  list.sort((a, b) => rankScore(b) - rankScore(a));
+  return list.slice(0, maxEntries);
+}
+
 /**
  * Extract the official numeric score from NetHack's top-ten score table message when present.
  */
@@ -710,7 +815,7 @@ export function extractDeathCause(messages: ReadonlyArray<string>, exitBanner = 
   const fatal = [...recent]
     .reverse()
     .find((m) =>
-      /ascend to the status|demigod|gift of immortality|permits you to live|gains dominion|escaped the dungeon|went to your reward|die|dead|killed|slain|starv|drown|petrif|turn to stone|genocid|quit|poison|lava|choked|disintegrat/i.test(
+      /ascend to the status|demigod|gift of immortality|permits you to live|gains dominion|escaped the dungeon|went to your reward|die|dead|killed|slain|starv|drown|petrif|turn(?:ed)? to stone|genocid|quit|poison|lava|choked|disintegrat/i.test(
         m
       )
     );
@@ -777,6 +882,7 @@ export function ynChoiceLabel(ch: string, question: string): string {
   // Container looting (pickup.c: ":oibrs nq")
   if (
     !q.startsWith("really ") &&
+    !q.includes("trap") &&
     (q.includes("do with") ||
       q.includes("sack") ||
       q.includes("bag") ||
@@ -824,7 +930,7 @@ export function ynChoiceLabel(ch: string, question: string): string {
 
   switch (ch) {
     case "y":
-      if (/\bsell\s+it\b/.test(q)) return "Sell";
+      if (/\bsell\s+(?:it|them)\b/.test(q)) return "Sell";
       if (/\b(?:buy|purchase)\b/.test(q)) return "Buy";
       if (/\bpay\b/.test(q) && /\b(?:zorkmids?|gold|bill|owe)\b/.test(q)) return "Pay";
       if (/\breally\s+save\b|\bsave\s+(?:the\s+)?game\b/.test(q)) return "Save & Exit";

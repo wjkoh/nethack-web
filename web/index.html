@@ -30,9 +30,9 @@
       <!-- Zero-typing 8-direction compass overlay when NetHack asks "In what direction?" -->
       <div id="dir-pad" class="hidden"></div>
 
-      <!-- Top-left collapsible Chronicle Log toggle (kept minimal so map stays unobstructed) -->
+      <!-- Top-left collapsible Chronicle Log toggle (shown only when Event Chronicle is collapsed) -->
       <div id="top-left-bar">
-        <button id="btn-log-toggle" class="hud-card top-pill log-pill" title="Toggle Event Chronicle">
+        <button id="btn-log-toggle" class="hud-card top-pill log-pill hidden" title="Open Event Chronicle">
           <span>Log</span>
           <span id="log-unread" class="unread-badge hidden">0</span>
         </button>
@@ -54,8 +54,10 @@
           <span id="dlvl-badge">Dlvl:1</span>
           <div class="mini-btns">
             <button id="btn-atlas" title="Dungeon Branch Atlas & Stash Search">Atlas</button>
-            <button id="btn-zoom-out" title="Zoom Out (-)">-</button>
-            <button id="btn-zoom-in" title="Zoom In (+)">+</button>
+            <div class="zoom-pill" role="group" aria-label="Map Zoom">
+              <button id="btn-zoom-out" title="Zoom Out Map (-)">-</button>
+              <button id="btn-zoom-in" title="Zoom In Map (+)">+</button>
+            </div>
           </div>
         </div>
       </aside>
@@ -94,9 +96,9 @@
 
       <!-- Bottom-left status HUD -->
       <section id="status-panel" class="hud-card">
+        <div id="cond-pills"></div>
         <div class="status-top">
           <strong id="hero-title" title="Toggle Equipped Gear & Intrinsics">Valkyrie</strong>
-          <div id="cond-pills"></div>
           <button id="btn-hero-sheet" class="mini-hud-btn" title="Equipped Gear & Intrinsics">Gear</button>
         </div>
         <div class="status-bars">
@@ -140,12 +142,10 @@
 
       <!-- Bottom-right zero-keyboard action dock + standalone Settings modal trigger -->
       <section id="dock-panel" class="hud-card">
-        <button id="btn-actions" class="primary-btn" title="All Dungeon Actions">Actions <kbd class="keycap" id="kbd-actions">Q</kbd></button>
-        <button id="btn-explore" title="Auto-Explore nearest unseen room">Explore <kbd class="keycap" id="kbd-explore">F</kbd></button>
-        <button id="btn-inv" title="Visual Inventory">Bag <kbd class="keycap" id="kbd-inv">E</kbd></button>
-        <button id="btn-search" title="Search Nearby">Search <kbd class="keycap" id="kbd-search">R</kbd></button>
-        <button id="btn-wait" title="Wait One Turn">Wait <kbd class="keycap" id="kbd-wait">.</kbd></button>
-        <button id="btn-save" title="Save & Export">Save</button>
+        <button id="btn-actions" title="All Dungeon Actions (Q / / / #)">Actions</button>
+        <button id="btn-explore" title="Auto-Explore nearest unseen room (F)">Explore</button>
+        <button id="btn-inv" title="Visual Inventory (E / i)">Bag</button>
+        <button id="btn-save" title="Save & Export (.nhsav)">Save</button>
         <span class="dock-sep"></span>
         <button id="btn-settings" title="Display, Controls, Audio & Touch Settings">Settings</button>
       </section>

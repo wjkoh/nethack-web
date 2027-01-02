@@ -1166,7 +1166,9 @@ export class WebGL2DungeonRenderer {
         ctx.fillRect(bx, py, Math.max(1, Math.round(barW * pwRatio)), pwH);
       }
 
-      // Hero hunger / trap / movement-restriction / critical status micro-tag right above the HP bar
+      // Reserve hero overhead micro-tag strictly for life-threatening emergencies
+      // (routine BLIND, CONF, STUN, and HUNGRY are shown cleanly in #status-panel pills
+      // so text never collides with adjacent northern monster sprites).
       const heroTags: string[] = [];
       if ((session.condMask & 0x00100000) !== 0) heroTags.push("STONE!");
       if ((session.condMask & 0x00200000) !== 0) heroTags.push("STRANGLED");
@@ -1176,15 +1178,8 @@ export class WebGL2DungeonRenderer {
       if ((session.condMask & 0x00000200) !== 0) heroTags.push("GRABBED");
       if ((session.condMask & 0x00000800) !== 0) heroTags.push("HELD");
       if ((session.condMask & 0x00020000) !== 0) heroTags.push("ASLEEP");
-      if ((session.condMask & 0x00000080) !== 0) heroTags.push("POIS");
       if ((session.condMask & 0x00040000) !== 0) heroTags.push("SLIMED");
-      if ((session.condMask & 0x00000002) !== 0) heroTags.push("BLIND");
-      if ((session.condMask & 0x00000008) !== 0) heroTags.push("CONF");
-      if ((session.condMask & 0x00400000) !== 0) heroTags.push("STUN");
-      if ((session.condMask & 0x10000000) !== 0) heroTags.push("LEGS");
       if (session.heroTelem.uhs >= 4) heroTags.push("STARVING!");
-      else if (session.heroTelem.uhs === 3) heroTags.push("WEAK");
-      else if (session.heroTelem.uhs === 2) heroTags.push("HUNGRY");
       if (heroTags.length > 0) {
         const txt = heroTags.slice(0, 2).join(" ");
         ctx.font = `800 ${Math.max(9, Math.floor(tilePx * 0.24))}px ui-monospace, SFMono-Regular, Menlo, monospace`;

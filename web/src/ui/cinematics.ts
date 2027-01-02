@@ -149,6 +149,40 @@ export function buildCarvedTombstoneSvg(info: TombstoneInfo): HTMLElement {
  * Build a radiant golden celestial Ascension Crest SVG celebrating a victorious
  * NetHack 5.0.1 Ascension to Demigodhood.
  */
+export interface AscensionCrestLines {
+  heroLine: string;
+  heroFontSize: number;
+  rankLine: string;
+  metaLine: string;
+  yearLine: string;
+}
+
+/**
+ * Format hero name, rank subtitle, gold, and turns so they sit cleanly inside the SVG Ascension shield.
+ */
+export function formatAscensionCrestLines(info: {
+  name: string;
+  gold: number;
+  turns: number;
+  year: string;
+}): AscensionCrestLines {
+  const m = info.name.trim().match(/^(.+?)\s+(the\s+.+)$/i);
+  const heroShort = (m ? m[1] : info.name).trim();
+  const rankSub = m ? m[2].trim() : "";
+  const heroLine = heroShort.length > 16 ? heroShort.slice(0, 15) + "…" : heroShort;
+  const heroFontSize = heroLine.length > 12 ? 12.5 : 15;
+  const rankLine = rankSub.length > 20 ? rankSub.slice(0, 19) + "…" : rankSub;
+  const turnsLabel = Number.isFinite(info.turns) ? info.turns.toLocaleString("en-US") : String(info.turns);
+  const goldLabel = Number.isFinite(info.gold) ? info.gold.toLocaleString("en-US") : String(info.gold);
+  return {
+    heroLine,
+    heroFontSize,
+    rankLine,
+    metaLine: `${goldLabel} Au · ${turnsLabel} Turns`,
+    yearLine: info.year,
+  };
+}
+
 export function buildAscensionCrestSvg(info: {
   name: string;
   dlvl: string;
@@ -158,6 +192,7 @@ export function buildAscensionCrestSvg(info: {
 }): HTMLElement {
   const wrap = document.createElement("div");
   wrap.className = "tombstone-wrap";
+  const lines = formatAscensionCrestLines(info);
 
   wrap.innerHTML = `
   <svg class="tombstone-svg" viewBox="0 0 320 330" width="260" height="268" role="img" aria-label="Ascension Crest of ${escapeXml(info.name)}">
@@ -212,27 +247,18 @@ export function buildAscensionCrestSvg(info: {
     <text x="160" y="162" text-anchor="middle" fill="#ffdf7a" font-family="Georgia, serif" font-size="13" font-weight="700" letter-spacing="3">ASCENDED</text>
     <line x1="106" y1="171" x2="214" y2="171" stroke="#ffbe55" stroke-opacity="0.55" stroke-width="1" />
 
-    ${(() => {
-      const m = info.name.match(/^(.+?)\s+(the\s+.+)$/i);
-      const heroShort = (m ? m[1] : info.name).trim();
-      const rankSub = m ? m[2].trim() : "";
-      const displayHero = heroShort.length > 16 ? heroShort.slice(0, 15) + "…" : heroShort;
-      const heroFontSize = displayHero.length > 12 ? 12.5 : 15;
-      const displayRank = rankSub.length > 20 ? rankSub.slice(0, 19) + "…" : rankSub;
-      const turnsLabel = Number.isFinite(info.turns) ? info.turns.toLocaleString("en-US") : String(info.turns);
-      const goldLabel = Number.isFinite(info.gold) ? info.gold.toLocaleString("en-US") : String(info.gold);
-      if (displayRank) {
-        return `<text x="160" y="191" text-anchor="middle" fill="#fff7e6" font-family="Georgia, serif" font-size="${heroFontSize}" font-weight="700">${escapeXml(displayHero)}</text>
-    <text x="160" y="206" text-anchor="middle" fill="#e8cfa0" font-family="Georgia, serif" font-size="11">${escapeXml(displayRank)}</text>
+    ${
+      lines.rankLine
+        ? `<text x="160" y="191" text-anchor="middle" fill="#fff7e6" font-family="Georgia, serif" font-size="${lines.heroFontSize}" font-weight="700">${escapeXml(lines.heroLine)}</text>
+    <text x="160" y="206" text-anchor="middle" fill="#e8cfa0" font-family="Georgia, serif" font-size="11">${escapeXml(lines.rankLine)}</text>
     <text x="160" y="224" text-anchor="middle" fill="#9cf5fc" font-family="Georgia, serif" font-size="11.5" font-style="italic">Granted Immortality</text>
-    <text x="160" y="243" text-anchor="middle" fill="#c7d0df" font-family="ui-monospace, Menlo, monospace" font-size="9">${escapeXml(`${goldLabel} Au · ${turnsLabel} Turns`)}</text>
-    <text x="160" y="258" text-anchor="middle" fill="#ffbe55" font-family="ui-monospace, Menlo, monospace" font-size="9.5">${escapeXml(info.year)}</text>`;
-      }
-      return `<text x="160" y="196" text-anchor="middle" fill="#fff7e6" font-family="Georgia, serif" font-size="${heroFontSize}" font-weight="700">${escapeXml(displayHero)}</text>
+    <text x="160" y="243" text-anchor="middle" fill="#c7d0df" font-family="ui-monospace, Menlo, monospace" font-size="9">${escapeXml(lines.metaLine)}</text>
+    <text x="160" y="258" text-anchor="middle" fill="#ffbe55" font-family="ui-monospace, Menlo, monospace" font-size="9.5">${escapeXml(lines.yearLine)}</text>`
+        : `<text x="160" y="196" text-anchor="middle" fill="#fff7e6" font-family="Georgia, serif" font-size="${lines.heroFontSize}" font-weight="700">${escapeXml(lines.heroLine)}</text>
     <text x="160" y="218" text-anchor="middle" fill="#9cf5fc" font-family="Georgia, serif" font-size="12" font-style="italic">Granted Immortality</text>
-    <text x="160" y="238" text-anchor="middle" fill="#c7d0df" font-family="ui-monospace, Menlo, monospace" font-size="9">${escapeXml(`${goldLabel} Au · ${turnsLabel} Turns`)}</text>
-    <text x="160" y="254" text-anchor="middle" fill="#ffbe55" font-family="ui-monospace, Menlo, monospace" font-size="9.5">${escapeXml(info.year)}</text>`;
-    })()}
+    <text x="160" y="238" text-anchor="middle" fill="#c7d0df" font-family="ui-monospace, Menlo, monospace" font-size="9">${escapeXml(lines.metaLine)}</text>
+    <text x="160" y="254" text-anchor="middle" fill="#ffbe55" font-family="ui-monospace, Menlo, monospace" font-size="9.5">${escapeXml(lines.yearLine)}</text>`
+    }
   </svg>`;
 
   return wrap;

@@ -1,5 +1,4 @@
 import {
-  ALTAR_FLAG,
   BL_COND_NAMES,
   BL_FIELD,
   CAPACITY_STATES,
@@ -67,7 +66,7 @@ import {
   classifyFloorContainers,
   computeFloorBarPosition,
   describeAltar,
-  isCrossAlignedAltar,
+  resolveAltarFloorActionMode,
   filterPickableFloorItems,
   findAdjacentDisarmableTrap,
   findAdjacentKnownLockedDoor,
@@ -119,8 +118,13 @@ import {
   formatItemStackLabel,
   formatTileDisplayName,
   formatTileTargetBannerText,
+  classifyEndgameDisclosureWindow,
   extractDeathCause,
   extractFinalScore,
+  parseGenocidedWindow,
+  shouldShowVanquishedCountBadge,
+  upsertHallOfFameEntry,
+  type HallOfFameEntry,
   formatLogLine,
   isAttributesWindow,
   isAutoFloorListWindow,
@@ -289,7 +293,6 @@ const DECK_ACTIONS: ReadonlyArray<{
   action: ContextAction;
 }> = [
   // Combat & Movement
-  { category: "Combat", label: "Auto-Explore", action: { id: "exp", label: "Auto-Explore", icon: "*", kind: "auto_explore" } },
   { category: "Combat", label: "Fire Quiver", action: { id: "fire", label: "Fire", icon: "f", kind: "keys", keys: "f" } },
   { category: "Combat", label: "Throw Item", action: { id: "throw", label: "Throw", icon: "t", kind: "keys", keys: "t" } },
   { category: "Combat", label: "Cast Spell", action: { id: "cast", label: "Cast", icon: "Z", kind: "keys", keys: "Z" } },
@@ -302,7 +305,6 @@ const DECK_ACTIONS: ReadonlyArray<{
   { category: "Combat", label: "Turn Undead", action: { id: "turn", label: "Turn Undead", icon: "U", kind: "extcmd", extcmd: "turn" } },
   { category: "Combat", label: "Monster Ability", action: { id: "mabil", label: "Monster Ability", icon: "M", kind: "extcmd", extcmd: "monster" } },
   { category: "Combat", label: "Mount / Ride", action: { id: "ride", label: "Ride", icon: "R", kind: "extcmd", extcmd: "ride" } },
-  { category: "Combat", label: "Rest 15 Turns", action: { id: "rest", label: "Rest", icon: "z", kind: "rest" } },
 
   // Items & Gear
   { category: "Items", label: "Pick Up Loot", action: { id: "pick", label: "Pick Up", icon: ",", kind: "keys", keys: "," } },
@@ -325,6 +327,9 @@ const DECK_ACTIONS: ReadonlyArray<{
   { category: "Items", label: "Name / Call", action: { id: "call", label: "Call", icon: "C", kind: "keys", keys: "C" } },
 
   // Dungeon & Gods
+  { category: "Dungeon", label: "Auto-Explore", action: { id: "exp", label: "Auto-Explore", icon: "*", kind: "auto_explore" } },
+  { category: "Dungeon", label: "Rest 15 Turns", action: { id: "rest", label: "Rest", icon: "z", kind: "rest" } },
+  { category: "Dungeon", label: "Search Nearby", action: { id: "search", label: "Search", icon: "s", kind: "keys", keys: "s" } },
   { category: "Dungeon", label: "Go to Stairs Down", action: { id: "goto_down", label: "Go to Stairs Down", icon: ">", kind: "goto_feature", featureKind: "stairs_down" } },
   { category: "Dungeon", label: "Go to Stairs Up", action: { id: "goto_up", label: "Go to Stairs Up", icon: "<", kind: "goto_feature", featureKind: "stairs_up" } },
   { category: "Dungeon", label: "Open Door", action: { id: "open", label: "Open", icon: "o", kind: "keys", keys: "o" } },
@@ -394,24 +399,18 @@ function applyControlMode(mode: ControlMode): void {
   }
   const btn = document.getElementById("btn-keys-mode");
   if (btn) btn.textContent = mode === "modern" ? "Keys: Modern" : "Keys: Classic";
-  const setKbd = (id: string, text: string) => {
+  const setTip = (id: string, tip: string) => {
     const el = document.getElementById(id);
-    if (!el) return;
-    el.textContent = text;
-    el.classList.toggle("hidden", !text);
+    if (el) el.title = tip;
   };
   if (mode === "modern") {
-    setKbd("kbd-actions", "Q");
-    setKbd("kbd-explore", "F");
-    setKbd("kbd-inv", "E");
-    setKbd("kbd-search", "R");
-    setKbd("kbd-wait", ".");
+    setTip("btn-actions", "All Dungeon Actions (Q or /)");
+    setTip("btn-explore", "Auto-Explore nearest unseen room (F)");
+    setTip("btn-inv", "Visual Inventory (E)");
   } else {
-    setKbd("kbd-actions", "#");
-    setKbd("kbd-explore", "");
-    setKbd("kbd-inv", "i");
-    setKbd("kbd-search", "s");
-    setKbd("kbd-wait", ".");
+    setTip("btn-actions", "All Dungeon Actions (#)");
+    setTip("btn-explore", "Auto-Explore nearest unseen room");
+    setTip("btn-inv", "Visual Inventory (i)");
   }
 }
 
@@ -1146,50 +1145,35 @@ function handlePromptState(req: InputRequest | null): void {
   ): void => {
     const nonEmpty = rawLines.map((l) => l.trim()).filter(Boolean);
     if (nonEmpty.length === 0) return;
-    const first = nonEmpty[0];
-    if (/^Contents of .+:$/i.test(first)) {
-      const cTitle = first.replace(/:$/, "");
+    const hasInvShape = Boolean(
+      menuItems &&
+        menuItems.length > 0 &&
+        menuItems.some(
+          (it) =>
+            it.text.trim().length > 0 &&
+            (it.accel > 0 ||
+              /^[a-zA-Z$]\s*-\s*/.test(it.text.trim()) ||
+              /\b(?:Weapons|Armor|Tools|Potions|Scrolls|Wands|Rings|Amulets|Comestibles|Coins)\b/i.test(it.text))
+        )
+    );
+    const kind = classifyEndgameDisclosureWindow(rawLines, hasInvShape);
+    if (kind === "container") {
+      const cTitle = nonEmpty[0].replace(/:$/, "");
       if (!session.finalIdentifiedContainers.some((c) => c.title === cTitle)) {
         session.finalIdentifiedContainers.push({
           title: cTitle,
           items: nonEmpty.slice(1),
         });
       }
-      return;
-    }
-    if (
-      /^Vanquished creatures:?$/i.test(first) ||
-      nonEmpty.some((l) => /\bcreatures?\s+vanquished\.?$/i.test(l))
-    ) {
+    } else if (kind === "vanquished") {
       session.finalVanquishedLines = [...rawLines];
-      return;
-    }
-    if (
-      /^(?:Genocided|Extinct) species:?$/i.test(first) ||
-      nonEmpty.some((l) => /^\d+\s+species\s+(?:genocided|extinct)\.?$/i.test(l))
-    ) {
+    } else if (kind === "genocided") {
       session.finalGenocidedLines = [...rawLines];
-      return;
-    }
-    if (/^Voluntary challenges:?$/i.test(first) || isConductsWindow(rawLines)) {
+    } else if (kind === "conducts") {
       session.finalConductLines = [...rawLines];
-      return;
-    }
-    if (/^(?:Final |Base )?Attributes:?$/i.test(first) || isAttributesWindow(rawLines)) {
+    } else if (kind === "attributes") {
       session.finalAttributesLines = [...rawLines];
-      return;
-    }
-    if (
-      menuItems &&
-      menuItems.length > 0 &&
-      session.finalIdentifiedItems.length === 0 &&
-      !/^Dungeon Overview/i.test(first) &&
-      menuItems.some(
-        (it) =>
-          it.text.trim().length > 0 &&
-          (it.accel > 0 || /^[a-zA-Z$]\s*-\s*/.test(it.text.trim()) || /\b(?:Weapons|Armor|Tools|Potions|Scrolls|Wands|Rings|Amulets|Comestibles|Coins)\b/i.test(it.text))
-      )
-    ) {
+    } else if (kind === "possessions" && menuItems && session.finalIdentifiedItems.length === 0) {
       session.finalIdentifiedItems = menuItems.filter((it) => it.text.trim().length > 0);
     }
   };
@@ -2348,10 +2332,14 @@ function renderInventoryDrawer(): void {
 function openActionsDeck(): void {
   hideContextBubble();
   invDrawerEl.classList.add("hidden");
+  heroSheetEl.classList.add("hidden");
+  btnHeroSheetEl.classList.remove("active");
   actionsDeckEl.classList.remove("hidden");
+  document.getElementById("btn-actions")?.classList.add("active");
   actionsFilterEl.value = "";
   buildActionsDeck();
   actionsFilterEl.focus();
+  renderFloorContextBar();
 }
 
 function closeActionsDeck(): void {
@@ -2359,6 +2347,8 @@ function closeActionsDeck(): void {
     actionsFilterEl.blur();
   }
   actionsDeckEl.classList.add("hidden");
+  document.getElementById("btn-actions")?.classList.remove("active");
+  renderFloorContextBar();
 }
 
 function toggleActionsDeck(): void {
@@ -2465,7 +2455,12 @@ function isHeroEngulfed(meta: ReturnType<typeof renderer.getAtlasMeta>): boolean
 
 function renderFloorContextBar(): void {
   const meta = renderer.getAtlasMeta();
-  if (isHeroEngulfed(meta)) {
+  if (
+    isHeroEngulfed(meta) ||
+    !heroSheetEl.classList.contains("hidden") ||
+    !invDrawerEl.classList.contains("hidden") ||
+    !actionsDeckEl.classList.contains("hidden")
+  ) {
     floorActionsList = [];
     lastFloorSignature = "";
     floorActionIndex = 0;
@@ -2558,18 +2553,21 @@ function renderFloorContextBar(): void {
   } else if (ttyp === TERRAIN_TYP.ALTAR) {
     prioritizeFeatureFirst = true;
     featureLabel = describeAltar(tflags);
-    const crossAligned = isCrossAlignedAltar(tflags, session.getStatusStr(BL_FIELD.ALIGN, ""));
-    const isHighAltar = (tflags & ALTAR_FLAG.SANCTUM) !== 0;
     const hasAmuletOfYendor = invItems.some((it) => /\bamulet of yendor\b/i.test(it.text));
     const hasCarriedCorpse = invItems.some((it) => /\bcorpse\b/i.test(it.text));
-    // 3. Altar Sacrifice Priority: on a co-aligned High Altar carrying the Amulet of Yendor,
-    //    promote Offer Amulet as the primary action; otherwise promote Offer Corpse or cross-aligned Offer.
-    if (isHighAltar && !crossAligned && hasAmuletOfYendor) {
+    const altarMode = resolveAltarFloorActionMode({
+      terrainFlags: tflags,
+      heroAlign: session.getStatusStr(BL_FIELD.ALIGN, ""),
+      hasAmuletOfYendor,
+      hasFloorCorpse: containerInfo.hasCorpse,
+      hasCarriedCorpse,
+    });
+    if (altarMode === "offer_amulet") {
       featureButtons.push(
         { label: "Offer Amulet", primary: true, act: { id: "aoffer_amulet", label: "Offer Amulet", icon: "O", kind: "extcmd", extcmd: "offer" } },
         { label: "Pray", act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } }
       );
-    } else if (containerInfo.hasCorpse || hasCarriedCorpse) {
+    } else if (altarMode === "offer_corpse") {
       featureButtons.push(
         {
           label: "Offer Corpse",
@@ -2585,7 +2583,7 @@ function renderFloorContextBar(): void {
         },
         { label: "Pray", act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } }
       );
-    } else if (crossAligned) {
+    } else if (altarMode === "offer_cross") {
       featureButtons.push(
         { label: "Offer", primary: true, act: { id: "aoffer", label: "Offer", icon: "O", kind: "extcmd", extcmd: "offer" } },
         { label: "Pray", act: { id: "apray", label: "Pray", icon: "+", kind: "extcmd", extcmd: "pray" } }
@@ -3351,12 +3349,13 @@ function renderThreatStrip(): void {
     return;
   }
   const meta = renderer.getAtlasMeta();
+  const maxChips = window.innerHeight < 780 ? 3 : 4;
   const chips = buildVisibleHostileChips(
     session.monsters.values(),
     session.cells,
     session.heroX,
     session.heroY,
-    4,
+    maxChips,
     getAtlasTileNames()
   );
   if (chips.length === 0) {
@@ -3438,6 +3437,7 @@ function renderHeroSheet(): void {
   closeBtn.onclick = () => {
     heroSheetEl.classList.add("hidden");
     btnHeroSheetEl.classList.remove("active");
+    renderFloorContextBar();
   };
   hdrBtns.append(fullAttrBtn, closeBtn);
   hdr.append(titleSpan, hdrBtns);
@@ -3509,6 +3509,7 @@ function toggleHeroSheet(): void {
   heroSheetEl.classList.toggle("hidden", !opening);
   btnHeroSheetEl.classList.toggle("active", opening);
   if (opening) renderHeroSheet();
+  renderFloorContextBar();
 }
 
 function showDungeonAtlasModal(): void {
@@ -5084,17 +5085,6 @@ function renderPromptModal(req: InputRequest): void {
   }
 }
 
-interface HallOfFameEntry {
-  hero: string;
-  dlvl: string;
-  turns: number;
-  gold: number;
-  xp: number;
-  score?: number;
-  cause: string;
-  date: string;
-}
-
 const HOF_KEY = "nethack_web_hall_of_fame_v1";
 
 function loadHallOfFame(): HallOfFameEntry[] {
@@ -5108,20 +5098,23 @@ function loadHallOfFame(): HallOfFameEntry[] {
 }
 
 function recordHallOfFame(entry: HallOfFameEntry): HallOfFameEntry[] {
-  const list = loadHallOfFame().filter(
-    (r) => !(r.hero === entry.hero && r.dlvl === entry.dlvl && r.turns === entry.turns)
-  );
-  list.unshift(entry);
-  const rankScore = (r: HallOfFameEntry) =>
-    typeof r.score === "number" && r.score > 0 ? r.score : r.gold + r.turns * 5 + r.xp * 100;
-  list.sort((a, b) => rankScore(b) - rankScore(a));
-  const trimmed = list.slice(0, 10);
+  const trimmed = upsertHallOfFameEntry(loadHallOfFame(), entry, 10);
   try {
     localStorage.setItem(HOF_KEY, JSON.stringify(trimmed));
   } catch {
     // ignore storage quota errors
   }
   return trimmed;
+}
+
+function renderHallOfFameRowHtml(r: HallOfFameEntry, maxCauseLen: number): string {
+  const isAsc = Boolean(r.ascended) || /ascend to the status|demigod|gift of immortality/i.test(r.cause);
+  const pts =
+    typeof r.score === "number" && r.score > 0
+      ? r.score.toLocaleString("en-US")
+      : `${r.gold.toLocaleString("en-US")} Au`;
+  const cause = r.cause.length > maxCauseLen ? r.cause.slice(0, maxCauseLen - 1) + "…" : r.cause;
+  return `<tr class="${isAsc ? "hof-row-ascended" : ""}"><td>${r.hero}</td><td>${r.dlvl}</td><td>${r.turns.toLocaleString("en-US")}</td><td>${pts}</td><td>${cause}</td></tr>`;
 }
 
 function showHallOfFameModal(onBack: () => void): void {
@@ -5141,15 +5134,7 @@ function showHallOfFameModal(onBack: () => void): void {
       tbl.className = "hof-table";
       tbl.innerHTML =
         `<thead><tr><th>Hero</th><th>Depth</th><th>Turns</th><th>Score</th><th>Outcome</th></tr></thead>` +
-        `<tbody>${hof
-          .map((r) => {
-            const pts =
-              typeof r.score === "number" && r.score > 0
-                ? r.score.toLocaleString("en-US")
-                : `${r.gold} Au`;
-            return `<tr><td>${r.hero}</td><td>${r.dlvl}</td><td>${r.turns.toLocaleString("en-US")}</td><td>${pts}</td><td>${r.cause.length > 48 ? r.cause.slice(0, 47) + "…" : r.cause}</td></tr>`;
-          })
-          .join("")}</tbody>`;
+        `<tbody>${hof.map((r) => renderHallOfFameRowHtml(r, 48)).join("")}</tbody>`;
       el.appendChild(tbl);
     }
     const actions = document.createElement("div");
@@ -5206,6 +5191,7 @@ function showDeathSummaryModal(_exitCode: number): void {
     gold: totalGold,
     xp,
     score: finalScore ?? undefined,
+    ascended,
     cause: deathMsg.slice(0, 80),
     date: new Date().toISOString().slice(0, 10),
   });
@@ -5219,14 +5205,7 @@ function showDeathSummaryModal(_exitCode: number): void {
   const vanquished = parseVanquishedWindow(session.finalVanquishedLines);
   const finalAttrSections = parseAttributesWindow(session.finalAttributesLines).sections;
   const finalConducts = parseConductsWindow(session.finalConductLines);
-  const finalGenocided = session.finalGenocidedLines
-    .map((l) => l.trim())
-    .filter(
-      (l) =>
-        l.length > 0 &&
-        !/^(?:Genocided|Extinct) species:?$/i.test(l) &&
-        !/^\d+\s+species\s+(?:genocided|extinct)\.?$/i.test(l)
-    );
+  const finalGenocided = parseGenocidedWindow(session.finalGenocidedLines);
   const meta = renderer.getAtlasMeta();
 
   const morgueText = [
@@ -5432,13 +5411,7 @@ function showDeathSummaryModal(_exitCode: number): void {
           `<thead><tr><th>Hero</th><th>Depth</th><th>Turns</th><th>Score</th><th>Outcome</th></tr></thead>` +
           `<tbody>${hof
             .slice(0, 5)
-            .map((r) => {
-              const pts =
-                typeof r.score === "number" && r.score > 0
-                  ? r.score.toLocaleString("en-US")
-                  : `${r.gold.toLocaleString("en-US")} Au`;
-              return `<tr><td>${r.hero}</td><td>${r.dlvl}</td><td>${r.turns.toLocaleString("en-US")}</td><td>${pts}</td><td>${r.cause.length > 44 ? r.cause.slice(0, 43) + "…" : r.cause}</td></tr>`;
-            })
+            .map((r) => renderHallOfFameRowHtml(r, 44))
             .join("")}</tbody>`;
         el.appendChild(tbl);
       }
@@ -5460,10 +5433,14 @@ function showDeathSummaryModal(_exitCode: number): void {
           row.className = "morgue-vanq-row";
           const nm = document.createElement("span");
           nm.textContent = v.name;
-          const cnt = document.createElement("span");
-          cnt.className = "pill pill-enchant";
-          cnt.textContent = `×${v.count}`;
-          row.append(nm, cnt);
+          if (shouldShowVanquishedCountBadge(v)) {
+            const cnt = document.createElement("span");
+            cnt.className = "pill pill-enchant";
+            cnt.textContent = `×${v.count}`;
+            row.append(nm, cnt);
+          } else {
+            row.appendChild(nm);
+          }
           vBox.appendChild(row);
         }
         el.appendChild(vBox);
@@ -5923,7 +5900,7 @@ function showSettingsModal(): void {
 
     makeRow(
       "Replay & Video Export",
-      `${replayRecorder.frames.length} turns recorded · Watch continuously or download client-side MP4.`,
+      `${replayRecorder.frames.length.toLocaleString("en-US")} turns in rolling buffer (up to ${replayRecorder.maxFrames.toLocaleString("en-US")}) · Watch or download client-side MP4.`,
       [
         {
           text: "Replay Studio",
@@ -6344,8 +6321,8 @@ function triggerWaitTurn(): void {
   }
 }
 
-document.getElementById("btn-search")!.onclick = () => triggerSearchTurn();
-document.getElementById("btn-wait")!.onclick = () => triggerWaitTurn();
+document.getElementById("btn-search")?.addEventListener("click", () => triggerSearchTurn());
+document.getElementById("btn-wait")?.addEventListener("click", () => triggerWaitTurn());
 const touchDpadEl = document.getElementById("touch-dpad");
 const btnDpadEl = document.getElementById("btn-dpad");
 btnDpadEl?.addEventListener("click", () => {
@@ -6402,7 +6379,8 @@ document.getElementById("btn-zoom-in")!.onclick = () => stepZoom(1);
 document.getElementById("btn-zoom-out")!.onclick = () => stepZoom(-1);
 btnLogToggleEl.onclick = () => {
   const opening = msgPanelEl.classList.contains("hidden");
-  msgPanelEl.classList.toggle("hidden");
+  msgPanelEl.classList.toggle("hidden", !opening);
+  btnLogToggleEl.classList.toggle("hidden", opening);
   if (opening) {
     unreadLogCount = 0;
     logUnreadEl.classList.add("hidden");
@@ -6411,6 +6389,7 @@ btnLogToggleEl.onclick = () => {
 };
 document.getElementById("btn-log-close")!.onclick = () => {
   msgPanelEl.classList.add("hidden");
+  btnLogToggleEl.classList.remove("hidden");
 };
 btnQuickEatEl.onclick = () => {
   const invItems = parseInventoryItems(session.inventory);

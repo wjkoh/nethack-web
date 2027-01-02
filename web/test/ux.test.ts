@@ -53,6 +53,7 @@ import {
   computeFloorBarPosition,
   describeAltar,
   isCrossAlignedAltar,
+  resolveAltarFloorActionMode,
   filterPickableFloorItems,
   findAdjacentDisarmableTrap,
   findAdjacentKnownLockedDoor,
@@ -98,6 +99,7 @@ import {
 } from "../src/ui/worldBubbles.ts";
 import {
   classifyDoWhatOption,
+  classifyEndgameDisclosureWindow,
   cleanMenuOption,
   extractDeathCause,
   extractFinalScore,
@@ -123,6 +125,7 @@ import {
   parseConductsWindow,
   parseDiscoveriesLines,
   parseDungeonOverviewWindow,
+  parseGenocidedWindow,
   parseItemDescription,
   parseMorgueAttributes,
   rewriteIdentifyPrinv,
@@ -135,10 +138,13 @@ import {
   resolveEffectiveHudHP,
   resolveYnPreferredChoice,
   shouldHideTerminalHint,
+  shouldShowVanquishedCountBadge,
   stripKeyPrefix,
   translateModernTutorialText,
+  upsertHallOfFameEntry,
   ynChoiceLabel,
 } from "../src/ui/textParser.ts";
+import { formatAscensionCrestLines } from "../src/ui/cinematics.ts";
 import { buildGetlinAssist, findTileIdByName, resolveItemTileId, searchAllMonsters } from "../src/ui/getlinAssist.ts";
 import {
   buildHoverPathPreview,
@@ -4105,9 +4111,398 @@ assert.ok(
     "Start modal must expose a standalone Hall of Fame button when local runs exist"
   );
   assert.ok(
-    cinSrc.includes('const m = info.name.match(/^(.+?)\\s+(the\\s+.+)$/i);'),
+    cinSrc.includes('const m = info.name.trim().match(/^(.+?)\\s+(the\\s+.+)$/i);'),
     "Ascension crest shield must split hero name and rank subtitle to prevent edge overflow"
   );
+}
+
+// 190. Complete endgame disclosure classification & parsing matrix (SELECT_MENU + WAIT_DISPLAY + Genocided or extinct + Vanquished inline counts)
+{
+  assert.equal(classifyEndgameDisclosureWindow(["Contents of the bag of holding:", "a blessed wand of striking"]), "container");
+  assert.equal(classifyEndgameDisclosureWindow(["Contents of a large box:", "3 scrolls of blank paper"]), "container");
+  assert.equal(
+    classifyEndgameDisclosureWindow(["Vanquished creatures:", "  Orcus", "  2382 creatures vanquished."]),
+    "vanquished"
+  );
+  assert.equal(
+    classifyEndgameDisclosureWindow(["Genocided or extinct species:", "  liches", "  5 species genocided, 1 species extinct."]),
+    "genocided",
+    "Must recognize NetHack 5.0.1 'Genocided or extinct species:' header"
+  );
+  assert.equal(classifyEndgameDisclosureWindow(["Extinct species:", "  erinyes", "  1 species extinct."]), "genocided");
+  assert.deepEqual(
+    parseGenocidedWindow([
+      "Genocided or extinct species:",
+      "  arch-liches",
+      "  master liches",
+      "  5 species genocided, 1 species extinct.",
+    ]),
+    ["arch-liches", "master liches"],
+    "parseGenocidedWindow must strip both header and combined genocided/extinct summary line"
+  );
+  assert.equal(
+    classifyEndgameDisclosureWindow(["Voluntary challenges:", "  You never polymorphed an object."]),
+    "conducts"
+  );
+  assert.equal(
+    classifyEndgameDisclosureWindow(["Final Attributes:", "  You were a Swashbuckler, a level 20 dwarven Valkyrie."]),
+    "attributes"
+  );
+  assert.equal(
+    classifyEndgameDisclosureWindow(["Weapons", "g - a blessed rustproof +0 Excalibur (weapon in hand)"], true),
+    "possessions"
+  );
+  assert.equal(
+    classifyEndgameDisclosureWindow(["Dungeon Overview", "The Dungeons of Doom: levels 1 to 29"], true),
+    null,
+    "Dungeon Overview must NEVER be misclassified as Identified Possessions"
+  );
+  assert.equal(
+    shouldShowVanquishedCountBadge({ name: "Wizard of Yendor (5 Times)", count: 1 }),
+    false,
+    "Should omit redundant x1 badge when creature name already includes (N Times)"
+  );
+  assert.equal(shouldShowVanquishedCountBadge({ name: "Orcus", count: 1 }), true);
+  assert.equal(shouldShowVanquishedCountBadge({ name: "minotaurs", count: 20 }), true);
+}
+
+// 191. Ascension crest shield text formatting guarantees zero horizontal edge overflow across hero names and rank titles
+{
+  const std = formatAscensionCrestLines({ name: "Astrid the Swashbuckler", gold: 7, turns: 68546, year: "2027" });
+  assert.equal(std.heroLine, "Astrid");
+  assert.equal(std.rankLine, "the Swashbuckler");
+  assert.equal(std.metaLine, "7 Au · 68,546 Turns");
+  assert.ok(std.heroLine.length <= 16 && std.rankLine.length <= 20);
+
+  const longName = formatAscensionCrestLines({
+    name: "AlexandriaTheUnconquered the Grand Archeologist",
+    gold: 123456,
+    turns: 99999,
+    year: "2027",
+  });
+  assert.ok(longName.heroLine.length <= 16 && longName.heroLine.endsWith("…"));
+  assert.ok(longName.rankLine.length <= 20 && longName.rankLine.endsWith("…"));
+  assert.equal(longName.heroFontSize, 12.5, "Long hero names must step down to compact font size");
+
+  const plain = formatAscensionCrestLines({ name: "Astrid", gold: 0, turns: 1200, year: "2027" });
+  assert.equal(plain.heroLine, "Astrid");
+  assert.equal(plain.rankLine, "");
+}
+
+// 192. Hall of Fame ranks Ascensions first, deduplicates identical turns, and collapses repeated reload deaths within 10 turns
+{
+  const existing = [
+    { hero: "Astrid the Swashbuckler", dlvl: "Astral Plane", turns: 68474, gold: 7, xp: 20, cause: "Famine touches you! You die...", date: "2027-01-01" },
+    { hero: "Astrid the Swashbuckler", dlvl: "Dlvl:25", turns: 28800, gold: 500, xp: 14, cause: "Killed by a silver dragon", date: "2026-12-30" },
+  ];
+  // Reload death 1 turn earlier on same depth collapses into latest entry instead of spamming table
+  const afterRetry = upsertHallOfFameEntry(existing, {
+    hero: "Astrid the Swashbuckler",
+    dlvl: "Astral Plane",
+    turns: 68473,
+    gold: 7,
+    xp: 20,
+    cause: "The priest of Moloch hits! You die...",
+    date: "2027-01-01",
+  });
+  assert.equal(afterRetry.filter((r) => r.dlvl === "Astral Plane").length, 1, "Repeated deaths within 10 turns on same depth must collapse");
+  assert.equal(afterRetry.length, 2, "Distinct earlier depth death must remain preserved");
+
+  // Ascension entry always ranks #1 and is preserved separately from deaths
+  const afterAscend = upsertHallOfFameEntry(afterRetry, {
+    hero: "Astrid the Swashbuckler",
+    dlvl: "Astral Plane",
+    turns: 68546,
+    gold: 7,
+    xp: 20,
+    score: 3014748,
+    ascended: true,
+    cause: "You ascend to the status of Demigoddess...",
+    date: "2027-01-01",
+  });
+  assert.equal(afterAscend[0].score, 3014748);
+  assert.equal(afterAscend[0].ascended, true);
+  assert.equal(afterAscend.length, 3);
+}
+
+// 193. extractDeathCause and extractFinalScore handle all NetHack endings and multi-row top-ten score tables
+{
+  const endings: Array<{ msgs: string[]; expectedCause: string; expectedScore: number | null }> = [
+    {
+      msgs: [
+        "You ascend to the status of Demigod...",
+        "You made the top ten list!",
+        "No  Points     Name                                                   Hp [max]",
+        " 1 4123456 Conan-Bar-Hum-Mal-Neu ascended to demigod-hood.           250 [250]",
+        " 2 3014748 Astrid-Val-Dwa-Fem-Law ascended to demigoddess-hood.       33 [216]",
+      ],
+      expectedCause: "You ascend to the status of Demigod...",
+      expectedScore: 3014748,
+    },
+    {
+      msgs: [
+        "The killer bee stings!",
+        "The sting was poisoned!",
+        "You die...",
+        "12  45210 Astrid-Val-Dwa-Fem-Law died in The Dungeons of Doom on level 9. 0 [85]",
+      ],
+      expectedCause: "The sting was poisoned! You die...",
+      expectedScore: 45210,
+    },
+    {
+      msgs: [
+        "You have turned to stone.",
+        "You are a statue.",
+        " 3 190000 Astrid-Val-Dwa-Fem-Law petrified by a cockatrice.           0 [140]",
+      ],
+      expectedCause: "You have turned to stone.",
+      expectedScore: 190000,
+    },
+  ];
+  for (const tc of endings) {
+    assert.equal(extractDeathCause(tc.msgs), tc.expectedCause);
+    assert.equal(extractFinalScore(tc.msgs), tc.expectedScore);
+  }
+}
+
+// 194. Word-boundary ynChoiceLabel matrix prevents substring collisions across all NetHack shop & interaction prompts
+{
+  const sellPrompts = [
+    "Izchak offers 150 gold pieces for your wand of create monster. Sell it?",
+    "Budereyri offers 40 gold pieces for your leather gloves. Sell them?",
+    "Budereyri offers 80 gold pieces for your feathered hat. Sell it?",
+    "Budereyri offers 120 gold pieces for your great dagger. Sell it?",
+  ];
+  for (const p of sellPrompts) {
+    assert.equal(ynChoiceLabel("y", p), "Sell", `Substring collision in sell prompt: ${p}`);
+  }
+  assert.equal(ynChoiceLabel("y", "Buy a wand of create monster for 250 zorkmids?"), "Buy");
+  assert.equal(ynChoiceLabel("y", "Buy leather armor for 100 zorkmids?"), "Buy");
+  assert.equal(ynChoiceLabel("y", "There is a food ration here; eat it?"), "Eat");
+  assert.equal(ynChoiceLabel("n", "You trigger a hallucinatory chest trap! Continue?"), "No");
+}
+
+// 195. parseYnPromptMeta classifies symbol pickers, letter pickers, directions, and standard Y/N without leaking y/n
+{
+  const crystal = parseYnPromptMeta("What do you look for?", "");
+  assert.equal(crystal.kind, "symbol");
+  assert.ok(crystal.choices.length >= 10 && !crystal.choices.includes("y"));
+
+  const adjust = parseYnPromptMeta("Adjust letter to what [a-cF] (? see used letters)?", "");
+  assert.equal(adjust.kind, "letter");
+  assert.deepEqual(adjust.choices, ["a", "b", "c", "F"]);
+
+  const dir = parseYnPromptMeta("In what direction?", "");
+  assert.equal(dir.kind, "direction");
+
+  const attack = parseYnPromptMeta("Really attack the peaceful shopkeeper?", "yn");
+  assert.equal(attack.kind, "choices");
+  assert.deepEqual(attack.choices, ["y", "n"]);
+}
+
+// 196. Threat strip matrix verifies cleric variants, vampire bats, stale fog isolation, and 32-mon Blind+ESP cap exclusion of pets/peacefuls
+{
+  const tileNames = new Array(800).fill("");
+  tileNames[250] = "Angel,male";
+  tileNames[562] = "aligned cleric,male";
+  tileNames[563] = "aligned cleric,female";
+  tileNames[564] = "high cleric,male";
+  tileNames[636] = "Death,male";
+  tileNames[638] = "Pestilence,male";
+  tileNames[688] = "cleric,male";
+
+  const grid = makeGrid();
+  const mons = [];
+  // 31 distant hostile priests + 1 adjacent peaceful Angel = 32 total telemetry entries (cap saturated!)
+  for (let i = 0; i < 31; i++) {
+    const x = 45 + i;
+    grid[5 * MAP_COLS + x].seen = true;
+    grid[5 * MAP_COLS + x].mgFlags = MG_FLAGS.MON;
+    grid[5 * MAP_COLS + x].fgTile = 562;
+    mons.push({ m_id: i + 1, x, y: 5, hp: 70, hpmax: 70, flags: 0, name: "priest" });
+  }
+  // Peaceful Angel at (10, 9) already tracked in telemetry must NOT be re-added by synthetic ESP fallback
+  grid[9 * MAP_COLS + 10].seen = true;
+  grid[9 * MAP_COLS + 10].mgFlags = MG_FLAGS.MON;
+  grid[9 * MAP_COLS + 10].fgTile = 250;
+  mons.push({ m_id: 32, x: 10, y: 9, hp: 90, hpmax: 90, flags: WEB_MON.PEACEFUL, name: "Angel" });
+
+  // Tame pet Angel at (10, 11) with MG_FLAGS.PET must NEVER be added
+  grid[11 * MAP_COLS + 10].seen = true;
+  grid[11 * MAP_COLS + 10].mgFlags = MG_FLAGS.MON | MG_FLAGS.PET;
+  grid[11 * MAP_COLS + 10].fgTile = 250;
+
+  // Adjacent hostile Pestilence (11, 10) and Death (9, 10) truncated from 32-slot telemetry
+  grid[10 * MAP_COLS + 11].seen = true;
+  grid[10 * MAP_COLS + 11].mgFlags = MG_FLAGS.MON;
+  grid[10 * MAP_COLS + 11].fgTile = 638;
+  grid[10 * MAP_COLS + 9].seen = true;
+  grid[10 * MAP_COLS + 9].mgFlags = MG_FLAGS.MON;
+  grid[10 * MAP_COLS + 9].fgTile = 636;
+
+  const chips = buildVisibleHostileChips(mons, grid, 10, 10, 4, tileNames);
+  assert.equal(chips[0]?.name, "Death");
+  assert.equal(chips[1]?.name, "Pestilence");
+  assert.equal(chips.some((c) => c.x === 10 && c.y === 9), false, "Peaceful Angel already in telemetry must not appear as hostile");
+  assert.equal(chips.some((c) => c.x === 10 && c.y === 11), false, "Tame pet Angel (MG_FLAGS.PET) must never appear as hostile");
+  assert.equal(getMonsterThreatProfile("vampire bat"), null);
+  assert.equal(getMonsterThreatProfile("vampire lord")?.severity, "warn");
+  assert.equal(getMonsterThreatProfile("high cleric")?.severity, "lethal");
+}
+
+// 197. Altar & High Altar floor-bar action priority promotes Offer Amulet ONLY on co-aligned High Altars (never on rival gods!)
+{
+  const lawfulHigh = ALTAR_FLAG.SANCTUM | ALTAR_FLAG.LAWFUL;
+  const neutralHigh = ALTAR_FLAG.SANCTUM | ALTAR_FLAG.NEUTRAL;
+  const chaoticHigh = ALTAR_FLAG.SANCTUM | ALTAR_FLAG.CHAOTIC;
+  const lawfulRegular = ALTAR_FLAG.LAWFUL;
+
+  assert.equal(
+    resolveAltarFloorActionMode({ terrainFlags: lawfulHigh, heroAlign: "Lawful", hasAmuletOfYendor: true, hasFloorCorpse: false, hasCarriedCorpse: false }),
+    "offer_amulet",
+    "Co-aligned High Altar + Amulet of Yendor must promote Offer Amulet"
+  );
+  assert.equal(
+    resolveAltarFloorActionMode({ terrainFlags: neutralHigh, heroAlign: "Lawful", hasAmuletOfYendor: true, hasFloorCorpse: false, hasCarriedCorpse: false }),
+    "offer_cross",
+    "Cross-aligned High Altar (Odin) must NEVER promote Offer Amulet for a Lawful hero"
+  );
+  assert.equal(
+    resolveAltarFloorActionMode({ terrainFlags: chaoticHigh, heroAlign: "Lawful", hasAmuletOfYendor: true, hasFloorCorpse: false, hasCarriedCorpse: false }),
+    "offer_cross",
+    "Cross-aligned High Altar (Loki) must NEVER promote Offer Amulet for a Lawful hero"
+  );
+  assert.equal(
+    resolveAltarFloorActionMode({ terrainFlags: lawfulRegular, heroAlign: "Lawful", hasAmuletOfYendor: true, hasFloorCorpse: false, hasCarriedCorpse: false }),
+    "pray",
+    "Regular co-aligned altar without corpse must default to Pray even while carrying Amulet"
+  );
+  assert.equal(
+    resolveAltarFloorActionMode({ terrainFlags: lawfulRegular, heroAlign: "Lawful", hasAmuletOfYendor: false, hasFloorCorpse: true, hasCarriedCorpse: false }),
+    "offer_corpse"
+  );
+  assert.equal(
+    resolveAltarFloorActionMode({ terrainFlags: lawfulRegular, heroAlign: "Lawful", hasAmuletOfYendor: false, hasFloorCorpse: false, hasCarriedCorpse: true }),
+    "offer_corpse"
+  );
+}
+
+// 198. computeFloorBarPosition flips cleanly above the hero when a 2-row southern combat swarm occupies heroY+1 and heroY+2
+{
+  const pos = computeFloorBarPosition({
+    heroScreenX: 640,
+    heroScreenY: 380,
+    tilePx: 40,
+    barWidth: 260,
+    barHeight: 54,
+    viewportWidth: 1280,
+    viewportHeight: 820,
+    bottomSafe: 90,
+    heroX: 20,
+    heroY: 10,
+    monsters: [
+      { x: 20, y: 11 },
+      { x: 20, y: 12 },
+    ],
+  });
+  assert.ok(pos.top < 380 - 40 * 0.65, `Floor bar must flip above hero during 2-row southern swarm (got top=${pos.top})`);
+}
+
+// 199. ReplayRecorder rolling retention window keeps late-game frames (Elemental & Astral Planes) instead of dropping turns past maxFrames
+{
+  const rec = new ReplayRecorder();
+  rec.maxFrames = 18;
+  const mockSession = new NetHackBrowserSession({
+    onMapDirty() {},
+    onStatusDirty() {},
+    onMessage() {},
+    onInputRequest() {},
+    onExit() {},
+  });
+  mockSession.running = true;
+  mockSession.cells[10 * MAP_COLS + 10].seen = true;
+  mockSession.cells[10 * MAP_COLS + 10].visible = true;
+  for (let t = 1; t <= 42; t++) {
+    mockSession.status.set(BL_FIELD.TIME, String(t));
+    mockSession.status.set(BL_FIELD.LEVELDESC, t >= 35 ? "Astral Plane" : t >= 25 ? "Plane of Fire" : "Dlvl:25");
+    mockSession.status.set(BL_FIELD.HP, "200");
+    mockSession.status.set(BL_FIELD.HPMAX, "216");
+    mockSession.heroX = 10 + (t % 5);
+    mockSession.heroY = 10;
+    if (t === 15 || t === 25 || t === 35) mockSession.levelEpoch++;
+    rec.recordInput("l");
+    rec.captureIfChanged(mockSession, t * 200);
+  }
+  assert.ok(rec.frames.length <= 18, `Rolling buffer must stay <= maxFrames (got ${rec.frames.length})`);
+  assert.equal(rec.frames[0].keyframe, true, "First retained frame after roll must be a valid keyframe");
+  assert.equal(rec.frames[rec.frames.length - 1].turn, 42, "Latest Astral turn must be preserved");
+  assert.equal(rec.frames[rec.frames.length - 1].dlvl, "Astral Plane", "Endgame Astral Plane floor must be retained");
+}
+
+// 200. Complete Korean 2-Bulsik IME matrix & full Safety Guardrails matrix (Gehennom branches, BoH implosion, cursed gear)
+{
+  const hangulPairs: Array<[string, string, string, boolean?]> = [
+    ["ㄹ", "KeyF", "f"],
+    ["ㅁ", "KeyA", "a"],
+    ["ㄴ", "KeyS", "s"],
+    ["ㅇ", "KeyD", "d"],
+    ["ㅈ", "KeyW", "w"],
+    ["ㅂ", "KeyQ", "q"],
+    ["ㄷ", "KeyE", "e"],
+    ["ㄱ", "KeyR", "r"],
+    ["ㅑ", "KeyI", "i"],
+    ["ㅗ", "KeyH", "h"],
+    ["ㅓ", "KeyJ", "j"],
+    ["ㅏ", "KeyK", "k"],
+    ["ㅣ", "KeyL", "l"],
+    ["ㅛ", "KeyY", "y"],
+    ["ㅕ", "KeyU", "u"],
+    ["ㅠ", "KeyB", "b"],
+    ["ㅜ", "KeyN", "n"],
+    ["ㅆ", "KeyT", "T", true],
+    ["Process", "KeyF", "f"],
+  ];
+  for (const [key, code, expected, shiftKey] of hangulPairs) {
+    const res = resolveEffectiveKey({ key, code, shiftKey: Boolean(shiftKey) });
+    assert.equal(res.key, expected, `IME key ${key} (${code}) must resolve to ${expected}`);
+    assert.equal(res.mappedFromIme, true, `IME key ${key} (${code}) must flag mappedFromIme`);
+  }
+  assert.equal(isImeComposingCommit({ isComposing: true, keyCode: 229 }), true);
+  assert.equal(isImeComposingCommit({ isComposing: false, keyCode: 13 }), false);
+
+  for (const dangerous of ["Dlvl:26", "Dlvl:47", "Valley of the Dead", "Vlad's Tower", "Moloch's Sanctum", "Orcus-town", "Asmodeus' Lair"]) {
+    assert.ok(checkPrayerSafety(dangerous), `Must warn before praying in ${dangerous}`);
+  }
+  for (const safe of ["Dlvl:1", "Dlvl:16", "Dlvl:25", "Minetown", "Astral Plane"]) {
+    assert.equal(checkPrayerSafety(safe), null, `Must allow praying on ${safe}`);
+  }
+  for (const bomb of ["a wand of cancellation", "a bag of holding", "a bag of tricks"]) {
+    assert.ok(checkItemActionSafety("Put In", bomb, { isBagOfHoldingPut: true }), `Must block BoH explosion with ${bomb}`);
+  }
+  assert.ok(checkItemActionSafety("Open", "a cursed bag of holding"));
+  assert.ok(checkItemActionSafety("Wear", "cursed +0 leather gloves"));
+  assert.equal(checkItemActionSafety("Drop", "cursed +0 leather gloves"), null);
+  assert.ok(checkMapClickHazard("Bear Trap", "trap", false));
+  assert.equal(checkMapClickHazard("Bear Trap", "trap", true), null);
+}
+
+// 201. Full UI polish structural verification (single-row vitals, clean dock, hidden Log pill, Gear/floor-bar isolation, compact Bag, unified Morgue scroll)
+{
+  const html = fs.readFileSync(nodePath.resolve("web/index.html"), "utf8");
+  const css = fs.readFileSync(nodePath.resolve("web/src/ui/styles.css"), "utf8");
+  const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+  const glSrc = fs.readFileSync(nodePath.resolve("web/src/render/webgl2.ts"), "utf8");
+
+  assert.ok(css.includes(".status-bars {\n  display: flex;\n  align-items: center;\n  gap: 11px;\n  flex-wrap: nowrap;"), "Desktop HP/Pw/Food bars must stay on one single line");
+  assert.ok(html.includes('id="btn-log-toggle" class="hud-card top-pill log-pill hidden"'), "Log toggle pill must stay hidden while Event Chronicle starts open");
+  assert.ok(css.includes("#msg-panel {\n  position: absolute;\n  top: 12px;"), "Event Chronicle must anchor cleanly at top: 12px with zero dead gap");
+  assert.ok(html.includes('<div class="zoom-pill"'), "Minimap zoom buttons must be grouped inside .zoom-pill");
+  assert.ok(!html.includes('id="btn-actions" class="primary-btn"'), "Dock Actions button must not wear a permanent selected orange border");
+  assert.ok(!html.includes('id="kbd-actions"'), "Desktop dock buttons must not show uneven inline keycap badges");
+  assert.ok(mainSrc.includes('!heroSheetEl.classList.contains("hidden")'), "Floor bar must hide automatically while Hero Gear sheet is open");
+  assert.ok(css.includes(".inv-item-text {\n  font-size: 12.5px;\n  line-height: 1.25;\n  flex: 1;\n  display: flex;\n  flex-direction: row;"), "Inventory rows must use compact single-line horizontal layout");
+  assert.ok(css.includes(".morgue-inv-grid {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  max-height: none;"), "Morgue sections must scroll cleanly as one unified container");
+  assert.ok(!glSrc.includes('heroTags.push("BLIND")') && !glSrc.includes('heroTags.push("HUNGRY")'), "Routine BLIND/HUNGRY canvas tags must not clutter above hero sprite");
 }
 
 console.log("OK: Phase 3 UX, A* pathfinding, context bubbles, world bubbles, text parser, telemetry diffing, complete interaction audit, and inventory unit tests passed.");
