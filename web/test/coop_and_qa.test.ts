@@ -912,8 +912,8 @@ test("IME Input, Safety Guardrails, Co-op Bridge & Ascension QA (175-206)", () =
       "Log toggle pill must stay hidden while Event Chronicle starts open",
     );
     assert.ok(
-      css.includes("#msg-panel {\n  position: absolute;\n  top: 12px;"),
-      "Event Chronicle must anchor cleanly at top: 12px with zero dead gap",
+      css.includes("#msg-panel {\n  position: absolute;\n  top: calc(12px + env(safe-area-inset-top, 0px));"),
+      "Event Chronicle must anchor cleanly at top: 12px (+ safe-area inset) with zero dead gap",
     );
     assert.ok(html.includes('<div class="zoom-pill"'), "Minimap zoom buttons must be grouped inside .zoom-pill");
     assert.ok(
@@ -962,7 +962,7 @@ test("IME Input, Safety Guardrails, Co-op Bridge & Ascension QA (175-206)", () =
       "Threat strip must cap to 2 cards on mobile portrait widths",
     );
     assert.ok(
-      css.includes("#threat-strip {\n    top: 46px;"),
+      css.includes("#threat-strip {\n    top: calc(56px + env(safe-area-inset-top, 0px));"),
       "Mobile threat strip must dock directly beneath #mobile-top-right",
     );
   }

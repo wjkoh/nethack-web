@@ -203,6 +203,73 @@ export function clampCameraPanOffset(
   };
 }
 
+const COMPASS_ARROWS = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"] as const;
+
+/**
+ * Compute an 8-way compass arrow pointing from the panned camera center back
+ * toward the off-screen hero, or `"◎"` when centered.
+ */
+export function computeRecenterArrow(panX: number, panY: number): string {
+  if (Math.hypot(panX, panY) <= 0.35) return "◎";
+  const angle = Math.atan2(-panY, -panX);
+  const octant = Math.round(angle / (Math.PI / 4));
+  const idx = ((octant % 8) + 8) % 8;
+  return COMPASS_ARROWS[idx];
+}
+
+/**
+ * Adjust free-look camera pan offset when zoom changes from `prevZoom` to `nextZoom`
+ * so the dungeon tile under `(anchorOffsetX, anchorOffsetY)` pixels from the canvas
+ * center remains stationary on screen.
+ */
+export function computeAnchoredZoomPan(
+  prevPanX: number,
+  prevPanY: number,
+  prevZoom: number,
+  nextZoom: number,
+  anchorOffsetX: number,
+  anchorOffsetY: number,
+  tileSize = 24
+): { panX: number; panY: number } {
+  if (prevZoom <= 0 || nextZoom <= 0 || tileSize <= 0 || prevZoom === nextZoom) {
+    return { panX: prevPanX, panY: prevPanY };
+  }
+  const invDelta = 1 / (tileSize * prevZoom) - 1 / (tileSize * nextZoom);
+  return {
+    panX: prevPanX + anchorOffsetX * invDelta,
+    panY: prevPanY + anchorOffsetY * invDelta,
+  };
+}
+
+/**
+ * Advance frame-rate-independent exponential deceleration for drag-to-pan momentum.
+ * Velocity is in dungeon tiles per second.
+ */
+export function stepPanMomentum(
+  velX: number,
+  velY: number,
+  dtSec: number,
+  frictionPerSec = 8.5,
+  stopSpeed = 0.08
+): { dxTiles: number; dyTiles: number; nextVelX: number; nextVelY: number; moving: boolean } {
+  const speed = Math.hypot(velX, velY);
+  if (speed <= stopSpeed || dtSec <= 0) {
+    return { dxTiles: 0, dyTiles: 0, nextVelX: 0, nextVelY: 0, moving: false };
+  }
+  const clampedDt = Math.min(dtSec, 0.05);
+  const decay = Math.exp(-frictionPerSec * clampedDt);
+  const nextVelX = velX * decay;
+  const nextVelY = velY * decay;
+  const avgScale = (1 - decay) / frictionPerSec;
+  const dxTiles = velX * avgScale;
+  const dyTiles = velY * avgScale;
+  const nextSpeed = Math.hypot(nextVelX, nextVelY);
+  if (nextSpeed <= stopSpeed) {
+    return { dxTiles, dyTiles, nextVelX: 0, nextVelY: 0, moving: false };
+  }
+  return { dxTiles, dyTiles, nextVelX, nextVelY, moving: true };
+}
+
 function isRayWallCell(cells: ReadonlyArray<MapCell>, x: number, y: number, meta: AtlasMeta | null): boolean {
   if (x < 1 || x >= MAP_COLS || y < 0 || y >= MAP_ROWS) return true;
   const cell = cells[y * MAP_COLS + x];

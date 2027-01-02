@@ -43,9 +43,10 @@ import {
 } from "./engine/pathfinding";
 import { DungeonAudio } from "./render/audio";
 import { WebGL2DungeonRenderer, type RenderMode } from "./render/webgl2";
-import { ReplayRecorder } from "./replay/recorder";
+import type { ReplayRecorder } from "./replay/recorder";
 import type { ReplayPacingMode } from "./replay/types";
 import { makeEl } from "./ui/domHelpers";
+import { attachCameraControls } from "./ui/cameraControls";
 import {
   enHintTitle,
   formatDisplayChargeBadge,
@@ -178,7 +179,12 @@ import {
 import type { AssistOption } from "./ui/getlinAssist";
 import { findTileIdByName, resolveItemTileId } from "./ui/tileLookup";
 import type { DeckCategory } from "./ui/deckActions";
-import { buildHoverPathPreview, resolveCellHazardTile, traceLineOfFire } from "./ui/tacticalOverlays";
+import {
+  buildHoverPathPreview,
+  computeRecenterArrow,
+  resolveCellHazardTile,
+  traceLineOfFire,
+} from "./ui/tacticalOverlays";
 import {
   buildVisibleHostileChips,
   checkItemActionSafety,
@@ -233,6 +239,7 @@ const dlvlBadgeEl = document.getElementById("dlvl-badge")!;
 const mobileDlvlBadgeEl = document.getElementById("mobile-dlvl-badge");
 const btnMobileAtlasEl = document.getElementById("btn-mobile-atlas");
 const btnRecenterCamEl = document.getElementById("btn-recenter-cam");
+const zoomToastEl = document.getElementById("zoom-toast");
 const coopHudEl = document.getElementById("coop-hud");
 const coopDotEl = document.getElementById("coop-dot");
 const coopLabelEl = document.getElementById("coop-label");
@@ -268,7 +275,18 @@ const modalCardEl = document.getElementById("modal-card")!;
 
 const audio = new DungeonAudio();
 const renderer = new WebGL2DungeonRenderer(glCanvas, hudCanvas);
-const replayRecorder = new ReplayRecorder();
+let replayRecorder: ReplayRecorder | null = null;
+let replayRecorderPromise: Promise<ReplayRecorder> | null = null;
+function ensureReplayRecorder(): Promise<ReplayRecorder> {
+  if (replayRecorder) return Promise.resolve(replayRecorder);
+  if (!replayRecorderPromise) {
+    replayRecorderPromise = import("./replay/recorder").then(({ ReplayRecorder: Ctor }) => {
+      replayRecorder = new Ctor();
+      return replayRecorder;
+    });
+  }
+  return replayRecorderPromise;
+}
 let replayPlaybackActive = false;
 let replayPacingMode: ReplayPacingMode = "smart";
 let dungeonAtlas: DungeonAtlasState = createEmptyAtlas("Astrid");
@@ -360,6 +378,38 @@ function cycleContainerFocus(container: HTMLElement, delta: number): HTMLButtonE
   const nextBtn = btns[nextIdx];
   setContainerFocusedButton(container, nextBtn, true);
   return nextBtn;
+}
+
+function getModalFocusables(container: HTMLElement): HTMLElement[] {
+  return Array.from(
+    container.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((el) => el.offsetParent !== null && !el.classList.contains("tab-cycle-btn"));
+}
+
+function trapModalTabFocus(container: HTMLElement, backwards: boolean): void {
+  const focusables = getModalFocusables(container);
+  if (focusables.length === 0) return;
+  const active = document.activeElement as HTMLElement | null;
+  let idx = active ? focusables.indexOf(active) : -1;
+  if (idx === -1) {
+    const kbdBtn = container.querySelector<HTMLElement>("button.kbd-focus");
+    idx = kbdBtn ? focusables.indexOf(kbdBtn) : -1;
+  }
+  const nextIdx =
+    idx === -1
+      ? backwards
+        ? focusables.length - 1
+        : 0
+      : (idx + (backwards ? -1 : 1) + focusables.length) % focusables.length;
+  const target = focusables[nextIdx];
+  target.focus({ preventScroll: false });
+  if (target instanceof HTMLButtonElement) {
+    setContainerFocusedButton(container, target, true);
+  } else {
+    setContainerFocusedButton(container, null, false);
+  }
 }
 
 function initDialogKeyboardFocus(container: HTMLElement): void {
@@ -728,7 +778,11 @@ let lastObservedHeroPose = "";
 
 function syncRecenterPill(): void {
   if (!btnRecenterCamEl) return;
-  btnRecenterCamEl.classList.toggle("hidden", !renderer.isCameraPanned());
+  const panned = renderer.isCameraPanned();
+  btnRecenterCamEl.classList.toggle("hidden", !panned);
+  const { panX, panY } = renderer.getPanOffset();
+  const arrow = computeRecenterArrow(panX, panY);
+  btnRecenterCamEl.textContent = `${arrow} ${t("hud.recenter", "Center")}`;
 }
 
 function refreshHoverPathForCurrentHero(): void {
@@ -775,12 +829,12 @@ const session = new NetHackBrowserSession({
     renderHud();
     renderMinimap();
     if (!replayPlaybackActive) {
-      replayRecorder.captureIfChanged(session, performance.now());
+      replayRecorder?.captureIfChanged(session, performance.now());
     }
   },
   onMessage(text) {
     if (isEngineNoiseMessage(text)) return;
-    replayRecorder.recordMessage(text);
+    replayRecorder?.recordMessage(text);
     if (isRestoreFinishedMessage(text)) {
       let dismissedRestore = false;
       for (let i = worldBubbles.length - 1; i >= 0; i--) {
@@ -1012,7 +1066,7 @@ const session = new NetHackBrowserSession({
   },
   onZapEffect(fx) {
     renderer.addZapEffect(fx);
-    replayRecorder.recordZap({
+    replayRecorder?.recordZap({
       x: fx.x,
       y: fx.y,
       tileId: fx.tileId,
@@ -1041,7 +1095,7 @@ const session = new NetHackBrowserSession({
   },
   onCallout(c) {
     renderer.addCallout(c);
-    replayRecorder.recordCallout({ x: c.x, y: c.y, text: c.text, color: c.color });
+    replayRecorder?.recordCallout({ x: c.x, y: c.y, text: c.text, color: c.color });
     if (c.text === "MISS!") {
       audio.playMiss();
     } else if (c.text === "HIT!" || c.text === "SLAIN!") {
@@ -1071,7 +1125,7 @@ const session = new NetHackBrowserSession({
     renderer.spawnBurst(tx, ty, "#ffbe55", 3);
   },
   onExit(code, savedFiles) {
-    void replayRecorder.persistToIndexedDb();
+    if (replayRecorder) void replayRecorder.persistToIndexedDb();
     clearActionQueue();
     clearAllWorldBubbles();
     resetContextHints();
@@ -3844,7 +3898,13 @@ function renderMinimap(): void {
   }
 }
 
+let modalReturnFocusEl: HTMLElement | null = null;
+
 function showModal(contentFn: (el: HTMLElement) => void, frameless = false): void {
+  if (modalBackdropEl.classList.contains("hidden")) {
+    const active = document.activeElement;
+    modalReturnFocusEl = active instanceof HTMLElement && !modalBackdropEl.contains(active) ? active : null;
+  }
   modalCardEl.replaceChildren();
   modalBackdropEl.classList.toggle("cinematic", frameless);
   modalCardEl.classList.toggle("frameless", frameless);
@@ -3860,6 +3920,14 @@ function hideModal(): void {
   modalCardEl.classList.remove("frameless");
   modalBackdropEl.onclick = null;
   modalCardEl.replaceChildren();
+  if (modalReturnFocusEl && modalReturnFocusEl.isConnected) {
+    try {
+      modalReturnFocusEl.focus({ preventScroll: true });
+    } catch {
+      /* ignore non-focusable */
+    }
+  }
+  modalReturnFocusEl = null;
 }
 
 function isNativeInfoSheetLines(rawLines: ReadonlyArray<string>): boolean {
@@ -5091,12 +5159,13 @@ function showDeathSummaryModal(_exitCode: number): void {
 }
 
 function showSaveExportModal(savedFiles: Record<string, Uint8Array>): void {
-  void import("./ui/modals/metaModals").then(({ openSaveExportModal }) => {
-    openSaveExportModal({
-      savedFiles,
-      activeHeroName,
-      session,
-      replayRecorder,
+  void Promise.all([import("./ui/modals/metaModals"), ensureReplayRecorder()]).then(
+    ([{ openSaveExportModal }, rec]) => {
+      openSaveExportModal({
+        savedFiles,
+        activeHeroName,
+        session,
+        replayRecorder: rec,
       resetEndgameFlags: () => {
         skipEndgameMessagePause = false;
         awaitingPossessionCapture = false;
@@ -5117,12 +5186,13 @@ function showControlsGuideModal(): void {
 }
 
 function showStartModal(notice?: string): void {
-  void import("./ui/modals/startModal").then(({ openStartModal }) => {
-    openStartModal(
-      {
-        session,
-        renderer,
-        replayRecorder,
+  void Promise.all([import("./ui/modals/startModal"), ensureReplayRecorder()]).then(
+    ([{ openStartModal }, rec]) => {
+      openStartModal(
+        {
+          session,
+          renderer,
+          replayRecorder: rec,
         floorBarEl,
         lowHpVignetteEl,
         getActiveHeroName: () => activeHeroName,
@@ -5185,7 +5255,7 @@ function applyStaticLocaleChrome(): void {
   setText("#btn-log-copy", t("hud.copy", "Copy"));
   setText("#btn-atlas", t("hud.atlas", "Atlas"));
   setText("#btn-mobile-atlas", t("hud.atlas", "Atlas"));
-  setText("#btn-recenter-cam", `◎ ${t("hud.recenter", "Center")}`);
+  syncRecenterPill();
   setText("#inv-drawer .drawer-hdr > span", t("hud.inventory", "Inventory"));
   setText("#actions-deck .drawer-hdr > span", t("hud.actions_title", "Dungeon Actions"));
   actionsFilterEl.placeholder = t("hud.actions_placeholder", "Type an action and press Enter...");
@@ -5271,12 +5341,13 @@ onLocaleChange(() => {
 });
 
 function showSettingsModal(): void {
-  void import("./ui/modals/settingsModal").then(({ openSettingsModal }) => {
-    openSettingsModal({
-      session,
-      renderer,
-      audio,
-      replayRecorder,
+  void Promise.all([import("./ui/modals/settingsModal"), ensureReplayRecorder()]).then(
+    ([{ openSettingsModal }, rec]) => {
+      openSettingsModal({
+        session,
+        renderer,
+        audio,
+        replayRecorder: rec,
       coopClient,
       modalBackdropEl,
       getControlMode: () => controlMode,
@@ -5293,10 +5364,11 @@ function showSettingsModal(): void {
 }
 
 function showReplayModal(returnTo?: () => void): void {
-  void import("./ui/modals/replayModal").then(({ openReplayStudioModal }) => {
-    openReplayStudioModal(
-      {
-        replayRecorder,
+  void Promise.all([import("./ui/modals/replayModal"), ensureReplayRecorder()]).then(
+    ([{ openReplayStudioModal }, rec]) => {
+      openReplayStudioModal(
+        {
+          replayRecorder: rec,
         renderer,
         glCanvas,
         hudCanvas,
@@ -5450,7 +5522,10 @@ function stepZoom(delta: number): void {
     }
   });
   const next = Math.max(0, Math.min(ZOOM_STEPS.length - 1, nearest + delta));
-  renderer.zoom = ZOOM_STEPS[next];
+  if (renderer.zoom !== ZOOM_STEPS[next]) {
+    renderer.zoom = ZOOM_STEPS[next];
+    cameraControls.showZoomToast(renderer.zoom);
+  }
 }
 document.getElementById("btn-zoom-in")!.onclick = () => stepZoom(1);
 document.getElementById("btn-zoom-out")!.onclick = () => stepZoom(-1);
@@ -5546,10 +5621,15 @@ window.addEventListener("keydown", (e) => {
       else if (session.running) hideModal();
       return;
     }
-    if (modalVisible && !session.currentReq && (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp")) {
+    if (modalVisible && e.key === "Tab") {
+      e.preventDefault();
+      trapModalTabFocus(modalCardEl, e.shiftKey);
+      return;
+    }
+    if (modalVisible && !session.currentReq && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
       e.preventDefault();
       (e.target as HTMLInputElement).blur();
-      const delta = e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
+      const delta = e.key === "ArrowUp" ? -1 : 1;
       cycleContainerFocus(modalCardEl, delta);
     } else if (modalVisible && !session.currentReq && e.key === "Enter") {
       e.preventDefault();
@@ -5577,15 +5657,14 @@ window.addEventListener("keydown", (e) => {
     if (activeTag === "INPUT" || activeTag === "TEXTAREA") {
       return;
     }
-    if (
-      e.key === "Tab" ||
-      e.key === "ArrowDown" ||
-      e.key === "ArrowUp" ||
-      e.key === "ArrowLeft" ||
-      e.key === "ArrowRight"
-    ) {
+    if (e.key === "Tab") {
       e.preventDefault();
-      const delta = e.key === "ArrowUp" || e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
+      trapModalTabFocus(modalCardEl, e.shiftKey);
+      return;
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      const delta = e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1;
       cycleContainerFocus(modalCardEl, delta);
       return;
     }
@@ -5695,15 +5774,14 @@ window.addEventListener("keydown", (e) => {
       session.sendMenuCancel();
       return;
     }
-    if (
-      e.key === "Tab" ||
-      e.key === "ArrowDown" ||
-      e.key === "ArrowUp" ||
-      e.key === "ArrowLeft" ||
-      e.key === "ArrowRight"
-    ) {
+    if (e.key === "Tab") {
       e.preventDefault();
-      const delta = e.key === "ArrowUp" || e.key === "ArrowLeft" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
+      trapModalTabFocus(modalCardEl, e.shiftKey);
+      return;
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      const delta = e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1;
       cycleContainerFocus(modalCardEl, delta);
       return;
     }
@@ -5900,11 +5978,8 @@ window.addEventListener("keydown", (e) => {
   }
   if (e.key === " " && req.reqType === WEB_REQ.POSKEY && !tileTargetMode && !directionPromptActive) {
     e.preventDefault();
-    if (floorActionsList.length > 0) {
-      const chosen = floorActionsList[floorActionIndex] || floorActionsList[0];
-      executeContextAction(chosen.act);
-    } else {
-      triggerWaitTurn();
+    if (!e.repeat) {
+      cameraControls.setSpacePanReady(true);
     }
     return;
   }
@@ -6445,136 +6520,60 @@ glCanvas.addEventListener("contextmenu", (e) => {
   handleContextTileRequest(e.clientX, e.clientY);
 });
 
-// Mobile Touch Support: Tap, 1-Finger Drag-to-Pan, 320 ms Long-Press Context Bubble, and 2-Finger Pinch-Zoom + Pan
-let longPressTimer: number | null = null;
-let longPressFired = false;
-let touchPanning = false;
-let touchStartX = 0;
-let touchStartY = 0;
-let touchLastX = 0;
-let touchLastY = 0;
+// Mobile Touch + Desktop Camera Controls (drag momentum, midpoint pinch-zoom, Space/middle-drag, Ctrl/Meta+wheel)
 let suppressClickUntil = 0;
-let pinchStartDist = 0;
-let pinchStartZoom = 2;
-let pinchLastMidX = 0;
-let pinchLastMidY = 0;
-const TOUCH_PAN_THRESHOLD_PX = 10;
 
-glCanvas.addEventListener(
-  "touchstart",
-  (e) => {
-    if (e.touches.length === 2) {
-      if (longPressTimer) {
-        clearTimeout(longPressTimer);
-        longPressTimer = null;
-      }
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      pinchStartDist = Math.hypot(dx, dy);
-      pinchStartZoom = renderer.zoom;
-      pinchLastMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
-      pinchLastMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-      renderer.hoverTile = null;
-      renderer.hoverPath = [];
-      lastHoverPathKey = "";
-      return;
-    }
-    if (e.touches.length === 1) {
-      longPressFired = false;
-      touchPanning = false;
-      const touch = e.touches[0];
-      touchStartX = touch.clientX;
-      touchStartY = touch.clientY;
-      touchLastX = touch.clientX;
-      touchLastY = touch.clientY;
-      longPressTimer = window.setTimeout(() => {
-        longPressFired = true;
-        handleContextTileRequest(touch.clientX, touch.clientY);
-      }, 320);
-    }
+const cameraControls = attachCameraControls({
+  canvas: glCanvas,
+  zoomToastEl,
+  renderer,
+  session,
+  onPanChanged: syncRecenterPill,
+  onLongPressContext: handleContextTileRequest,
+  onClearHover: () => {
+    renderer.hoverTile = null;
+    renderer.hoverPath = [];
+    lastHoverPathKey = "";
   },
-  { passive: true },
-);
-
-glCanvas.addEventListener(
-  "touchmove",
-  (e) => {
-    if (e.touches.length === 2 && pinchStartDist > 0) {
-      if (longPressTimer) {
-        clearTimeout(longPressTimer);
-        longPressTimer = null;
-      }
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      const ratio = Math.hypot(dx, dy) / pinchStartDist;
-      renderer.zoom = Math.max(1, Math.min(4, Math.round(pinchStartZoom * ratio)));
-      const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
-      const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-      if (session.running) {
-        renderer.panByPixels(midX - pinchLastMidX, midY - pinchLastMidY, session.cells, session.heroX, session.heroY);
-        syncRecenterPill();
-      }
-      pinchLastMidX = midX;
-      pinchLastMidY = midY;
-      touchPanning = true;
-      return;
-    }
-    if (e.touches.length === 1 && !longPressFired && session.running) {
-      const touch = e.touches[0];
-      const totalMove = Math.hypot(touch.clientX - touchStartX, touch.clientY - touchStartY);
-      if (!touchPanning && totalMove >= TOUCH_PAN_THRESHOLD_PX) {
-        if (longPressTimer) {
-          clearTimeout(longPressTimer);
-          longPressTimer = null;
-        }
-        hideTileTooltip();
-        hideContextBubble();
-        renderer.hoverTile = null;
-        renderer.hoverPath = [];
-        lastHoverPathKey = "";
-        touchPanning = true;
-      }
-      if (touchPanning) {
-        renderer.panByPixels(
-          touch.clientX - touchLastX,
-          touch.clientY - touchLastY,
-          session.cells,
-          session.heroX,
-          session.heroY,
-        );
-        syncRecenterPill();
-      }
-      touchLastX = touch.clientX;
-      touchLastY = touch.clientY;
-    }
+  onHideTransientPopups: () => {
+    hideTileTooltip();
+    hideContextBubble();
   },
-  { passive: true },
-);
+  onSuppressClickUntil: (ts) => {
+    suppressClickUntil = ts;
+  },
+  canStartDesktopPan: () =>
+    modalBackdropEl.classList.contains("hidden") &&
+    invDrawerEl.classList.contains("hidden") &&
+    actionsDeckEl.classList.contains("hidden") &&
+    !tileTargetMode &&
+    !directionPromptActive,
+});
+renderer.onCameraPanChanged = syncRecenterPill;
 
-const finishTouchGesture = (e: TouchEvent) => {
-  if (longPressTimer) {
-    clearTimeout(longPressTimer);
-    longPressTimer = null;
-  }
-  if (e.touches.length === 1) {
-    // Transitioning from 2-finger pinch to 1 finger: re-anchor without firing a stray tap
-    pinchStartDist = 0;
-    touchLastX = e.touches[0].clientX;
-    touchLastY = e.touches[0].clientY;
-    touchPanning = true;
+window.addEventListener("keyup", (e) => {
+  if (e.key !== " ") return;
+  if (!cameraControls.isSpacePanReady()) return;
+  cameraControls.setSpacePanReady(false);
+  if (cameraControls.consumeSpaceDragged()) return;
+  const req = session.currentReq;
+  if (
+    !session.running ||
+    !req ||
+    req.reqType !== WEB_REQ.POSKEY ||
+    tileTargetMode ||
+    directionPromptActive ||
+    !modalBackdropEl.classList.contains("hidden")
+  ) {
     return;
   }
-  pinchStartDist = 0;
-  if (longPressFired || touchPanning) {
-    e.preventDefault();
-    suppressClickUntil = performance.now() + 350;
-    longPressFired = false;
-    touchPanning = false;
+  if (floorActionsList.length > 0) {
+    const chosen = floorActionsList[floorActionIndex] || floorActionsList[0];
+    executeContextAction(chosen.act);
+  } else {
+    triggerWaitTurn();
   }
-};
-
-glCanvas.addEventListener("touchend", finishTouchGesture);
-glCanvas.addEventListener("touchcancel", finishTouchGesture);
+});
 
 // Expose DIRS_8 check helper for quick debugging if needed
 void DIRS_8;

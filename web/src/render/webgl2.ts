@@ -2,8 +2,10 @@ import { isTelemetryMonsterRevealed } from "../engine/pathfinding";
 import { computeMonsterHudAnchor } from "../ui/worldBubbles";
 import {
   clampCameraPanOffset,
+  computeAnchoredZoomPan,
   isHoverPathAlignedWithHero,
   isMaskedTrapCell,
+  stepPanMomentum,
 } from "../ui/tacticalOverlays";
 import { resolveDisplayTileId } from "../ui/textParser";
 import {
@@ -350,6 +352,10 @@ export class WebGL2DungeonRenderer {
   public camY = 10;
   public panX = 0;
   public panY = 0;
+  private panVelX = 0;
+  private panVelY = 0;
+  private lastMomentumAt = 0;
+  public onCameraPanChanged?: () => void;
   public hoverTile: { x: number; y: number } | null = null;
   public activePath: ReadonlyArray<{ x: number; y: number }> = [];
   public hoverPath: ReadonlyArray<{ x: number; y: number; hazard?: "trap" | "door" | null }> = [];
@@ -571,9 +577,35 @@ export class WebGL2DungeonRenderer {
     return Math.hypot(this.panX, this.panY) > 0.35;
   }
 
+  public getPanOffset(): { panX: number; panY: number } {
+    return { panX: this.panX, panY: this.panY };
+  }
+
+  public stopPanMomentum(): void {
+    this.panVelX = 0;
+    this.panVelY = 0;
+    this.lastMomentumAt = 0;
+  }
+
+  public setPanVelocity(vxTilesPerSec: number, vyTilesPerSec: number, nowMs = performance.now()): void {
+    const maxSpeed = 38;
+    const mag = Math.hypot(vxTilesPerSec, vyTilesPerSec);
+    if (mag > maxSpeed) {
+      const s = maxSpeed / mag;
+      this.panVelX = vxTilesPerSec * s;
+      this.panVelY = vyTilesPerSec * s;
+    } else {
+      this.panVelX = vxTilesPerSec;
+      this.panVelY = vyTilesPerSec;
+    }
+    this.lastMomentumAt = nowMs;
+    this.dirty = true;
+  }
+
   public recenterCamera(): void {
     this.panX = 0;
     this.panY = 0;
+    this.stopPanMomentum();
     this.dirty = true;
   }
 
@@ -586,6 +618,7 @@ export class WebGL2DungeonRenderer {
   ): void {
     const tilePx = (this.atlasMeta?.tileSize || 24) * this.zoom;
     if (tilePx <= 0) return;
+    this.stopPanMomentum();
     const clamped = clampCameraPanOffset(
       cells,
       heroX,
@@ -598,6 +631,41 @@ export class WebGL2DungeonRenderer {
     this.camX = heroX + this.panX;
     this.camY = heroY + this.panY;
     this.dirty = true;
+  }
+
+  public setZoomAtPoint(
+    nextZoom: number,
+    clientX: number,
+    clientY: number,
+    cells: ReadonlyArray<MapCell>,
+    heroX: number,
+    heroY: number
+  ): boolean {
+    const clampedZoom = Math.max(1, Math.min(4, Math.round(nextZoom)));
+    if (clampedZoom === this.zoom) return false;
+    const prevZoom = this.zoom;
+    const rect = this.glCanvas.getBoundingClientRect();
+    const anchorOffsetX = clientX - (rect.left + rect.width / 2);
+    const anchorOffsetY = clientY - (rect.top + rect.height / 2);
+    const tileSize = this.atlasMeta?.tileSize || 24;
+    const anchored = computeAnchoredZoomPan(
+      this.panX,
+      this.panY,
+      prevZoom,
+      clampedZoom,
+      anchorOffsetX,
+      anchorOffsetY,
+      tileSize
+    );
+    const clamped = clampCameraPanOffset(cells, heroX, heroY, anchored.panX, anchored.panY);
+    this.zoom = clampedZoom;
+    this.panX = clamped.panX;
+    this.panY = clamped.panY;
+    this.camX = heroX + this.panX;
+    this.camY = heroY + this.panY;
+    this.stopPanMomentum();
+    this.dirty = true;
+    return true;
   }
 
   public addCallout(c: FloatingCallout): void {
@@ -683,11 +751,39 @@ export class WebGL2DungeonRenderer {
       this.hudCanvas.height = h;
     }
 
+    // Advance drag-to-pan momentum deceleration when coasting
+    let momentumMoving = false;
+    if (Math.hypot(this.panVelX, this.panVelY) > 0.08) {
+      const dtSec = this.lastMomentumAt > 0 ? Math.max(0.001, (nowMs - this.lastMomentumAt) / 1000) : 0.016;
+      this.lastMomentumAt = nowMs;
+      const step = stepPanMomentum(this.panVelX, this.panVelY, dtSec);
+      const prevPanX = this.panX;
+      const prevPanY = this.panY;
+      const clamped = clampCameraPanOffset(
+        session.cells,
+        session.heroX,
+        session.heroY,
+        this.panX + step.dxTiles,
+        this.panY + step.dyTiles
+      );
+      this.panX = clamped.panX;
+      this.panY = clamped.panY;
+      this.camX = session.heroX + this.panX;
+      this.camY = session.heroY + this.panY;
+      this.panVelX = Math.abs(clamped.panX - (prevPanX + step.dxTiles)) > 1e-4 ? 0 : step.nextVelX;
+      this.panVelY = Math.abs(clamped.panY - (prevPanY + step.dyTiles)) > 1e-4 ? 0 : step.nextVelY;
+      momentumMoving = step.moving && Math.hypot(this.panVelX, this.panVelY) > 0.08;
+      if (!momentumMoving) {
+        this.stopPanMomentum();
+      }
+      this.onCameraPanChanged?.();
+    }
+
     // Smooth camera follow toward hero + free-look pan offset, snapping on level transitions or teleports
     const targetCamX = session.heroX + this.panX;
     const targetCamY = session.heroY + this.panY;
     const camDist = Math.hypot(targetCamX - this.camX, targetCamY - this.camY);
-    const cameraMoving = camDist > 0.004;
+    const cameraMoving = momentumMoving || camDist > 0.004;
     if (camDist > 6) {
       this.camX = targetCamX;
       this.camY = targetCamY;

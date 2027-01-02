@@ -61,7 +61,10 @@ import {
 import {
   buildHoverPathPreview,
   classifyCellHazard,
+  computeAnchoredZoomPan,
+  computeRecenterArrow,
   isMaskedTrapCell,
+  stepPanMomentum,
   traceLineOfFire,
 } from "../src/ui/tacticalOverlays.ts";
 import { checkMapClickHazard, getMonsterThreatProfile } from "../src/ui/threatGuide.ts";
@@ -1676,5 +1679,56 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
       true,
       "Visible snapshot must mark hero tile as water when heroTerrain is MOAT",
     );
+  }
+
+  // 175. Camera UX polish: directional recenter arrow, midpoint/cursor-anchored zoom, pan momentum, safe-area insets & modal a11y
+  {
+    assert.equal(computeRecenterArrow(0, 0), "◎");
+    assert.equal(computeRecenterArrow(0.2, -0.2), "◎");
+    assert.equal(computeRecenterArrow(5, 0), "←", "Panned east -> hero is to the west");
+    assert.equal(computeRecenterArrow(-5, 0), "→", "Panned west -> hero is to the east");
+    assert.equal(computeRecenterArrow(0, 5), "↑", "Panned south -> hero is to the north");
+    assert.equal(computeRecenterArrow(0, -5), "↓", "Panned north -> hero is to the south");
+    assert.equal(computeRecenterArrow(5, 5), "↖", "Panned southeast -> hero is to the northwest");
+    assert.equal(computeRecenterArrow(-5, 5), "↗", "Panned southwest -> hero is to the northeast");
+    assert.equal(computeRecenterArrow(5, -5), "↙", "Panned northeast -> hero is to the southwest");
+    assert.equal(computeRecenterArrow(-5, -5), "↘", "Panned northwest -> hero is to the southeast");
+
+    // Anchored zoom keeps the dungeon world tile under the anchor pixel stationary
+    const tileSize = 24;
+    const anchorX = 144;
+    const anchorY = -96;
+    const startPanX = 2;
+    const startPanY = -1;
+    const worldBeforeX = startPanX + anchorX / (tileSize * 2);
+    const worldBeforeY = startPanY + anchorY / (tileSize * 2);
+    const zoomed = computeAnchoredZoomPan(startPanX, startPanY, 2, 3, anchorX, anchorY, tileSize);
+    const worldAfterX = zoomed.panX + anchorX / (tileSize * 3);
+    const worldAfterY = zoomed.panY + anchorY / (tileSize * 3);
+    assert.ok(Math.abs(worldAfterX - worldBeforeX) < 1e-9, "Anchored zoom X must preserve world tile under cursor/midpoint");
+    assert.ok(Math.abs(worldAfterY - worldBeforeY) < 1e-9, "Anchored zoom Y must preserve world tile under cursor/midpoint");
+
+    // Momentum decelerates exponentially and stops cleanly below stopSpeed
+    const step1 = stepPanMomentum(12, -6, 0.016);
+    assert.equal(step1.moving, true);
+    assert.ok(step1.dxTiles > 0 && step1.dyTiles < 0);
+    assert.ok(Math.hypot(step1.nextVelX, step1.nextVelY) < Math.hypot(12, -6));
+    const stopped = stepPanMomentum(0.05, 0.02, 0.016);
+    assert.equal(stopped.moving, false);
+    assert.equal(stopped.nextVelX, 0);
+    assert.equal(stopped.nextVelY, 0);
+
+    // Safe-area insets, >=44px mobile targets, :focus-visible, zoom toast, and modal focus trap
+    const css = fs.readFileSync(nodePath.resolve("web/src/ui/styles.css"), "utf8");
+    const camSrc = fs.readFileSync(nodePath.resolve("web/src/ui/cameraControls.ts"), "utf8");
+    const mainSrc = readAllAppSources();
+    assert.ok(css.includes("env(safe-area-inset-top"), "CSS must apply safe-area-inset-top");
+    assert.ok(css.includes("env(safe-area-inset-bottom"), "CSS must apply safe-area-inset-bottom");
+    assert.ok(css.includes(":focus-visible"), "CSS must style :focus-visible rings");
+    assert.ok(css.includes("#zoom-toast"), "CSS must style #zoom-toast magnification badge");
+    assert.ok(css.includes("min-height: 44px"), "Mobile CSS must enforce >=44px touch targets");
+    assert.ok(camSrc.includes("if (!e.ctrlKey && !e.metaKey) return;"), "Wheel zoom must require Ctrl/Meta so bare scroll stays ignored");
+    assert.ok(camSrc.includes("e.button === 1"), "Desktop navigation must support middle-mouse drag panning");
+    assert.ok(mainSrc.includes("trapModalTabFocus") && mainSrc.includes("modalReturnFocusEl"), "Modals must trap Tab focus and restore focus on Escape/close");
   }
 });
