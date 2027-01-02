@@ -2374,6 +2374,11 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "showing known terrain and traps only...": "알려진 지형과 함정만 표시합니다...",
     "where do you want to travel to?": "어디로 이동하시겠습니까?",
     "where do you want to hit?": "어느 곳을 공격하시겠습니까?",
+    "where do you want to center the explosion?": "폭발의 중심을 어디로 지정하시겠습니까?",
+    "where do you want to center the stinking cloud?": "독구름의 중심을 어디로 지정하시겠습니까?",
+    "boom!": "콰광!",
+    "kaboom!": "콰광!",
+    "kaablamm!!": "쿠콰광!!",
     "move cursor to the desired destination:": "원하는 목적지로 커서를 이동하세요:",
     "move cursor to a monster, object or location:": "몬스터, 아이템, 또는 위치로 커서를 이동하세요:",
     "autopickup: on, for all objects.": "자동 줍기: 켜짐 (모든 아이템)",
@@ -2754,6 +2759,27 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
           ? "벽에 반사되어 튕겨 나갑니다!"
           : "당신 곁을 아슬아슬하게 스쳐 지나갔습니다!";
     return `${withJosa(rKo, "이/가")} ${act}`;
+  }
+  if ((m = s.match(/^(You are|(?:The |A |An )?.+? is) caught in (?:the |a |an )?(.+?)!$/i))) {
+    const blastMap: Record<string, string> = {
+      "tower of flame": "화염 기둥",
+      "fireball": "화염구",
+      "magical explosion": "마법 폭발",
+      "fiery explosion": "화염 폭발",
+      "frosty explosion": "냉기 폭발",
+      "shocking explosion": "전격 폭발",
+      "explosion": "폭발",
+      "blast of frost": "냉기 폭발",
+      "shower of sparks": "전격 폭발",
+      "poisonous cloud": "독구름",
+      "stinking cloud": "악취 독구름",
+    };
+    const bKo = blastMap[m[2].toLowerCase()] || translateTerrainNameKo(m[2]);
+    if (/^you are$/i.test(m[1])) {
+      return `${bKo}에 휩싸였습니다!`;
+    }
+    const mon = m[1].replace(/\s+is$/i, "");
+    return `${withJosa(translateMonsterNameKo(mon), "이/가")} ${bKo}에 휩싸였습니다!`;
   }
   if ((m = s.match(/^(?:The |A |An )?(.+?)\s+is killed by (?:the |a |an )?(.+?)!$/i))) {
     return `${withJosa(translateMonsterNameKo(m[1]), "이/가")} ${translateItemNameKo(m[2])}에 맞아 쓰러졌습니다!`;
