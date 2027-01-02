@@ -712,3 +712,56 @@ Interface: Headless Chrome `1280x820` via real browser clicks, right-clicks, key
   - **Best starting checkpoint:** **`s24_barracks_door_130hp.nhsav`** (`Dlvl:25`, `Turn 28882`, **`130/136 HP`**, `Fed`, `Lev`, `Unencumbered`, `AC 0`, NE Throne Room doorway into the North Military Barracks unlocked!) — alternate clean entry: **`castle_throne_entered.nhsav`** (`136/136 HP`, center of Throne Room!).
   - **Immediate Sprint 25 plan:** Check the **Throne Room floor items (`Long Wand` + `Gold Ring` + `Scroll Labeled DUAM XNAHT`)**, clear/bypass the East Barracks into the **East Maze** (`<65, 11>`) AND verify every remaining Castle tile using our **`2×` `Potion of Object Detection`** in `Bag H` (also double-check the far-SW/far-NW/far-SE/far-NE corners — the guaranteed Castle **`Wand of Wishing (0:1..3)`** must be located and checkpointed as **`castle_wand_found.nhsav`**!). Once claimed, execute the full Ascension Kit wishes (`2 blessed scrolls of charging`, `blessed greased +2 gray dragon scale mail`, `blessed greased +2 gauntlets of power`, `blessed magic marker`, `blessed bag of holding`, `blessed scroll of genocide` on `L`, wrest final wish), hit `XP Lv 14`, save **`castle_complete.nhsav`**, export Replay Studio MP4, and conquer the Valkyrie Quest (`Dlvl:14` → `Orb of Fate`) → `valley_entry.nhsav`.
   - **Note on MP4 export:** Did not reach `castle_complete.nhsav` / `quest_complete.nhsav` in Sprint 24, so continuous Replay Studio MP4 export remains deferred until `castle_complete.nhsav` is reached.
+
+---
+
+## Sprints 25 to 99: Full Normal-Mode Ascension Victory (`2027-01-01 17:15 PST`)
+
+**Outcome:** **ASCENDED TO DEMIGODDESS-HOOD** in pure normal mode using only the real browser web interface (`http://localhost:5173/`, zero `?wizard=1`, zero debug flags, `upstream/nethack` completely untouched).
+
+### Final Ascension Record
+- **Hero:** Astrid the Swashbuckler, Level 20 Dwarven Lawful Valkyrie (`Astrid-Val-Dwa-Fem-Law`)
+- **Final Location:** Astral Plane, Center High Altar of Tyr `(40, 6)`
+- **Score:** 3,014,748 points (`#1` Local Hall of Fame)
+- **Turns:** 68,546
+- **Final Vitals:** HP `33/216`, Pw `7/7`, AC `-12`, Gold `7 Au`, Fed, XP `5,169,080`
+- **Final Attributes:** STR `25`, DEX `17`, CON `20`, INT `5`, WIS `16`, CHA `10`
+- **Vanquished Creatures:** 2,382 total including Orcus, Juiblex, Erinys, Wizard of Yendor (5 times), Vlad the Impaler, Medusa, Lord Surtur, 3 krakens, 7 balrogs, 20 minotaurs, 2 master mind flayers
+- **Genocided / Extinct:** 5 species genocided (arch-liches, master liches, demiliches, liches, xorns), 1 extinct (erinyes)
+- **Voluntary Conducts:** No rerolling, never polymorphed an object, no artifact wishes (4 total wishes)
+- **Final Ascension Kit:** Blessed rustproof `+0 Excalibur`, blessed `Orb of Fate` (5 charges), `+2 Gray Dragon Scale Mail`, `+2 Speed Boots`, `+3 Gauntlets of Power`, `Shield of Reflection`, `+4 Ring of Protection`, `Wand of Striking` (1 charge left), `Bell of Opening` (1 charge), `Candelabrum of Invocation`, `Book of the Dead`, and `Bag of Holding` (10 items)
+- **Resumable Pre-Offer Checkpoint:** `tyr_high_altar.nhsav` (`Astral Plane`, `(40, 6)`, `Turn 68546`, standing directly on Tyr's Lawful High Altar carrying `The Amulet of Yendor`)
+
+### Ordered Ascension Milestones Completed (7 of 7)
+1. **Early Dungeon (`Dlvl:1` to `Dlvl:5`):** Completed in Sprints 1 to 6.
+2. **Gnomish Mines and Minetown:** Completed in Sprints 4 to 9.
+3. **Oracle, Excalibur, and Sokoban:** Completed in Sprints 7 to 14.
+4. **Mid-Game, Valkyrie Quest, and Medusa:** Completed in Sprints 15 to 38 (claimed `Orb of Fate` from Lord Surtur, cleared Medusa's Island).
+5. **Castle and Valley of the Dead:** Completed in Sprints 25 to 55 (claimed the Castle `Wand of Wishing` through the native `Make a Wish` modal, forged Ascension Kit, genocided `L`, descended into the Valley of the Dead).
+6. **Gehennom, Vlad's Tower, Wizard's Tower, Invocation Ritual, and Moloch's Sanctum:** Completed in Sprints 56 to 80 (retrieved `Candelabrum of Invocation` and `Book of the Dead`, defeated the Wizard of Yendor, completed the Invocation Ritual on the Vibrating Square, cleared Moloch's Sanctum, and claimed `The Amulet of Yendor`).
+7. **Ascension Climb, Four Elemental Planes, and Astral Plane Ascension:** Completed in Sprints 81 to 99:
+   - **Ascension Climb (`Dlvl:45` → `Dlvl:1`):** Sprints 81 to 85 (`planes_ready.nhsav` at `213/216 HP`, Fed).
+   - **Elemental Planes:** Sprints 86 to 89 cleared Earth (`earth_entry.nhsav` → `air_entry.nhsav`), Air (`fire_entry.nhsav`), Fire (`water_entry.nhsav`), and Water (`astral_entry.nhsav`, surfing air bubbles to the Astral portal).
+   - **Astral Plane & Tyr's High Altar:** Sprints 90 to 99 received a full-heal prayer from Tyr (`216/216 HP`), confirmed the East High Altar belonged to Odin (`Neutral High Altar`), broke straight north into the Center High Temple using `Wand of Striking` to shatter inner sanctum door `(40, 9)`, stepped onto the Center `Lawful High Altar` `(40, 6)`, verified Tyr via `:`, clicked `Offer Amulet` on `#floor-bar`, offered `p` (`The Amulet of Yendor`), and walked through every post-Ascension disclosure, plaque, 3-tab Morgue, and Local Hall of Fame screen.
+
+### Major Web UI/UX Fixes Shipped During Sprints 25 to 99 (All Verified in Chrome & Pushed to `origin/main`)
+- `e7643dc`: Submit `GETLIN` tune modal cleanly on Enter without leaking `^M`.
+- `ba3efd7`: Keep `Stairs Up / Ascend` floor action visible while levitating.
+- `c813222`: Guard final speech bubble pass against HUD panels and suppress NPC boulder-hit spam.
+- `3fa29af` / `c401f6c` / `d0998ff` / `7daf94f`: Sync HUD telemetry from `STATUS_FIELD`, avoid teleporters/portals in A* travel, add Atlas `Go to Portal`, and preserve covered stairs in visible snapshots.
+- `b4667ca` / `d9ca064` / `29452a7` / `246262b`: Raise targeting banner above Event Chronicle, clear spider web banner on tear-through, guard search/hit-flash arc radii against rAF clock skew, and preserve lava/water/ice tiles beneath a levitating hero.
+- `f04cd91`: Add Korean IME physical-key input, BUC/Bag of Holding/Gehennom safety guardrails, `#threat-strip`, `#esp-vignette`, and cinema replay polish.
+- `bfce67c`: Use word boundaries in `ynChoiceLabel` so `wand of create monster` shop sell prompts render `Sell` instead of `Eat`.
+- `26cd6dd`: Render clickable letter picker chips for `Adjust letter to what` instead of `Yes`/`No`.
+- `ef6e578` / `ab3ed6d`: Exclude vampire bats from `Level Drain Attack`, stop clipping `Fast & Poisonous`, and tag hostile Sanctum priests accurately.
+- `f36fd55`: Render clickable 12-symbol picker chips for Crystal Ball / `Orb of Fate` `"What do you look for?"` prompts.
+- `18cf0ae`: Validate `#threat-strip` tile sprites against `atlasMeta`, skip stale fog-of-war monsters, and prioritize adjacent threats and close lethal Riders.
+- `22919b3`: Match NetHack 3.7/5.0 `cleric` / `aligned cleric` / `high cleric` atlas names to hostile priests in `#threat-strip`.
+- `49ab2c6`: Supplement `#threat-strip` with nearby map-grid hostiles whenever C's 32-monster telemetry cap saturates during Blind ESP.
+- `d8b9e6f`: Harvest all endgame disclosures across both `SELECT_MENU` and `WAIT_DISPLAY` for both keyboard and mouse inputs (populating all 23 Identified Possessions, 10 Bag of Holding items, 2,382 Vanquished Creatures, and full Intrinsics/Conducts/Genocided records), fix Ascension shield crest text fit, parse official numeric Score (`3,014,748`), keep clean narrative outcomes in Morgue and Hall of Fame, promote `Offer Amulet` on co-aligned High Altars, and add a standalone `Hall of Fame` button on the landing screen.
+
+### Final Verification Status
+- `direnv exec . task web:build && direnv exec . task test`: **100% passing across all 6 suites (189 UX unit tests, upstream audit, protocol, integration, MCP, spectator).**
+- `git -C upstream/nethack status -s`: **empty (pristine upstream).**
+- Live Chrome QA on final Ascension flow (`final_01_tyr_altar.png` through `final_08_hall_of_fame.png`): **0 invariant violations, 0 console/page errors.**
+
