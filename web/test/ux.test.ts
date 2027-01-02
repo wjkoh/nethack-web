@@ -5489,6 +5489,34 @@ assert.ok(
   assert.equal(translateEngineMessageKo("You cannot drop something welded to your hand."), "손에 들러붙은 장비는 버릴 수 없습니다.");
   assert.equal(translateEngineMessageKo("For some reason, you cannot drop the loadstone!"), "무슨 이유에서인지 무거운 돌을 버릴 수 없습니다!");
 
+  // Complete interactive tutorial walkthrough coverage (tut-1.lua, tut-2.lua, nhlib.lua, nhcore.lua)
+  assert.equal(translateEngineMessageKo('You read: "You "quaff" potions with \'q\'".'), "바닥 글씨: \"'q' 키로 물약을 마실 수 있습니다.\"");
+  assert.equal(translateEngineMessageKo("You find a squeaky board."), "삐걱이는 바닥을 발견했습니다!");
+  assert.equal(translateEngineMessageKo("You find a sleeping gas trap."), "수면 가스 함정을 발견했습니다!");
+  assert.equal(
+    translateEngineMessageKo("Looks like you're getting hungry.  You'll starve to death, unless you eat something."),
+    "배가 고파지기 시작했습니다. 무언가 먹지 않으면 굶어 죽게 됩니다."
+  );
+  assert.equal(translateEngineMessageKo("Comestibles are eaten with 'e'"), "'e' 키나 가방(E) → 먹기로 식량을 먹을 수 있습니다.");
+  assert.equal(translateEngineMessageKo("You climb up the stairs."), "계단을 올라갔습니다.");
+  assert.equal(translateEngineMessageKo("You climb down the stairs."), "계단을 내려갔습니다.");
+  assert.equal(translateEngineMessageKo('You learn "light".'), '"빛" 주문을 배웠습니다.');
+  assert.equal(translateEngineMessageKo("You begin to memorize the runes."), "마법서의 룬 문자를 외우기 시작합니다.");
+  assert.equal(translateEngineMessageKo("You stop studying."), "마법서 학습을 중단했습니다.");
+  assert.equal(translateEngineMessageKo("You detect the presence of objects."), "아이템의 기척을 감지했습니다.");
+  assert.equal(translateEngineMessageKo("You reveal 2 secret doors and a trap!"), "비밀 문 2개 및 함정 1개를 발견했습니다!");
+  assert.equal(
+    translateEngineMessageKo("You stagger under your heavy load.  Movement is very hard."),
+    "무거운 짐에 비틀거립니다. 이동하기 매우 힘듭니다."
+  );
+  assert.equal(translateEngineMessageKo("You feel here a knife."), "바닥에서 나이프가 만져집니다.");
+  assert.equal(translateEngineMessageKo("You begin two-weapon combat."), "쌍수 전투를 시작합니다.");
+  assert.equal(translateEngineMessageKo("You activated a magic portal!"), "마법 포털을 작동시켰습니다!");
+  assert.equal(translateEnginePromptKo("There are 2 candy bars here; eat one?"), "바닥에 초코바 2개가 있습니다. 하나 드시겠습니까?");
+  assert.equal(translateEnginePromptKo("Things that are here"), "현재 바닥에 있는 물건");
+  assert.equal(translateEnginePromptKo("Tip: Farlooking or selecting a map location"), "팁: 지도 둘러보기 및 위치 선택");
+  assert.equal(isItemListWindowTitle("Things that are here"), true);
+
   // Misclick hazard tile resolution must skip placeholder bgTile="unexplored" and use fgTile hazard
   {
     const mockMeta = {

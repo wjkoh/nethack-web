@@ -98,6 +98,7 @@ const MODERN_TUTORIAL_RULES: ReadonlyArray<[RegExp, string]> = [
   [/You can run by prefixing a movement key with '[^']+'/i, "Click any distant tile or press F to Auto-Explore quickly"],
   [/Travel across the level with '[^']+'/i, "Click any room on the map or minimap to auto-travel there"],
   [/Use '[^']+' to eat edible things/i, "Press 2 on Quick-Belt or open Bag (E) → Eat"],
+  [/Comestibles are eaten with '[^']+'/i, "Open Bag (E) → Eat (or click Eat in the HUD)"],
   [/Use '[^']+' to use two weapons at once/i, "Open Actions (Q) → Two-Weapon Mode to fight with two weapons"],
   [/Swap weapons quickly with '[^']+'/i, "Open Actions (Q) → Swap Weapons to swap main and offhand weapons"],
   [/Put on accessories with '[^']+'/i, "Open Bag (E), pick a ring or amulet, and choose Put On"],
@@ -1187,6 +1188,7 @@ export function isItemListWindowTitle(title: string): boolean {
   return (
     low.startsWith("contents of ") ||
     low.startsWith("items you just ") ||
+    low.startsWith("things that are here") ||
     low.startsWith("things that are buried") ||
     low.startsWith("things that are under") ||
     low.includes("possessions") ||

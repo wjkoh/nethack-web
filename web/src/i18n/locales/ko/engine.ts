@@ -2030,6 +2030,11 @@ export function translateEnginePromptKo(raw: string): string {
     "which ring-finger, right or left?": "어느 손에 반지를 끼시겠습니까?",
     "which finger, right or left?": "어느 손에 반지를 끼시겠습니까?",
     "go to nowhere. are you sure?": "아무것도 없는 곳으로 이동합니다. 계속하시겠습니까?",
+    "things that are here": "현재 바닥에 있는 물건",
+    "things that are here:": "현재 바닥에 있는 물건",
+    "tip: farlooking or selecting a map location": "팁: 지도 둘러보기 및 위치 선택",
+    "die?": "사망하시겠습니까?",
+    "where do you want to be teleported?": "어디로 순간이동하시겠습니까?",
   };
 
   const low = clean.toLowerCase();
@@ -2056,6 +2061,10 @@ export function translateEnginePromptKo(raw: string): string {
   }
   if (/^What do you want to untrap with\?$/i.test(clean)) {
     return "무엇으로 함정을 해제하시겠습니까?";
+  }
+  if ((m = clean.match(/^There (?:is|are) (.+?) here;\s*eat (?:it|one)\?$/i))) {
+    const noun = translateItemNameKo(m[1]);
+    return `바닥에 ${withJosa(noun, "이/가")} 있습니다. 하나 드시겠습니까?`;
   }
   if ((m = clean.match(/^There is (.+?) here;\s*(unlock|lock|pick)\s+(?:it|its lock)\?$/i))) {
     const act =
@@ -2524,6 +2533,46 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "you ascend the stairs.": "계단을 올라갔습니다.",
     "you climb down the ladder.": "사다리를 내려갔습니다.",
     "you climb up the ladder.": "사다리를 올라갔습니다.",
+    "you climb down the stairs.": "계단을 내려갔습니다.",
+    "you climb up the stairs.": "계단을 올라갔습니다.",
+    "where do you want to be teleported?": "어디로 순간이동하시겠습니까?",
+    "sorry...": "죄송하지만 실행할 수 없습니다...",
+    "ok, so you don't die.": "알겠습니다, 죽지 않고 살아남았습니다.",
+    "you survived that attempt on your life.": "치명적인 위기에서 살아남았습니다.",
+    "looks like you're getting hungry. you'll starve to death, unless you eat something.":
+      "배가 고파지기 시작했습니다. 무언가 먹지 않으면 굶어 죽게 됩니다.",
+    "open bag (e) → eat (or click eat in the hud)": "가방(E) → 먹기를 선택하거나 HUD의 '먹기' 버튼을 누르세요.",
+    "you try to feel what is lying here on the floor.": "바닥에 무엇이 놓여 있는지 손으로 더듬어 봅니다.",
+    "you are too hungry to cast that spell.": "배가 너무 고파 그 주문을 시전할 수 없습니다.",
+    "this spellbook is too faint to read even once.": "이 마법서는 너무 희미해 한 번도 읽을 수 없습니다.",
+    "this spellbook is too faint to be read any more.": "이 마법서는 너무 희미해 더 이상 읽을 수 없습니다.",
+    "this spellbook is all blank.": "이 마법서는 완전히 백지입니다.",
+    "you begin to recite the runes.": "마법서의 룬 문자를 낭송하기 시작합니다.",
+    "you stop studying.": "마법서 학습을 중단했습니다.",
+    "you continue studying.": "마법서 학습을 계속합니다.",
+    "you detect the presence of objects.": "아이템의 기척을 감지했습니다.",
+    "you detect the presence of monsters.": "몬스터의 기척을 감지했습니다.",
+    "you detect the presence of food.": "식량의 기척을 감지했습니다.",
+    "you detect the presence of gold.": "금화의 기척을 감지했습니다.",
+    "you detect the presence of traps.": "함정의 기척을 감지했습니다.",
+    "you detect the presence of portals.": "포털의 기척을 감지했습니다.",
+    "monsters sense the presence of you.": "몬스터들이 당신의 기척을 감지했습니다.",
+    "you begin two-weapon combat.": "쌍수 전투를 시작합니다.",
+    "you switch to your primary weapon.": "주 무기로 전환했습니다.",
+    "you can't use two weapons while wearing a shield.": "방패를 착용한 상태에서는 쌍수 전투를 할 수 없습니다.",
+    "you can't use two weapons in your current form.": "현재 모습에서는 쌍수 전투를 할 수 없습니다.",
+    "you are no longer using two weapons at once.": "더 이상 쌍수 전투를 사용하지 않습니다.",
+    "you can no longer wield two weapons at once.": "더 이상 양손에 무기를 함께 들 수 없습니다.",
+    "you activated a magic portal!": "마법 포털을 작동시켰습니다!",
+    "you are momentarily blinded by a flash of light!": "강렬한 섬광에 잠시 눈이 멀었습니다!",
+    "you see a flash of light!": "강렬한 섬광이 번쩍였습니다!",
+    "you rebalance your load. movement is still difficult.": "짐의 균형을 다시 잡았습니다. 여전히 이동하기 힘듭니다.",
+    "you stagger under your heavy load. movement is very hard.": "무거운 짐에 비틀거립니다. 이동하기 매우 힘듭니다.",
+    "you stagger under your load. movement is still very hard.": "짐에 비틀거립니다. 여전히 이동하기 매우 힘듭니다.",
+    "you can barely move a handspan with this load!": "이 짐을 지고는 한 뼘조차 움직이기 어렵습니다!",
+    "you can't even move a handspan with this load!": "이 짐을 지고는 한 뼘도 움직일 수 없습니다!",
+    "you learn more about your items by comparing them.": "아이템들을 서로 비교해 보며 더 많은 사실을 알아냈습니다.",
+    "tip: farlooking or selecting a map location": "팁: 지도 둘러보기 및 위치 선택",
     "you can't go down here.": "여기서는 내려갈 수 없습니다.",
     "you can't go up here.": "여기서는 올라갈 수 없습니다.",
     "your load is too heavy to climb the stairs.": "짐이 너무 무거워 계단을 올라갈 수 없습니다.",
@@ -3612,13 +3661,25 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   if ((m = s.match(/^You see here (.+)\.$/i))) {
     return `바닥에 ${withJosa(translateItemNameKo(m[1]), "이/가")} 있습니다.`;
   }
-  if ((m = s.match(/^You read:\s*"([^"]+)"\.?$/i))) {
+  if ((m = s.match(/^You feel here (.+)\.$/i))) {
+    return `바닥에서 ${withJosa(translateItemNameKo(m[1]), "이/가")} 만져집니다.`;
+  }
+  if ((m = s.match(/^You read:\s*"(.+)"\.?$/i))) {
     const inner = translateTutorialEngravingKo(m[1]);
     return `바닥 글씨: "${inner}"`;
   }
-  if ((m = s.match(/^You feel the words:\s*"([^"]+)"\.?$/i))) {
+  if ((m = s.match(/^You feel the words:\s*"(.+)"\.?$/i))) {
     const inner = translateTutorialEngravingKo(m[1]);
     return `손끝으로 읽은 글씨: "${inner}"`;
+  }
+  if ((m = s.match(/^Comestibles are eaten with '([^']+)'\.?$/i))) {
+    return `'${m[1]}' 키나 가방(E) → 먹기로 식량을 먹을 수 있습니다.`;
+  }
+  if (/^You are now in a "farlook" mode\b/i.test(s)) {
+    return "현재 지도 둘러보기(farlook) 모드입니다. 이동 키로 캐릭터가 아닌 커서를 움직이며 게임 시간은 흐르지 않습니다. 이 모드는 지도를 살펴보거나 위치를 선택할 때 사용합니다.";
+  }
+  if (/^When in this mode, you can press ESC to return to normal game mode/i.test(s)) {
+    return "이 모드에서 ESC를 누르면 일반 게임 화면으로 돌아가며, ?를 누르면 단축키 도움말을 볼 수 있습니다.";
   }
   if ((m = s.match(/^You put (.+) into (.+)\.$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "을/를")} ${translateItemNameKo(m[2])}에 넣었습니다.`;
@@ -3763,12 +3824,59 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     return `현재 미결제 금액은 ${m[1]} 조크미드입니다.`;
   }
 
-  // Discovery / secret doors / traps
-  if ((m = s.match(/^You find a hidden door!$/i))) {
+  // Discovery / secret doors / traps / spells / two-weapon
+  if ((m = s.match(/^You find a hidden door[!.]?$/i))) {
     return "숨겨진 비밀 문을 발견했습니다!";
   }
-  if ((m = s.match(/^You find a (.+ trap|pit|spiked pit|hole|bear trap|land mine|web)!?$/i))) {
+  if ((m = s.match(/^You find a (.+ trap|pit|spiked pit|hole|bear trap|land mine|web|squeaky board|level teleporter|anti-magic field|magic portal)[!.]?$/i))) {
     return `${withJosa(translateTerrainNameKo(m[1]), "을/를")} 발견했습니다!`;
+  }
+  if ((m = s.match(/^You learn "([^"]+)"\.$/i))) {
+    return `"${translateSpellNameKo(m[1])}" 주문을 배웠습니다.`;
+  }
+  if ((m = s.match(/^You add "([^"]+)" to your repertoire, as '([^']+)'\.$/i))) {
+    return `"${translateSpellNameKo(m[1])}" 주문을 '${m[2]}' 슬롯에 등록했습니다.`;
+  }
+  if ((m = s.match(/^Your knowledge of "([^"]+)" is (keener|restored)\.$/i))) {
+    const state = m[2].toLowerCase() === "keener" ? "더 깊어졌습니다." : "되살아났습니다.";
+    return `"${translateSpellNameKo(m[1])}" 주문에 대한 이해가 ${state}`;
+  }
+  if ((m = s.match(/^The .+ around you begins to shimmer with .+ haze\.$/i))) {
+    return "주변 공간이 신비로운 빛으로 일렁이기 시작합니다.";
+  }
+  if ((m = s.match(/^You reveal (.+)!$/i))) {
+    const koList = m[1]
+      .replace(/\b(\d+)\s+secret doors\b/gi, "비밀 문 $1개")
+      .replace(/\ba secret door\b/gi, "비밀 문 1개")
+      .replace(/\b(\d+)\s+secret corridors\b/gi, "비밀 복도 $1곳")
+      .replace(/\ba secret corridor\b/gi, "비밀 복도 1곳")
+      .replace(/\b(\d+)\s+traps\b/gi, "함정 $1개")
+      .replace(/\ba trap\b/gi, "함정 1개")
+      .replace(/\b(\d+)\s+hidden monsters\b/gi, "숨은 몬스터 $1마리")
+      .replace(/\ba hidden monster\b/gi, "숨은 몬스터 1마리")
+      .replace(/,\s*and\s+/gi, ", ")
+      .replace(/\s+and\s+/gi, " 및 ");
+    return `${koList}를 발견했습니다!`;
+  }
+  if ((m = s.match(/^You detect (\d+)(?:\s+other)?\s+unseen monsters!$/i))) {
+    return `보이지 않는 몬스터 ${m[1]}마리를 감지했습니다!`;
+  }
+  if (/^You detect (?:an|another) unseen monster!$/i.test(s)) {
+    return "보이지 않는 몬스터를 감지했습니다!";
+  }
+  if ((m = s.match(/^Your (left |right )?(?:hand|hands|claw|claws) (?:is|are) empty\.$/i))) {
+    const side = m[1]?.trim().toLowerCase() === "left" ? "왼손이" : m[1]?.trim().toLowerCase() === "right" ? "오른손이" : "양손이";
+    return `${side} 비어 있습니다.`;
+  }
+  if ((m = s.match(/^(?:Your |The )?(.+?)\s+(?:isn't|aren't)(?: a)? suitable (primary|secondary) weapons?\.$/i))) {
+    const slotKo = m[2].toLowerCase() === "primary" ? "주 무기로" : "보조 무기로";
+    return `${withJosa(translateItemNameKo(m[1]), "은/는")} ${slotKo} 적합하지 않습니다.`;
+  }
+  if ((m = s.match(/^(?:Your |The )?(.+?)\s+isn't one-handed\.$/i))) {
+    return `${withJosa(translateItemNameKo(m[1]), "은/는")} 한손 무기가 아닙니다.`;
+  }
+  if (/^.+ aren't able to use two weapons at once\.$/i.test(s)) {
+    return "현재 직업은 쌍수 전투를 사용할 수 없습니다.";
   }
 
   // Altars, prayers & Ascension finale
