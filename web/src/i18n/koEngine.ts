@@ -1987,6 +1987,12 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "you die from starvation.": "극심한 굶주림으로 숨졌습니다.",
     "you have recovered from your illness.": "질병에서 완전히 회복되었습니다.",
     "you find a hidden door.": "숨겨진 비밀 문을 발견했습니다.",
+    "you find a hidden passage.": "숨겨진 비밀 통로를 발견했습니다.",
+    "you fall through...": "아래로 떨어졌습니다...",
+    "the opening under you closes up.": "발밑의 구멍이 닫혔습니다.",
+    "you fall down the stairs.": "계단에서 굴러 떨어졌습니다.",
+    "you fall down the ladder.": "사다리에서 떨어졌습니다.",
+    "you fall over.": "균형을 잃고 넘어졌습니다.",
     "you feel weak!": "기력이 급격히 약해졌습니다!",
     "you feel tough!": "몸이 한층 단단해진 기분이 듭니다!",
     "you feel hungry.": "배가 고픕니다.",
@@ -2916,6 +2922,25 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   }
   if (/^(?:A|Your) pit (?:\S+ )?opens up under you!$/i.test(s)) {
     return "발밑에서 구덩이가 열렸습니다!";
+  }
+  if ((m = s.match(/^You escape (?:a |an |your |the )?(.+?)\.$/i))) {
+    return `${withJosa(translateTerrainNameKo(m[1]), "을/를")} 피해 지나갔습니다.`;
+  }
+  if ((m = s.match(/^You (?:step|fly|float|glide|walk|slither|crawl|swim) over (?:a |an |your |the )?(.+?)\.$/i))) {
+    return `${withJosa(translateTerrainNameKo(m[1]), "을/를")} 무사히 넘어 지나갔습니다.`;
+  }
+  if ((m = s.match(/^You (fall|fly) down a (very )?(deep )?shaft!$/i))) {
+    const depthAdj = m[2] && m[3] ? "매우 깊은 " : m[3] ? "깊은 " : "";
+    const verb = m[1].toLowerCase() === "fly" ? "날아 내려갔습니다!" : "떨어졌습니다!";
+    return `${depthAdj}수직 통로 아래로 ${verb}`;
+  }
+  if ((m = s.match(/^You (swoop|deliberately drop) down (through the trap door|into the gaping hole)!$/i))) {
+    const dest = /trap door/i.test(m[2]) ? "함정 문 아래로" : "커다란 구멍 아래로";
+    const verb = m[1].toLowerCase() === "swoop" ? "날아 내려갔습니다!" : "몸을 던졌습니다!";
+    return `${dest} ${verb}`;
+  }
+  if (/^The hole in the .+ above you closes up\.$/i.test(s)) {
+    return "머리 위 천장의 구멍이 닫혔습니다.";
   }
   if ((m = s.match(/^(?:The |A |An )?(.+?)\s+(?:swings|thrusts|slashes|stabs|strikes|bashes|clubs|whips|hacks) (?:his|her|its) (.+?)(?:\s+at (?:the |a |an |your )?(.+?))?[!.]$/i))) {
     const subj = translateMonsterNameKo(m[1]);

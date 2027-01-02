@@ -5048,6 +5048,18 @@ assert.ok(
     translateEngineMessageKo("The goblin is caught in your bear trap!"),
     "고블린이 곰 덫에 걸렸습니다!"
   );
+  assert.equal(
+    translateEngineMessageKo("You escape a trap door."),
+    "함정 문을 피해 지나갔습니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("You fall down a deep shaft!"),
+    "깊은 수직 통로 아래로 떨어졌습니다!"
+  );
+  assert.equal(
+    translateEngineMessageKo("You find a hidden passage."),
+    "숨겨진 비밀 통로를 발견했습니다."
+  );
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");
