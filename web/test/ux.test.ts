@@ -4723,6 +4723,18 @@ assert.ok(
     translateEngineMessageKo("You stop. Your little dog is in the way!"),
     "발걸음을 멈췄습니다. 동료 강아지가 길을 막고 있습니다!"
   );
+  assert.equal(
+    translateEngineMessageKo("Hmmm, the chest turns out to be locked."),
+    "흠, 상자가 잠겨 있습니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("You start bashing it with your dwarvish spear."),
+    "드워프 창으로 자물쇠를 내리쳐 부수기 시작합니다."
+  );
+  assert.equal(
+    translateEngineMessageKo("You succeed in forcing the lock."),
+    "자물쇠를 강제로 부수는 데 성공했습니다."
+  );
   assert.equal(translateEngineMessageKo("You get zapped!"), "전격에 감전되었습니다!");
   assert.equal(translateEngineMessageKo("You can move again."), "마비가 풀려 다시 움직일 수 있습니다.");
   assert.equal(translateEngineMessageKo("Picked up 3 Gold Pieces"), "금화 3개를 주웠습니다.");

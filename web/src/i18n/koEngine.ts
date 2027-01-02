@@ -1326,6 +1326,14 @@ export function translateEngineMessageKo(raw: string): string {
     "you feel agile!": "몸놀림이 한층 민첩해졌습니다!",
     "you feel charming!": "매력이 넘쳐흐릅니다!",
     "it is locked.": "잠겨 있습니다.",
+    "you succeed in forcing the lock.": "자물쇠를 강제로 부수는 데 성공했습니다.",
+    "you fail to force the lock.": "자물쇠를 부수지 못했습니다.",
+    "you break the lock!": "자물쇠가 산산조각 났습니다!",
+    "the lock is broken.": "자물쇠가 이미 망가져 있습니다.",
+    "you hear a click.": "딸깍 소리가 났습니다.",
+    "you disarm the trap!": "함정을 해제했습니다!",
+    "you fail to disarm the trap.": "함정 해제에 실패했습니다.",
+    "you find no traps.": "함정이 발견되지 않았습니다.",
     "you succeed in picking the lock.": "자물쇠를 따는 데 성공했습니다.",
     "you fail to pick the lock.": "자물쇠를 따지 못했습니다.",
     "you hear a faint click.": "작은 딸깍 소리가 들렸습니다.",
@@ -1795,6 +1803,27 @@ export function translateEngineMessageKo(raw: string): string {
   }
   if ((m = s.match(/^You kick (?:the |a |an )?(.+?)\.$/i))) {
     return `${withJosa(translateMonsterNameKo(translateTerrainNameKo(m[1])), "을/를")} 발로 찼습니다.`;
+  }
+  // Container lock, force-lock, and trap checks
+  if ((m = s.match(/^Hmmm,\s+(?:the |a |an )?(.+?)\s+turns out to be locked\.$/i))) {
+    return `흠, ${withJosa(translateItemNameKo(m[1]), "이/가")} 잠겨 있습니다.`;
+  }
+  if ((m = s.match(/^You start (bashing|prying|forcing|working on) it with your (.+?)\.$/i))) {
+    const verb =
+      m[1].toLowerCase() === "prying"
+        ? "자물쇠를 비틀어 열기 시작합니다."
+        : "자물쇠를 내리쳐 부수기 시작합니다.";
+    return `${withJosa(translateItemNameKo(m[2]), "으로/로")} ${verb}`;
+  }
+  if ((m = s.match(/^You (?:find no traps|don't find any traps) on (?:the |a |an )?(.+?)\.$/i))) {
+    return `${translateItemNameKo(m[1])}에서 함정이 발견되지 않았습니다.`;
+  }
+  if ((m = s.match(/^You find a trap on (?:the |a |an )?(.+?)!$/i))) {
+    return `${translateItemNameKo(m[1])}에서 함정을 발견했습니다!`;
+  }
+  if ((m = s.match(/^You (?:unlock|lock) (?:the |a |an )?(.+?)\.$/i))) {
+    const act = /^You unlock/i.test(s) ? "잠금을 해제했습니다." : "잠갔습니다.";
+    return `${translateItemNameKo(m[1])}의 ${act}`;
   }
   if ((m = s.match(/^You open (?:the |a |an )?(.+?)\.$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "을/를")} 열었습니다.`;
