@@ -1601,7 +1601,7 @@ export function translateItemNameKo(raw: string): string {
     countStr = `${numM[1]}개 `;
     s = numM[2].trim();
   } else {
-    s = s.replace(/^(?:a|an|the)\s+/i, "").trim();
+    s = s.replace(/^(?:a|an|the|your|this|these|that|those)\s+/i, "").trim();
   }
 
   // Extract leading modifiers (BUC, rustproof, greased, erosion degrees, enchantment, "pair of")
@@ -1893,11 +1893,20 @@ export function translateEnginePromptKo(raw: string): string {
   if ((m = clean.match(/^Really wield (?:the |a |an )?(.+)\?$/i))) {
     return `정말로 ${withJosa(translateItemNameKo(m[1]), "을/를")} 무기로 장착하시겠습니까?`;
   }
-  if ((m = clean.match(/^Unlock it with (?:the |a |an )?(.+)\?$/i))) {
+  if ((m = clean.match(/^Unlock it with (?:the |a |an |your )?(.+)\?$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "으로/로")} 잠금을 해제하시겠습니까?`;
   }
-  if ((m = clean.match(/^Check (?:the |a |an )?(.+) for a trap\?$/i))) {
+  if ((m = clean.match(/^Check (?:the |a |an |your )?(.+) for a trap\?$/i))) {
     return `${translateItemNameKo(m[1])}에 함정이 있는지 확인하시겠습니까?`;
+  }
+  if ((m = clean.match(/^There is (.+?) here;\s*(unlock|lock|pick)\s+(?:it|its lock)\?$/i))) {
+    const act =
+      m[2].toLowerCase() === "unlock"
+        ? "잠금을 해제하시겠습니까?"
+        : m[2].toLowerCase() === "lock"
+        ? "잠그시겠습니까?"
+        : "자물쇠를 따시겠습니까?";
+    return `이곳에 ${withJosa(translateItemNameKo(m[1]), "이/가")} 있습니다. ${act}`;
   }
   if ((m = clean.match(/^For (\d+) zorkmids?, buy (.+)\?$/i))) {
     return `${m[1]} 조크미드로 ${withJosa(translateItemNameKo(m[2]), "을/를")} 구매하시겠습니까?`;
@@ -2256,6 +2265,12 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     "the door is locked.": "문이 잠겨 있습니다.",
     "you succeed in unlocking the door.": "문의 잠금을 해제했습니다.",
     "you succeed in locking the door.": "문을 잠갔습니다.",
+    "you succeed in unlocking the chest.": "상자의 잠금을 해제했습니다.",
+    "you succeed in locking the chest.": "상자를 잠갔습니다.",
+    "you succeed in unlocking the box.": "큰 상자의 잠금을 해제했습니다.",
+    "you succeed in locking the box.": "큰 상자를 잠갔습니다.",
+    "you cannot lock an open door.": "열린 문은 잠글 수 없습니다.",
+    "there doesn't seem to be any sort of lock here.": "이곳에는 자물쇠가 없는 것 같습니다.",
     "the door crashes open!": "문이 부서지며 열렸습니다!",
     "as you kick the door, it crashes open!": "문을 발로 차자 요란하게 부서지며 열렸습니다!",
     "as you kick the door, it shatters to pieces!": "문을 발로 차자 산산조각이 났습니다!",
@@ -3849,6 +3864,22 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
   if ((m = s.match(/^You (?:unlock|lock) (?:the |a |an )?(.+?)\.$/i))) {
     const act = /^You unlock/i.test(s) ? "잠금을 해제했습니다." : "잠갔습니다.";
     return `${translateItemNameKo(m[1])}의 ${act}`;
+  }
+  if ((m = s.match(/^You (succeed in|stop|give up your attempt at|resume your attempt at) (unlocking|locking|picking) (?:the |a |an )?(.+?)\.$/i))) {
+    const phase = m[1].toLowerCase();
+    const verb = m[2].toLowerCase();
+    const objKo = m[3].toLowerCase() === "lock" ? "자물쇠" : translateItemNameKo(m[3]);
+    const actNoun = verb === "unlocking" ? "잠금 해제" : verb === "locking" ? "잠금" : "자물쇠 따기";
+    if (phase === "succeed in") {
+      return verb === "locking"
+        ? `${withJosa(objKo, "을/를")} 잠갔습니다.`
+        : verb === "picking"
+        ? "자물쇠를 따는 데 성공했습니다."
+        : `${objKo}의 잠금을 해제했습니다.`;
+    }
+    if (phase === "stop") return `${objKo} ${actNoun}를 중단했습니다.`;
+    if (phase === "resume your attempt at") return `${objKo} ${actNoun} 시도를 다시 시작했습니다.`;
+    return `${objKo} ${actNoun} 시도를 포기했습니다.`;
   }
   if ((m = s.match(/^You open (?:the |a |an )?(.+?)\.$/i))) {
     return `${withJosa(translateItemNameKo(m[1]), "을/를")} 열었습니다.`;

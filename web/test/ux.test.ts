@@ -5261,6 +5261,18 @@ assert.ok(
     translateEngineMessageKo("A board beneath the kitten squeaks an E note loudly."),
     "아기 고양이 발밑의 널빤지가 E음으로 크게 삐걱거렸습니다."
   );
+  assert.equal(
+    translateEngineMessageKo("You succeed in unlocking the chest."),
+    "상자의 잠금을 해제했습니다."
+  );
+  assert.equal(
+    translateEnginePromptKo("Unlock it with your key?"),
+    "열쇠로 잠금을 해제하시겠습니까?"
+  );
+  assert.equal(
+    translateEnginePromptKo("There is a large box here; unlock it?"),
+    "이곳에 큰 상자가 있습니다. 잠금을 해제하시겠습니까?"
+  );
   // Regression test: Auto-Explore must abort when blind and never oscillate between two visited frontiers
   assert.equal(
     getPathAbortReason({
