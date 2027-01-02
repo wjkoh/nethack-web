@@ -4944,6 +4944,10 @@ assert.ok(
     translateEngineMessageKo("This water gives you bad breath!"),
     "이 물을 마시자 입에서 지독한 냄새가 납니다!"
   );
+  assert.equal(
+    translateEngineMessageKo("You dream that you hear the splashing of a naiad."),
+    "꿈속에서 물보라 치는 소리가 들립니다."
+  );
   assert.equal(translateEngineMessageKo("The goblin just misses!"), "고블린의 공격이 아슬아슬하게 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin misses!"), "고블린의 공격이 빗나갔습니다!");
   assert.equal(translateEngineMessageKo("The goblin bites again!"), "고블린이 다시 당신을 물었습니다!");

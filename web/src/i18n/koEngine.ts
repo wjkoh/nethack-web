@@ -1856,6 +1856,14 @@ export function translateEngineMessageKo(raw: string, _depth = 0): string {
     return base !== multM[1] ? `${base} ${multM[2]}` : s;
   }
 
+  // Sleeping dream wrapper ("You dream that you hear ..." -> "꿈속에서 ...")
+  const dreamM = s.match(/^You dream that (you .+)$/i);
+  if (dreamM && _depth === 0) {
+    const cap = dreamM[1].charAt(0).toUpperCase() + dreamM[1].slice(1);
+    const inner = translateEngineMessageKo(cap, 1);
+    if (inner !== cap) return `꿈속에서 ${inner}`;
+  }
+
   const exact: Record<string, string> = {
     "restoring save file...": "저장 파일을 불러오는 중...",
     "some text has been burned into the floor here.": "바닥에 글씨가 불로 새겨져 있습니다.",
