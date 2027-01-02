@@ -36,7 +36,7 @@ import {
 } from "../src/ui/threatGuide.ts";
 import { isImeComposingCommit, resolveEffectiveKey } from "../src/ui/keyboardIme.ts";
 
-import { NOOP_TEST_CB, makeGrid } from "./helpers.ts";
+import { NOOP_TEST_CB, makeGrid, readAllAppSources } from "./helpers.ts";
 
 test("IME Input, Safety Guardrails, Co-op Bridge & Ascension QA (175-206)", () => {
   // 175. Physical-key fallback (e.code) maps Korean IME "ㄹ" / "Process" cleanly and guards text-input IME composition
@@ -63,7 +63,7 @@ test("IME Input, Safety Guardrails, Co-op Bridge & Ascension QA (175-206)", () =
     assert.equal(isImeComposingCommit({ key: "Process", keyCode: 229 }), true);
     assert.equal(isImeComposingCommit({ key: "Enter", isComposing: false, keyCode: 13 }), false);
 
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(mainSrc.includes("resolveEffectiveKey(e)"), "Global keydown handler must resolve IME physical keys");
     assert.ok(
       mainSrc.includes("is not bound in Modern mode"),
@@ -157,7 +157,7 @@ test("IME Input, Safety Guardrails, Co-op Bridge & Ascension QA (175-206)", () =
 
   // 179. Floor bar pins structural features (Stairs/Altar/Fountain) ahead of floor loot and promotes Offer Corpse for carried corpses
   {
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(
       mainSrc.includes("const hasCarriedCorpse = invItems.some((it) => /\\bcorpse\\b/i.test(it.text));"),
       "Altar floor bar must detect carried corpses for one-click Offer Corpse",
@@ -409,7 +409,7 @@ test("IME Input, Safety Guardrails, Co-op Bridge & Ascension QA (175-206)", () =
 
   // 189. Post-Ascension disclosure harvesting handles BOTH SELECT_MENU and WAIT_DISPLAY plus keyboard y/q, shield splits rank cleanly, and co-aligned High Altar promotes Offer Amulet (Sprint 99 Ascension QA)
   {
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     const cinSrc = fs.readFileSync(nodePath.resolve("web/src/ui/cinematics.ts"), "utf8");
     assert.ok(
       mainSrc.includes("const harvestDisclosureLines = ("),
@@ -900,7 +900,7 @@ test("IME Input, Safety Guardrails, Co-op Bridge & Ascension QA (175-206)", () =
   {
     const html = fs.readFileSync(nodePath.resolve("web/index.html"), "utf8");
     const css = fs.readFileSync(nodePath.resolve("web/src/ui/styles.css"), "utf8");
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     const glSrc = fs.readFileSync(nodePath.resolve("web/src/render/webgl2.ts"), "utf8");
 
     assert.ok(
@@ -945,7 +945,7 @@ test("IME Input, Safety Guardrails, Co-op Bridge & Ascension QA (175-206)", () =
   {
     const html = fs.readFileSync(nodePath.resolve("web/index.html"), "utf8");
     const css = fs.readFileSync(nodePath.resolve("web/src/ui/styles.css"), "utf8");
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
 
     assert.ok(
       html.includes('id="mobile-top-right"') &&
@@ -970,7 +970,7 @@ test("IME Input, Safety Guardrails, Co-op Bridge & Ascension QA (175-206)", () =
   // 203. Ambient oscillator drone removed from audio.ts and bare scroll-wheel zoom removed from glCanvas
   {
     const audioSrc = fs.readFileSync(nodePath.resolve("web/src/render/audio.ts"), "utf8");
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(
       !audioSrc.includes("ensureAmbience") && !audioSrc.includes("ambOscA"),
       "Continuous ambient oscillator drone must be removed",
@@ -988,7 +988,7 @@ test("IME Input, Safety Guardrails, Co-op Bridge & Ascension QA (175-206)", () =
 
   // 204. One-click Write Elbereth shortcut (command palette + low-HP context bar + prompt macro auto-responder)
   {
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(
       mainSrc.includes('label: "Write Elbereth (Dust)"') && mainSrc.includes('kind: "write_elbereth"'),
       "Actions palette must expose Write Elbereth (Dust)",
@@ -1100,7 +1100,7 @@ test("IME Input, Safety Guardrails, Co-op Bridge & Ascension QA (175-206)", () =
     assert.ok(!snap.ascii_map.includes("D"), "Unseen cells must never leak into Co-op visible snapshot");
 
     const html = fs.readFileSync(nodePath.resolve("web/index.html"), "utf8");
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(
       html.includes('id="coop-hud"') && html.includes('id="coop-suggestion"'),
       "Co-op HUD pill and suggestion card must exist",

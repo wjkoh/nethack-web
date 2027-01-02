@@ -76,10 +76,10 @@ import { clampCameraPanOffset, isHoverPathAlignedWithHero, resolveCellHazardTile
 import { checkMapClickHazard, getMonsterThreatProfile } from "../src/ui/threatGuide.ts";
 import { deducePriceCandidates } from "../src/ui/priceId.ts";
 
-import { readWebFile } from "./helpers.ts";
+import { readAllAppSources } from "./helpers.ts";
 
 test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (207-223)", () => {
-  const mainSrc = readWebFile("web/src/main.ts");
+  const mainSrc = readAllAppSources();
   // 207. Korean i18n URL query parameter resolution (?lang=ko|en > localStorage > en) and URL sharing
   {
     assert.equal(resolveInitialLocale("?lang=ko", "en"), "ko", "Explicit ?lang=ko must override stored preference");
@@ -150,7 +150,7 @@ test("Internationalization (EN + KO LocalePack, C-Corpus & Fuzz Regressions) (20
     } finally {
       setLocale("en", { syncUrl: false });
     }
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(
       mainSrc.includes('langBar.id = "start-lang-switcher"'),
       "Start Modal must include header language switcher",

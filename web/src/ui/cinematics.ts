@@ -308,7 +308,9 @@ export function renderCinematicPrologue(
 
   const emblemRow = document.createElement("div");
   emblemRow.className = "prologue-emblem-row";
-  emblemRow.innerHTML = `<span class="prologue-rule"></span>`;
+  const ruleEl = document.createElement("span");
+  ruleEl.className = "prologue-rule";
+  emblemRow.appendChild(ruleEl);
   if (heroSpriteEl) {
     heroSpriteEl.classList.add("prologue-hero-sprite");
     emblemRow.appendChild(heroSpriteEl);

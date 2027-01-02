@@ -77,10 +77,10 @@ import {
 } from "../src/ui/dungeonAtlas.ts";
 import type { AtlasMeta } from "../src/render/webgl2.ts";
 
-import { FLOOR_ID, WALL_ID, createFakeMonSession, createFakeSession, createSeededRoomGrid, makeGrid, fakeMeta, readWebFile } from "./helpers.ts";
+import { FLOOR_ID, WALL_ID, createFakeMonSession, createFakeSession, createSeededRoomGrid, makeGrid, fakeMeta, readAllAppSources } from "./helpers.ts";
 
 test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-174)", () => {
-  const mainSrc = readWebFile("web/src/main.ts");
+  const mainSrc = readAllAppSources();
   const { cells: seededCells } = createSeededRoomGrid();
   const fakeSession = createFakeSession(seededCells);
   const fakeMonSession = createFakeMonSession(seededCells);
@@ -690,13 +690,13 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
 
   // 138. Modern mode binds `/` alongside `Q` to open the Dungeon Actions command palette (while Classic preserves `/`)
   {
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(mainSrc.includes('if (low === "q" || key === "/")'), "Modern mode must open Actions palette on `/`");
   }
 
   // 139. Item-labeling GETLIN modals render recent Event Chronicle lines for naming context
   {
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(
       mainSrc.includes('box.className = "modal-recent-log"'),
       "Item-labeling GETLIN must show recent events box",
@@ -706,7 +706,7 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
 
   // 140. Post-death Replay Studio never strands the user on a dead canvas (backdrop click / Done / Escape return cleanly)
   {
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(
       mainSrc.includes("replayBtn.onclick = () => showReplayModal(renderMorgueModal)"),
       "Morgue Replay button must pass returnTo callback",
@@ -723,7 +723,7 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
 
   // 141. Floor item bar uses frosted card polish, clickable item chips, and caps inline preview to 2 items + more pill
   {
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     const cssSrc = fs.readFileSync(nodePath.resolve("web/src/ui/styles.css"), "utf8");
     assert.ok(mainSrc.includes("const maxPreview = 2;"), "Floor bar should cap inline preview chips to 2 items");
     assert.ok(mainSrc.includes("floor-chip clickable"), "Floor item chips should be clickable");
@@ -733,7 +733,7 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
 
   // 142. Post-death Morgue automatically harvests NetHack's identified possessions and container contents
   {
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     const sessionSrc = fs.readFileSync(nodePath.resolve("web/src/engine/session.ts"), "utf8");
     assert.ok(sessionSrc.includes("finalIdentifiedItems"), "Session must store identified post-death inventory items");
     assert.ok(sessionSrc.includes("finalIdentifiedContainers"), "Session must store identified container contents");
@@ -1025,7 +1025,7 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
 
   // 152. Pressing F (Auto-Explore) on a fully explored floor still surfaces Go to Stairs Down & Search Walls even while standing on items
   {
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(
       !mainSrc.includes("if (deadEndSearchPos && featureButtons.length === 0 && items.length === 0)"),
       "deadEndSearchPos floor-explored actions must not be suppressed when standing on floor items",
@@ -1055,7 +1055,7 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
     assert.deepEqual(parsedVanq.entries[2], { name: "Soldiers", count: 14, raw: "14 soldiers" });
     assert.deepEqual(parsedVanq.entries[3], { name: "Floating Eye", count: 1, raw: "a floating eye" });
 
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(mainSrc.includes('mkTab("vanquished"'), "Morgue must include Vanquished tab");
     assert.ok(mainSrc.includes('mkTab("intrinsics"'), "Morgue must include Intrinsics & Conducts tab");
     assert.ok(mainSrc.includes('q.includes("vanquished")'), "Auto-morgue collector must harvest creatures vanquished");
@@ -1075,7 +1075,7 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
       null,
       "NPC-vs-NPC projectile hits belong in Event Chronicle + damage callouts, not world bubbles",
     );
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(
       mainSrc.includes('prev.text = isReflectedHit ? "Reflected off your shield!" : bubble.text;'),
       "Reflected rays must replace preceding 'hits you!' text cleanly",
@@ -1084,7 +1084,7 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
 
   // 155. Clean WASM worker shutdown on pagehide/beforeunload prevents tab reload hangs + `-` fingertip hotkey works in Modern mode
   {
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(
       mainSrc.includes('window.addEventListener("pagehide", () => session.stop())'),
       "pagehide must terminate blocked WASM worker cleanly",
@@ -1174,7 +1174,7 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
 
   // 158. Duplicate bubble suppression & levitation read-only floor-bar preview wired in main.ts (Sprint 34 QA)
   {
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(
       mainSrc.includes("const dupIdx = worldBubbles.findIndex("),
       "Identical floating bubbles must refresh in-place instead of stacking",
@@ -1187,7 +1187,7 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
 
   // 159. Floor-bar hidden when engulfed & shows honest 12+ count when floor telemetry hits 12-item cap (Sprint 37 QA)
   {
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(
       mainSrc.includes("function isHeroEngulfed(") && mainSrc.includes('startsWith("swallow ")'),
       "Floor bar must hide while hero is engulfed",
@@ -1311,7 +1311,7 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
       null,
     );
 
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(
       !mainSrc.includes("`+${items.length - maxPreview}+ more`"),
       "Floor bar overflow must not display double-plus '+10+ more'",
@@ -1331,7 +1331,7 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
       `Modern search hint should avoid TTY 'm' prefix jargon: ${searchHint}`,
     );
 
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(
       mainSrc.includes('button[data-menu-id="${match.id}"]'),
       "Multi-select SELECT_MENU must toggle the checkbox button on slot-letter key press",
@@ -1345,7 +1345,7 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
     );
     assert.ok(!restHint.includes("'m' prefix"), `Modern rest hint should avoid TTY 'm' prefix jargon: ${restHint}`);
 
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(
       mainSrc.includes('!focused.classList.contains("piano-key")'),
       "GETLIN Enter must never click a piano-key instead of submitting the typed musical tune",
@@ -1358,7 +1358,7 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
 
   // 166. Levitating heroes retain the Stairs Up / Ascend floor action bar while still suppressing floor pickups (Sprint 50 QA)
   {
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(
       mainSrc.includes("Levitating heroes can still float up stairs/ladders"),
       "Floor bar must keep Stairs Up / Ascend available while levitating",
@@ -1438,7 +1438,7 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
       "Click tile for teleport destination",
     );
 
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(
       mainSrc.includes("NetHack getpos() confirms the highlighted cursor tile with '.', not '\\r'"),
       "Enter must confirm getpos() tile targeting with '.'",
@@ -1604,7 +1604,7 @@ test("Replay Director, MP4 Muxer, Tactical Overlays, Atlas & Threat Guide (107-1
       '"You stumble into a spider web!" alone must still show the web trap banner',
     );
 
-    const mainSrc = fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8");
+    const mainSrc = readAllAppSources();
     assert.ok(
       mainSrc.includes('act.id === "atlas_walk_stash" || act.id === "mini_walk"'),
       "Atlas Walk There must surface a feedback bubble when the target stash tile is unreachable",

@@ -47,20 +47,9 @@ import {
 } from "./engine/pathfinding";
 import { DungeonAudio } from "./render/audio";
 import { WebGL2DungeonRenderer, type RenderMode } from "./render/webgl2";
-import {
-  ReplayRecorder,
-  createReplaySessionView,
-  decodeReplayBytes,
-  encodeReplayBlob,
-  reconstructSessionViewAt,
-} from "./replay/recorder";
-import { buildDirectorTimeline } from "./replay/director";
-import {
-  drawReplayCinemaOverlay,
-  exportReplayVideo,
-  triggerBlobDownload,
-} from "./replay/exporter";
+import { ReplayRecorder } from "./replay/recorder";
 import type { ReplayPacingMode } from "./replay/types";
+import { buildHallOfFameTable, makeEl } from "./ui/domHelpers";
 import {
   enHintTitle,
   formatDisplayAppearance,
@@ -84,7 +73,6 @@ import {
   formatDisplayPriceId,
   formatDisplayPrompt,
   formatDisplayReplayError,
-  formatDisplayReplayProgress,
   formatDisplaySpellName,
   formatDisplayStashSpot,
   formatDisplayTerrain,
@@ -100,8 +88,6 @@ import {
   tf,
   tActionLabel,
   tAlignmentLabel,
-  tAtlasFeature,
-  tBranchName,
   tContextActionLabel,
   tCoopStatus,
   tCrystalBallLabel,
@@ -257,9 +243,7 @@ import {
   recordFloorStash,
   saveAtlasToStorage,
   scanLevelFeaturesFromCells,
-  searchStashLedger,
   updateAtlasLevelFeatures,
-  type AtlasBranchName,
   type DungeonAtlasState,
 } from "./ui/dungeonAtlas";
 import {
@@ -2307,16 +2291,17 @@ function renderParsedItemBlock(item: ParsedItem, duplicateSlot?: string | null):
 
 function showContextBubble(model: TileContextMenuModel): void {
   activeContextTile = { x: model.x, y: model.y };
-  contextBubbleEl.innerHTML = "";
+  contextBubbleEl.replaceChildren();
 
   const dispTitle = formatDisplayEntity(model.title, ["monster", "terrain", "item"]);
   const dispSub = formatDisplayMessage(model.subtitle);
   const hdr = document.createElement("div");
   hdr.className = "ctx-hdr";
-  hdr.innerHTML =
-    `<div class="ctx-title">${dispTitle.text}</div>` +
-    (dispTitle.hoverEn ? `<div class="inspect-en-sub">EN: ${dispTitle.hoverEn}</div>` : "") +
-    `<div class="ctx-sub">${dispSub}</div>`;
+  hdr.appendChild(makeEl("div", "ctx-title", dispTitle.text));
+  if (dispTitle.hoverEn) {
+    hdr.appendChild(makeEl("div", "inspect-en-sub", `EN: ${dispTitle.hoverEn}`));
+  }
+  hdr.appendChild(makeEl("div", "ctx-sub", dispSub));
   contextBubbleEl.appendChild(hdr);
 
   const list = document.createElement("div");
@@ -2355,7 +2340,7 @@ const DIR_ARROWS: ReadonlyArray<{ dx: number; dy: number; key: string; glyph: st
 ];
 
 function showDirectionPad(promptText = "Tap a direction or any target tile"): void {
-  dirPadEl.innerHTML = "";
+  dirPadEl.replaceChildren();
   const banner = document.createElement("div");
   banner.className = "dir-banner";
   const cleanPrompt = promptText.replace(/\s*\[[^\]]+\]\s*$/, "").trim();
@@ -2452,12 +2437,12 @@ function positionDirectionPad(): void {
 
 function hideDirectionPad(): void {
   dirPadEl.classList.add("hidden");
-  dirPadEl.innerHTML = "";
+  dirPadEl.replaceChildren();
   renderer.aimRay = null;
 }
 
 function showTileTargetBanner(): void {
-  dirPadEl.innerHTML = "";
+  dirPadEl.replaceChildren();
   const banner = document.createElement("div");
   banner.className = "dir-banner";
   const latest = (session.messages[session.messages.length - 1] || "").trim();
@@ -2494,7 +2479,7 @@ function renderInventoryDrawer(): void {
   const categories = ["All", ...Array.from(new Set(items.map((it) => it.category)))];
   if (!categories.includes(selectedInvCategory)) selectedInvCategory = "All";
 
-  invTabsEl.innerHTML = "";
+  invTabsEl.replaceChildren();
   for (const cat of categories) {
     const btn = document.createElement("button");
     btn.className = cat === selectedInvCategory ? "inv-tab active" : "inv-tab";
@@ -2506,7 +2491,7 @@ function renderInventoryDrawer(): void {
     invTabsEl.appendChild(btn);
   }
 
-  invListEl.innerHTML = "";
+  invListEl.replaceChildren();
   const visible = selectedInvCategory === "All"
     ? items
     : items.filter((it) => it.category === selectedInvCategory);
@@ -2614,7 +2599,7 @@ function buildActionsDeck(): void {
   const categories: DeckCategory[] = ["Combat", "Items", "Dungeon", "Hero"];
   const filter = actionsFilterEl.value.trim().toLowerCase();
 
-  actionsTabsEl.innerHTML = "";
+  actionsTabsEl.replaceChildren();
   for (const cat of categories) {
     const btn = document.createElement("button");
     btn.className = cat === selectedDeckCategory && !filter ? "inv-tab active" : "inv-tab";
@@ -2628,7 +2613,7 @@ function buildActionsDeck(): void {
     actionsTabsEl.appendChild(btn);
   }
 
-  actionsGridEl.innerHTML = "";
+  actionsGridEl.replaceChildren();
   const rows = filter
     ? DECK_ACTIONS.filter(
         (e) =>
@@ -3355,7 +3340,7 @@ function renderFloorContextBar(): void {
     return;
   }
 
-  floorBarEl.innerHTML = "";
+  floorBarEl.replaceChildren();
 
   const itemActions: Array<{ id: string; label: string; act: ContextAction }> = [];
   if (items.length > 0 && !levitating) {
@@ -3641,7 +3626,7 @@ function renderFloorContextBar(): void {
 
 function renderHud(): void {
   const recent = session.messages.filter((l) => !isEngineNoiseMessage(l)).slice(-24);
-  msgLogEl.innerHTML = "";
+  msgLogEl.replaceChildren();
   recent.forEach((line, idx) => {
     const div = document.createElement("div");
     const cat = classifyLogCategory(line);
@@ -3716,7 +3701,7 @@ function renderHud(): void {
     }
   }
 
-  condPillsEl.innerHTML = "";
+  condPillsEl.replaceChildren();
   const isBlind = (session.condMask & 0x00000002) !== 0;
   for (const [bit, label] of BL_COND_NAMES) {
     if ((session.condMask & bit) !== 0) {
@@ -3793,7 +3778,7 @@ function getAtlasTileNames(): ReadonlyArray<string> | undefined {
 function renderThreatStrip(): void {
   if (!session.running || replayPlaybackActive) {
     threatStripEl.classList.add("hidden");
-    threatStripEl.innerHTML = "";
+    threatStripEl.replaceChildren();
     return;
   }
   const meta = renderer.getAtlasMeta();
@@ -3808,10 +3793,10 @@ function renderThreatStrip(): void {
   );
   if (chips.length === 0) {
     threatStripEl.classList.add("hidden");
-    threatStripEl.innerHTML = "";
+    threatStripEl.replaceChildren();
     return;
   }
-  threatStripEl.innerHTML = "";
+  threatStripEl.replaceChildren();
   for (const ch of chips) {
     const btn = document.createElement("button");
     btn.className = `threat-chip sev-${ch.severity}`;
@@ -3869,7 +3854,7 @@ function renderHeroSheet(): void {
   const intrinsics = inferObservedIntrinsics(items, session.condMask, session.messages);
   const meta = renderer.getAtlasMeta();
 
-  heroSheetEl.innerHTML = "";
+  heroSheetEl.replaceChildren();
   const hdr = document.createElement("div");
   hdr.className = "hero-sheet-hdr";
   const titleSpan = document.createElement("span");
@@ -3977,238 +3962,25 @@ function toggleHeroSheet(): void {
 }
 
 function showDungeonAtlasModal(): void {
-  hideContextBubble();
-  closeActionsDeck();
-  heroSheetEl.classList.add("hidden");
-  btnHeroSheetEl.classList.remove("active");
-
-  const curDlvl = session.getStatusStr(BL_FIELD.LEVELDESC, "Dlvl:1");
-  syncDungeonAtlasState(curDlvl);
-
-  const renderBody = (el: HTMLElement) => {
-    el.innerHTML = "";
-    const h = document.createElement("h3");
-    h.className = "modal-title";
-    h.textContent = t("atlas.title", "Dungeon Atlas & Stash Ledger");
-    el.appendChild(h);
-
-    const tabs = document.createElement("div");
-    tabs.className = "atlas-tabs";
-    const mkTab = (id: "branches" | "stash", label: string) => {
-      const b = document.createElement("button");
-      b.textContent = label;
-      if (atlasActiveTab === id) b.classList.add("active");
-      b.onclick = () => {
-        atlasActiveTab = id;
-        renderBody(el);
-      };
-      return b;
-    };
-    const totalStashItems = searchStashLedger(dungeonAtlas, "", curDlvl).length;
-    tabs.append(
-      mkTab("branches", `${t("atlas.branches", "Branches")} (${Object.keys(dungeonAtlas.levels).length})`),
-      mkTab("stash", `${t("atlas.stash", "Stash Search")} (${totalStashItems})`)
-    );
-    el.appendChild(tabs);
-
-    if (atlasActiveTab === "branches") {
-      const branchOrder: AtlasBranchName[] = [
-        "Main Dungeon",
-        "Gnomish Mines",
-        "Sokoban",
-        "Quest",
-        "Castle & Fort",
-        "Gehennom",
-        "Endgame Planes",
-      ];
-      const byBranch = new Map<AtlasBranchName, typeof dungeonAtlas.levels[string][]>();
-      for (const rec of Object.values(dungeonAtlas.levels)) {
-        const list = byBranch.get(rec.branch) || [];
-        list.push(rec);
-        byBranch.set(rec.branch, list);
-      }
-      const scrollBox = document.createElement("div");
-      scrollBox.className = "menu-list";
-      for (const br of branchOrder) {
-        const list = byBranch.get(br);
-        if (!list || list.length === 0) continue;
-        list.sort((a, b) => a.depthOrder - b.depthOrder || a.dlvl.localeCompare(b.dlvl));
-        const card = document.createElement("div");
-        card.className = "atlas-branch-card";
-        const bh = document.createElement("div");
-        bh.className = "atlas-branch-hdr";
-        bh.textContent = tBranchName(br);
-        card.appendChild(bh);
-
-        for (const lv of list) {
-          const isCur = lv.dlvl === curDlvl;
-          const row = document.createElement("div");
-          row.className = isCur ? "atlas-level-row current" : "atlas-level-row";
-          const dTag = document.createElement("span");
-          dTag.className = "atlas-dlvl-tag";
-          const lvLabel = formatDisplayLevel(lv.dlvl);
-          dTag.textContent = isCur ? `${lvLabel} ●` : lvLabel;
-          row.appendChild(dTag);
-
-          for (const feat of lv.features) {
-            const p = document.createElement("span");
-            p.className =
-              feat === "Altar"
-                ? "pill pill-blessed"
-                : feat === "Shop"
-                ? "pill pill-shop"
-                : "pill pill-uncursed";
-            p.textContent = tAtlasFeature(feat);
-            row.appendChild(p);
-          }
-
-          const stashCount = Object.values(lv.stashes).reduce((acc, s) => acc + s.items.length, 0);
-          if (stashCount > 0) {
-            const sp = document.createElement("span");
-            sp.className = "pill pill-named";
-            sp.textContent = tf("atlas.stashed_count", "{count} stashed", { count: stashCount });
-            sp.style.cursor = "pointer";
-            sp.onclick = () => {
-              atlasActiveTab = "stash";
-              renderBody(el);
-            };
-            row.appendChild(sp);
-          }
-
-          if (isCur) {
-            const quickGo = (label: string, featureKind: "stairs_down" | "stairs_up" | "magic_portal") => {
-              const gb = document.createElement("button");
-              gb.className = "mini-hud-btn";
-              gb.style.marginLeft = "4px";
-              gb.textContent = label;
-              gb.onclick = () => {
-                hideModal();
-                executeContextAction({
-                  id: `atlas_${featureKind}`,
-                  label,
-                  icon: featureKind === "stairs_down" ? ">" : featureKind === "stairs_up" ? "<" : "^",
-                  kind: "goto_feature",
-                  featureKind,
-                });
-              };
-              row.appendChild(gb);
-            };
-            if (lv.features.includes("Stairs Down")) quickGo(t("atlas.go_down", "Go Down"), "stairs_down");
-            if (lv.features.includes("Stairs Up")) quickGo(t("atlas.go_up", "Go Up"), "stairs_up");
-            if (lv.features.includes("Magic Portal")) quickGo(t("atlas.go_portal", "Go to Portal"), "magic_portal");
-          }
-
-          card.appendChild(row);
-        }
-        scrollBox.appendChild(card);
-      }
-      if (scrollBox.childElementCount === 0) {
-        const empty = document.createElement("p");
-        empty.className = "modal-subtitle";
-        empty.textContent = t("atlas.empty", "Explore dungeon rooms to populate your branch atlas automatically.");
-        scrollBox.appendChild(empty);
-      }
-      el.appendChild(scrollBox);
-    } else {
-      const searchInp = document.createElement("input");
-      searchInp.className = "modal-input";
-      searchInp.type = "text";
-      searchInp.placeholder = t(
-        "atlas.search_placeholder",
-        "Search floor piles & opened containers (e.g. wand, candle, ring)..."
-      );
-      el.appendChild(searchInp);
-
-      const listEl = document.createElement("div");
-      listEl.className = "menu-list";
-      el.appendChild(listEl);
-
-      const renderHits = (q: string) => {
-        listEl.innerHTML = "";
-        const hits = searchStashLedger(
-          dungeonAtlas,
-          q,
-          curDlvl,
-          isLocalized()
-            ? (item, spotTitle, dlvl) =>
-                `${formatDisplayItem(item).text} ${formatDisplayStashSpot(spotTitle)} ${formatDisplayLevel(dlvl)}`
-            : undefined
-        ).slice(0, 60);
-        if (hits.length === 0) {
-          const empty = document.createElement("p");
-          empty.className = "modal-subtitle";
-          empty.textContent = q
-            ? tf("atlas.stash_no_match", 'No stashed items matching "{query}".', { query: q })
-            : t(
-                "atlas.stash_empty",
-                "Step onto floor loot or open chests/bags to build your cross-floor Stash Ledger."
-              );
-          listEl.appendChild(empty);
-          return;
-        }
-        for (const hit of hits) {
-          const row = document.createElement("div");
-          row.className = "atlas-stash-row";
-          const main = document.createElement("div");
-          main.className = "atlas-stash-main";
-          const itEl = document.createElement("div");
-          itEl.className = "atlas-stash-item";
-          const dispHit = formatDisplayItem(hit.item);
-          itEl.textContent = dispHit.text;
-          if (dispHit.hoverEn) itEl.title = `English: ${dispHit.hoverEn}`;
-          const metaEl = document.createElement("div");
-          metaEl.className = "atlas-stash-meta";
-          metaEl.textContent = `${formatDisplayLevel(hit.dlvl)} (${tBranchName(hit.branch)}) · ${formatDisplayStashSpot(hit.spotTitle)}`;
-          main.append(itEl, metaEl);
-          row.appendChild(main);
-
-          if (hit.isCurrentLevel && typeof hit.x === "number" && typeof hit.y === "number") {
-            const walkBtn = document.createElement("button");
-            walkBtn.className = "mini-hud-btn";
-            walkBtn.textContent = t("atlas.walk_there", "Walk There");
-            walkBtn.onclick = () => {
-              hideModal();
-              executeContextAction({
-                id: "atlas_walk_stash",
-                label: "Walk to Stash",
-                icon: ">",
-                kind: "walk",
-                targetX: hit.x,
-                targetY: hit.y,
-              });
-            };
-            row.appendChild(walkBtn);
-          }
-          listEl.appendChild(row);
-        }
-      };
-
-      searchInp.oninput = () => renderHits(searchInp.value);
-      renderHits("");
-      window.setTimeout(() => searchInp.focus(), 10);
-    }
-
-    const actions = document.createElement("div");
-    actions.className = "modal-actions";
-    const nhOverBtn = document.createElement("button");
-    nhOverBtn.textContent = t("atlas.nh_overview", "NetHack Overview (Ctrl+O)");
-    nhOverBtn.onclick = () => {
-      hideModal();
-      session.sendKey("\x0f");
-    };
-    const doneBtn = document.createElement("button");
-    doneBtn.className = "active";
-    doneBtn.textContent = t("modal.close", "Close");
-    doneBtn.onclick = () => hideModal();
-    actions.append(nhOverBtn, doneBtn);
-    el.appendChild(actions);
-
-    modalBackdropEl.onclick = (ev) => {
-      if (ev.target === modalBackdropEl) hideModal();
-    };
-  };
-
-  showModal(renderBody);
+  void import("./ui/modals/atlasModal").then(({ openDungeonAtlasModal }) => {
+    openDungeonAtlasModal({
+      session,
+      dungeonAtlas,
+      heroSheetEl,
+      btnHeroSheetEl,
+      modalBackdropEl,
+      getActiveTab: () => atlasActiveTab,
+      setActiveTab: (tab) => {
+        atlasActiveTab = tab;
+      },
+      syncDungeonAtlasState,
+      hideContextBubble,
+      closeActionsDeck,
+      showModal,
+      hideModal,
+      executeContextAction,
+    });
+  });
 }
 
 function renderMinimap(): void {
@@ -4246,7 +4018,7 @@ function renderMinimap(): void {
 }
 
 function showModal(contentFn: (el: HTMLElement) => void, frameless = false): void {
-  modalCardEl.innerHTML = "";
+  modalCardEl.replaceChildren();
   modalBackdropEl.classList.toggle("cinematic", frameless);
   modalCardEl.classList.toggle("frameless", frameless);
   modalBackdropEl.onclick = null;
@@ -4260,7 +4032,7 @@ function hideModal(): void {
   modalBackdropEl.classList.remove("cinematic");
   modalCardEl.classList.remove("frameless");
   modalBackdropEl.onclick = null;
-  modalCardEl.innerHTML = "";
+  modalCardEl.replaceChildren();
 }
 
 function renderNativeInfoSheet(
@@ -4611,9 +4383,16 @@ function renderPromptModal(req: InputRequest): void {
         const banner = document.createElement("div");
         banner.className = ascended ? "morgue-banner ascended" : "morgue-banner";
         const dispCause = formatDisplayDeathCause(cause);
-        banner.innerHTML =
-          `<div><strong>${formatDisplayHeroTitle(heroTitle)}</strong> · ${formatDisplayLevel(dlvl)} · ${tf("morgue.turn_tag", "Turn {turns}", { turns })} · ${totalGold} Au</div>` +
-          `<div class="morgue-cause" title="${enHintTitle(cause)}">${dispCause}</div>`;
+        const topLine = document.createElement("div");
+        topLine.append(
+          makeEl("strong", undefined, formatDisplayHeroTitle(heroTitle)),
+          document.createTextNode(
+            ` · ${formatDisplayLevel(dlvl)} · ${tf("morgue.turn_tag", "Turn {turns}", { turns })} · ${totalGold} Au`
+          )
+        );
+        const causeEl = makeEl("div", "morgue-cause", dispCause);
+        causeEl.title = enHintTitle(cause);
+        banner.append(topLine, causeEl);
         el.appendChild(banner);
 
         const qSub = document.createElement("p");
@@ -4764,7 +4543,7 @@ function renderPromptModal(req: InputRequest): void {
       listEl.className = "menu-list";
 
       const renderOptions = (filter: string) => {
-        listEl.innerHTML = "";
+        listEl.replaceChildren();
         const q = filter.trim().toLowerCase();
         let rows: AssistOption[] = assist.options;
 
@@ -5554,7 +5333,7 @@ function renderPromptModal(req: InputRequest): void {
         const renderCodex = () => {
           btnRun.classList.toggle("active", onlyRunDiscovered);
           btnAll.classList.toggle("active", !onlyRunDiscovered);
-          list.innerHTML = "";
+          list.replaceChildren();
           const shown = onlyRunDiscovered ? discovered : entries;
           let lastCat = "";
           for (const entry of shown) {
@@ -5713,47 +5492,10 @@ function recordHallOfFame(entry: HallOfFameEntry): HallOfFameEntry[] {
   return trimmed;
 }
 
-function renderHallOfFameRowHtml(r: HallOfFameEntry, maxCauseLen: number): string {
-  const isAsc = Boolean(r.ascended) || /ascend to the status|demigod|gift of immortality/i.test(r.cause);
-  const pts =
-    typeof r.score === "number" && r.score > 0
-      ? r.score.toLocaleString("en-US")
-      : `${r.gold.toLocaleString("en-US")} Au`;
-  const heroDisp = formatDisplayHeroTitle(r.hero);
-  const dlvlDisp = formatDisplayLevel(r.dlvl);
-  const causeFull = formatDisplayDeathCause(r.cause);
-  const cause = causeFull.length > maxCauseLen ? causeFull.slice(0, maxCauseLen - 1) + "…" : causeFull;
-  return `<tr class="${isAsc ? "hof-row-ascended" : ""}"><td>${heroDisp}</td><td>${dlvlDisp}</td><td>${r.turns.toLocaleString("en-US")}</td><td>${pts}</td><td>${cause}</td></tr>`;
-}
-
 function showHallOfFameModal(onBack: () => void): void {
   const hof = loadHallOfFame();
-  showModal((el) => {
-    const h = document.createElement("h3");
-    h.className = "modal-title";
-    h.textContent = t("hof.title", "Local Hall of Fame");
-    el.appendChild(h);
-    if (hof.length === 0) {
-      const p = document.createElement("p");
-      p.className = "modal-subtitle";
-      p.textContent = t("hof.empty", "No completed descents recorded yet.");
-      el.appendChild(p);
-    } else {
-      const tbl = document.createElement("table");
-      tbl.className = "hof-table";
-      tbl.innerHTML =
-        `<thead><tr><th>${t("hof.col.hero", "Hero")}</th><th>${t("hof.col.depth", "Depth")}</th><th>${t("hof.col.turns", "Turns")}</th><th>${t("hof.col.score", "Score")}</th><th>${t("hof.col.outcome", "Outcome")}</th></tr></thead>` +
-        `<tbody>${hof.map((r) => renderHallOfFameRowHtml(r, 48)).join("")}</tbody>`;
-      el.appendChild(tbl);
-    }
-    const actions = document.createElement("div");
-    actions.className = "modal-actions";
-    const backBtn = document.createElement("button");
-    backBtn.className = "active";
-    backBtn.textContent = t("modal.back", "Back");
-    backBtn.onclick = onBack;
-    actions.appendChild(backBtn);
-    el.appendChild(actions);
+  void import("./ui/modals/metaModals").then(({ openHallOfFameModal }) => {
+    openHallOfFameModal(hof, showModal, onBack);
   });
 }
 
@@ -5874,9 +5616,12 @@ function showDeathSummaryModal(_exitCode: number): void {
       vanquished.total > 0
         ? tf("morgue.kill_tag", " · {count} Vanquished", { count: vanquished.total })
         : "";
-    banner.innerHTML =
-      `<div><strong>${formatDisplayHeroTitle(title)}</strong> · ${formatDisplayLevel(dlvl)}${killTag} · ${modeTag}</div>` +
-      `<div class="morgue-cause">${formatDisplayDeathCause(deathMsg)}</div>`;
+    const bannerTop = document.createElement("div");
+    bannerTop.append(
+      makeEl("strong", undefined, formatDisplayHeroTitle(title)),
+      document.createTextNode(` · ${formatDisplayLevel(dlvl)}${killTag} · ${modeTag}`)
+    );
+    banner.append(bannerTop, makeEl("div", "morgue-cause", formatDisplayDeathCause(deathMsg)));
     el.appendChild(banner);
 
     const statGrid = document.createElement("div");
@@ -5896,9 +5641,8 @@ function showDeathSummaryModal(_exitCode: number): void {
       [t("morgue.stat.align", "Alignment"), align ? tAlignmentLabel(align) : "-"],
     ];
     for (const [lbl, val] of stats) {
-      const box = document.createElement("div");
-      box.className = "morgue-stat";
-      box.innerHTML = `<div class="morgue-stat-lbl">${lbl}</div><div class="morgue-stat-val">${val}</div>`;
+      const box = makeEl("div", "morgue-stat");
+      box.append(makeEl("div", "morgue-stat-lbl", lbl), makeEl("div", "morgue-stat-val", val));
       statGrid.appendChild(box);
     }
 
@@ -5907,9 +5651,8 @@ function showDeathSummaryModal(_exitCode: number): void {
     if (parsedAttrs.length > 0) {
       attrStrip.className = "morgue-attr-pills";
       for (const a of parsedAttrs) {
-        const pill = document.createElement("span");
-        pill.className = "morgue-attr-pill";
-        pill.innerHTML = `<span class="morgue-attr-k">${tStatAbbrev(a.label)}</span><span class="morgue-attr-v">${a.value}</span>`;
+        const pill = makeEl("span", "morgue-attr-pill");
+        pill.append(makeEl("span", "morgue-attr-k", tStatAbbrev(a.label)), makeEl("span", "morgue-attr-v", a.value));
         attrStrip.appendChild(pill);
       }
     } else {
@@ -6021,19 +5764,9 @@ function showDeathSummaryModal(_exitCode: number): void {
       }
 
       if (hof.length > 0) {
-        const hofHdr = document.createElement("div");
-        hofHdr.className = "morgue-section-hdr";
-        hofHdr.textContent = t("hof.title", "Local Hall of Fame");
+        const hofHdr = makeEl("div", "morgue-section-hdr", t("hof.title", "Local Hall of Fame"));
         el.appendChild(hofHdr);
-        const tbl = document.createElement("table");
-        tbl.className = "hof-table";
-        tbl.innerHTML =
-          `<thead><tr><th>${t("hof.col.hero", "Hero")}</th><th>${t("hof.col.depth", "Depth")}</th><th>${t("hof.col.turns", "Turns")}</th><th>${t("hof.col.score", "Score")}</th><th>${t("hof.col.outcome", "Outcome")}</th></tr></thead>` +
-          `<tbody>${hof
-            .slice(0, 5)
-            .map((r) => renderHallOfFameRowHtml(r, 44))
-            .join("")}</tbody>`;
-        el.appendChild(tbl);
+        el.appendChild(buildHallOfFameTable(hof.slice(0, 5), 44));
       }
     } else if (morgueTab === "vanquished") {
       const vHdr = document.createElement("div");
@@ -6169,130 +5902,28 @@ function showDeathSummaryModal(_exitCode: number): void {
 }
 
 function showSaveExportModal(savedFiles: Record<string, Uint8Array>): void {
-  showModal((el) => {
-    const h = document.createElement("h3");
-    h.className = "modal-title";
-    h.textContent = t("save.title", "Run Saved Safely");
-    el.appendChild(h);
-
-    const p = document.createElement("p");
-    p.className = "modal-subtitle";
-    p.textContent = t(
-      "save.body",
-      "Your NetHack 5.0.1 run is stored in browser IndexedDB. Download a portable .nhsav backup to transfer devices or guard against browser storage cleanup."
-    );
-    el.appendChild(p);
-
-    const actions = document.createElement("div");
-    actions.className = "modal-actions";
-
-    const dl = document.createElement("button");
-    dl.className = "active";
-    dl.textContent = t("save.download", "Download .nhsav Backup");
-    dl.onclick = () => {
-      const payload: Record<string, string> = {};
-      for (const [k, u8] of Object.entries(savedFiles)) {
-        let bin = "";
-        for (let i = 0; i < u8.length; i++) bin += String.fromCharCode(u8[i]);
-        payload[k] = btoa(bin);
-      }
-      const blob = new Blob(
-        [JSON.stringify({ engine: "NetHack-5.0.1", hero: activeHeroName, files: payload })],
-        { type: "application/json" }
-      );
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${activeHeroName}.nhsav`;
-      a.click();
-      URL.revokeObjectURL(url);
-    };
-
-    const resume = document.createElement("button");
-    resume.textContent = t("save.resume", "Resume Saved Run");
-    resume.onclick = () => {
-      skipEndgameMessagePause = false;
-      awaitingPossessionCapture = false;
-      collectingIdentifiedMorgue = false;
-      hideModal();
-      void replayRecorder.restoreFromIndexedDb(activeHeroName);
-      session.start(["-u", activeHeroName]);
-    };
-
-    const replayBtn = document.createElement("button");
-    replayBtn.textContent = t("morgue.replay_btn", "Replay & Export MP4");
-    replayBtn.onclick = () => showReplayModal(() => showSaveExportModal(savedFiles));
-
-    const newRun = document.createElement("button");
-    newRun.textContent = t("save.new_game", "New Game");
-    newRun.onclick = () => showStartModal();
-
-    actions.append(newRun, replayBtn, dl, resume);
-    el.appendChild(actions);
+  void import("./ui/modals/metaModals").then(({ openSaveExportModal }) => {
+    openSaveExportModal({
+      savedFiles,
+      activeHeroName,
+      session,
+      replayRecorder,
+      resetEndgameFlags: () => {
+        skipEndgameMessagePause = false;
+        awaitingPossessionCapture = false;
+        collectingIdentifiedMorgue = false;
+      },
+      showModal,
+      hideModal,
+      showStartModal,
+      showReplayModal,
+    });
   });
 }
 
 function showControlsGuideModal(): void {
-  showModal((el) => {
-    const h = document.createElement("h3");
-    h.className = "modal-title";
-    h.textContent = t("guide.title", "Controls & Quick Guide");
-    el.appendChild(h);
-
-    const grid = document.createElement("div");
-    grid.className = "controls-guide-grid";
-
-    const addSection = (title: string, rows: ReadonlyArray<[string, string]>) => {
-      const card = document.createElement("div");
-      card.className = "stat-sheet-card";
-      const hdr = document.createElement("div");
-      hdr.className = "stat-sheet-hdr";
-      hdr.textContent = title;
-      card.appendChild(hdr);
-      for (const [k, desc] of rows) {
-        const r = document.createElement("div");
-        r.className = "controls-guide-row";
-        r.innerHTML = `<span class="controls-guide-key">${k}</span><span>${desc}</span>`;
-        card.appendChild(r);
-      }
-      grid.appendChild(card);
-    };
-
-    addSection(t("guide.sec.modern", "Modern Controls"), [
-      [t("guide.row.wasd.k", "WASD / Arrows"), t("guide.row.wasd.v", "Move & melee attack")],
-      [t("guide.row.diag.k", "Home / PgUp / End / PgDn"), t("guide.row.diag.v", "Move diagonally")],
-      [t("guide.row.space.k", "Space / Enter"), t("guide.row.space.v", "Run context action or wait")],
-      [t("guide.row.tab.k", "Tab"), t("guide.row.tab.v", "Switch actions & buttons")],
-      [t("guide.row.palette.k", "Q / /"), t("guide.row.palette.v", "Command palette")],
-      [t("guide.row.bag.k", "E"), t("guide.row.bag.v", "Visual Bag")],
-      [t("guide.row.explore.k", "F / R / ."), t("guide.row.explore.v", "Auto-Explore / Search / Wait")],
-    ]);
-
-    addSection(t("guide.sec.mouse", "Mouse & Touch"), [
-      [t("guide.row.click.k", "Click / Tap tile"), t("guide.row.click.v", "Walk, attack, or open door")],
-      [t("guide.row.rclick.k", "Right-click / Long-press"), t("guide.row.rclick.v", "Tile context actions")],
-      [t("guide.row.hover.k", "Hover tile"), t("guide.row.hover.v", "Inspect monster HP & loot")],
-      [t("guide.row.zoom.k", "- / + · Pinch"), t("guide.row.zoom.v", "Zoom map")],
-      [t("guide.row.pad.k", "Pad button"), t("guide.row.pad.v", "Mobile 8-way thumb D-pad")],
-      [t("guide.row.classic.k", "Keys: Classic"), t("guide.row.classic.v", "Classic vi-keys & a–z slots")],
-    ]);
-
-    el.appendChild(grid);
-
-    const actions = document.createElement("div");
-    actions.className = "modal-actions";
-    const encBtn = document.createElement("button");
-    encBtn.textContent = t("guide.enc_btn", "Symbol Encyclopedia");
-    encBtn.onclick = () => {
-      hideModal();
-      session.sendKey("/");
-    };
-    const closeBtn = document.createElement("button");
-    closeBtn.className = "active";
-    closeBtn.textContent = t("modal.close", "Close");
-    closeBtn.onclick = () => hideModal();
-    actions.append(encBtn, closeBtn);
-    el.appendChild(actions);
+  void import("./ui/modals/metaModals").then(({ openControlsGuideModal }) => {
+    openControlsGuideModal(session, showModal, hideModal);
   });
 }
 
@@ -6371,9 +6002,11 @@ function showStartModal(notice?: string): void {
       if (roleTid !== null) {
         btn.appendChild(makeTileSpriteEl(roleTid, atlas));
       }
-      const txt = document.createElement("div");
-      txt.className = "role-btn-text";
-      txt.innerHTML = `<strong>${tRoleName(r.role)}</strong><span>${tRaceName(r.race)} · ${tRoleTag(r.tag)}</span>`;
+      const txt = makeEl("div", "role-btn-text");
+      txt.append(
+        makeEl("strong", undefined, tRoleName(r.role)),
+        makeEl("span", undefined, `${tRaceName(r.race)} · ${tRoleTag(r.tag)}`)
+      );
       btn.appendChild(txt);
       btn.onclick = () => {
         const isWizardQA = new URLSearchParams(window.location.search).get("wizard") === "1";
@@ -6582,545 +6215,53 @@ onLocaleChange(() => {
 });
 
 function showSettingsModal(): void {
-  hideContextBubble();
-  closeActionsDeck();
-  const touchDpadEl = document.getElementById("touch-dpad");
-
-  const renderBody = (el: HTMLElement) => {
-    el.innerHTML = "";
-    const h = document.createElement("h3");
-    h.className = "modal-title";
-    h.textContent = t("settings.title", "Settings");
-    el.appendChild(h);
-
-    const list = document.createElement("div");
-    list.className = "settings-list";
-
-    const makeRow = (
-      label: string,
-      desc: string,
-      buttons: Array<{ text: string; active: boolean; id?: string; navigates?: boolean; onClick: () => void }>
-    ) => {
-      const row = document.createElement("div");
-      row.className = "settings-row";
-      const meta = document.createElement("div");
-      meta.className = "settings-meta";
-      const l = document.createElement("div");
-      l.className = "settings-label";
-      l.textContent = label;
-      const d = document.createElement("div");
-      d.className = "settings-desc";
-      d.textContent = desc;
-      meta.append(l, d);
-
-      const seg = document.createElement("div");
-      seg.className = "settings-seg";
-      for (const spec of buttons) {
-        const b = document.createElement("button");
-        if (spec.id) b.id = spec.id;
-        b.textContent = spec.text;
-        if (spec.active) b.classList.add("active");
-        b.onclick = () => {
-          spec.onClick();
-          if (!spec.navigates) renderBody(el);
-        };
-        seg.appendChild(b);
-      }
-      row.append(meta, seg);
-      list.appendChild(row);
-    };
-
-    makeRow(
-      t("settings.language", "Language"),
-      t("settings.language_desc", "Switch UI, prompts, and combat log language (?lang=ko)."),
-      getSupportedLocales().map((loc) => ({
-        text: loc.nativeLabel,
-        id: `btn-lang-${loc.code}`,
-        active: getLocale() === loc.code,
-        navigates: true,
-        onClick: () => {
-          void setLocale(loc.code).then(() => renderBody(el));
-        },
-      }))
-    );
-
-    makeRow(
-      t("settings.controls", "Keyboard Controls"),
-      t("settings.controls_desc", "Modern uses WASD + Space/Tab; Classic uses full NetHack hjkl keybinds."),
-      [
-        { text: t("settings.modern", "Modern"), id: "btn-keys-modern", active: controlMode === "modern", onClick: () => applyControlMode("modern") },
-        { text: t("settings.classic", "Classic"), id: "btn-keys-classic", active: controlMode === "classic", onClick: () => applyControlMode("classic") },
-      ]
-    );
-
-    makeRow(
-      t("settings.visual", "Visual Style"),
-      t("settings.visual_desc", "Switch between Shader-Core CRT, crisp pixel art, or Neo-ASCII."),
-      [
-        { text: "CRT", id: "btn-mode-crt", active: renderer.mode === "crt", onClick: () => setMode("crt") },
-        { text: t("settings.clean", "Clean"), id: "btn-mode-clean", active: renderer.mode === "clean", onClick: () => setMode("clean") },
-        { text: "ASCII", id: "btn-mode-ascii", active: renderer.mode === "ascii", onClick: () => setMode("ascii") },
-      ]
-    );
-
-    makeRow(
-      t("settings.sound", "Sound Effects"),
-      t("settings.sound_desc", "Procedural dungeon sound effects for steps, combat, doors, and items."),
-      [
-        { text: t("settings.on", "On"), id: "btn-sfx-on", active: !audio.muted, onClick: () => audio.setMuted(false) },
-        { text: t("settings.muted", "Muted"), id: "btn-sfx-muted", active: audio.muted, onClick: () => audio.setMuted(true) },
-      ]
-    );
-
-    const dpadVisible = Boolean(touchDpadEl && !touchDpadEl.classList.contains("hidden"));
-    makeRow(
-      t("settings.dpad", "8-Way Touch D-Pad"),
-      t("settings.dpad_desc", "On-screen directional pad for one-handed mobile or tablet play."),
-      [
-        {
-          text: t("settings.hidden", "Hidden"),
-          id: "btn-dpad-off",
-          active: !dpadVisible,
-          onClick: () => touchDpadEl?.classList.add("hidden"),
-        },
-        {
-          text: t("settings.visible", "Visible"),
-          id: "btn-dpad-on",
-          active: dpadVisible,
-          onClick: () => touchDpadEl?.classList.remove("hidden"),
-        },
-      ]
-    );
-
-    makeRow(
-      t("settings.replay", "Replay & Video Export"),
-      tf(
-        "settings.replay_desc",
-        "{count} turns in rolling buffer (up to {max}) · Watch or download client-side MP4.",
-        {
-          count: replayRecorder.frames.length.toLocaleString("en-US"),
-          max: replayRecorder.maxFrames.toLocaleString("en-US"),
-        }
-      ),
-      [
-        {
-          text: t("settings.replay_btn", "Replay Studio"),
-          id: "btn-open-replay-studio",
-          active: false,
-          navigates: true,
-          onClick: () => showReplayModal(() => showSettingsModal()),
-        },
-      ]
-    );
-
-    makeRow(
-      t("settings.coop", "AI Co-op Bridge"),
-      tf(
-        "settings.coop_desc",
-        "Share this live tab with an MCP agent (task mcp:coop). Status: {status}.",
-        { status: tCoopStatus(coopClient.lastStatusText) }
-      ),
-      [
-        { text: t("settings.coop_off", "Off"), id: "btn-coop-mode-off", active: coopClient.mode === "off", onClick: () => coopClient.setMode("off") },
-        { text: t("settings.coop_observe", "Observe"), id: "btn-coop-mode-observe", active: coopClient.mode === "observe", onClick: () => coopClient.setMode("observe") },
-        { text: t("settings.coop_suggest", "Suggest"), id: "btn-coop-mode-suggest", active: coopClient.mode === "suggest", onClick: () => coopClient.setMode("suggest") },
-        { text: t("settings.coop_coplay", "Co-Play"), id: "btn-coop-mode-coplay", active: coopClient.mode === "coplay", onClick: () => coopClient.setMode("coplay") },
-      ]
-    );
-    const coopUrlInput = document.createElement("input");
-    coopUrlInput.id = "coop-ws-url-input";
-    coopUrlInput.className = "settings-coop-url";
-    coopUrlInput.type = "text";
-    coopUrlInput.value = coopClient.url;
-    coopUrlInput.placeholder = "ws://127.0.0.1:4176/coop";
-    coopUrlInput.title = t(
-      "settings.coop_url_tip",
-      "Localhost WebSocket URL served by agent/coop-mcp-server.mjs"
-    );
-    coopUrlInput.onchange = () => coopClient.setUrl(coopUrlInput.value);
-    list.lastElementChild?.querySelector(".settings-meta")?.appendChild(coopUrlInput);
-
-    el.appendChild(list);
-
-    const actions = document.createElement("div");
-    actions.className = "modal-actions";
-    const closeSettings = () => {
-      if (!session.running) showStartModal();
-      else hideModal();
-    };
-    const closeBtn = document.createElement("button");
-    closeBtn.className = "active";
-    closeBtn.textContent = t("settings.done", "Done");
-    closeBtn.onclick = closeSettings;
-    actions.appendChild(closeBtn);
-    el.appendChild(actions);
-    modalBackdropEl.onclick = (ev) => {
-      if (ev.target === modalBackdropEl) closeSettings();
-    };
-  };
-
-  showModal(renderBody);
+  void import("./ui/modals/settingsModal").then(({ openSettingsModal }) => {
+    openSettingsModal({
+      session,
+      renderer,
+      audio,
+      replayRecorder,
+      coopClient,
+      modalBackdropEl,
+      getControlMode: () => controlMode,
+      applyControlMode,
+      setMode,
+      hideContextBubble,
+      closeActionsDeck,
+      showModal,
+      hideModal,
+      showStartModal,
+      showReplayModal,
+    });
+  });
 }
 
 function showReplayModal(returnTo?: () => void): void {
-  hideContextBubble();
-  closeActionsDeck();
-  let playing = false;
-  let speedMult = 1;
-  let curIdx = Math.max(0, replayRecorder.frames.length - 1);
-  let playTimer: number | null = null;
-  let exporting = false;
-  let abortCtrl: AbortController | null = null;
-  const view = createReplaySessionView();
-
-  const stopPreview = () => {
-    playing = false;
-    if (playTimer !== null) {
-      window.clearTimeout(playTimer);
-      playTimer = null;
-    }
-    replayPlaybackActive = false;
-  };
-
-  const renderBody = (el: HTMLElement) => {
-    stopPreview();
-    el.innerHTML = "";
-    const frames = replayRecorder.frames;
-    const plan = buildDirectorTimeline(frames, replayPacingMode, 30);
-
-    const h = document.createElement("h3");
-    h.className = "modal-title";
-    h.textContent = t("replay.title", "Replay Studio & Video Export");
-    el.appendChild(h);
-
-    const summary = document.createElement("p");
-    summary.className = "modal-subtitle";
-    summary.textContent =
-      frames.length > 0
-        ? tf(
-            "replay.summary_has",
-            "{turns} continuous turns recorded for {hero} · Estimated {sec}s video ({frames} frames @ 30 fps).",
-            {
-              hero: replayRecorder.heroName,
-              turns: frames.length,
-              sec: plan.durationSec,
-              frames: plan.totalVideoFrames,
-            }
-          )
-        : t(
-            "replay.summary_empty",
-            "No turns recorded yet in this session. Play a few turns or load a .nhrep file to watch or export an MP4 video."
-          );
-    el.appendChild(summary);
-
-    const previewWrap = document.createElement("div");
-    previewWrap.className = "replay-preview-wrap";
-    const previewCanvas = document.createElement("canvas");
-    previewCanvas.className = "replay-preview-canvas";
-    previewCanvas.width = 640;
-    previewCanvas.height = 410;
-    previewWrap.appendChild(previewCanvas);
-    el.appendChild(previewWrap);
-
-    const pCtx = previewCanvas.getContext("2d", { alpha: false })!;
-    const drawPreviewAt = (idx: number) => {
-      if (frames.length === 0) {
-        pCtx.fillStyle = "#0a0d14";
-        pCtx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
-        pCtx.fillStyle = "#8a9bb8";
-        pCtx.font = "14px sans-serif";
-        pCtx.textAlign = "center";
-        pCtx.fillText(
-          t("replay.preview_empty", "Load a .nhrep file or play turns to preview continuous WebGL2 replay"),
-          320,
-          205
-        );
-        pCtx.textAlign = "left";
-        return;
-      }
-      const clamped = Math.max(0, Math.min(frames.length - 1, idx));
-      curIdx = clamped;
-      const savedCamX = renderer.camX;
-      const savedCamY = renderer.camY;
-      const savedPanX = renderer.panX;
-      const savedPanY = renderer.panY;
-      const savedHover = renderer.hoverTile;
-      const savedPath = renderer.activePath;
-      replayPlaybackActive = true;
-      try {
-        reconstructSessionViewAt(frames, clamped, view, performance.now());
-        const f = frames[clamped];
-        renderer.camX = f.heroX;
-        renderer.camY = f.heroY;
-        renderer.panX = 0;
-        renderer.panY = 0;
-        renderer.hoverTile = null;
-        renderer.activePath = [];
-        renderer.render(view as unknown as NetHackBrowserSession, performance.now());
-        pCtx.fillStyle = "#0a0d14";
-        pCtx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
-        pCtx.drawImage(glCanvas, 0, 0, glCanvas.width, glCanvas.height, 0, 0, previewCanvas.width, previewCanvas.height);
-        pCtx.drawImage(hudCanvas, 0, 0, hudCanvas.width, hudCanvas.height, 0, 0, previewCanvas.width, previewCanvas.height);
-        const logSlice: string[] = [];
-        for (let k = Math.max(0, clamped - 6); k <= clamped; k++) {
-          if (frames[k].messages) logSlice.push(...frames[k].messages!);
-        }
-        drawReplayCinemaOverlay(
-          pCtx,
-          previewCanvas.width,
-          previewCanvas.height,
-          f,
-          logSlice.slice(-4),
-          f.caption ?? null,
-          frames.length > 1 ? clamped / (frames.length - 1) : 1
-        );
-      } finally {
-        renderer.camX = savedCamX;
-        renderer.camY = savedCamY;
-        renderer.panX = savedPanX;
-        renderer.panY = savedPanY;
-        renderer.hoverTile = savedHover;
-        renderer.activePath = savedPath;
-        if (!playing && !exporting) replayPlaybackActive = false;
-      }
-    };
-
-    // Scrubber + playback controls
-    const scrubRow = document.createElement("div");
-    scrubRow.className = "replay-controls-row";
-
-    const playBtn = document.createElement("button");
-    playBtn.id = "btn-replay-play";
-    const lblPlay = () => t("replay.play", "Play");
-    const lblPause = () => t("replay.pause", "Pause");
-    playBtn.textContent = lblPlay();
-    playBtn.disabled = frames.length === 0;
-
-    const speedBtn = document.createElement("button");
-    speedBtn.textContent = `${speedMult}×`;
-    speedBtn.onclick = () => {
-      speedMult = speedMult === 1 ? 2 : speedMult === 2 ? 4 : 1;
-      speedBtn.textContent = `${speedMult}×`;
-    };
-
-    const slider = document.createElement("input");
-    slider.type = "range";
-    slider.className = "replay-slider";
-    slider.min = "0";
-    slider.max = String(Math.max(0, frames.length - 1));
-    slider.value = String(curIdx);
-    slider.disabled = frames.length === 0;
-
-    const frameBadge = document.createElement("span");
-    frameBadge.className = "replay-frame-badge";
-    const updateBadge = () => {
-      const f = frames[curIdx];
-      frameBadge.textContent = f
-        ? tf("replay.frame_badge", "T{turn} · {dlvl} ({cur}/{total})", {
-            turn: f.turn,
-            dlvl: formatDisplayLevel(f.dlvl),
-            cur: curIdx + 1,
-            total: frames.length,
-          })
-        : "0/0";
-      slider.value = String(curIdx);
-    };
-
-    slider.oninput = () => {
-      stopPreview();
-      playBtn.textContent = lblPlay();
-      drawPreviewAt(Number(slider.value));
-      updateBadge();
-    };
-
-    const stepPlayback = () => {
-      if (!playing || frames.length === 0) return;
-      drawPreviewAt(curIdx);
-      updateBadge();
-      if (curIdx >= frames.length - 1) {
-        stopPreview();
-        playBtn.textContent = lblPlay();
-        return;
-      }
-      const curBeat = frames[curIdx].beat;
-      const baseMs = curBeat === "milestone" ? 750 : curBeat === "clutch" ? 500 : curBeat === "combat" ? 170 : curBeat === "rest" ? 45 : 105;
-      curIdx++;
-      playTimer = window.setTimeout(stepPlayback, Math.max(25, Math.round(baseMs / speedMult)));
-    };
-
-    playBtn.onclick = () => {
-      if (playing) {
-        stopPreview();
-        playBtn.textContent = lblPlay();
-        return;
-      }
-      if (curIdx >= frames.length - 1) curIdx = 0;
-      playing = true;
-      playBtn.textContent = lblPause();
-      stepPlayback();
-    };
-
-    scrubRow.append(playBtn, speedBtn, slider, frameBadge);
-    el.appendChild(scrubRow);
-
-    // Pacing mode selector
-    const pacingRow = document.createElement("div");
-    pacingRow.className = "settings-row replay-pacing-row";
-    const pMeta = document.createElement("div");
-    pMeta.className = "settings-meta";
-    const pLabel = document.createElement("div");
-    pLabel.className = "settings-label";
-    pLabel.textContent = t("replay.pacing_title", "Video Pacing");
-    const pDesc = document.createElement("div");
-    pDesc.className = "settings-desc";
-    pDesc.textContent = t(
-      "replay.pacing_desc",
-      "Smart Pacing collapses rest spam and holds on bosses, artifacts, and low-HP moments."
+  void import("./ui/modals/replayModal").then(({ openReplayStudioModal }) => {
+    openReplayStudioModal(
+      {
+        replayRecorder,
+        renderer,
+        glCanvas,
+        hudCanvas,
+        modalBackdropEl,
+        session,
+        getReplayPacingMode: () => replayPacingMode,
+        setReplayPacingMode: (m) => {
+          replayPacingMode = m;
+        },
+        setReplayPlaybackActive: (active) => {
+          replayPlaybackActive = active;
+        },
+        hideContextBubble,
+        closeActionsDeck,
+        showModal,
+        hideModal,
+        showStartModal,
+      },
+      returnTo
     );
-    pMeta.append(pLabel, pDesc);
-
-    const pSeg = document.createElement("div");
-    pSeg.className = "settings-seg";
-    const modes: Array<{ id: ReplayPacingMode; label: string }> = [
-      { id: "smart", label: t("replay.pacing.smart", "Smart Pacing") },
-      { id: "realtime", label: t("replay.pacing.realtime", "Real-Time") },
-      { id: "timelapse", label: t("replay.pacing.timelapse", "Fast Timelapse") },
-    ];
-    for (const m of modes) {
-      const b = document.createElement("button");
-      b.textContent = m.label;
-      if (replayPacingMode === m.id) b.classList.add("active");
-      b.onclick = () => {
-        replayPacingMode = m.id;
-        renderBody(el);
-      };
-      pSeg.appendChild(b);
-    }
-    pacingRow.append(pMeta, pSeg);
-    el.appendChild(pacingRow);
-
-    // Export status & progress bar
-    const statusBox = document.createElement("div");
-    statusBox.className = "replay-export-status hidden";
-    const statusText = document.createElement("div");
-    statusText.className = "replay-export-text";
-    const progTrack = document.createElement("div");
-    progTrack.className = "replay-prog-track";
-    const progFill = document.createElement("div");
-    progFill.className = "replay-prog-fill";
-    progTrack.appendChild(progFill);
-    statusBox.append(statusText, progTrack);
-    el.appendChild(statusBox);
-
-    // Hidden .nhrep file loader
-    const loadInput = document.createElement("input");
-    loadInput.type = "file";
-    loadInput.accept = ".nhrep,.gz,.json,application/gzip,application/json";
-    loadInput.className = "hidden";
-    loadInput.onchange = async () => {
-      const f = loadInput.files?.[0];
-      if (!f) return;
-      try {
-        const bytes = new Uint8Array(await f.arrayBuffer());
-        const parsed = await decodeReplayBytes(bytes);
-        replayRecorder.loadReplayFile(parsed);
-        curIdx = 0;
-        renderBody(el);
-      } catch (err) {
-        statusBox.classList.remove("hidden");
-        const errMsg = formatDisplayReplayError(err instanceof Error ? err.message : String(err));
-        statusText.textContent = tf("replay.load_err", "Could not load replay: {err}", { err: errMsg });
-      }
-    };
-
-    // Action footer
-    const actions = document.createElement("div");
-    actions.className = "modal-actions";
-
-    const loadBtn = document.createElement("button");
-    loadBtn.textContent = t("replay.load_btn", "Load .nhrep");
-    loadBtn.onclick = () => loadInput.click();
-
-    const saveLogBtn = document.createElement("button");
-    saveLogBtn.id = "btn-save-nhrep";
-    saveLogBtn.textContent = t("replay.save_btn", "Save .nhrep");
-    saveLogBtn.disabled = frames.length === 0;
-    saveLogBtn.onclick = async () => {
-      const { blob, ext } = await encodeReplayBlob(replayRecorder.toReplayFile());
-      const slug = (replayRecorder.heroName || "nethack").toLowerCase().replace(/[^a-z0-9]+/g, "-");
-      triggerBlobDownload(blob, `${slug}-replay.${ext}`);
-    };
-
-    const exportBtn = document.createElement("button");
-    exportBtn.id = "btn-export-mp4";
-    exportBtn.className = "active";
-    exportBtn.textContent = t("replay.export_btn", "Download MP4 Video");
-    exportBtn.disabled = frames.length === 0;
-    exportBtn.onclick = async () => {
-      if (exporting) return;
-      stopPreview();
-      exporting = true;
-      replayPlaybackActive = true;
-      abortCtrl = new AbortController();
-      exportBtn.disabled = true;
-      statusBox.classList.remove("hidden");
-      statusText.textContent = t("replay.init_encoder", "Initializing client-side H.264 encoder…");
-      progFill.style.width = "2%";
-      try {
-        const res = await exportReplayVideo(frames, renderer, glCanvas, hudCanvas, {
-          mode: replayPacingMode,
-          fps: 30,
-          signal: abortCtrl.signal,
-          onProgress: (pct, detail) => {
-            progFill.style.width = `${pct}%`;
-            statusText.textContent = formatDisplayReplayProgress(detail);
-          },
-        });
-        const slug = (replayRecorder.heroName || "nethack").toLowerCase().replace(/[^a-z0-9]+/g, "-");
-        const lastDlvl = (frames[frames.length - 1]?.dlvl || "run").toLowerCase().replace(/[^a-z0-9]+/g, "");
-        const fname = `${slug}-${lastDlvl}-replay.${res.ext}`;
-        triggerBlobDownload(res.blob, fname);
-        const mb = (res.blob.size / (1024 * 1024)).toFixed(2);
-        statusText.textContent = tf(
-          "replay.downloaded",
-          "Downloaded {fname} ({w}×{h}, {sec}s, {mb} MB, {codec})",
-          { fname, w: res.width, h: res.height, sec: res.durationSec, mb, codec: res.codec }
-        );
-      } catch (err) {
-        const errMsg = formatDisplayReplayError(err instanceof Error ? err.message : String(err));
-        statusText.textContent = tf("replay.export_err", "Video export failed: {err}", { err: errMsg });
-      } finally {
-        exporting = false;
-        replayPlaybackActive = false;
-        exportBtn.disabled = frames.length === 0;
-        drawPreviewAt(curIdx);
-      }
-    };
-
-    const closeReplay = () => {
-      abortCtrl?.abort();
-      stopPreview();
-      if (returnTo) returnTo();
-      else if (!session.running) showStartModal();
-      else hideModal();
-    };
-
-    const doneBtn = document.createElement("button");
-    doneBtn.id = "btn-replay-done";
-    doneBtn.textContent = t("settings.done", "Done");
-    doneBtn.onclick = closeReplay;
-
-    actions.append(loadInput, loadBtn, saveLogBtn, exportBtn, doneBtn);
-    el.appendChild(actions);
-
-    drawPreviewAt(curIdx);
-    updateBadge();
-    modalBackdropEl.onclick = (ev) => {
-      if (ev.target === modalBackdropEl) closeReplay();
-    };
-  };
-
-  showModal(renderBody);
+  });
 }
 
 document.getElementById("btn-settings")!.onclick = () => showSettingsModal();
@@ -8127,7 +7268,6 @@ glCanvas.addEventListener("mousemove", (e) => {
       .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
       .join(" ");
     const dispMon = formatDisplayMonster(enName);
-    const enSubHtml = dispMon.hoverEn ? `<div class="inspect-en-sub">EN: ${dispMon.hoverEn}</div>` : "";
 
     const statuses: string[] = [];
     if ((mon.flags & WEB_MON.SLEEPING) !== 0) statuses.push(t("inspect.status.sleeping", "Sleeping"));
@@ -8139,24 +7279,42 @@ glCanvas.addEventListener("mousemove", (e) => {
     const dist = Math.max(Math.abs(mon.x - session.heroX), Math.abs(mon.y - session.heroY));
     const threat = getMonsterThreatProfile(mon.name);
     const dispThreat = threat ? formatDisplayThreatProfile(threat.headline, threat.tip) : null;
-    const threatHtml = threat && dispThreat
-      ? `<div class="inspect-threat sev-${threat.severity}">` +
-        `<div class="inspect-threat-hdr">${dispThreat.headline}</div>` +
-        `<div class="inspect-threat-tip">${dispThreat.tip}</div>` +
-        `</div>`
-      : "";
-
-    tooltipEl.innerHTML =
-      `<div class="inspect-card">` +
-      `<div class="inspect-hdr"><span class="inspect-name">${dispMon.text}</span>` +
-      `<span class="pill ${attCls}">${attLbl} · Lv ${mon.level}</span></div>` +
-      enSubHtml +
-      `<div class="inspect-hp-row"><span>HP ${mon.hp}/${mon.hpmax} · ${tf("inspect.dist", "Dist {dist}", { dist })}</span>` +
-      `<div class="inspect-hp-track"><div class="inspect-hp-fill" style="width:${pct}%;background:${barColor}"></div></div></div>` +
-      (statuses.length ? `<div class="item-badges">${statuses.map((s) => `<span class="pill pill-enchant">${s}</span>`).join("")}</div>` : "") +
-      threatHtml +
-      `<div class="inspect-hint">${t("inspect.mon_hint", "Click to interact · Right-click for actions")}</div>` +
-      `</div>`;
+    const card = makeEl("div", "inspect-card");
+    const hdr = makeEl("div", "inspect-hdr");
+    hdr.append(
+      makeEl("span", "inspect-name", dispMon.text),
+      makeEl("span", `pill ${attCls}`, `${attLbl} · Lv ${mon.level}`)
+    );
+    card.appendChild(hdr);
+    if (dispMon.hoverEn) {
+      card.appendChild(makeEl("div", "inspect-en-sub", `EN: ${dispMon.hoverEn}`));
+    }
+    const hpRow = makeEl("div", "inspect-hp-row");
+    hpRow.appendChild(
+      makeEl("span", undefined, `HP ${mon.hp}/${mon.hpmax} · ${tf("inspect.dist", "Dist {dist}", { dist })}`)
+    );
+    const hpTrack = makeEl("div", "inspect-hp-track");
+    const hpFill = makeEl("div", "inspect-hp-fill");
+    hpFill.style.width = `${pct}%`;
+    hpFill.style.background = barColor;
+    hpTrack.appendChild(hpFill);
+    hpRow.appendChild(hpTrack);
+    card.appendChild(hpRow);
+    if (statuses.length > 0) {
+      const badges = makeEl("div", "item-badges");
+      for (const st of statuses) badges.appendChild(makeEl("span", "pill pill-enchant", st));
+      card.appendChild(badges);
+    }
+    if (threat && dispThreat) {
+      const threatBox = makeEl("div", `inspect-threat sev-${threat.severity}`);
+      threatBox.append(
+        makeEl("div", "inspect-threat-hdr", dispThreat.headline),
+        makeEl("div", "inspect-threat-tip", dispThreat.tip)
+      );
+      card.appendChild(threatBox);
+    }
+    card.appendChild(makeEl("div", "inspect-hint", t("inspect.mon_hint", "Click to interact · Right-click for actions")));
+    tooltipEl.replaceChildren(card);
     tooltipEl.style.left = `${Math.min(window.innerWidth - 260, e.clientX + 14)}px`;
     tooltipEl.style.top = `${Math.min(window.innerHeight - (threat ? 165 : 115), e.clientY + 14)}px`;
     tooltipEl.classList.remove("hidden");
@@ -8172,8 +7330,10 @@ glCanvas.addEventListener("mousemove", (e) => {
     const dispTile = formatDisplayEntity(clean, ["terrain", "item", "monster"]);
     const petTag = (cell.mgFlags & MG_FLAGS.PET) !== 0 ? t("inspect.pet_tag", " · Pet") : "";
     const statueTag = (cell.mgFlags & MG_FLAGS.STATUE) !== 0 ? t("inspect.statue_tag", " · Statue") : "";
-    const enSub = dispTile.hoverEn ? `<div class="inspect-en-sub">EN: ${dispTile.hoverEn}</div>` : "";
-    tooltipEl.innerHTML = `<div class="inspect-name">${dispTile.text}${petTag}${statueTag}</div>${enSub}<div class="inspect-hint">${t("inspect.tile_hint", "Right-click for actions")}</div>`;
+    const nodes: Node[] = [makeEl("div", "inspect-name", `${dispTile.text}${petTag}${statueTag}`)];
+    if (dispTile.hoverEn) nodes.push(makeEl("div", "inspect-en-sub", `EN: ${dispTile.hoverEn}`));
+    nodes.push(makeEl("div", "inspect-hint", t("inspect.tile_hint", "Right-click for actions")));
+    tooltipEl.replaceChildren(...nodes);
     tooltipEl.style.left = `${Math.min(window.innerWidth - 200, e.clientX + 14)}px`;
     tooltipEl.style.top = `${Math.min(window.innerHeight - 70, e.clientY + 14)}px`;
     tooltipEl.classList.remove("hidden");

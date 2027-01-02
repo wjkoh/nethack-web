@@ -114,6 +114,17 @@ export function readWebFile(relPath: string): string {
   return fs.readFileSync(nodePath.resolve(relPath), "utf8");
 }
 
+export function readAllAppSources(): string {
+  const parts = [fs.readFileSync(nodePath.resolve("web/src/main.ts"), "utf8")];
+  const modalsDir = nodePath.resolve("web/src/ui/modals");
+  if (fs.existsSync(modalsDir)) {
+    for (const f of fs.readdirSync(modalsDir).sort()) {
+      if (f.endsWith(".ts")) parts.push(fs.readFileSync(nodePath.join(modalsDir, f), "utf8"));
+    }
+  }
+  return parts.join("\n");
+}
+
 export function createFakeSession(cells: MapCell[]): import("../src/engine/session.ts").NetHackBrowserSession {
   return {
     heroX: 10,
