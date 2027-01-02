@@ -236,7 +236,7 @@ import {
 } from "./ui/getlinAssist";
 import {
   buildHoverPathPreview,
-  classifyCellHazard,
+  resolveCellHazardTile,
   traceLineOfFire,
 } from "./ui/tacticalOverlays";
 import {
@@ -7899,14 +7899,15 @@ function handleSmartTileClick(tx: number, ty: number): void {
   };
 
   // Misclick guardrail: confirm before walking directly onto a visible trap, pit, or liquid hazard
-  const hazardKind = classifyCellHazard(cell, meta);
-  const rawTileName =
-    cell.bgTile !== WEB_TILE_NONE && meta?.tiles[cell.bgTile]?.name
-      ? formatTileDisplayName(meta.tiles[cell.bgTile].name, cell.bgTile)
-      : cell.fgTile !== WEB_TILE_NONE && meta?.tiles[cell.fgTile]?.name
-      ? formatTileDisplayName(meta.tiles[cell.fgTile].name, cell.fgTile)
-      : "Trap";
-  const hazardWarn = checkMapClickHazard(rawTileName, hazardKind, isHeroLevitating(session.condMask));
+  const hazardTile = resolveCellHazardTile(cell, meta);
+  const rawTileName = hazardTile?.rawName
+    ? formatTileDisplayName(hazardTile.rawName, hazardTile.tileId)
+    : "Trap";
+  const hazardWarn = checkMapClickHazard(
+    rawTileName,
+    hazardTile?.kind ?? null,
+    isHeroLevitating(session.condMask)
+  );
   if (hazardWarn && !isCellHostile(cell)) {
     showMisclickConfirmModal(hazardWarn, proceedWalkOrStep);
     return;

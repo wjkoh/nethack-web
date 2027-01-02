@@ -213,6 +213,7 @@ import {
   buildHoverPathPreview,
   classifyCellHazard,
   isMaskedTrapCell,
+  resolveCellHazardTile,
   traceLineOfFire,
 } from "../src/ui/tacticalOverlays.ts";
 import {
@@ -5478,6 +5479,38 @@ assert.ok(
   assert.equal(translateEngineMessageKo("That bear trap is difficult to disarm."), "그 곰 덫은 해제하기 어렵습니다.");
   assert.equal(translateEngineMessageKo("You disarm it!"), "함정을 해제했습니다!");
   assert.equal(translateEngineMessageKo("You set it off!"), "함정을 작동시키고 말았습니다!");
+
+  // Misclick hazard tile resolution must skip placeholder bgTile="unexplored" and use fgTile hazard
+  {
+    const mockMeta = {
+      tiles: Object.assign([], {
+        1316: { id: 1316, name: "molten lava", sheet: "other" },
+        1329: { id: 1329, name: "bear trap", sheet: "other" },
+        1390: { id: 1390, name: "poison cloud", sheet: "other" },
+        1469: { id: 1469, name: "unexplored", sheet: "other" },
+        800: { id: 800, name: "dagger", sheet: "objects" },
+      }),
+    } as any;
+    const lavaCell = { x: 5, y: 5, seen: true, fgTile: 1316, bgTile: 1469, ttyChar: 125, mgFlags: 0 } as any;
+    const maskedTrapCell = { x: 6, y: 5, seen: true, fgTile: 800, bgTile: 1329, ttyChar: 41, mgFlags: 0 } as any;
+    const cloudCell = { x: 7, y: 5, seen: true, fgTile: 1390, bgTile: 1469, ttyChar: 35, mgFlags: 0 } as any;
+    assert.equal(resolveCellHazardTile(lavaCell, mockMeta)?.rawName, "molten lava");
+    assert.equal(resolveCellHazardTile(maskedTrapCell, mockMeta)?.rawName, "bear trap");
+    assert.equal(resolveCellHazardTile(cloudCell, mockMeta)?.rawName, "poison cloud");
+    setLocale("ko", { syncUrl: false });
+    try {
+      const lavaWarn = formatDisplayMisclickWarning(
+        checkMapClickHazard(formatTileDisplayName("molten lava", 1316), "trap", false)!
+      );
+      assert.equal(lavaWarn.title, "용암 위로 이동할까요?");
+      const cloudWarn = formatDisplayMisclickWarning(
+        checkMapClickHazard(formatTileDisplayName("poison cloud", 1390), "trap", false)!
+      );
+      assert.equal(cloudWarn.title, "독구름 위로 이동할까요?");
+    } finally {
+      setLocale("en", { syncUrl: false });
+    }
+  }
 
   // Parameterized tf() interpolation in EN and KO
   assert.equal(tf("item.slot", "Slot {slot}", { slot: "a" }), "Slot a");

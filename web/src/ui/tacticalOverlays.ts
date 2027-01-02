@@ -42,36 +42,57 @@ function getEffectiveTerrainName(cell: MapCell, meta: AtlasMeta | null): string 
   return tid !== WEB_TILE_NONE ? meta.tiles[tid]?.name.toLowerCase() || "" : "";
 }
 
+function classifyTileIdHazard(tid: number, meta: AtlasMeta): TileHazardKind {
+  if (tid === WEB_TILE_NONE) return null;
+  const t = meta.tiles[tid];
+  if (!t) return null;
+  const n = t.name.toLowerCase();
+  if (n.includes("closed door")) return "door";
+  if (
+    (t.sheet === "other" && n.includes("trap")) ||
+    n === "pit" ||
+    n === "spiked pit" ||
+    n === "hole" ||
+    n === "web" ||
+    n === "land mine" ||
+    n === "squeaky board" ||
+    n.includes("lava") ||
+    n === "pool" ||
+    n === "water" ||
+    n.includes("cloud")
+  ) {
+    return "trap";
+  }
+  return null;
+}
+
+/**
+ * Resolve which tile layer (`bgTile` vs `fgTile`) actually holds the cell's
+ * hazard so Misclick Guardrails always show the true hazard name (e.g. Molten
+ * Lava, Bear Trap, Water) instead of a placeholder `bgTile` like `unexplored`.
+ */
+export function resolveCellHazardTile(
+  cell: MapCell | null | undefined,
+  meta: AtlasMeta | null
+): { kind: Exclude<TileHazardKind, null>; tileId: number; rawName: string } | null {
+  if (!cell || !cell.seen || !meta) return null;
+  const bgKind = classifyTileIdHazard(cell.bgTile, meta);
+  if (bgKind) {
+    return { kind: bgKind, tileId: cell.bgTile, rawName: meta.tiles[cell.bgTile]?.name || "" };
+  }
+  const fgKind = classifyTileIdHazard(cell.fgTile, meta);
+  if (fgKind) {
+    return { kind: fgKind, tileId: cell.fgTile, rawName: meta.tiles[cell.fgTile]?.name || "" };
+  }
+  return null;
+}
+
 /**
  * Classify whether a seen cell contains a known floor hazard (trap/pit/lava/water)
  * or a closed door so Hover A* Path Preview and Misclick Guardrails can warn the player.
  */
 export function classifyCellHazard(cell: MapCell | null | undefined, meta: AtlasMeta | null): TileHazardKind {
-  if (!cell || !cell.seen || !meta) return null;
-  const check = (tid: number): TileHazardKind => {
-    if (tid === WEB_TILE_NONE) return null;
-    const t = meta.tiles[tid];
-    if (!t) return null;
-    const n = t.name.toLowerCase();
-    if (n.includes("closed door")) return "door";
-    if (
-      (t.sheet === "other" && n.includes("trap")) ||
-      n === "pit" ||
-      n === "spiked pit" ||
-      n === "hole" ||
-      n === "web" ||
-      n === "land mine" ||
-      n === "squeaky board" ||
-      n.includes("lava") ||
-      n === "pool" ||
-      n === "water" ||
-      n.includes("cloud")
-    ) {
-      return "trap";
-    }
-    return null;
-  };
-  return check(cell.bgTile) || check(cell.fgTile);
+  return resolveCellHazardTile(cell, meta)?.kind ?? null;
 }
 
 /**
